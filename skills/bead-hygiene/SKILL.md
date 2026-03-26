@@ -1,0 +1,137 @@
+---
+name: bead-hygiene
+description: "Bead quality — relationships, fields, and capturing reasoning. Trigger whenever a bead ID appears (in-xxx, bs-xxx, etc.), or the user mentions beads/issues in any way: 'claim bead', 'create a bead', 'update the description', 'track this', 'this blocks X', 'close this', 'add a note', 'record findings'. Also trigger during implementation when experiments fail, approaches change, or discoveries should be logged. When in doubt, trigger."
+---
+
+# Bead Hygiene
+
+Beads are the memory layer behind the code. When someone later asks "why is this code like this?", the answer should be traceable through the bead graph — what was tried, what failed, why this approach won, what alternatives were considered and abandoned. This skill ensures every bead operation leaves useful breadcrumbs, and that the breadcrumbs are worth following.
+
+## Before Every Bead Operation
+
+Run through these checks based on what you're about to do:
+
+### Creating a bead (`bd create`)
+
+1. **Relationship check**: Why does this bead exist?
+   - Created as part of an epic → `--parent <epic-id>`
+   - Exists because of work on another bead → `--deps caused-by:<id>`
+   - Discovered while working on something else → `--deps discovered-from:<id>`
+   - Can't start until another bead finishes → `--deps blocks:<blocker-id>`
+   - Standalone thought with no obvious connection → leave unlinked, that's fine
+   - If ambiguous, ask the user — show `<bead-id>: <title>` options
+
+2. **Field check**: Is the information going to the right place?
+   - `--description`: **What** we're trying to do and **why** (the problem, the goal)
+   - `--design`: **How** we're building it (approach, architecture, trade-offs)
+   - `--acceptance`: **How we'll know it worked** (success criteria, experiment design, evaluation protocol)
+   - `--notes`: **What we learned** doing it (post-hoc insights, implementation decisions)
+
+3. **Pattern check**: Is this a design conversation happening in chat?
+   - If the user is iterating on boundaries, trade-offs, or approach → that needs a design bead, not just conversation (see [Design Bead Pattern](#the-design-bead-pattern) below)
+
+### While working on a bead
+
+This is where the most valuable breadcrumbs happen. Don't wait until close to record what happened — capture it as it happens using `bd comments add <id> "..."`.
+
+**Record when:**
+- An approach was tried and failed
+- A surprising finding changed your understanding
+- A pivot happened (were doing X, now doing Y)
+- A theory was tested, regardless of whether it was confirmed or refuted
+- An external constraint was discovered that shaped a decision
+
+**What makes a useful entry:**
+
+Bad: "Tried approach X, didn't work"
+
+Good: "Tried X because we hypothesized Y. Failed because Z. This rules out Y as stated, but not the broader hypothesis — a different experiment (e.g., W) could still validate it."
+
+The bar is: **record enough that someone can evaluate whether the conclusion was right, not just that a conclusion was reached.** Include the reasoning, not just the outcome. A future reader needs to know whether to trust your conclusion or re-examine it — and they can only do that if they can see the evidence and the logic.
+
+### Updating a bead (`bd update`, `bd note`, `bd comments add`)
+
+**Pick the right field.** Ask: what kind of information is this?
+
+| Question | Field | Command |
+|---|---|---|
+| What are we trying to do? | description | `bd update <id> --description "..."` |
+| How are we building it? | design | `bd update <id> --design "..."` |
+| How will we know it worked? | acceptance | `bd update <id> --acceptance "..."` |
+| What did we learn? (retrospective) | notes | `bd note <id> "..."` or `--append-notes` |
+| Something happened right now worth recording? | comment | `bd comments add <id> "..."` |
+
+**Key distinctions that are easy to confuse:**
+- **Design vs acceptance**: Design is the approach (what we're building and how). Acceptance is the evaluation (how we'll judge the result). An experiment protocol that tests whether a design works is acceptance, even if it reads like a detailed plan.
+- **Notes vs comments**: Notes are retrospective learnings and final takes — they get refined over time. Comments are chronological entries — timestamped, append-only. An experiment that didn't pan out goes in a comment (what was tried, why, what we learned). The conclusion drawn from multiple experiments goes in notes.
+
+### Closing a bead (`bd close`)
+
+1. **Retrospective check**: Are there decisions or learnings from this work that only live in conversation? If the bead's notes and comments don't tell the story of how the work actually went — what was tried, what surprised us, why we ended up here — capture that in notes before closing. This is the last chance to record context that would otherwise be lost.
+
+2. **Capture provenance:**
+   - Did this work spawn follow-up tasks? → Create them with `--deps caused-by:<closing-bead-id>`
+   - Did you discover unrelated issues while working? → Create them with `--deps discovered-from:<closing-bead-id>`
+   - Is this bead being replaced by a different approach? → `bd supersede <id> --with <new-id>`
+   - Is it a duplicate? → `bd duplicate <id> --of <original-id>`
+
+3. **If this is a design bead closing**: Ship the agreed design to the parent epic's `--design` field. The design bead preserves the process; the epic holds the result.
+
+---
+
+## Relationship Type Reference
+
+Pick the most specific type that fits. "related" is the catch-all — use it only when nothing else applies.
+
+| Situation | Type | How |
+|---|---|---|
+| B can't start until A is done | blocks | `bd dep add A B --type blocks` |
+| Filing a task under an epic | parent-child | `bd create --parent <epic>` |
+| A was created because of B | caused-by | `--deps caused-by:<id>` |
+| Found A while working on B | discovered-from | `--deps discovered-from:<id>` |
+| A replaces B | supersedes | `bd supersede B --with A` |
+| A is a duplicate of B | duplicates | `bd duplicate A --of B` |
+| A tests/validates B | validates | `bd dep add A B --type validates` |
+| A is a workaround until B lands | until | `bd dep add A B --type until` |
+| A monitors B (cross-project) | tracks | `bd dep add A B --type tracks` |
+| A and B are loosely connected (one-directional) | related | `bd dep add A B --type related` |
+| A and B should link to each other (bidirectional "see also") | relates-to | `bd dep relate A B` |
+
+### Finding the right parent
+
+When the user says "create a task under the epic for X", look it up rather than guessing:
+
+```bash
+bd list --type=epic --status=open
+```
+
+If multiple epics could match, present the options (ID + title) and let the user pick.
+
+---
+
+## The Design Bead Pattern
+
+Not every bead needs this — this applies when the user is collaborating on non-trivial design before implementation: iterating on domain boundaries, debating trade-offs, choosing an approach. The signal is that decisions are being made that future implementers will need to understand, and the reasoning matters as much as the outcome.
+
+### The lifecycle
+
+1. **Epic** describes the outcome (what and why)
+2. **Design bead** (child of the epic) is where the design conversation happens — domain map, key decisions, naming rationale, development approach
+3. When design is agreed, the design bead **closes** and the agreed design ships to the **epic's `--design` field**. The design bead preserves the process (alternatives considered, why this approach won); the epic holds the result.
+4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Implementation beads are children of the epic, not dependents of the design bead.
+
+### In practice
+
+- When design rationale comes up in conversation, capture it on the design bead — don't let it live only in chat
+- When the design is agreed, close the design bead and update the epic's `--design` field with the outcome
+- The design bead is for archaeology — understanding how and why we got here. The epic is the living reference.
+
+---
+
+## Autonomy Rules
+
+- **Obvious relationship from context** (user explicitly states it, or the conversation makes it unambiguous): add it automatically.
+- **Ambiguous** (multiple types could fit, or you're not sure which bead to link to): ask the user. Present options as `<bead-id>: <title>` so they can decide fast.
+- **No apparent relationship** (standalone thought, quick capture): leave it unlinked. Don't force connections.
+
+Same logic for fields — if you know which field fits, use it. If it could go in design or notes, ask.
