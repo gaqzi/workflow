@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "gaqzi--private",
+  "owner": {
+    "name": "gaqzi"
+  },
+  "plugins": [
+    {
+      "name": "workflow",
+      "source": "./workflow",
+      "description": "Personal workflow skills: writing review, Go test review, commit style, and bead hygiene.",
+      "version": "1.0.0",
+      "author": {
+        "name": "gaqzi"
+      },
+      "category": "productivity"
+    }
+  ]
+}

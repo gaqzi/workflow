@@ -1,6 +1,6 @@
-# workflow
+# skills--private
 
-Personal Claude Code skills plugin.
+Personal Claude Code skills marketplace.
 
 ## Skills
 
@@ -13,20 +13,23 @@ Personal Claude Code skills plugin.
 
 ## Install
 
-```bash
-claude /install github:gaqzi/workflow
+Add the marketplace, then install the plugin:
+
+```
+/plugin marketplace add github:gaqzi/skills--private
+/plugin install workflow@gaqzi--private
 ```
 
-This installs all skills as a single plugin. Claude Code will check for updates automatically.
+Claude Code will check for updates automatically on startup.
 
 ## How updates work
 
-Claude Code tracks which git commit SHA it installed from. When the remote repo has new commits, Claude Code detects the change and prompts to update.
+Claude Code tracks which git commit SHA it installed from. When the remote repo has new commits, Claude Code detects the change and offers to update.
 
 **To publish an update:**
 
 1. Edit your skill(s)
-2. Bump the `version` in `.claude-plugin/plugin.json` (optional but recommended for your own tracking)
+2. Bump the `version` in `workflow/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (optional but recommended for your own tracking)
 3. Commit and push
 
 ```bash
@@ -42,13 +45,13 @@ That's it. The next time Claude Code checks for updates on any machine where thi
 **To force an update now** (without waiting for the next startup check):
 
 ```
-/plugin uninstall workflow
-/plugin install github:gaqzi/workflow
+/plugin uninstall workflow@gaqzi--private
+/plugin install workflow@gaqzi--private
 ```
 
 ## Version field
 
-The `version` in `plugin.json` is metadata for your reference — Claude Code doesn't use it to decide whether to update. Updates are driven entirely by git commit SHA comparison. But bumping the version is useful so you can tell at a glance what's installed:
+The `version` in plugin.json is metadata for your reference — Claude Code doesn't use it to decide whether to update. Updates are driven entirely by git commit SHA comparison. But bumping the version is useful so you can tell at a glance what's installed:
 
 ```
 1.0.0 → initial release
