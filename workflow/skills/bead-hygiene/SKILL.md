@@ -30,6 +30,24 @@ Run through these checks based on what you're about to do:
 3. **Pattern check**: Is this a design conversation happening in chat?
    - If the user is iterating on boundaries, trade-offs, or approach → that needs a design bead, not just conversation (see [Design Bead Pattern](#the-design-bead-pattern) below)
 
+### Claiming a bead
+
+Claiming signals "I'm working on this now." It atomically sets you as assignee and moves the status to in-progress:
+
+```bash
+bd update <id> --claim
+```
+
+This can be combined with other update flags in the same command (e.g., `bd update <id> --claim --design "..."`).
+
+After claiming, suggest renaming the session so it's easy to find later in the session picker:
+
+```
+/rename <bead-id>-<slugified-title>
+```
+
+For example: `/rename in-042-auth-middleware-rewrite`. Truncate the slug to 3-5 words if the title is long. If the user has already named the session, don't push it.
+
 ### While working on a bead
 
 This is where the most valuable breadcrumbs happen. Don't wait until close to record what happened — capture it as it happens using `bd comments add <id> "..."`.
