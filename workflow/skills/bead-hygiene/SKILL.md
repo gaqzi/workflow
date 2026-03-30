@@ -87,13 +87,19 @@ The bar is: **record enough that someone can evaluate whether the conclusion was
 
 1. **Retrospective check**: Are there decisions or learnings from this work that only live in conversation? If the bead's notes and comments don't tell the story of how the work actually went — what was tried, what surprised us, why we ended up here — capture that in notes before closing. This is the last chance to record context that would otherwise be lost.
 
-2. **Capture provenance:**
+2. **Field promotion check**: Review the conversation for content that belongs in structured fields but never made it there:
+   - Did the approach evolve during implementation? → Update `--design` with what was actually built, not just what was planned
+   - Were success criteria discussed or refined? → Capture in `--acceptance`
+   - Did key learnings emerge that go beyond chronological comments? → Distill into `--append-notes`
+
+3. **Ripple check**: Did this work affect other beads?
    - Did this work spawn follow-up tasks? → Create them with `--deps caused-by:<closing-bead-id>`
    - Did you discover unrelated issues while working? → Create them with `--deps discovered-from:<closing-bead-id>`
+   - Did this change assumptions or scope on existing beads? → Update their description, design, or acceptance to reflect what you learned
    - Is this bead being replaced by a different approach? → `bd supersede <id> --with <new-id>`
    - Is it a duplicate? → `bd duplicate <id> --of <original-id>`
 
-3. **If this is a design bead closing**: Ship the agreed design to the parent epic's `--design` field. The design bead preserves the process; the epic holds the result.
+4. **If this is a design bead closing**: Ship the agreed design to the parent epic's `--design` field. The design bead preserves the process; the epic holds the result.
 
 ---
 
