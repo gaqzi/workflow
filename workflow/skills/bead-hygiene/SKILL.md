@@ -1,6 +1,6 @@
 ---
 name: bead-hygiene
-description: "Bead quality — relationships, fields, and capturing reasoning. Trigger whenever a bead ID appears (in-xxx, bs-xxx, etc.), or the user mentions beads/issues in any way: 'claim bead', 'create a bead', 'update the description', 'track this', 'this blocks X', 'close this', 'add a note', 'record findings'. Also trigger during implementation when experiments fail, approaches change, or discoveries should be logged. When in doubt, trigger."
+description: "Bead quality — relationships, fields, and capturing reasoning. MUST trigger whenever: a bead ID appears (in-xxx, bs-xxx, etc.), the user says 'claim bead', 'claim the first ready bead', or anything about claiming, the user runs or asks to run `bd update --claim`, `bd create`, `bd close`, `bd update`, `bd note`, or any `bd` command, the user mentions beads/issues in any way ('create a bead', 'update the description', 'track this', 'this blocks X', 'close this', 'add a note', 'record findings'). Claiming a bead has a specific workflow (session rename, relationship checks) that only this skill provides — do not handle claims without loading this skill first. Also trigger during implementation when experiments fail, approaches change, or discoveries should be logged. When in doubt, trigger."
 ---
 
 # Bead Hygiene
