@@ -9,7 +9,7 @@ Personal Claude Code skills marketplace.
 | `***REMOVED***` | Writing review assistant for blog posts |
 | `review-go-tests` | Review and write Go tests for structure, readability, and mock hygiene |
 | `commit-style` | Tim Pope-style git commit messages |
-| `bead-hygiene` | Bead quality — relationships, fields, and capturing reasoning |
+| `beads-provenance` | Establishing provenance on bead operations — reasoning capture, field selection, relationship linking |
 
 ## Install
 

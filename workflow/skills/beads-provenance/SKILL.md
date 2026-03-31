@@ -1,11 +1,11 @@
 ---
-name: bead-hygiene
-description: "Bead quality — relationships, fields, and capturing reasoning. MUST trigger whenever: a bead ID appears (in-xxx, bs-xxx, etc.), the user says 'claim bead', 'claim the first ready bead', or anything about claiming, the user runs or asks to run `bd update --claim`, `bd create`, `bd close`, `bd update`, `bd note`, or any `bd` command, the user mentions beads/issues in any way ('create a bead', 'update the description', 'track this', 'this blocks X', 'close this', 'add a note', 'record findings'). Claiming a bead has a specific workflow (session rename, relationship checks) that only this skill provides — do not handle claims without loading this skill first. Also trigger during implementation when experiments fail, approaches change, or discoveries should be logged. When in doubt, trigger."
+name: beads-provenance
+description: "Checklists for bead operations — creating, claiming, updating, closing — with relationship types, field selection, and reasoning capture. Trigger on any `bd` command, when a bead ID appears, or when implementation findings should be logged as bead comments."
 ---
 
-# Bead Hygiene
+# Beads Provenance
 
-Beads are the memory layer behind the code. When someone later asks "why is this code like this?", the answer should be traceable through the bead graph — what was tried, what failed, why this approach won, what alternatives were considered and abandoned. This skill ensures every bead operation leaves useful breadcrumbs, and that the breadcrumbs are worth following.
+Beads are the memory layer behind the code. When someone later asks "why is this code like this?", the answer should be traceable through the bead graph — what was tried, what failed, why this approach won, what alternatives were considered and abandoned. This skill ensures every bead operation establishes provenance: where things came from, why decisions were made, and what reasoning led here.
 
 ## Before Every Bead Operation
 
@@ -159,3 +159,23 @@ Not every bead needs this — this applies when the user is collaborating on non
 - **No apparent relationship** (standalone thought, quick capture): leave it unlinked. Don't force connections.
 
 Same logic for fields — if you know which field fits, use it. If it could go in design or notes, ask.
+
+---
+
+## Install / Update (`/beads-provenance install`)
+
+When the user runs `/beads-provenance install` or `/beads-provenance update`, manage the CLAUDE.md section for the current project:
+
+1. Find the project's CLAUDE.md (in the working directory root)
+2. Look for a `## BEADS PROVENANCE` heading
+3. **If found**: replace everything from the heading up to (but not including) the next same-or-higher-level heading (`## ` or `# `) with the section text below
+4. **If not found**: insert the section near other workflow/process sections, or at the end of the behavioral instructions. Use judgment based on the document structure.
+5. Confirm what was done: "Installed beads-provenance in CLAUDE.md" or "Updated beads-provenance in CLAUDE.md"
+
+### The section to install
+
+```markdown
+## BEADS PROVENANCE
+
+Load the /beads-provenance skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, updating, and closing beads — follow them. The goal: every bead should establish provenance — what was tried, what failed, why we ended up here — so future readers can evaluate the reasoning, not just see the conclusion.
+```
