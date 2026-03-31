@@ -69,7 +69,7 @@ Updated the user model to support the new billing fields from stripe  # past ten
 
 ## Using HEREDOC
 
-Always pass commit messages through a HEREDOC to preserve formatting:
+Always pass commit messages through a HEREDOC to preserve formatting. Single-quote the delimiter (`'EOF'`, not `EOF`) so backticks and `$variables` in the message aren't interpreted by the shell:
 
 ```bash
 git commit -m "$(cat <<'EOF'
@@ -79,4 +79,24 @@ Body here, wrapped at 72 characters. Explains the why, not
 the what — the diff already shows the what.
 EOF
 )"
+```
+
+---
+
+## Install / Update (`/commit-style install`)
+
+When the user runs `/commit-style install` or `/commit-style update`, manage the CLAUDE.md section for the current project:
+
+1. Find the project's CLAUDE.md (in the working directory root)
+2. Look for a `## COMMIT STYLE` heading
+3. **If found**: replace everything from the heading up to (but not including) the next same-or-higher-level heading (`## ` or `# `) with the section text below
+4. **If not found**: insert the section near other workflow/process sections, or at the end of the behavioral instructions. Use judgment based on the document structure.
+5. Confirm what was done: "Installed commit-style contract in CLAUDE.md" or "Updated commit-style contract in CLAUDE.md"
+
+### The section to install
+
+```markdown
+## COMMIT STYLE
+
+Load the /commit-style skill before writing any commit message. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
 ```
