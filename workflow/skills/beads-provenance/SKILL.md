@@ -140,15 +140,16 @@ Not every bead needs this — this applies when the user is collaborating on non
 ### The lifecycle
 
 1. **Epic** describes the outcome (what and why)
-2. **Design bead** (child of the epic) is where the design conversation happens — domain map, key decisions, naming rationale, development approach
+2. **Design bead** (child of the epic) is where the design conversation happens — domain map (why these boundaries), key decisions with the tenets that drove them, naming rationale, development approach. Ask questions derived from the tenets and converge with the user — don't present a finished design for approval.
 3. When design is agreed, the design bead **closes** and the agreed design ships to the **epic's `--design` field**. The design bead preserves the process (alternatives considered, why this approach won); the epic holds the result.
-4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Implementation beads are children of the epic, not dependents of the design bead.
+4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Implementation beads are children of the epic, not dependents of the design bead — the epic link is the one-hop path back to the design rationale.
 
 ### In practice
 
 - When design rationale comes up in conversation, capture it on the design bead — don't let it live only in chat
 - When the design is agreed, close the design bead and update the epic's `--design` field with the outcome
 - The design bead is for archaeology — understanding how and why we got here. The epic is the living reference.
+- When an implementing agent hits an edge case its bead doesn't cover, read the epic's `design` field, then the design bead for the rationale and alternatives — and reason from those tenets, not convention. Closed beads stay readable.
 
 ---
 
