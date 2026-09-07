@@ -1,9 +1,9 @@
 ---
-name: beads-provenance
+name: beads-workflow
 description: "Checklists for bead operations — creating, claiming, updating, closing — with relationship types, field selection, and reasoning capture. Trigger on any `bd` command, when a bead ID appears, or when implementation findings should be logged as bead comments."
 ---
 
-# Beads Provenance
+# Beads Workflow
 
 Beads are the memory layer behind the code. When someone later asks "why is this code like this?", the answer should be traceable through the bead graph — what was tried, what failed, why this approach won, what alternatives were considered and abandoned. This skill ensures every bead operation establishes provenance: where things came from, why decisions were made, and what reasoning led here.
 
@@ -163,20 +163,20 @@ Same logic for fields — if you know which field fits, use it. If it could go i
 
 ---
 
-## Install / Update (`/beads-provenance install`)
+## Install / Update (`/beads-workflow install`)
 
-When the user runs `/beads-provenance install` or `/beads-provenance update`, manage the CLAUDE.md section for the current project:
+When the user runs `/beads-workflow install` or `/beads-workflow update`, manage the CLAUDE.md section for the current project:
 
 1. Find the project's CLAUDE.md (in the working directory root)
-2. Look for a `## BEADS PROVENANCE` heading
+2. Look for a `## BEADS WORKFLOW` heading — or the legacy `## BEADS PROVENANCE` heading from before the skill was renamed
 3. **If found**: replace everything from the heading up to (but not including) the next same-or-higher-level heading (`## ` or `# `) with the section text below
 4. **If not found**: insert the section near other workflow/process sections, or at the end of the behavioral instructions. Use judgment based on the document structure.
-5. Confirm what was done: "Installed beads-provenance in CLAUDE.md" or "Updated beads-provenance in CLAUDE.md"
+5. Confirm what was done: "Installed beads-workflow in CLAUDE.md" or "Updated beads-workflow in CLAUDE.md"
 
 ### The section to install
 
 ```markdown
-## BEADS PROVENANCE
+## BEADS WORKFLOW
 
-Load the /beads-provenance skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, updating, and closing beads — follow them. The goal: every bead should establish provenance — what was tried, what failed, why we ended up here — so future readers can evaluate the reasoning, not just see the conclusion.
+Load the /beads-workflow skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, updating, and closing beads — follow them. The goal: every bead should establish provenance — what was tried, what failed, why we ended up here — so future readers can evaluate the reasoning, not just see the conclusion.
 ```
