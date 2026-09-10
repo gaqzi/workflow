@@ -61,11 +61,17 @@ This is where the most valuable breadcrumbs happen. Don't wait until close to re
 
 **What makes a useful entry:**
 
+An entry — comment or note — must change what the bead already tells a reader. "I finally read the existing information correctly" is not a change: log the corrected fact alone, not your correction of yourself.
+
 Bad: "Tried approach X, didn't work"
 
-Good: "Tried X because we hypothesized Y. Failed because Z. This rules out Y as stated, but not the broader hypothesis — a different experiment (e.g., W) could still validate it."
+Bad: "To clarify, X means A, not B" — when the bead already said A and only you read it as B
 
-The bar is: **record enough that someone can evaluate whether the conclusion was right, not just that a conclusion was reached.** Include the reasoning, not just the outcome. A future reader needs to know whether to trust your conclusion or re-examine it — and they can only do that if they can see the evidence and the logic.
+Good: "Tried X to test Y. Failed because Z — rules out Y as stated, not the broader hypothesis; W would still test it"
+
+Reasoning earns its place when it *is* the new information: a theory tested against something outside the session, a branch eliminated, a constraint discovered. Not when it's the path you took to reach something the bead could already have told you — that path is noise to everyone but you, and you are not the reader.
+
+Cut: theories raised and dropped in-session with nothing tested; recap of earlier comments to set up a point; why a now-refuted idea once looked reasonable. A refutation is one line — what is false, and what killed it.
 
 ### Updating a bead (`bd update`, `bd note`, `bd comments add`)
 
