@@ -1,58 +1,12 @@
-# Mock Rules for Coordinator Tests
+# Mock conventions for sociable tests
 
-These rules apply when the code under test is a **coordinator** — an object that calls other objects, passes data between them, and handles their errors. If you're testing business logic (pure computation), these rules don't apply — use real inputs and outputs instead.
-
-## The core principle
-
-**Mock ALL direct collaborators or none.** Mixing real and mocked collaborators is the root cause of most mock pain. When the real logic changes, you end up chasing cascading failures updating mock return values across your codebase.
+Go idioms for the sociable layer in `SKILL.md`: a coordinator with every direct collaborator mocked, verified through its output. The layer rules (no mocks in solitary tests, all collaborators or none, output over calls, no default responses) live there; this file is how they look in Go and what to flag in coordinators.
 
 ---
 
 ## Rules
 
-### Mock Rule 1: Only mock for coordination, never for business logic
-
-Business logic (pure computation, no side effects) is tested with real inputs/outputs — no mocks. Coordination (calling other objects, passing outputs around) is tested with mocks.
-
-```go
-// BAD — mocking inside a pure calculation
-func TestLineItem_TotalPrice(t *testing.T) {
-    mockTax := new(mockTaxCalc)
-    mockTax.On("Rate", 0.12).Return(0.1071)
-    item := LineItem{Price: 1, Quantity: 2, TaxCalc: mockTax}
-
-    require.Equal(t, 2.0, item.TotalPrice())
-}
-
-// GOOD — TotalPrice is business logic, test with real values
-func TestLineItem_TotalPrice(t *testing.T) {
-    item := LineItem{Price: 1, Quantity: 2}
-
-    require.Equal(t, 2.0, item.TotalPrice())
-}
-```
-
-If you find yourself needing a mock to test a computation, the design is mixing concerns and should be refactored.
-
----
-
-### Mock Rule 2: Mock ALL direct collaborators or none
-
-In a coordinator test, every collaborator must be a mock. Mixing real and mocked collaborators means logic changes in the real one cascade failures into this test.
-
-```go
-// BAD — real filter + mocked report = mixed collaborators
-report := NewCommentsReport(FilterOnlySurveyComments, mockReportOutput)
-
-// GOOD — both collaborators mocked
-report := NewCommentsReport(mockFilter, mockReportOutput)
-```
-
-This is the single most common source of mock pain. It often happens because you started with everything real and gradually mocked things out as maintenance got harder. The fix is to be intentional from the start: if you're testing coordination, everything is mocked.
-
----
-
-### Mock Rule 3: Mock direct collaborators, not transitive dependencies
+### Mock Rule 1: Mock direct collaborators, not transitive dependencies
 
 Don't reach past your collaborator to mock its internal dependency. Mock the collaborator itself. If you're passing a mock into a constructor that isn't your direct dependency, you know too much about that collaborator's internals.
 
@@ -69,7 +23,7 @@ s := cart.NewService(mockCatalogService, mockOffersService)
 
 ---
 
-### Mock Rule 4: Coordinator test count heuristic — investigate if significantly above ~2 tests per collaborator
+### Mock Rule 2: Coordinator test count heuristic — investigate if significantly above ~2 tests per collaborator
 
 For a coordinator with N collaborators, roughly 2N tests is typical (one happy path, one error per collaborator). If you significantly exceed this, investigate — it usually means business logic has leaked into the coordinator.
 
@@ -83,7 +37,7 @@ This is a heuristic, not a hard ceiling. A collaborator with multiple distinct e
 
 ---
 
-### Mock Rule 5: Max 3–4 collaborators per coordinator
+### Mock Rule 3: Max 3–4 collaborators per coordinator
 
 More than 3–4 dependencies suggests some collaborators are tightly coupled and should be combined, or that the coordinator is doing too much.
 
@@ -159,7 +113,7 @@ preparer := func(r Review) Review { return r } // just pass through
 svc := NewService(mockStore, preparer)
 ```
 
-The key insight: by making `PrepareBeforeSave` a function type, the logic lives in `DefaultPrepareBeforeSave` which is tested as business logic (with real inputs/outputs, no mocks). The coordinator test only verifies that `prepareBeforeSave` was called and its result was passed to the store.
+The key insight: by making `PrepareBeforeSave` a function type, the logic lives in `DefaultPrepareBeforeSave` which is tested as business logic (with real inputs/outputs, no mocks). The coordinator test configures `prepareBeforeSave` to return a distinctive review and checks that the store received it, verified through what comes back rather than through call assertions.
 
 ---
 
@@ -223,7 +177,7 @@ m.On("Fetch", "banana").Return(Product{}, nil)
 
 ### Builder pattern for complex mock setups
 
-For coordinators with several collaborators or multi-step interactions, raw `.On()` calls become unreadable fast. Use a builder that reads as a sequence of events — what happened, in what order, and what was the outcome. This is the same principle as the `a.*` builders for domain objects (see Rule 7 in SKILL.md), applied to coordinator test setup.
+For coordinators with several collaborators or multi-step interactions, raw `.On()` calls become unreadable fast. Use a builder that reads as a sequence of events — what happened, in what order, and what was the outcome. This is the same principle as the `a.*` builders for domain objects (see `builders.md`), applied to coordinator test setup.
 
 **When to use**: inline mocks are fine for 1–2 simple collaborators. Reach for a builder when the mock setup obscures what the test is actually verifying.
 

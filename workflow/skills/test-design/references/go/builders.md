@@ -1,6 +1,6 @@
 # `a.*` Test Builder Pattern
 
-Detailed reference for creating and using shared test builders. See Rule 7 in SKILL.md for where builders fit alongside the options pattern.
+Detailed reference for creating and using shared test builders. See the Factories section in `SKILL.md` for when a factory graduates to a builder, and `conventions.md` for the options pattern it grows out of.
 
 ## The `test/a/` package convention
 

@@ -7,7 +7,7 @@ Personal Claude Code skills marketplace.
 | Skill | Description |
 |-------|-------------|
 | `***REMOVED***` | Writing review assistant for blog posts |
-| `review-go-tests` | Review and write Go tests for structure, readability, and mock hygiene |
+| `test-design` | Design, write, and review tests in any language: layers, state objects, factories. Go, Node, and Python conventions in `references/`. Replaces `review-go-tests` |
 | `commit-style` | Tim Pope-style git commit messages |
 | `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
 
