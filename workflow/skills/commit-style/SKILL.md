@@ -7,6 +7,13 @@ description: "Enforces Tim Pope-style git commit messages. Trigger this skill wh
 
 Follow this style for every commit message you write. This is not optional — internalize these rules before drafting.
 
+## Scope
+
+A commit is one change a reviewer can read as a whole: the behavior,
+its wiring, and its tests land together, not as one commit per layer.
+Refactors and other structural moves go in their own commits, so they
+review as pure moves. If the subject needs "and", it is two commits.
+
 ## Subject Line
 
 - **Imperative mood**: "Add feature", "Fix crash", "Remove dead code" — not "Added", "Fixes", "Removing"
@@ -98,5 +105,5 @@ When the user runs `/commit-style install` or `/commit-style update`, manage the
 ```markdown
 ## COMMIT STYLE
 
-Load the /commit-style skill before writing any commit message. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
+Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural moves in their own commits. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
 ```
