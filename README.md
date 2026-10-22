@@ -9,6 +9,7 @@ Personal Claude Code skills marketplace.
 | `***REMOVED***` | Writing review assistant for blog posts |
 | `test-design` | Design, write, and review tests in any language: layers, state objects, factories. Go, Node, and Python conventions in `references/`. Replaces `review-go-tests` |
 | `commit-style` | Tim Pope-style git commit messages |
+| `dispatch` | Hands one story to an implementer agent and runs it to landed: worktree build with test-writer and green agents, an arbiter for test disputes, independent spec/quality/security reviewers, bounded fix rounds, coordinator merges. Ships the `agents/` and the green-agent test guard hook |
 | `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
 
 ## Install

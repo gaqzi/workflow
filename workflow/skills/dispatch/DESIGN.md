@@ -1,0 +1,247 @@
+# dispatch: design record
+
+For humans developing this skill. Not referenced from SKILL.md, so
+agents never load it. Same fields as a bead: what and why, how, how we
+judge it, what we learned. Update it when a decision changes, not when
+the prose does.
+
+## Description (what and why)
+
+A coordinator skill that takes one story that story-definition has made
+question-free and runs it to landed on main, using a fleet of agents so
+that the main session stays small enough to keep planning in. The
+implementer builds in a worktree; a test-writer and a green agent
+alternate per layer; an arbiter rules on test disputes; independent
+reviewers check the diff; fix rounds are bounded; the coordinator
+merges.
+
+The problem it solves: the main session is where the user and the
+model plan, track, and decide. Every line of code read or written
+there is context that planning no longer has, and a session that has
+implemented three stories can no longer hold the fourth's design.
+Delegation without structure replaces that with a different failure:
+an implementer that reviews its own work, weakens a test to pass it,
+or decides something the user would have decided differently.
+
+Goals, in priority order:
+
+1. Nothing that is the user's decision is decided by an agent. It
+   flows up, analysed, with a recommendation.
+2. A test cannot be changed by the agent trying to pass it.
+3. The main session sees statuses, findings, and packets, not code.
+4. Review is independent of production: different agents, chosen by
+   the coordinator, not by the implementer.
+5. Models and effort match the role: cheap where the work is
+   mechanical, strongest where a judgement is made.
+
+Non-goals:
+
+- Defining or slicing stories. story-definition does that, and a story
+  that fails the dispatch checks goes back there.
+- Knowing where rulings are stored. The project decides (a tracker, a
+  log, a file); the skill asks the project's instructions and falls
+  back to its ledger.
+- Parallel waves across stories. Serial first; waves are a later
+  iteration once the single-story loop is proven.
+- Pushing, pull requests, ticket closing. Project business.
+
+## Design (how)
+
+### Decisions
+
+**Own skill in the workflow plugin, not an adopted framework.** The two
+mature candidates, obra/superpowers' subagent-driven-development and
+EveryInc's compound-engineering, both own brainstorm-to-ship and would
+fight story-definition, test-design, commit-style, and beads-workflow.
+Borrowed from superpowers: brief file per task, report file, terse
+status return, diff packaging for the reviewer, resume-the-same-
+implementer fix rounds with tier escalation at four and a stop at five,
+the git-ignored ledger for compaction recovery. Borrowed from
+compound-engineering: workers in worktrees, the coordinator inspects
+the real tree before merging. Borrowed from Anthropic's code-review
+plugin: single-lens reviewers in parallel with a severity filter. The
+same plugin rather than a separate one because the agents preload
+`test-design` and `commit-style`, and same-plugin references were the
+only confirmed form when this was decided; a probe later showed
+plugin-qualified names also work. Decided 2026-10-22.
+
+**Name: dispatch.** Pairs with story-definition as the verb that
+follows it, and does not say "code", because the loop is meant to take
+other profiles.
+
+**Generic loop, code profile first.** Produce against an acceptance,
+review through lenses, bounded rounds, escalate, land. A profile
+replaces four parts: producer, what counts as green, the lenses, what
+landing means. The second profile planned is story review: reviewers
+run story-definition's handoff checklist as adversarial implementers,
+green is zero open questions, landing is filing. Chosen because a bad
+story costs a whole implementer run, so it is the cheapest place to
+add review.
+
+**Implementer spawns red, green, and arbiter; the coordinator spawns
+reviewers.** Both superpowers and compound-engineering forbid
+implementers from spawning anything, because a reviewer the
+implementer picks inherits its blind spots and makes fix loops hard to
+track. The user wanted the implementer to drive its own red/green,
+which does not have that problem: those agents produce, they do not
+judge. Reviewers stay with the coordinator. Depth check: main is zero,
+implementer one, test-writer, green, and arbiter two; the default
+nesting limit is three.
+
+**Separate red and green agents, run per layer.** bjornstack's bs-2rf
+says one builder owns the TDD decomposition, and the outside-in loop
+alternates layers, which does not suit one red batch. Reconciled by
+keeping the split but running it per layer: the implementer drives the
+outside-in order and dispatches a test-writer then a green agent for
+each layer. The adversarial property survives: the author of a test and
+the agent passing it are never the same mind.
+
+**Green never edits a test; the test-writer owns tests.** Enforced
+twice: a plugin PreToolUse hook refuses Edit and Write on test paths
+when `agent_type` is `workflow:green`, and the implementer diffs test
+files after each green run and reverts any change. Legitimate test
+changes (renames in a refactor, tightening test data) do not originate
+from green: a rename is part of the structural commit the implementer
+does before red, with the test-writer; an assertion change goes through
+the arbiter and is applied by the test-writer. Any request from green
+to change a test is a `BLOCKED_ON_TEST` claim and goes up. Confirmed
+by the user 2026-10-22.
+
+**Arbiter rules on facts; the human rules on deviations.** bjornstack's
+practicality-beats-purity says a self-approved deviation is a
+violation, so an agent cannot waive a tenet or rewrite a story. The
+arbiter answers two questions from evidence: does the test assert what
+the story says, and is green's impossibility claim true. Anything that
+would change the story or a constraint returns `NEEDS_DECISION` with a
+packet. Per bjornstack's strategy-editor skill, an escalation arrives
+analysed with a recommendation; "where should this go?" is not
+acceptable.
+
+**Triage selects findings; not all are applied.** The user's CLAUDE.md
+says select findings, rounds converge on edge cases; bs-2rf orders
+test failures, then design, then code quality. Every `must` is
+selected; a `should` is selected when cheap and in the diff or flagged
+twice; the rest is deferred with a reason in the ledger. The
+coordinator triages because findings are short and the judgement is
+the coordinator's job.
+
+**Implementer commits in its worktree; coordinator merges.** The user
+prefers worktrees and wants the coordinator to merge as work finishes.
+Commit-style is preloaded into the implementer so each commit follows
+it. Landing is rebase onto main, fast-forward merge, full suite on
+main, then remove the worktree. A failing suite on main is a stop, not
+an automatic revert.
+
+**Ledger at `.dispatch/<story-slug>/`, excluded via
+`.git/info/exclude`.** Survives compaction; readable from the worktree
+by absolute path. Not under `.claude/` because that directory may be
+tracked.
+
+**Model and effort chosen per spawn, defaults in the agent
+definitions.** Sonnet medium for the producers, opus high for arbiter
+and reviewers. The coordinator overrides by situation (haiku for a
+mechanical change, fable for reviewers on auth or money, opus for the
+implementer at round four). The arbiter is never weaker than its
+default. Rule from bjornstack's layer reviews: pick model and effort by
+what the role needs.
+
+**Security is an unsourced lens.** bjornstack has no security
+dimension; the closest material is scrub-on-entry and the sanitised-
+errors line in the outside-in loop. The user asked for the angle and
+said it needs exploring further. The lens is written from general
+boundary reasoning and should be revisited with evals and a source.
+
+**The skill knows nothing about beads.** Where rulings and findings
+land is the project's decision, found in the project's instructions.
+The constant is that decisions flow to the human.
+
+### Mechanics confirmed by probe (2026-10-22, Claude Code 2.1.308)
+
+A throwaway plugin run headlessly with `--plugin-dir`:
+
+- The Agent tool accepts `plugin:agent` as `subagent_type`.
+- `skills:` in agent frontmatter resolves a bare same-plugin name and a
+  plugin-qualified name (`workflow:commit-style`).
+- PreToolUse input carries `agent_type` as `plugin:agent` and the
+  worktree `cwd`; SubagentStop carries the same.
+- A worktree subagent's children run in the parent's worktree, and the
+  Agent result includes `<worktree>` with path and branch
+  (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`).
+- Hooks shipped in the plugin's `hooks/hooks.json` fire and block: the
+  green agent's write to `foo_test.go` was refused with the guard's
+  message, and its write to `foo.go` went through. Two false negatives
+  on the way there: a `--plugin-dir` plugin sharing the name `workflow`
+  with the installed one registers no hooks, and a nested Claude inside
+  the sandbox could not create `~/.claude/plugins/data/<plugin>`, so
+  the hook failed before running. Probe with a renamed copy, outside
+  the sandbox.
+
+### Sources
+
+- obra/superpowers, subagent-driven-development: brief and report
+  files, status protocol, fix-round ladder, ledger.
+- EveryInc/compound-engineering-plugin, execution-strategy: worktree
+  workers, coordinator inspects the tree before merging.
+- anthropics/claude-code plugins/code-review: parallel single-lens
+  reviewers, severity filter.
+- bjornstack docs/WORKFLOW.md: coordinator does not load tenet content;
+  review is heavily parallel; violations define the boundary, not the
+  interior.
+- bjornstack CLAUDE.md: select findings; layer-review roles with model
+  and effort per role; re-review after the last substantive revision.
+- bjornstack bead bs-2rf: review dimensions and priority; one builder
+  owns TDD decomposition (reconciled above).
+- bjornstack bead bs-b9n: strategies loaded as process, not as an
+  after-the-fact checklist; informs preloading test-design into the
+  producers rather than handing it to reviewers only.
+- bjornstack tenets compute-or-coordinate, be-your-name, earned-
+  abstraction, fail-early-and-loud, practicality-beats-purity, and
+  strategies testing__outside-in-loop, testing__unit, tidy-or-change,
+  say-it-once, scrub-on-entry: the green agent's rules and the quality
+  lens's flag and skip lists.
+
+## Acceptance (how we judge it)
+
+The skill works if, on a real story in a real repo:
+
+1. The main session's context after a landed story contains no file
+   contents from the codebase, only the brief, statuses, findings,
+   and packets.
+2. The green agent never changes a test: the hook log and the
+   implementer's diff checks show zero reverts, or every revert is
+   recorded.
+3. Every `NEEDS_DECISION` that reached the user carried options and a
+   recommendation, and none could have been answered from the brief,
+   the ledger, or the project's instructions.
+4. Reviewers never see the implementer's reasoning as evidence; a
+   finding cites file and line.
+5. After compaction mid-story, the coordinator resumes from the ledger
+   without asking the user what happened.
+6. The merged branch's commits are each structural or behavioural,
+   never both, and follow commit-style.
+
+Method: run the skill on two or three stories produced by
+story-definition in a small real repo, across the default models, then
+inspect the ledger, the hook log, and the main-session transcript
+against the six criteria. Count user questions and classify each as
+necessary or avoidable.
+
+## Notes (what we learned)
+
+- 2026-10-22, first draft. No eval run yet. Research consisted of two
+  survey agents (official docs; community plugins), one bjornstack
+  read, and two headless probes (see Mechanics).
+
+## Open questions
+
+- Whether `isolation: worktree` on the implementer should branch from
+  `HEAD` (`worktree.baseRef: head`) when the user works on a feature
+  branch, or always from the default branch. Currently default branch.
+- Whether the coordinator should triage, or a small triage agent
+  should, once findings per round are seen in practice.
+- Parallel waves: how to express which stories can run together
+  (story-definition already emits `Depends on`), and whether the
+  coordinator or a wave agent merges.
+- The story-review profile: which agent runs the handoff checklist,
+  and whether one adversarial reader or several lenses.
+- Security lens: needs a source and an eval.
