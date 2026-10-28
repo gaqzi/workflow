@@ -85,6 +85,9 @@ Status: DONE | DONE_WITH_CONCERNS | NEEDS_DECISION | BLOCKED
 ## Tried and dropped
 <approach, why it failed, what it ruled out. Omit if nothing.>
 
+## Arbiter rulings
+<one line each: the test, the claim, the ruling. Omit if none.>
+
 ## Concerns
 <what smells and where. Omit if nothing.>
 

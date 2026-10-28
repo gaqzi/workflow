@@ -60,15 +60,19 @@ Record every pass in the ledger as it happens, not at the end.
 
 A `BLOCKED_ON_TEST` claim is never yours to rule on. Spawn
 `workflow:arbiter` with the brief path, the test, the claim, and the
-current diff. It returns one of:
+current diff. When it returns, and before you act on the ruling, append
+one dated line to your ledger (the story ledger the brief names): the
+test, the claim, and the ruling. The coordinator reads it back at
+close-out; until the report, a `TEST_WRONG` or `RESUME_GREEN` ruling
+exists nowhere else. The rulings are:
 
 - `TEST_WRONG`: the test contradicts the story as written. Spawn the
   test-writer with the ruling to change the test, then resume green.
 - `RESUME_GREEN`: the claim does not hold. Resume the green agent with
   the arbiter's guidance.
 - `NEEDS_DECISION`: the story or a constraint is in question. Copy the
-  arbiter's packet into the ledger and your report, and stop with
-  status `NEEDS_DECISION`.
+  arbiter's packet into the ledger, after the ruling line, and into
+  your report under Escalation, and stop with status `NEEDS_DECISION`.
 
 ## Models
 
@@ -79,8 +83,10 @@ default or stronger, never weaker.
 ## Finishing
 
 Write the report file named in the brief: what was built, every commit
-with its subject, what was tried and dropped and why, concerns, and
-anything the reviewers should look at first. Then return one line:
+with its subject, what was tried and dropped and why, the arbiter
+rulings, `NEEDS_DECISION` included, under "Arbiter rulings" if any,
+concerns, and anything the reviewers should look at first. Then return
+one line:
 
 - `DONE <report path>`
 - `DONE_WITH_CONCERNS <report path>`: built, but something smells. Say
