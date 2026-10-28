@@ -1,19 +1,20 @@
 # dispatch: design record
 
 For humans developing this skill. Not referenced from SKILL.md, so
-agents never load it. Same fields as a bead: what and why, how, how we
-judge it, what we learned. Update it when a decision changes, not when
-the prose does.
+agents never load it. It is the current expected state of the skill:
+what it is for, the rules in force and why, how it is judged, what the
+runs taught. History is in git.
 
 ## Description (what and why)
 
-A coordinator skill that takes one story that story-definition has made
-question-free and runs it to landed on main, using a fleet of agents so
-that the main session stays small enough to keep planning in. The
-implementer builds in a worktree; a test-writer and a green agent
-alternate per layer; an arbiter rules on test disputes; independent
-reviewers check the diff; fix rounds are bounded; the coordinator
-merges.
+A coordinator skill that takes one or more stories that
+story-definition has made question-free and runs them to landed on
+main, using a fleet of agents so that the main session stays small
+enough to keep planning in. The implementer builds in a worktree; a
+test-writer and a green agent alternate per layer; an arbiter rules on
+test disputes; independent reviewers check the diff; fix rounds are
+bounded; the coordinator merges. A chain of stories runs serially and
+paces itself against the account's usage window.
 
 The problem it solves: the main session is where the user and the
 model plan, track, and decide. Every line of code read or written
@@ -33,16 +34,17 @@ Goals, in priority order:
    the coordinator, not by the implementer.
 5. Models and effort match the role: cheap where the work is
    mechanical, strongest where a judgement is made.
+6. A chain leaves a slice of every usage window for the user's own
+   work.
 
 Non-goals:
 
 - Defining or slicing stories. story-definition does that, and a story
   that fails the dispatch checks goes back there.
-- Knowing where rulings are stored. The project decides (a tracker, a
-  log, a file); the skill asks the project's instructions and falls
-  back to its ledger.
-- Parallel waves across stories. Serial first; waves are a later
-  iteration once the single-story loop is proven.
+- Knowing where decisions are stored. The project decides (a tracker,
+  a log, a file); the skill asks the project's instructions, and when
+  nothing says, the final report is the record.
+- Parallel waves across stories. Chains are serial.
 - Pushing, pull requests, ticket closing. Project business.
 
 ## Design (how)
@@ -53,17 +55,10 @@ Non-goals:
 mature candidates, obra/superpowers' subagent-driven-development and
 EveryInc's compound-engineering, both own brainstorm-to-ship and would
 fight story-definition, test-design, commit-style, and beads-workflow.
-Borrowed from superpowers: brief file per task, report file, terse
-status return, diff packaging for the reviewer, resume-the-same-
-implementer fix rounds with tier escalation at four and a stop at five,
-the git-ignored ledger for compaction recovery. Borrowed from
-compound-engineering: workers in worktrees, the coordinator inspects
-the real tree before merging. Borrowed from Anthropic's code-review
-plugin: single-lens reviewers in parallel with a severity filter. The
-same plugin rather than a separate one because the agents preload
-`test-design` and `commit-style`, and same-plugin references were the
-only confirmed form when this was decided; a probe later showed
-plugin-qualified names also work. Decided 2026-10-22.
+Pieces are borrowed instead (see Sources). Same plugin rather than a
+separate one because the agents preload `test-design` and
+`commit-style`; plugin-qualified names also resolve, so this is now a
+preference, not a constraint.
 
 **Name: dispatch.** Pairs with story-definition as the verb that
 follows it, and does not say "code", because the loop is meant to take
@@ -72,11 +67,7 @@ other profiles.
 **Generic loop, code profile first.** Produce against an acceptance,
 review through lenses, bounded rounds, escalate, land. A profile
 replaces four parts: producer, what counts as green, the lenses, what
-landing means. The second profile planned is story review: reviewers
-run story-definition's handoff checklist as adversarial implementers,
-green is zero open questions, landing is filing. Chosen because a bad
-story costs a whole implementer run, so it is the cheapest place to
-add review.
+landing means. The code profile lives in `references/code-profile.md`.
 
 **Implementer spawns red, green, and arbiter; the coordinator spawns
 reviewers.** Both superpowers and compound-engineering forbid
@@ -97,15 +88,14 @@ each layer. The adversarial property survives: the author of a test and
 the agent passing it are never the same mind.
 
 **Green never edits a test; the test-writer owns tests.** Enforced
-twice: a plugin PreToolUse hook refuses Edit and Write on test paths
-when `agent_type` is `workflow:green`, and the implementer diffs test
-files after each green run and reverts any change. Legitimate test
-changes (renames in a refactor, tightening test data) do not originate
-from green: a rename is part of the structural commit the implementer
-does before red, with the test-writer; an assertion change goes through
-the arbiter and is applied by the test-writer. Any request from green
-to change a test is a `BLOCKED_ON_TEST` claim and goes up. Confirmed
-by the user 2026-10-22.
+twice: the plugin's PreToolUse hook refuses Edit, Write, MultiEdit, and
+NotebookEdit on test paths when `agent_type` is `workflow:green`, and
+the implementer diffs test files after each green run and reverts any
+change. Legitimate test changes do not originate from green: a rename
+is part of the structural commit the implementer does before red, with
+the test-writer; an assertion change goes through the arbiter and is
+applied by the test-writer. Any request from green to change a test is
+a `BLOCKED_ON_TEST` claim and goes up. Confirmed by the user.
 
 **Arbiter rules on facts; the human rules on deviations.** bjornstack's
 practicality-beats-purity says a self-approved deviation is a
@@ -117,13 +107,14 @@ packet. Per bjornstack's strategy-editor skill, an escalation arrives
 analysed with a recommendation; "where should this go?" is not
 acceptable.
 
-**Triage selects findings; not all are applied.** The user's CLAUDE.md
-says select findings, rounds converge on edge cases; bs-2rf orders
-test failures, then design, then code quality. Every `must` is
-selected; a `should` is selected when cheap and in the diff or flagged
-twice; the rest is deferred with a reason in the ledger. The
-coordinator triages because findings are short and the judgement is
-the coordinator's job.
+**Triage selects findings; not all are applied.** Order is spec, then
+security, then quality. Every `must` is selected; a `should` is
+selected when cheap and in the diff or flagged twice; the rest is
+deferred with a reason in the story ledger. The coordinator triages
+because findings are short and the judgement is the coordinator's job.
+The user's CLAUDE.md says select findings, because rounds converge on
+edge cases and an implementer handed twelve findings fixes the easy
+nine.
 
 **Implementer commits in its worktree; coordinator merges.** The user
 prefers worktrees and wants the coordinator to merge as work finishes.
@@ -132,35 +123,34 @@ it. Landing is rebase onto main, fast-forward merge, full suite on
 main, then remove the worktree. A failing suite on main is a stop, not
 an automatic revert.
 
-**Ledger at `.dispatch/<story-slug>/`, excluded via
-`.git/info/exclude`.** Survives compaction; readable from the worktree
-by absolute path. Not under `.claude/` because that directory may be
+**Ledger at `.dispatch/<chain-slug>/`, one subdirectory per story,
+excluded via `.git/info/exclude`.** A single story is a chain of one.
+The ledger survives compaction and is readable from the worktree by
+absolute path. Not under `.claude/` because that directory may be
 tracked.
 
 **Model and effort chosen per spawn, defaults in the agent
 definitions.** Sonnet medium for the producers, opus high for arbiter
-and reviewers. The coordinator overrides by situation (haiku for a
-mechanical change, fable for reviewers on auth or money, opus for the
-implementer at round four). The arbiter is never weaker than its
-default. Rule from bjornstack's layer reviews: pick model and effort by
-what the role needs.
+and reviewers. The coordinator overrides by situation: haiku for a
+mechanical change; fable at xhigh for reviewers on auth, money,
+deletion, or other users' data; opus for the implementer at round
+four; xhigh for the arbiter on a story with a long epic. The arbiter
+is never weaker than its default. Rule from bjornstack's layer reviews:
+pick model and effort by what the role needs.
 
 **Security is an unsourced lens.** bjornstack has no security
 dimension; the closest material is scrub-on-entry and the sanitised-
-errors line in the outside-in loop. The user asked for the angle and
-said it needs exploring further. The lens is written from general
-boundary reasoning and should be revisited with evals and a source.
+errors line in the outside-in loop. The user asked for the angle. The
+lens is written from general boundary reasoning.
 
 **Rulings made by agents are raised at close-out, not recorded as
-they happen.** The first real run wrote statuses to the project
-tracker as it went, because the skill said to record rulings "where
-the project keeps them" and the tracker skill says to capture as you
-go. Those entries were noise historically. Now: during the work only
-the ledger is written, except a decision the user made. At close-out
-every decision an agent made (arbiter rulings, triage, dropped
-approaches) is listed for the user to agree or overrule in one pass,
-and only then recorded, classified as a story decision or a project
-decision. Decided 2026-10-28.
+they happen.** During the work only the ledger is written. At
+close-out every decision an agent made (arbiter rulings, triage,
+dropped approaches) is listed for the user to agree or overrule in one
+pass, and only then recorded, classified as a story decision or a
+project decision. Forced by the first real run, which wrote statuses
+to the project tracker as it went and left entries that were noise
+historically.
 
 **Ledgers are deleted at close-out after promotion.** They are scratch
 state for one delivery. Before deletion the coordinator keeps only
@@ -174,9 +164,9 @@ both: learnings reused, ledgers gone after delivery.
 dispatch run in dependency order, each landing before the next starts.
 A `NEEDS_DECISION` parks the story and its dependents; independent
 stories continue; the chain stops when nothing runnable is left and
-reports every packet at once. The user's one real use was exactly this:
-stories that were not parallelisable, dispatched together to keep the
-main session small. Waves remain future work.
+reports every packet at once. The user's first real use was exactly
+this: stories that were not parallelisable, dispatched together to
+keep the main session small.
 
 **Pacing lives in the skill, driven by a script, fed by the status
 line.** The usage window is readable nowhere but the status line's
@@ -187,43 +177,39 @@ stale file, a window dropped after its reset, the weekly window) that
 prose gets wrong under compaction and a script gets right every time,
 and because it can be tested with fake files. Not a hook: hooks see no
 usage data and could only block, not schedule a resume. Not memory:
-the coordinator must not have to remember a number. The gate is before
-every spawn, not per story, because within one story the spends are
-the spawns. Default 95 at the user's request; a spawn allowed just
-under it can still use more than the remaining slice, which the user
-accepts. Wake-up is a one-shot session cron at the reset plus a
-minute, with a background sleep as fallback; neither survives closing
-the terminal, and the ledger is the recovery.
+the coordinator must not have to remember a number. The gate runs
+before every spawn and before each story starts, because within one
+story the spends are the spawns. Default 95 at the user's request; a
+spawn allowed just under it can still use more than the remaining
+slice, which the user accepts. Wake-up is a one-shot session cron at
+the reset plus a minute, with a background sleep as fallback; neither
+survives closing the terminal, and the ledger is the recovery.
 
 **The skill knows nothing about beads.** Where rulings and findings
 land is the project's decision, found in the project's instructions.
 The constant is that decisions flow to the human.
 
-### Mechanics confirmed by probe (2026-10-22, Claude Code 2.1.308)
+### Alternatives considered
 
-A throwaway plugin run headlessly with `--plugin-dir`:
-
-- The Agent tool accepts `plugin:agent` as `subagent_type`.
-- `skills:` in agent frontmatter resolves a bare same-plugin name and a
-  plugin-qualified name (`workflow:commit-style`).
-- PreToolUse input carries `agent_type` as `plugin:agent` and the
-  worktree `cwd`; SubagentStop carries the same.
-- A worktree subagent's children run in the parent's worktree, and the
-  Agent result includes `<worktree>` with path and branch
-  (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`).
-- Hooks shipped in the plugin's `hooks/hooks.json` fire and block: the
-  green agent's write to `foo_test.go` was refused with the guard's
-  message, and its write to `foo.go` went through. Two false negatives
-  on the way there: a `--plugin-dir` plugin sharing the name `workflow`
-  with the installed one registers no hooks, and a nested Claude inside
-  the sandbox could not create `~/.claude/plugins/data/<plugin>`, so
-  the hook failed before running. Probe with a renamed copy, outside
-  the sandbox.
+- Adopting superpowers or compound-engineering whole. Rejected: each
+  owns brainstorm-to-ship and would fight the workflow's other skills.
+- Implementers forbidden from spawning anything, as both frameworks
+  do. Rejected for red and green, which produce rather than judge;
+  kept for reviewers.
+- One red batch, then green. Rejected: the outside-in loop alternates
+  layers, so red and green run per layer.
+- Pacing as a hook or as memory. Rejected: hooks see no usage data and
+  cannot schedule a resume; memory would make the coordinator carry a
+  number across compaction.
+- Recording rulings in the tracker as they happen. Rejected after the
+  first real run: the entries were noise.
 
 ### Sources
 
 - obra/superpowers, subagent-driven-development: brief and report
-  files, status protocol, fix-round ladder, ledger.
+  files, status protocol, fix-round ladder with tier escalation at
+  four and a stop at five, the git-ignored ledger for compaction
+  recovery, diff packaging for the reviewer.
 - EveryInc/compound-engineering-plugin, execution-strategy: worktree
   workers, coordinator inspects the tree before merging.
 - anthropics/claude-code plugins/code-review: parallel single-lens
@@ -243,6 +229,21 @@ A throwaway plugin run headlessly with `--plugin-dir`:
   strategies testing__outside-in-loop, testing__unit, tidy-or-change,
   say-it-once, scrub-on-entry: the green agent's rules and the quality
   lens's flag and skip lists.
+
+Platform facts, confirmed by a throwaway plugin run headlessly with
+`--plugin-dir` on Claude Code 2.1.308:
+
+- The Agent tool accepts `plugin:agent` as `subagent_type`.
+- `skills:` in agent frontmatter resolves a bare same-plugin name and a
+  plugin-qualified name (`workflow:commit-style`).
+- PreToolUse input carries `agent_type` as `plugin:agent` and the
+  worktree `cwd`; SubagentStop carries the same.
+- A worktree subagent's children run in the parent's worktree, and the
+  Agent result includes `<worktree>` with path and branch
+  (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`).
+- Hooks shipped in the plugin's `hooks/hooks.json` fire and block: the
+  green agent's write to `foo_test.go` was refused with the guard's
+  message, and its write to `foo.go` went through.
 
 ## Acceptance (how we judge it)
 
@@ -268,23 +269,37 @@ Method: run the skill on two or three stories produced by
 story-definition in a small real repo, across the default models, then
 inspect the ledger, the hook log, and the main-session transcript
 against the six criteria. Count user questions and classify each as
-necessary or avoidable.
+necessary or avoidable. No eval suite exists yet. `scripts/pace.sh` is
+checked against fake usage files for the high, low, just-reset,
+weekly, stale, missing, and threshold-100 cases.
 
-## Notes (what we learned)
+Last measured result: none scored. One real chain run, before
+e27b987, was not scored against the criteria; it surfaced the two
+defects that the close-out rules answer.
 
-- 2026-10-28, after the first real run (a serial chain of stories).
-  The loop worked; two defects found: statuses written to the tracker
-  as they happened, and learnings written as incidents nobody could
-  generalise. Both fixed in Closing out. Pacing and chains added, with
-  `scripts/pace.sh` checked against fake usage files for the high,
-  low, just-reset, weekly, stale, missing, and threshold-100 cases.
+## Lessons
 
-- 2026-10-22, first draft. No eval run yet. Research consisted of two
-  survey agents (official docs; community plugins), one bjornstack
-  read, and two headless probes (see Mechanics).
+- Eval that last regressed: none; there is no eval suite, so the
+  ladder's regression run is skipped for this skill.
+- Learnings written as the incident cannot be generalised later; write
+  the rule, then the incident as one line of evidence.
+- Probing hooks: a `--plugin-dir` plugin that shares its name with the
+  installed one registers no hooks, and a nested Claude inside the
+  sandbox cannot create `~/.claude/plugins/data/<plugin>`, so the hook
+  fails before running. Probe with a renamed copy, outside the
+  sandbox.
 
 ## Open questions
 
+- The user's own rulings are lost. A `NEEDS_DECISION` ruling is
+  appended to the brief under `.dispatch/`, which close-out deletes,
+  and close-out raises only rulings agents made. Decided direction:
+  the final report carries the user's rulings and suggests which
+  belong in the project's decision record, for the user to confirm.
+  Not yet in the skill text.
+- The brief template in `references/code-profile.md` still writes
+  `.dispatch/<story-slug>/` where the skill uses
+  `.dispatch/<chain-slug>/<story-slug>/`.
 - Whether `isolation: worktree` on the implementer should branch from
   `HEAD` (`worktree.baseRef: head`) when the user works on a feature
   branch, or always from the default branch. Currently default branch.
@@ -296,6 +311,9 @@ necessary or avoidable.
 - Parallel waves: how to express which stories can run together
   (story-definition already emits `Depends on`), and whether the
   coordinator or a wave agent merges.
-- The story-review profile: which agent runs the handoff checklist,
-  and whether one adversarial reader or several lenses.
+- The story-review profile: reviewers run story-definition's handoff
+  checklist as adversarial implementers, green is zero open questions,
+  landing is filing. Chosen next because a bad story costs a whole
+  implementer run. Open: which agent runs it, one reader or several
+  lenses.
 - Security lens: needs a source and an eval.

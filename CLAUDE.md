@@ -26,7 +26,7 @@ Runs, sized to the change:
 - Wording or a pointer: the ladder alone.
 - A new or changed rule: one run per model on a prompt whose feature
   area differs from every example in the skill, plus the eval that
-  last regressed (named in the skill's DESIGN.md Notes), on the model
+  last regressed (named in the skill's DESIGN.md Lessons), on the model
   and effort that regressed it.
 - A fix for an observed defect: the above, plus the pre-change text
   on the same prompt with one model, so the fix is shown rather than
@@ -38,9 +38,9 @@ that derivation first and the rule from it; a rule that only
 describes the good example fails review, usually several drafts in a
 row.
 
-Before committing, record the change in the skill's DESIGN.md: the
-decision in Decisions, what not to retry in Notes. The rule for what
-goes there loads when you edit that file.
+Before committing, bring the skill's DESIGN.md up to date: the rule
+in Decisions, what not to retry in Lessons, superseded text removed.
+The rule for that file loads when you edit it.
 
 Whole-skill check. The ladder validates one change. Run the
 skill-creator eval loop on the whole skill, every stored eval with
@@ -49,8 +49,8 @@ holds:
 
 - SKILL.md is over 500 lines after the change (skill-creator's own
   ceiling), or the change moves text between files.
-- Three rule changes have landed since the last full loop; DESIGN.md
-  Notes records the date of the last one.
+- Three rule changes have landed on SKILL.md since the commit that
+  DESIGN.md Acceptance names as the last measured result.
 - An eval is added or its assertions change.
 
 Its workspace goes in the session scratchpad, not beside the skill:
