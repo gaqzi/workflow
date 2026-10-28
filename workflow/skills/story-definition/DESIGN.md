@@ -296,6 +296,29 @@ the plugin's skills directory is scanned on load.
   - Still open: all evals forbid reading a codebase, which inflates
     STORY defects from invented names. Next iteration should run
     against a real small repo.
+- 2026-10-28, first real-run evidence (the user defined a story in a
+  live project with the committed skill).
+  - Story sentence came out as a paragraph: the capability clause
+    listed every field written and the outcome had three "and"s. The
+    skill gave the shape and a split rule but no shape rule for the
+    clauses. Added, with a pair lifted from the run: ask why until one
+    reason, the capability gives that reason, the rest is a check (in
+    acceptance) or a second feature. Earlier drafts that said "narrow
+    to one reason" or "everything else is a check" failed review
+    because they did not derive the example from the bad sentence.
+  - A Scenario Outline cell said `reason` where the row's text belonged.
+    "Concrete values" was stated for scenarios, not for a column that
+    repeats another column. Added the cell rule next to the outline
+    example; a field name is allowed when the name is what is checked.
+  - Evidence: opus on the pre-change text reproduced the paragraph
+    sentence; fable, opus, and sonnet on the new text produced one-line
+    sentences and written-out cells in two domains; the Sonnet-high
+    contact form stayed at three stories.
+  - Lessons: eval prompts must come from a different domain than any
+    example in the skill, or agents copy the example verbatim (opus and
+    sonnet did, one story each). Sonnet review caught four of five
+    round-one findings and missed the two semantic ones; opus and fable
+    caught all five, which set the review ladder in CLAUDE.md.
 
 ## Open questions
 

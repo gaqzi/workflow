@@ -58,8 +58,32 @@ sentence:
 > As a <role>, I need <capability>, so that <outcome>.
 
 The role is a real actor, not "the user". The outcome is what they get,
-not what the system does. If the capability needs "and", it is two
-features.
+not what the system does. Each clause is one phrase with no list in it.
+Ask why the actor wants this until the answer is a single reason; that
+is the outcome. If two reasons remain, it is two sentences: keep either
+one here and the other becomes a second feature. The capability is what
+gives them the reason kept. Each other thing the draft mentioned is one
+of two kinds: a check on that capability (a field written, a place it is
+shown, an input refused), which goes in the acceptance; or something the
+actor would still want without this capability, which is a second
+feature. A sentence that carries the checks reads as a paragraph.
+
+  Not a sentence:  As a human ending a session, I need a pick in the
+                   close dialog to land in the log as the outcome, my
+                   words if I gave any, and where they came from, so
+                   that the log reads as what happened and what I said,
+                   nothing repeated and nothing Claude wrote.
+  Sentence:        As a human ending a session, I need my words kept
+                   verbatim, so that whoever later asks why can read
+                   them.
+
+Asking why: the log should read as what I said because someone will
+later ask why. The capability that gives that is the words kept
+verbatim. The source and the no-repeat rule are checks on it. The pick
+landing as the outcome is wanted even when no words were given, so it
+is a second feature, and the slices phase gives it its own story.
+Keeping "what happened" instead, with the pick as the capability and
+the words as the second feature, would have been as valid.
 
 Then write what is explicitly out of scope. Agents fill silence with
 assumptions, and an unstated boundary is where they wander. Three or
@@ -292,6 +316,11 @@ face the code and belong in the commit subject.
   Story:  Refuse a contact submission we cannot reply to
   Commit: Validate contact form email and address
 
+The sentence follows the method in Goal: ask why until one reason
+remains, name the capability that gives it, put the checks in the
+acceptance. Something the actor would want without this capability is
+a second story.
+
 A structural story has no actor outcome. Replace the sentence with one
 line saying what it reorganises and which behavioural story needs it.
 
@@ -313,12 +342,19 @@ Scenarios describe observable behaviour through the entry point, with
 concrete values. When one rule has many instances (validation rules,
 thresholds, a calculation over cases), write a Scenario Outline with an
 Examples table: one row per instance, every row a requirement. The
-outline counts as one scenario however long the table is. Then say
-which row runs through the black-box layer; the rest are pinned in unit
+outline counts as one scenario however long the table is. Say which
+row runs through the black-box layer; the rest are pinned in unit
 tests of the function that holds the rule. The story keeps the whole
 requirement visible, and the test suite stays proportionate. Don't push
 the table down into the epic or a comment: a rule the user can't see in
 the story is a rule the user can't correct.
+
+A column that a Then step reads holds the value the reader checks,
+written out in every row, even when the same value sits in a column
+an earlier step reads: the cell says `"no venue fits"`, not `reason`.
+A field name is a fine cell when the name is what is checked, as
+`<field>` is below; it is a defect when it stands in for the value,
+because that is a check the implementer has to invent.
 
 A table is for instances that differ only in values. When cases differ
 in shape, a different Given, a different kind of Then, write them out
