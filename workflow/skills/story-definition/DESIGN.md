@@ -136,6 +136,20 @@ later step reads" cuts structural attributes such as a parent. The
 split is on new handles and the cut on whole things, which every
 existing example satisfies.
 
+**Quote texts, bare the handles.** A text someone wrote (a message, a
+question, a criterion's wording) is in double quotes, verbatim and
+spelled the same in every step; numbers and fixed picks stay bare; a
+handle stays bare with its text after it in quotes. A Then that
+checks for a text an earlier step wrote carries it in quotes, not a
+description or its handle; a Then that checks for no such text
+writes the words or describes the text. The user marks up stories
+this way by hand and had drafts where the criteria's texts had to be
+inferred. Seven drafts failed review: "a value a later step reads
+back" did not cover a quoted thread question nobody reads back, and
+"a text the system composes" also covered the outline's fixed error
+messages. The line that held is whether an earlier step wrote the
+text.
+
 **Two budgets: expression and black-box tests.** The scenarios are the
 requirement, as expressive as the rules demand; a rule with many
 instances is a Scenario Outline with an Examples table, every row a
@@ -335,6 +349,13 @@ at c7e53bd and have not been rerun.
   text); a Background rule without the two-scenario condition (a
   one-scenario story moves its whole Given up); "a second handle"
   without "new" (D1 open under G holds two).
+- Don't retry, quoting rule: "a value the actor enters or a later
+  step reads back" (misses a Given's text nobody reads back);
+  "when any way would be wrong, quote it" (invites quoting a
+  paraphrase); "a text the system composes" as the describe case
+  (the outline's error messages are composed and quoted); a
+  derivation that cuts the unread criterion first and quotes what is
+  left (the cut presupposes the fixed Then).
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the

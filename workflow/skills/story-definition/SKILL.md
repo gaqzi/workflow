@@ -258,6 +258,47 @@ The Then observes three things, two events appended and one not, so
 it is three steps, each carrying the verb they shared. The story has
 one scenario, so there is no Background.
 
+Quote texts, bare the handles. A text is something someone wrote: a
+message, a thread's question, a criterion's wording, a field's
+contents. A text is written in double quotes, exactly as it is, and
+spelled the same in every step that carries it; so is a fragment of a
+text a step checks, "30" above. A number or a pick from a fixed set
+(120.00, Failed, unchecked) has one spelling and stays bare; a number
+inside someone's words is part of the text. A handle such as G, D1 or
+T5 stays bare, and its text may follow it in quotes. A Then that
+checks for a text an earlier step wrote, in a Given, the When or a
+column an earlier step reads, carries that text in quotes, not a
+description of it and not its handle. A Then that checks for no such
+text either writes the words it checks for, as the outline's messages
+below do, or describes the text and leaves the words to the
+implementer. In an Examples
+table the quotes sit in the cell or around the placeholder in the
+step, either will do, never both.
+
+  Inferred:  Given a session with goal G
+             And decision D1 open under G with criteria C1 Europe
+               and C2 sea ≥ 18°C
+             When the human writes "D1: the water has to be warm"
+             Then Claude's last message names the criterion this
+               serves
+  Verbatim:  Given a session with goal G
+             And decision D1 open under G
+             And criterion C2 "sea ≥ 18°C" on D1
+             When the human writes "D1: the water has to be warm"
+             Then Claude's last message names "sea ≥ 18°C" as the
+               criterion this serves
+
+Taking it apart: the Then checks that Claude names the criterion
+warm water serves, and that criterion is C2, so the Then checks for
+a text the Given wrote, C2's wording. It carries that text in quotes,
+spelled as the Given spells it, rather than only describing it as
+"the criterion this serves" or only naming C2. The criteria's
+wordings are texts, so the Given quotes them too. By the rule above,
+D1, C1 and C2 are one step each, and C1, which no later step names or
+checks, is cut. C2 and D1 are handles and stay bare. The human's
+message was already quoted.
+
+
 
 When one rule has many instances (validation rules, thresholds, a
 calculation over cases), write a Scenario Outline with an Examples
@@ -345,6 +386,8 @@ Per story:
   of the acceptance is the one place a layer belongs.
 - Does any step hold a second new handle, action or observation, or
   set up a thing no later step names or checks?
+- Does any Then describe, or name by its handle, a text an earlier
+  step wrote?
 - Could it be implemented in a way that passes its acceptance but is
   not what the user wants? Read each scenario as an adversary looking
   for the laziest passing implementation. If one exists, the acceptance
