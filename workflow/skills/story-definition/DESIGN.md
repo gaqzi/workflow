@@ -129,6 +129,15 @@ incentive: stories are sliced by how a capability grows, parallelism
 is whatever independence falls out, and the skill now says never to
 split or arrange code to make lanes.
 
+**A scenario says what the actor does and what is observed; test
+mechanics stay out.** Layers, fakes, run counts, and test or function
+names are replaced by what they stand for or moved to the black-box
+line, the epic's verification, or Notes. A live run (2026-10-28) put
+layer tags on titles, "5 of 5 runs" lines, and a replay fixture in a
+Given; the skill said what a scenario includes but not what it leaves
+out, and the outline example's trailer named where unit tests go,
+which agents copied and extended.
+
 **Examples are added on evidence, as contrast pairs, lifted from
 runs.** Agents copy examples over prose (the round-one reviewer said
 so; the checklist example overriding its own rule proved it). So an
@@ -319,58 +328,30 @@ the plugin's skills directory is scanned on load.
     sonnet did, one story each). Sonnet review caught four of five
     round-one findings and missed the two semantic ones; opus and fable
     caught all five, which set the review ladder in CLAUDE.md.
-- 2026-10-28, second real-run defect (same live project, same story).
-  - Scenarios explained how to write the test: layer tags on titles
-    ("black-box: eval close-dialog-pick", "unit: decide"), "Guardrail:
-    5 of 5 runs" lines, a function name under the outline, checklist
-    items naming test files and graders, and a Given that was the
-    test's replay fixture ("a recorded transcript where the close
-    dialog was answered") in place of the actor's action.
-  - Cause in the text: "observable behaviour through the entry point"
-    said what to include but never what to leave out, and the outline
-    example's trailer ("The table is pinned in the validator's tests")
-    showed the story naming where unit tests go. Agents copied that
-    and extended it to layers, names, and run counts.
-  - Fix: a rule in "Scenarios or checklist" that lists what stays out
-    (layer, fake or fixture, run count, test or function name), where
-    each goes (fixture becomes the action or state it stands for;
-    mechanism and run count to the epic's verification or Notes;
-    layer to the one black-box line; names nowhere), a contrast pair
-    lifted from the run with its derivation, a handoff item, and the
-    outline example's trailer cut to "Black-box: the email row."
-  - Drafts that failed review, so the next editor does not retry
-    them: "observe through the entry point" (contradicts the stored-
-    state Thens in Verification and the ledger example; now "what is
-    then observed, a response or the state the verification names");
-    a fixture rule that covered only actions (fake clocks and stubbed
-    services stand for state); "the name of a test, eval, or function"
-    (strips a library or CLI entry point; now "other than the entry
-    point"); mechanism and run count with no home on the short path
-    (now Notes when there is no epic); "Black-box: this scenario."
-    as the trailer (invites a tag under each scenario; now names the
-    scenario by title); a derivation that skipped the Given and the
-    When move. Four reviews: sonnet (3 major), opus (2 major), fable
-    (2 major), fable (minor only).
-  - Evidence. New-domain prompt: a support bot that escalates refunds
-    over 500 SEK, with a fake ticket store and a replay harness named
-    in the prompt as bait. Opus on the pre-change text reproduced the
-    defect: a Given describing the stubbed model's output, a stub list
-    inside the acceptance, "Unit tests: the threshold function", and
-    an eval line with run counts. Fable, opus, and sonnet on the new
-    text all wrote scenarios of the customer writing and the ticket
-    state observed, one black-box line at the end, and the harness
-    and run count in Notes. Sonnet at high effort on the contact form
-    stayed at three stories.
-  - Residue to watch: Notes in two runs said the remaining rows "are
-    pinned in unit tests", and the contact-form black-box line did the
-    same. That is outside scenario text and copies the rule's own
-    sentence, so it was left; if it grows into named tests, cut the
-    sentence from the outline paragraph.
-  - Size: the skill is 4787 words, up from 3849 at first commit. The
-    two derivations ("Asking why", "Taking it apart") are written for
-    the reviewer; whether the agent needs them at run time is untested.
+- 2026-10-28, test mechanics in scenarios (see Decisions). Don't
+  retry: tying the Then to the entry point (Thens observe state, as
+  Verification and the ledger example say); a fixture rule covering
+  only actions (fake clocks and stubbed services stand for state);
+  banning function names outright (a library or CLI entry point is a
+  function); giving the mechanism or run count a home only in the
+  epic (the short path has none); a trailer that says "this scenario"
+  (invites a tag under each one; name the scenario). Evidence: a
+  refund-escalation bot prompt with a fake store and replay harness
+  as bait; opus on the old text put stubs, a unit-test line, and run
+  counts in the acceptance; fable, opus, and sonnet on the new text
+  kept all of it in Notes; contact form at Sonnet high stayed at
+  three stories. Watch: runs still write "pinned in unit tests" in
+  Notes or the black-box line; if that grows into named tests, cut
+  the sentence from the outline paragraph.
 
 ## Open questions
+
+- Size. SKILL.md is 576 lines and 4787 words, over skill-creator's
+  500-line ceiling, up from 480 lines at first commit. The two
+  derivations ("Asking why", "Taking it apart") are written for the
+  reviewer; no run has tested the text without them. Candidates for
+  on-demand loading: the install section, the four phases versus the
+  short path. Filing is tracker-generic and stays.
 
 - Should the skill ask the user to pick the unhappy path from the top
   two blast-radius candidates every time, or only when ranking is

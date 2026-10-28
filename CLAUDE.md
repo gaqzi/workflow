@@ -38,10 +38,23 @@ that derivation first and the rule from it; a rule that only
 describes the good example fails review, usually several drafts in a
 row.
 
-Before committing, record in the skill's DESIGN.md Notes: the defect
-the change answers, its cause in the text, drafts that failed review
-and why, and the run evidence. Not a log of review rounds; the next
-editor needs what not to retry, not the sequence.
+Before committing, record the change in the skill's DESIGN.md: the
+decision in Decisions, what not to retry in Notes. The rule for what
+goes there loads when you edit that file.
+
+Whole-skill check. The ladder validates one change. Run the
+skill-creator eval loop on the whole skill, every stored eval with
+the new text and against the committed text, when any of these
+holds:
+
+- SKILL.md is over 500 lines after the change (skill-creator's own
+  ceiling), or the change moves text between files.
+- Three rule changes have landed since the last full loop; DESIGN.md
+  Notes records the date of the last one.
+- An eval is added or its assertions change.
+
+Its workspace goes in the session scratchpad, not beside the skill:
+the plugin's skills directory is scanned on load.
 
 Bump the patch version in both plugin.json and marketplace.json when
 a skill change is committed.
