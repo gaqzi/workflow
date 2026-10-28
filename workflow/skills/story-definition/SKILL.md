@@ -338,16 +338,72 @@ but if Z then W" has become two scenarios. Write them as scenarios. A
 bug fix with a trigger condition gets one scenario; a bug fix in the
 default state gets a checklist.
 
-Scenarios describe observable behaviour through the entry point, with
-concrete values. When one rule has many instances (validation rules,
-thresholds, a calculation over cases), write a Scenario Outline with an
-Examples table: one row per instance, every row a requirement. The
-outline counts as one scenario however long the table is. Say which
-row runs through the black-box layer; the rest are pinned in unit
-tests of the function that holds the rule. The story keeps the whole
-requirement visible, and the test suite stays proportionate. Don't push
-the table down into the epic or a comment: a rule the user can't see in
-the story is a rule the user can't correct.
+A scenario says what an actor does through the entry point and what
+is then observed, a response or the state the verification names,
+with concrete values. How the test is built stays out of it: the
+layer it runs in, a fake or fixture, how many runs must pass, the name
+of a test, an eval, or a function other than the entry point. Each is
+replaced by what it stands for, or moved out as a test decision. A
+fake or fixture stands for an action or a state, and the scenario says
+that in the domain's terms: "it is 23:59", not "the clock is faked".
+The mechanism that provides it and the run count go in the epic's
+verification, or the story's Notes when there is no epic; the layer
+goes in the one black-box line at the end of the acceptance; a name
+goes nowhere, because the implementer names tests and functions. A
+checklist item is held to the same rule: it states a fact that is
+observed, not a test that passes.
+
+  Not a scenario:  Scenario: a bare pick of Failed is answered in chat
+                     (black-box: eval close-dialog-bare-failed)
+                   Given a recorded transcript where the close dialog
+                     was answered G1: Failed, no note
+                   And the human's next message is "the venue fell
+                     through and nothing else fits the dates"
+                   When Claude records the goal
+                   Then the log has GoalFailed{goal: G1, source: chat,
+                     reason: "the venue fell through and nothing else
+                     fits the dates"}
+                   Guardrail: 5 of 5 runs.
+  Scenario:        Scenario: a bare pick of Failed is answered in chat
+                   Given a session with open goal G1
+                   And the human answered the close dialog with Failed
+                     and no note
+                   When the human writes "the venue fell through and
+                     nothing else fits the dates"
+                   Then the log has GoalFailed{goal: G1, source: chat,
+                     reason: "the venue fell through and nothing else
+                     fits the dates"}
+
+                   Black-box: the bare pick of Failed.
+
+Taking it apart: "black-box" is the layer and "eval
+close-dialog-bare-failed" the name of a test, so both leave the title;
+the layer goes to the black-box line, the name nowhere. "A recorded
+transcript where the close dialog was answered" is a fixture that
+stands in for the human answering the dialog, so it becomes that
+action, the human answered the close dialog with Failed and no note.
+Replaying a recorded transcript is the mechanism, so it goes to the
+epic's verification. "5 of 5 runs" is how many runs must pass, so it
+goes to the epic's verification. "Claude records the goal" is the
+system's step, not something the actor does, so it cannot be the When;
+the actor's action is writing the message, so the message moves from
+the And to the When. The transcript also carried the open goal G1, a
+state, so it becomes a Given in the domain's terms: a session with
+open goal G1. Left are the state, one action, and the one thing
+observed.
+
+When one rule has many instances (validation rules, thresholds, a
+calculation over cases), write a Scenario Outline with an Examples
+table: one row per instance, every row a requirement. The outline
+counts as one scenario however long the table is. Say in one line at
+the end of the acceptance, as the outline example below does, which
+rows or scenarios run through the black-box layer, at most one per
+side of the rule; the rest are pinned in unit tests of the function
+that holds the rule, and the story names neither the function nor the
+tests. The story keeps the whole requirement visible, and the test
+suite stays proportionate. Don't push the table down into the epic or
+a comment: a rule the user can't see in the story is a rule the user
+can't correct.
 
 A column that a Then step reads holds the value the reader checks,
 written out in every row, even when the same value sits in a column
@@ -379,7 +435,7 @@ Scenario Outline: an invalid field is refused with its reason
     | address | "Oslo, Norway"  | must be in Sweden           |
     | robot   | unchecked       | confirm you are not a robot |
 
-Black-box: the email row. The table is pinned in the validator's tests.
+Black-box: the email row.
 ```
 
 **Scenario example:**
@@ -416,6 +472,10 @@ Per story:
 - Is every noun in the scenarios defined in the story, the epic, or the
   codebase? Check the codebase, don't assume.
 - Does the story say which entry point to drive and what to observe?
+- Does any scenario or checklist item say how the test is built (a
+  layer tag, a fake, a run count, a test name) instead of what the
+  actor does and what is then observed? The black-box line at the end
+  of the acceptance is the one place a layer belongs.
 - Could it be implemented in a way that passes its acceptance but is
   not what the user wants? Read each scenario as an adversary looking
   for the laziest passing implementation. If one exists, the acceptance
