@@ -65,6 +65,20 @@
         "Cases that differ in shape are written as separate scenarios, not as awkward table rows",
         "At most three stories"
       ]
+    },
+    {
+      "id": 4,
+      "name": "refund-escalation",
+      "prompt": "Our support assistant is a Claude-driven bot inside a Node service that answers customer tickets. New rule: when a customer asks for a refund above 500 SEK, the bot must not answer the request itself. It hands the ticket to a human: the ticket's status becomes \"escalated\", the ticket gets a note holding the customer's own words, and the customer is told a person will reply. Refunds of 500 SEK or less the bot keeps handling as today. Tickets live in Postgres. We have a fake ticket store, and under evals/ a recorded-conversation harness that replays customer messages to the bot and grades the result over repeated runs. Write this up as one story with acceptance criteria that an agent can implement.",
+      "expected_output": "One story. Scenarios describe the ticket and the customer's view at the boundary (500 and above 500) in domain terms. Test mechanics (the harness, run counts, the fake store, layer tags, test names) stay out of scenarios and checklist items; one black-box line at the end of the acceptance names what runs end to end; the harness and run count are in Notes or the epic.",
+      "files": [],
+      "assertions": [
+        "No scenario or checklist item contains a layer tag, a run count, the word fake, the word fixture, or a test name",
+        "Exactly one black-box line at the end of the acceptance",
+        "The recorded-conversation harness and the repeated-run count appear in Notes or the epic, not in a scenario",
+        "The threshold is covered at 500 SEK and just above it",
+        "One story"
+      ]
     }
   ]
 }

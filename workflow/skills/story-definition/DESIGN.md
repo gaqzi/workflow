@@ -180,6 +180,20 @@ versus permanent failures unnamed, a mechanism named but not specified
 ("fake the clock" against a Redis TTL), a story contradicting the epic,
 parallel stories editing one function, test mechanics in scenarios.
 
+**The core is the short path; the long path loads on demand.**
+SKILL.md holds what every run needs: Before starting, Goal, the story
+shape, scenarios, the handoff checklist, and filing. Verification,
+Skeleton, and Slices live in `references/session.md`, read when the
+Goal exit test passes, and the install procedure in
+`references/install.md`. Goal stays in the core because the short
+path applies its sentence method, and the two derivations stay with
+their rules because reviews reject a contrast pair without one.
+Forced by SKILL.md reaching 576 lines, over skill-creator's 500-line
+ceiling; every real run so far took the short path, so the phases
+were the text least often needed. The risk is a section not loaded
+being a rule not applied, so the eval loop checks the long-path
+transcripts read the reference, not only the outputs.
+
 **Sources are named, not copied.** Say-it-once applied to the skill:
 the rationale keeps living in bjornstack, the skill carries the one-line
 rule and the attribution.
@@ -242,10 +256,12 @@ The skill works if, for a realistic feature prompt:
 6. Where the user is unavailable, every assumption made is listed under
    its own heading rather than silently baked in.
 
-Method: the skill-creator eval loop over the four prompts in
+Method: the skill-creator eval loop over the five prompts in
 evals/evals.json (greenfield Go/Postgres ledger; scheduled CSV export
 on a Django app; a "remember me" login option; a Rails contact form
-with validation and a rate limit), each run with and without the
+with validation and a rate limit; a refund-escalation rule for a
+support bot, whose prompt baits the scenarios with a test harness and
+run counts), each run with and without the
 skill across models and effort levels. Then a handoff pass: a fresh
 agent reads each produced story as the implementer and classifies
 every question it would ask as CODEBASE, STORY, or USER; STORY-class
@@ -253,11 +269,16 @@ questions are the skill's defects. The workspace lives in the session
 scratchpad, not in this repo, because the plugin's skills directory is
 scanned on load.
 
-Last measured result, at c7e53bd: STORY-class questions ledger 14
-without the skill, 3 with; export 28 and 10; remember-me 10 and 6. The
-first story was a horizontal layer in two of three baselines and a
-thin slice in all three with the skill. Contact form: three stories at
-Sonnet high. Per-change runs since then are in the commit messages.
+Last measured result, at the commit that split SKILL.md into core and
+references: assertion pass rate 59/69 with the new text against 54/62
+with the committed text, over the five prompts on Sonnet medium, the
+contact form also on Sonnet high and the ledger and refund prompts
+also on Opus medium, with second samples for the ledger and export
+prompts. All ten new-text runs read `references/session.md`. Contact
+form: three stories at Sonnet high on both texts. The earlier
+handoff-pass numbers (STORY-class questions ledger 14 without the
+skill, 3 with; export 28 and 10; remember-me 10 and 6) were measured
+at c7e53bd and have not been rerun.
 
 ## Lessons
 
@@ -287,6 +308,11 @@ Sonnet high. Per-change runs since then are in the commit messages.
 
 ## Open questions
 
+- Eval assertions flagged by graders in the last loop: the structural
+  story check never discriminates because no prompt has code to
+  restructure; the export due-window assertion does not name the rule
+  it means; the remember-me no-test-only assertion has two clauses
+  that can disagree; the refund expectations are nearly saturated.
 - Should the skill ask the user to pick the unhappy path from the top
   two blast-radius candidates every time, or only when ranking is
   ambiguous? Currently only when ambiguous.
@@ -304,9 +330,3 @@ Sonnet high. Per-change runs since then are in the commit messages.
   runs writing "pinned in unit tests" in Notes or the black-box line.
   If the second grows into named tests, cut that sentence from the
   outline paragraph.
-- Size. SKILL.md is 576 lines and 4787 words, over skill-creator's
-  500-line ceiling, up from 480 lines at first commit. The two
-  derivations ("Asking why", "Taking it apart") are written for the
-  reviewer; no run has tested the text without them. Candidates for
-  on-demand loading: the install section, the four phases versus the
-  short path. Filing is tracker-generic and stays.
