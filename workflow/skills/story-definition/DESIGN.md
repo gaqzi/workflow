@@ -123,6 +123,19 @@ in an earlier column; a field name is a cell only when the name is
 what is checked. A live run wrote `reason` where the row's text
 belonged.
 
+**One step, one thing.** A handle marks a thing; a Given introduces
+one thing with the attributes it is created with, a When one action,
+a Then one observation, and anything further is an `And` of its own.
+A thing no later step names or checks is cut. A Background holds the
+Given steps every scenario of a multi-scenario story opens with. The
+user's own stories had paragraph-long Givens listing every node in
+the session and Thens joining three events with "and"; the pair is
+one of them. Six drafts failed review: a lexical split test (commas,
+"with", "and") breaks the file's own examples, and "attributes a
+later step reads" cuts structural attributes such as a parent. The
+split is on new handles and the cut on whole things, which every
+existing example satisfies.
+
 **Two budgets: expression and black-box tests.** The scenarios are the
 requirement, as expressive as the rules demand; a rule with many
 instances is a Scenario Outline with an Examples table, every row a
@@ -316,6 +329,12 @@ at c7e53bd and have not been rerun.
   entry point is a function); giving the mechanism or run count a home
   only in the epic (the short path has none); a trailer that says
   "this scenario" (invites a tag under each one; name the scenario).
+- Don't retry, step rule: splitting steps on commas, "with" or "and"
+  (the good examples contain all three inside one thing); keeping
+  only attributes a later step reads (cuts a node's parent and
+  text); a Background rule without the two-scenario condition (a
+  one-scenario story moves its whole Given up); "a second handle"
+  without "new" (D1 open under G holds two).
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the

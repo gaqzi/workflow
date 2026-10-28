@@ -210,6 +210,55 @@ state, so it becomes a Given in the domain's terms: a session with
 open goal G1. Left are the state, one action, and the one thing
 observed.
 
+One step, one thing. A handle (G, D1, T5) marks a thing; what follows
+a handle without a new handle of its own is that thing's attributes,
+including a handle the step refers back to, G in "D1 open under G".
+An actor's name, Claude or the human, is not a handle. A Given
+introduces one thing, with the attributes it is created with; a When
+is one action; a Then observes one thing, an event with the fields
+checked on it, a response field, or a state, an absence included. A
+step with a second new
+handle, a second action or a second observation is that many steps,
+each after the first an `And` on its own line, so the reader sees
+where every fact enters. A thing no later step names or checks is
+cut, because it is setup the implementer must build with nothing to
+check it against. When a story has two or more scenarios and they
+open with the same Given steps, write those steps once under
+`Background:` above the scenarios; a scenario that needs one of those
+steps different or absent takes that step out of the Background, back
+into every scenario's own Givens.
+
+  Crowded:   Given a session with goal G, decision D1 open under G with
+               criteria C1 to C4, and thread T5 "Best Greek pick is 2h
+               by bus from the airport. OK?" open under G, asked by
+               Claude
+             When the human writes "T5: no, two hours with the kids is
+               a no. Keep transfers under 30 min."
+             Then ThreadResolved{thread: T5} is appended and
+               CriterionAdded{on: D1, origin: T5} with a text holding
+               "30", and no DecisionMade is appended
+  One each:  Given a session with goal G
+             And decision D1 open under G
+             And thread T5 "Best Greek pick is 2h by bus from the
+               airport. OK?" open under G, asked by Claude
+             When the human writes "T5: no, two hours with the kids
+               is a no. Keep transfers under 30 min."
+             Then ThreadResolved{thread: T5} is appended
+             And CriterionAdded{on: D1, origin: T5} is appended with a
+               text holding "30"
+             And no DecisionMade is appended
+
+Taking it apart: the Crowded Given introduces the new handles G, D1,
+C1 to C4 and T5, so it is that many things, one step each. No later
+step names or checks C1 to C4, so the criteria are cut. D1's step
+names G, the Then names D1, and the When and the Then name T5, so
+those three stay, each with the attributes it is created with: T5's
+question, the G it refers back to and its asker stay on T5's line.
+The Then observes three things, two events appended and one not, so
+it is three steps, each carrying the verb they shared. The story has
+one scenario, so there is no Background.
+
+
 When one rule has many instances (validation rules, thresholds, a
 calculation over cases), write a Scenario Outline with an Examples
 table: one row per instance, every row a requirement. The outline
@@ -294,6 +343,8 @@ Per story:
   layer tag, a fake, a run count, a test name) instead of what the
   actor does and what is then observed? The black-box line at the end
   of the acceptance is the one place a layer belongs.
+- Does any step hold a second new handle, action or observation, or
+  set up a thing no later step names or checks?
 - Could it be implemented in a way that passes its acceptance but is
   not what the user wants? Read each scenario as an adversary looking
   for the laziest passing implementation. If one exists, the acceptance
@@ -373,15 +424,17 @@ section first, stories after, with the dependency summary at the end.
 ## Relation to test design
 
 A scenario is an integration test at lower resolution: Given is the
-state with its overrides, When is the driver, Then is the one
-comparison. The implementer loads the test-design skill, transcribes
+state with its overrides, When is the driver, and the Then steps are
+the comparisons on what that one action produced. The implementer
+loads the test-design skill, transcribes
 the black-box scenarios and rows into that layer, and turns each
 Examples table into a table test of the pure function that holds the
 rule. A row proven in a solitary test is not re-proven in the black-box
 layer. The skeleton story is the
 invariant test at system scale, and every later story is an override on
-it. If a scenario cannot be expressed as one state and one comparison,
-the story is asking for two things.
+it. If a scenario cannot be expressed as one state, one action and
+the observations that follow from it, the story is asking for two
+things.
 
 ## Install / Update (`/story-definition install`)
 
