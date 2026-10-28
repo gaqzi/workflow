@@ -143,14 +143,22 @@ dimension; the closest material is scrub-on-entry and the sanitised-
 errors line in the outside-in loop. The user asked for the angle. The
 lens is written from general boundary reasoning.
 
-**Rulings made by agents are raised at close-out, not recorded as
-they happen.** During the work only the ledger is written. At
-close-out every decision an agent made (arbiter rulings, triage,
-dropped approaches) is listed for the user to agree or overrule in one
-pass, and only then recorded, classified as a story decision or a
-project decision. Forced by the first real run, which wrote statuses
-to the project tracker as it went and left entries that were noise
-historically.
+**Rulings are raised at close-out, not recorded as they happen.**
+During the work only the ledger is written. At close-out every
+decision an agent made (arbiter rulings, triage, dropped approaches)
+and every ruling the user gave during the work (on a packet, on
+leftover findings, on a disputed finding) are listed in the final
+report, each with a suggested record: story decision, project
+decision, or none. Agent rulings also ask for agreement; the user's
+own only ask which record. Nothing reaches the project's record before
+the user's reply confirms the ruling and its record. The user's
+rulings are written to the chain ledger when made, because the brief
+that also holds them dies with `.dispatch/`; a chain stop for parked
+packets is therefore not a chain end, and the ledgers wait for the
+user to rule or decline. Forced by the first real run, which wrote
+statuses to the project tracker as it went and left entries that were
+noise historically, and by a `NEEDS_DECISION` ruling that survived
+close-out only because an agent happened to restate it.
 
 **Ledgers are deleted at close-out after promotion.** They are scratch
 state for one delivery. Before deletion the coordinator keeps only
@@ -291,15 +299,15 @@ defects that the close-out rules answer.
 
 ## Open questions
 
-- The user's own rulings are lost. A `NEEDS_DECISION` ruling is
-  appended to the brief under `.dispatch/`, which close-out deletes,
-  and close-out raises only rulings agents made. Decided direction:
-  the final report carries the user's rulings and suggests which
-  belong in the project's decision record, for the user to confirm.
-  Not yet in the skill text.
-- The brief template in `references/code-profile.md` still writes
-  `.dispatch/<story-slug>/` where the skill uses
-  `.dispatch/<chain-slug>/<story-slug>/`.
+- No eval suite. Rule changes are validated by one-off runs that are
+  discarded, and the ladder has no regression run. The cheap suite is
+  fixture-based, for the steps the coordinator performs alone: a fake
+  project directory with a decision file and `.dispatch/` ledgers,
+  one fixture per step (close-out with agent and user rulings, resume
+  after compaction, a packet arriving, a chain stop with parked
+  stories), each with a few pass checks on the report and on what was
+  written to disk. No implementer is spawned. Build it the next time
+  a dispatch rule changes.
 - Whether `isolation: worktree` on the implementer should branch from
   `HEAD` (`worktree.baseRef: head`) when the user works on a feature
   branch, or always from the default branch. Currently default branch.

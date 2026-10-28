@@ -51,7 +51,8 @@ branches from the code it needs. There are no parallel waves yet.
 When a story stops with `NEEDS_DECISION`, park it. Continue with the
 stories that do not depend on it, and park the ones that do. When no
 runnable story is left, stop the chain and report every parked story
-with its packet, so the user answers them in one sitting. The chain
+with its packet, so the user answers them in one sitting. The stop is
+not the chain's end; the ledgers stay (see Closing out). The chain
 ledger records the order, each story's status, and the pause state.
 
 ## Set up
@@ -130,9 +131,11 @@ story ledger.
   concerns into the reviewers' prompts.
 - `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
   park the story (see Chains). For a single story, put the packet to
-  the user as written, recommendation first. When they decide, append
-  the ruling to the brief under "Rulings" and resume the same
-  implementer with it.
+  the user as written, recommendation first. Whenever the user rules on
+  a packet, at once for a single story or at the chain stop for a
+  parked one, append the ruling to the brief under "Rulings", write
+  it to the chain ledger (see What reaches the user), and resume the
+  same implementer with it.
 - `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
   tell the user what it is. Do not re-spawn hoping it goes away.
 
@@ -190,19 +193,33 @@ instructions, not by default.
 ## Closing out
 
 The ledgers are scratch state for this delivery and do not outlive it.
-When the chain ends, whether landed, parked, or paused for the week,
-read every ledger back and do three things before deleting them.
+The chain ends when every story has landed, when the user says they
+will not rule on the parked stories now, or when the week's pause
+closes it. A chain stop that puts parked packets to the user is not an
+end: the ledgers stay until the user rules or declines. When the chain
+ends, read every ledger back and do three things.
 
-**Raise the rulings.** Agents decided things on the user's behalf
-during the work: an arbiter ruled a test wrong or a claim false, you
-deferred or rejected a finding, the implementer dropped an approach.
-None of that was recorded outside the ledger. List each one for the
-user with what was decided and why, and ask for agreement in one pass.
-A ruling the user agrees with is recorded where the project keeps
-decisions, filed as a story decision if it only shapes this story, or
-as a project decision if later work must honour it. A ruling they
-overrule becomes a follow-up, or reopens the story if it changed the
-code.
+**Raise the rulings.** Two kinds of decision were made during the
+work, and the ledger is the only place either was written. Agents
+decided things on the user's behalf: an arbiter ruled a test wrong or
+a claim false, you deferred or rejected a finding, the implementer
+dropped an approach. The user decided things whenever something in
+What reaches the user was put to them; the chain ledger holds every
+one of those. List every ruling, agents' and the user's own, with the
+story, what was decided, and why. For each, suggest the record it
+belongs in: a story decision if it only shapes this story, a project
+decision if later work must honour it, or none. An agent's ruling also
+needs the user's agreement, so name the story's merge commit, or that
+it has not landed; one they overrule becomes a follow-up, or reopens
+the story if it changed the code. The user's own rulings need no
+agreement, only the choice of record. The list goes in the final
+report, not in a question before it, so it must carry everything the
+record will need once the ledgers are gone. Write a ruling into the
+project's decision record only when the user's reply to the report
+confirms its record, and for an agent's ruling the ruling too; until
+then the report proposes and never says a ruling is recorded.
+Where the final report is itself the record, say so in it: the report
+and the user's reply are the entry, and nothing further is posted.
 
 **Promote the learnings, generically.** Keep an entry only if it
 changes how later work is done: a constraint discovered, a defect in
@@ -221,8 +238,10 @@ report for the user to act on; do not apply them.
 rounds, and findings that were fixed die with it.
 
 The final report to the user: what landed with its commits, what is
-parked and why, deferred findings, the rulings to agree to, the
-promoted learnings with their suggested fixes.
+parked and why, the rulings with their suggested records (an agent's
+ruling also awaits agreement, and a deferred or rejected finding
+appears here once, as a ruling), the promoted learnings with their
+suggested fixes.
 
 ## What reaches the user
 
@@ -233,6 +252,10 @@ Only these, and always with a recommendation first:
 - A failing suite on main after merge.
 - A pause line.
 - The closing report.
+
+Every ruling the user gives on one of these, the closing report aside,
+goes to the chain ledger as one line: the story, what was asked, what
+they ruled, and why if they said. Close-out reads it from there.
 
 Everything else is yours to decide and record in the ledger. A
 question to the user that you could have answered from the ledger, the

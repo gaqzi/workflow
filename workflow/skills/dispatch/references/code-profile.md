@@ -22,7 +22,8 @@ main.
 
 ## Brief template
 
-Written by the coordinator to `.dispatch/<story-slug>/brief.md`.
+Written by the coordinator to
+`.dispatch/<chain-slug>/<story-slug>/brief.md`.
 Leave out sections the story does not need; never write "N/A".
 
 ```
@@ -52,8 +53,8 @@ Test command: <the exact command; also lint or typecheck if required>
 Pacing: <threshold 0-100, only when it differs from the dispatch default>
 
 ## Output
-Report: .dispatch/<story-slug>/report.md
-Ledger: .dispatch/<story-slug>/ledger.md
+Report: .dispatch/<chain-slug>/<story-slug>/report.md
+Ledger: .dispatch/<chain-slug>/<story-slug>/ledger.md
 
 ## Escalation packet
 When you stop with NEEDS_DECISION, write this into the report:
@@ -120,13 +121,13 @@ Triage records, per finding, one of `selected`, `deferred: <why>`,
 ```
 .dispatch/<chain-slug>/
   ledger.md          chain: stories in order, each status, pacing state,
-                     pause lines, rulings made by agents
+                     pause lines, every ruling the user gave
   <story-slug>/
     brief.md
     report.md
     ledger.md        story: spawns with model and effort, statuses,
-                     worktree and branch, findings and triage, rounds,
-                     merge commit
+                     worktree and branch, findings and triage, rulings
+                     made by agents, rounds, merge commit
 ```
 
 Append-only, one dated line per event. The coordinator reads it back
