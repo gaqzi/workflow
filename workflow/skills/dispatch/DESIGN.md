@@ -151,6 +151,50 @@ errors line in the outside-in loop. The user asked for the angle and
 said it needs exploring further. The lens is written from general
 boundary reasoning and should be revisited with evals and a source.
 
+**Rulings made by agents are raised at close-out, not recorded as
+they happen.** The first real run wrote statuses to the project
+tracker as it went, because the skill said to record rulings "where
+the project keeps them" and the tracker skill says to capture as you
+go. Those entries were noise historically. Now: during the work only
+the ledger is written, except a decision the user made. At close-out
+every decision an agent made (arbiter rulings, triage, dropped
+approaches) is listed for the user to agree or overrule in one pass,
+and only then recorded, classified as a story decision or a project
+decision. Decided 2026-10-28.
+
+**Ledgers are deleted at close-out after promotion.** They are scratch
+state for one delivery. Before deletion the coordinator keeps only
+entries that change later work and writes each as the generic rule
+with the incident as one line of evidence, because entries written as
+the incident proved impossible to generalise from. Where the cause is
+fixable the report names where the fix belongs. The user asked for
+both: learnings reused, ledgers gone after delivery.
+
+**Chains run serially and park on questions.** Several stories in one
+dispatch run in dependency order, each landing before the next starts.
+A `NEEDS_DECISION` parks the story and its dependents; independent
+stories continue; the chain stops when nothing runnable is left and
+reports every packet at once. The user's one real use was exactly this:
+stories that were not parallelisable, dispatched together to keep the
+main session small. Waves remain future work.
+
+**Pacing lives in the skill, driven by a script, fed by the status
+line.** The usage window is readable nowhere but the status line's
+stdin JSON, so a status line command writes `~/.claude/usage.json` and
+`scripts/pace.sh` turns it into one of OFF, CONTINUE, PAUSE, or
+PAUSE_WEEK. A script rather than prose because the rule has edges (a
+stale file, a window dropped after its reset, the weekly window) that
+prose gets wrong under compaction and a script gets right every time,
+and because it can be tested with fake files. Not a hook: hooks see no
+usage data and could only block, not schedule a resume. Not memory:
+the coordinator must not have to remember a number. The gate is before
+every spawn, not per story, because within one story the spends are
+the spawns. Default 95 at the user's request; a spawn allowed just
+under it can still use more than the remaining slice, which the user
+accepts. Wake-up is a one-shot session cron at the reset plus a
+minute, with a background sleep as fallback; neither survives closing
+the terminal, and the ledger is the recovery.
+
 **The skill knows nothing about beads.** Where rulings and findings
 land is the project's decision, found in the project's instructions.
 The constant is that decisions flow to the human.
@@ -228,6 +272,13 @@ necessary or avoidable.
 
 ## Notes (what we learned)
 
+- 2026-10-28, after the first real run (a serial chain of stories).
+  The loop worked; two defects found: statuses written to the tracker
+  as they happened, and learnings written as incidents nobody could
+  generalise. Both fixed in Closing out. Pacing and chains added, with
+  `scripts/pace.sh` checked against fake usage files for the high,
+  low, just-reset, weekly, stale, missing, and threshold-100 cases.
+
 - 2026-10-22, first draft. No eval run yet. Research consisted of two
   survey agents (official docs; community plugins), one bjornstack
   read, and two headless probes (see Mechanics).
@@ -237,6 +288,9 @@ necessary or avoidable.
 - Whether `isolation: worktree` on the implementer should branch from
   `HEAD` (`worktree.baseRef: head`) when the user works on a feature
   branch, or always from the default branch. Currently default branch.
+- Whether a chain should ever continue past a parked story whose
+  dependents are the only ones left, by asking the user then and there
+  instead of stopping. Currently it stops.
 - Whether the coordinator should triage, or a small triage agent
   should, once findings per round are seen in practice.
 - Parallel waves: how to express which stories can run together

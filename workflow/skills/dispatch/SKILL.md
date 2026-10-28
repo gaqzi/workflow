@@ -1,7 +1,7 @@
 ---
 name: dispatch
-description: "Hands one defined story to an implementer agent and runs it to landed: the implementer builds in a worktree with a test-writer and a green agent, independent reviewers check the diff, bounded fix rounds follow, and the coordinator merges. Load when the user wants to hand off, dispatch, delegate, or run a story or ticket with agents, asks an agent to build and review something unattended, or says a story is ready for implementation. Not for defining or slicing stories (story-definition), for a quick change the user wants done inline, or for reviewing a diff that already exists (code-review)."
-argument-hint: "[story id, path, or pasted story]"
+description: "Hands one or more defined stories to implementer agents and runs them to landed: each story is built in a worktree with a test-writer and a green agent, independent reviewers check the diff, bounded fix rounds follow, and the coordinator merges. Paces itself against the account's usage window. Load when the user wants to hand off, dispatch, delegate, or run stories or tickets with agents, asks an agent to build and review something unattended, says a story is ready for implementation, or asks to set up or check dispatch pacing. Not for defining or slicing stories (story-definition), for a quick change the user wants done inline, or for reviewing a diff that already exists (code-review)."
+argument-hint: "[--pace N] <story id, path, or pasted story>... | setup-pacing"
 ---
 
 # Dispatch
@@ -14,9 +14,12 @@ small: statuses, report paths, findings, and escalation packets.
 
 The loop is generic: produce against an acceptance, review through
 independent lenses, iterate within a bounded number of rounds, escalate
-what cannot be decided, land. The code profile below is the first.
-Other profiles swap the producer, the green check, the lenses, and what
-landing means; see `references/code-profile.md` for the shape they fill.
+what cannot be decided, land. The code profile is the first; see
+`references/code-profile.md` for the roles, templates, and formats, and
+for the shape another profile fills.
+
+`setup-pacing` as the argument means the user wants the usage file
+installed or checked: read `references/pacing-setup.md` and follow it.
 
 Maintainers: the reasoning is in `DESIGN.md` next to this file. It is
 not needed to apply the skill.
@@ -24,31 +27,44 @@ not needed to apply the skill.
 ## Before dispatching
 
 A story is dispatchable when an agent can finish it with only the
-story, its epic, and the codebase. Check:
+story, its epic, and the codebase. Check each story:
 
 - It names the entry point to drive and what to observe.
 - Every decision the implementer would otherwise have to make is in
   the story's notes or the epic.
 - It is one rule, structural or behavioural, not both.
-- Its dependencies have landed on main.
+- Its dependencies have landed on main or are earlier in this chain.
 
-If it fails a check, say which and send it back through
+If one fails a check, say which and send it back through
 story-definition rather than dispatching a guess. Then find out from
-the project's instructions where rulings and findings are recorded
-(an issue tracker, a decision log, a file). If nothing says, the
-ledger is the record and the final report tells the user so.
+the project's instructions where decisions are recorded (a tracker, a
+decision log, a file). If nothing says, the final report is the record
+and says so.
+
+## Chains
+
+Several stories in one dispatch form a chain. Order them so every
+story's dependencies come before it, and run them one at a time: each
+story lands on main before the next starts, so the next worktree
+branches from the code it needs. There are no parallel waves yet.
+
+When a story stops with `NEEDS_DECISION`, park it. Continue with the
+stories that do not depend on it, and park the ones that do. When no
+runnable story is left, stop the chain and report every parked story
+with its packet, so the user answers them in one sitting. The chain
+ledger records the order, each story's status, and the pause state.
 
 ## Set up
 
-1. Create the ledger directory for this story: `.dispatch/<story-slug>/`
-   at the repo root, excluded from git via `.git/info/exclude`. The
-   ledger survives compaction; everything you would otherwise have to
-   remember goes in it.
-2. Write `brief.md` there using the template in
-   `references/code-profile.md`. It carries the story, the epic context
-   the story needs, the test command, the project's conventions
-   pointer, the report path, and the escalation packet format. Point
-   at existing code; do not paste it.
+1. Create the ledger directory: `.dispatch/<chain-slug>/` at the repo
+   root, excluded from git via `.git/info/exclude`, with `ledger.md`
+   for the chain and one subdirectory per story. A single story is a
+   chain of one. The ledger exists so you can lose this session's
+   context to compaction and pick up where you were; everything you
+   would otherwise have to remember goes in it, and nothing else does.
+2. Write each story's `brief.md` using the template in
+   `references/code-profile.md`. Point at existing code; do not paste
+   it.
 3. Pick models. Defaults live in the agent definitions. Override at
    spawn when the story warrants it:
 
@@ -59,22 +75,64 @@ ledger is the record and the final report tells the user so.
    | Round four of fixes | implementer `opus` |
    | Arbiter on a story with a long epic | effort `xhigh` |
 
-   Record the choices in the ledger.
+   Record the choices in the story ledger.
+4. Record the pacing state once in the chain ledger: the threshold and
+   whether the usage file was present.
+
+## Pacing
+
+Long chains must not use the whole usage window: the user wants a slice
+of every window left for their own work. Before every spawn you make
+(an implementer, a review round, a fix-round resume) and before each
+story starts, run:
+
+```
+bash <this skill's dir>/scripts/pace.sh <threshold>
+```
+
+The threshold is, in precedence order: `--pace N` in the dispatch
+arguments, a `Pacing: N` line in the brief, else 95. Setting 100 turns
+pacing off. The script prints one line:
+
+- `OFF <reason>`: no usage file, or one older than five hours. Pace
+  nothing; note the reason in the chain ledger once, and carry on until
+  the harness itself parks the session.
+- `CONTINUE <used>`: go ahead.
+- `PAUSE <used> <resets_at> <HH:MM>`: spawn nothing new. Let agents
+  already running finish. Land a story whose review is already clean,
+  because merging and running the suite is cheap. A review round or a
+  fix round waits. Write `paused at <used>% at <now>, resuming at
+  <HH:MM>` to the chain ledger, tell the user the same line, then
+  schedule one wake-up: a one-shot `CronCreate` at the reset plus one
+  minute, with the prompt "dispatch: usage window reset, re-read
+  .dispatch/<chain-slug>/ledger.md and continue the chain". If cron
+  tools are unavailable, run `sleep <seconds until then>` in the
+  background instead. On waking, re-read the ledger and the usage
+  file and continue from the recorded state.
+- `PAUSE_WEEK <used> <resets_at> <date time>`: the seven-day window
+  is at the threshold and the reset is too far to wait for. Finish
+  what is running, land what is clean, write the pause line, report to
+  the user, and schedule nothing.
+
+The reading is as fresh as the last status line redraw, which happens
+on every message in this session; a check made right after an agent
+returns is current enough. Never ask the user whether to continue
+because of usage; the threshold is their answer.
 
 ## Build
 
 Spawn `workflow:implementer` in a worktree with the brief path. It
 returns one line: a status and a report path. Read the report, not the
 transcript. Note the worktree path and branch from the result in the
-ledger.
+story ledger.
 
 - `DONE` or `DONE_WITH_CONCERNS`: continue to review. Carry the
   concerns into the reviewers' prompts.
-- `NEEDS_DECISION`: the report holds an escalation packet. Put it to
-  the user as written, with the recommendation first. When they
-  decide, record the ruling where the project keeps rulings, append it
-  to the brief under "Rulings", and resume the same implementer with
-  the ruling.
+- `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
+  park the story (see Chains). For a single story, put the packet to
+  the user as written, recommendation first. When they decide, append
+  the ruling to the brief under "Rulings" and resume the same
+  implementer with it.
 - `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
   tell the user what it is. Do not re-spawn hoping it goes away.
 
@@ -93,7 +151,7 @@ and the diff: `workflow:reviewer-spec`, `workflow:reviewer-quality`,
 Triage before any fix. Order is spec, then security, then quality. Every
 `must` is selected. A `should` is selected when it is cheap and in the
 diff, or when two reviewers flagged the same place; otherwise it goes in
-the ledger as deferred with a line saying why. Do not forward
+the story ledger as deferred with a line saying why. Do not forward
 everything: rounds converge on edge cases, and an implementer handed
 twelve findings fixes the easy nine.
 
@@ -106,9 +164,9 @@ the fix diff, with the reviewers whose findings were selected.
 - Rounds one to three: same implementer, same model.
 - Round four: resume with the implementer's model raised one tier.
 - Round five with findings remaining: stop. Record the leftovers in the
-  ledger with the reviewer's text, and put them to the user with your
-  recommendation per finding: fix now, land and file, or reject the
-  finding. Land only on their word.
+  story ledger with the reviewer's text, and put them to the user with
+  your recommendation per finding: fix now, land and file, or reject
+  the finding. Land only on their word.
 
 A finding the implementer disputes is an escalation, not a debate. Put
 it to the user with both texts.
@@ -122,13 +180,49 @@ When review is clean:
 3. Run the full test command on main. A failure here stops everything:
    report it with the output and wait. Never revert on your own.
 4. Remove the worktree and the branch. Record the merge commit in the
-   ledger and wherever the project keeps rulings.
-5. Report to the user: what landed, the commits, deferred findings,
-   rulings made, and anything the implementer flagged for a human.
+   story ledger.
+5. In a chain, start the next story. Otherwise close out.
 
 Pushing, opening a pull request, and closing tickets are the project's
 business and happen on the user's instruction or the project's
 instructions, not by default.
+
+## Closing out
+
+The ledgers are scratch state for this delivery and do not outlive it.
+When the chain ends, whether landed, parked, or paused for the week,
+read every ledger back and do three things before deleting them.
+
+**Raise the rulings.** Agents decided things on the user's behalf
+during the work: an arbiter ruled a test wrong or a claim false, you
+deferred or rejected a finding, the implementer dropped an approach.
+None of that was recorded outside the ledger. List each one for the
+user with what was decided and why, and ask for agreement in one pass.
+A ruling the user agrees with is recorded where the project keeps
+decisions, filed as a story decision if it only shapes this story, or
+as a project decision if later work must honour it. A ruling they
+overrule becomes a follow-up, or reopens the story if it changed the
+code.
+
+**Promote the learnings, generically.** Keep an entry only if it
+changes how later work is done: a constraint discovered, a defect in
+the story or the brief, a convention the implementer missed, an
+approach ruled out with the reason. Write each as the rule it implies,
+not as the incident. "Stories that touch scheduling must name the
+clock mechanism" is a learning; "the export story didn't say how to
+fake the clock" is evidence, and goes after the rule as one line.
+Where the cause is fixable, say where the fix belongs: a story defect
+points at story-definition's checklist, a wrong test command at the
+project's instructions, a missed convention at the conventions file,
+a missing brief field at this skill. Put the suggestions in the final
+report for the user to act on; do not apply them.
+
+**Delete `.dispatch/<chain-slug>/`.** Spawns, models, statuses, paths,
+rounds, and findings that were fixed die with it.
+
+The final report to the user: what landed with its commits, what is
+parked and why, deferred findings, the rulings to agree to, the
+promoted learnings with their suggested fixes.
 
 ## What reaches the user
 
@@ -137,9 +231,10 @@ Only these, and always with a recommendation first:
 - An escalation packet from the arbiter or the implementer.
 - Leftover findings after round five, or a disputed finding.
 - A failing suite on main after merge.
-- The final report.
+- A pause line.
+- The closing report.
 
-Everything else is yours to decide and record. A question to the user
-that you could have answered from the ledger, the brief, or the
-project's instructions is a defect in this skill; note it in the ledger
-so the skill can be fixed.
+Everything else is yours to decide and record in the ledger. A
+question to the user that you could have answered from the ledger, the
+brief, or the project's instructions is a defect in this skill; note it
+in the ledger so the closing report can suggest the fix.

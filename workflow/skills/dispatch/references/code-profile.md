@@ -49,6 +49,8 @@ Test command: <the exact command; also lint or typecheck if required>
 ## Rulings
 <appended by the coordinator as the human decides things>
 
+Pacing: <threshold 0-100, only when it differs from the dispatch default>
+
 ## Output
 Report: .dispatch/<story-slug>/report.md
 Ledger: .dispatch/<story-slug>/ledger.md
@@ -115,7 +117,19 @@ Triage records, per finding, one of `selected`, `deferred: <why>`,
 
 ## Ledger
 
-Append-only, one dated line per event: spawn with model and effort,
-status returned, worktree and branch, findings and their triage, rounds,
-rulings, merge commit. The coordinator reads it back after compaction
-instead of asking the user what happened.
+```
+.dispatch/<chain-slug>/
+  ledger.md          chain: stories in order, each status, pacing state,
+                     pause lines, rulings made by agents
+  <story-slug>/
+    brief.md
+    report.md
+    ledger.md        story: spawns with model and effort, statuses,
+                     worktree and branch, findings and triage, rounds,
+                     merge commit
+```
+
+Append-only, one dated line per event. The coordinator reads it back
+after compaction instead of asking the user what happened, and reads
+it once more at close-out to raise rulings and promote learnings.
+Then it is deleted; nothing in it is the project record.
