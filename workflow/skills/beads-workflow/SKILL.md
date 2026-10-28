@@ -24,7 +24,14 @@ Run through these checks based on what you're about to do:
 2. **Field check**: Is the information going to the right place?
    - `--description`: **What** we're trying to do and **why** (the problem, the goal)
    - `--design`: **How** we're building it (approach, architecture, trade-offs)
-   - `--acceptance`: **How we'll know it worked** (success criteria, experiment design, evaluation protocol). For implementation stories, the story-definition skill owns the format: scenarios or a checklist, written so an agent needs no questions.
+   - `--acceptance`: **How we'll know it worked** (success criteria, experiment design, evaluation protocol). For implementation stories, the story-definition skill owns the format: scenarios or a checklist, written so an agent needs no questions. Scenarios go inside one fenced ```gherkin block (Background, scenarios, Examples tables); checklist items and the black-box line stay outside it. `bd show` renders the field as markdown and drops the indentation of plain lines; the fence keeps it. A field holding backticks is passed through a quoted heredoc, with the terminator on its own line:
+
+     ```
+     bd create "<title>" --acceptance "$(cat <<'EOF'
+     <the acceptance>
+     EOF
+     )"
+     ```
    - `--notes`: **What we learned** doing it (post-hoc insights, implementation decisions)
 
 3. **Pattern check**: Is this a design conversation happening in chat?
@@ -81,7 +88,7 @@ Cut: theories raised and dropped in-session with nothing tested; recap of earlie
 |---|---|---|
 | What are we trying to do? | description | `bd update <id> --description "..."` |
 | How are we building it? | design | `bd update <id> --design "..."` |
-| How will we know it worked? | acceptance | `bd update <id> --acceptance "..."` |
+| How will we know it worked? | acceptance | `bd update <id> --acceptance "..."` (a field holding backticks goes through the heredoc shown under the create checklist) |
 | What did we learn? (retrospective) | notes | `bd note <id> "..."` or `--append-notes` |
 | Something happened right now worth recording? | comment | `bd comments add <id> "..."` |
 

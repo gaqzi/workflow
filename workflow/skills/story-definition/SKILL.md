@@ -350,6 +350,21 @@ follow its create checklist. The mapping is:
 - Each story's sentence and out-of-scope lines go in `--description`,
   its scenarios or checklist in `--acceptance`, with `--parent <epic>`.
   Stories don't repeat the epic; the parent link is the one hop back.
+- Scenarios, in the epic's acceptance and in a story's, go inside one
+  fenced ```gherkin block holding the Background, the scenarios and
+  any Examples table. The other verification decisions, checklist
+  items and the black-box line stay outside it as plain lines. `bd
+  show` renders the field as markdown and drops the indentation of
+  plain lines; the fence keeps it. A field holding backticks is
+  passed through a quoted heredoc, with the terminator on its own
+  line:
+
+  ```
+  bd create "<title>" --acceptance "$(cat <<'EOF'
+  <the acceptance>
+  EOF
+  )"
+  ```
 - `Depends on` becomes a `blocks` dependency. No dependency, no edge.
 
 Without beads, the same shape goes in one file the user names, epic

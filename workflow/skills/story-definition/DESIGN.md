@@ -134,6 +134,15 @@ pushed into the epic, so the user can see and correct every rule. An
 earlier draft carried "one happy and one unhappy per boundary" from the
 test strategy into the spec, which capped what a story could say.
 
+**Scenarios filed in beads are fenced.** `bd show` renders the
+acceptance field as markdown and drops the indentation of plain
+lines, so Gherkin read back from a bead lost its structure; a
+```gherkin fence keeps it, and checklist items and the black-box line
+render fine outside it. The field is passed through a quoted heredoc
+because `--acceptance` takes only a string and the shell runs the
+fence's backticks inside double quotes. Beads-workflow carries the
+same instruction at its `--acceptance` field note.
+
 **Verification goes in the epic's acceptance, contracts in its design.**
 Beads-workflow says an evaluation protocol is acceptance even when it
 reads like a plan, so the entry point, observed state, and feature-level
@@ -237,6 +246,12 @@ From /Users/ba/workspace/bjornstack:
 
 bjornstack has no material on story format, Gherkin, or agent-readiness
 checklists. Those parts of the skill are original.
+
+Platform facts, checked on bd 1.3.1: `bd show` renders description,
+design, acceptance and notes as markdown, so plain lines lose leading
+spaces and fenced blocks keep them; `--acceptance` has no file or
+stdin form (only `--body-file` and `--design-file` do), so a value
+holding backticks goes through a quoted heredoc.
 
 ## Acceptance (how we judge it)
 
