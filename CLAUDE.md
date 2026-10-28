@@ -1,5 +1,9 @@
 # Skills marketplace
 
+Never commit without the user's approval in the same conversation.
+Show the diff or describe it, ask, and commit only after a yes. Each
+approval covers one commit.
+
 ## SKILL TEXT CHANGES
 
 A change to text an agent loads (SKILL.md, agents/*.md) is validated
@@ -28,7 +32,16 @@ Runs, sized to the change:
   on the same prompt with one model, so the fix is shown rather than
   assumed.
 
+A rule that ships with a contrast pair must derive the good example
+from the bad one, step by step, using only the rule's words. Write
+that derivation first and the rule from it; a rule that only
+describes the good example fails review, usually several drafts in a
+row.
+
 Before committing, record in the skill's DESIGN.md Notes: the defect
 the change answers, its cause in the text, drafts that failed review
 and why, and the run evidence. Not a log of review rounds; the next
 editor needs what not to retry, not the sequence.
+
+Bump the patch version in both plugin.json and marketplace.json when
+a skill change is committed.
