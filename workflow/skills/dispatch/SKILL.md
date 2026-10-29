@@ -21,9 +21,6 @@ for the shape another profile fills.
 `setup-pacing` as the argument means the user wants the usage file
 installed or checked: read `references/pacing-setup.md` and follow it.
 
-Maintainers: the reasoning is in `DESIGN.md` next to this file. It is
-not needed to apply the skill.
-
 ## Before dispatching
 
 A story is dispatchable when an agent can finish it with only the

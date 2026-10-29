@@ -17,9 +17,6 @@ Gherkin is used here for its shape, not its tooling. No step
 definitions, no runner: a scenario is a readable spec that the
 implementer transcribes into an integration test.
 
-Maintainers: the reasoning behind this skill is in `DESIGN.md` next to
-it. It is not needed to apply the skill.
-
 ## Before starting
 
 **Ask for intent, look up facts.** The user holds the mental model of
