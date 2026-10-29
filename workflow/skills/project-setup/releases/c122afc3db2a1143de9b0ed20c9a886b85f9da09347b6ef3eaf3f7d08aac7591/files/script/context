@@ -2,7 +2,7 @@
 # Usage: script/context <id>
 #
 # Prints what an agent needs to start on a bead: the bead in full, its
-# epic's design, its blockers (each as "<id> [<status>] <title>"), and
+# epic's design, its dependencies (each as "<id> [<status>] <title>"), and
 # the index of current decisions (accepted, not superseded) for its
 # area labels, one line each as "<id>  <title>".
 
@@ -18,7 +18,9 @@ fi
 id=$1
 
 json=$(bd show "$id" --json)
-bd show "$id"
+# bd prints dependency titles as written; a title line that opens with the
+# heading glyph must not read as one of this script's sections.
+bd show "$id" | sed 's/^━━/ ━━/'
 
 # bd data is user data: ids are compared by jq, never word-split or
 # evaluated. The epic is the parent-child dependency whose id is the
@@ -27,17 +29,21 @@ parent=$(jq -r '.[0].parent // empty' <<<"$json")
 if [ -n "$parent" ]; then
   printf '\n━━ Epic %s: design\n\n' "$parent"
   jq -r --arg p "$parent" '
-    .[0].dependencies // [] | .[]
-    | select(.id == $p and .dependency_type == "parent-child")
-    | .design // "(no design)"' <<<"$json"
+    def flat: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
+    (.[0].dependencies // []
+      | map(select(.id == $p and .dependency_type == "parent-child"))
+      | first) as $epic
+    | if $epic == null then "(parent \($p | flat) not found among dependencies)"
+      else $epic.design // "(no design)" end' <<<"$json"
 fi
 
 printf '\n━━ Dependencies\n\n'
 jq -r '
+  def flat: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
   [.[0].dependencies // [] | .[] | select(.dependency_type != "parent-child")]
   | if length == 0 then "(none)" else .[] |
-      "\(.id) [\(.status)] \(.title)"
-      + (if .close_reason then "\n  closed: \(.close_reason)" else "" end)
+      "\(.id | flat) [\(.status | flat)] \(.title | flat)"
+      + (if .close_reason then "\n  closed: \(.close_reason | flat)" else "" end)
     end' <<<"$json"
 
 # Only well-formed area names reach the query: a label is user data, and
