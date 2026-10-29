@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run every check in script/check/ from the repo root, in name order.
+# Report each, keep going after a failure, and fail if any failed.
+cd "$(dirname "$0")/.." || exit 2
+
+failed=0
+for check in script/check/*.sh; do
+	[ -f "$check" ] || continue
+	name=$(basename "$check" .sh)
+	if sh "$check"; then
+		echo "pass $name"
+	else
+		echo "FAIL $name"
+		failed=1
+	fi
+done
+exit "$failed"

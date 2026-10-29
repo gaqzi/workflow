@@ -8,7 +8,8 @@ approval covers one commit.
 
 A change to text an agent loads (SKILL.md, agents/*.md) is validated
 before it is committed. DESIGN.md, README, and plugin manifests are
-exempt.
+exempt. Run script/test before committing skill text; a failing
+check blocks the commit.
 
 Validation decides one thing: commit or not. A wrong commit costs one
 revert and real use exposes a bad rule fast, so spend in proportion.
