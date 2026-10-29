@@ -25,10 +25,13 @@ release=$(cat "$here/releases/current")
 files=$here/releases/$release/files
 manifest=$here/releases/$release/release.json
 
-printf '%s\n' "$areas" | jq -e '(.areas | type == "object") and ([.areas | keys[] | test("\\A[a-z0-9][a-z0-9_-]*\\z")] | all)' >/dev/null 2>&1 ||
-  { echo "install: --areas must be a JSON document whose .areas is an object with keys matching [a-z0-9][a-z0-9_-]*" >&2; exit 2; }
+printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
+  { echo "install: --areas must be a JSON document whose .areas is an object" >&2; exit 2; }
+bad_keys=$(printf '%s\n' "$areas" | jq -r '.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)')
+[ -z "$bad_keys" ] ||
+  { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s' "$bad_keys" | tr '\n' ' ')" >&2; exit 2; }
 
-for managed in script/context .beads/PRIME.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+for managed in script script/context .beads .beads/PRIME.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 

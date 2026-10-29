@@ -9,9 +9,11 @@
 #   1. a fresh repo is stamped, and its PRIME.md block is one
 #      "Starting work" section that names script/context <id>
 #   2. a bead's context holds its area's accepted decision
-#   3. install with an invalid --areas exits 2, names --areas, writes nothing
+#   3. install with an invalid --areas exits 2, names --areas and the
+#      cause (jq's parse error, or the offending key), writes nothing
 #   4. install refuses when a managed file is a symlink to a file outside
-#      the repo, and leaves that file unchanged
+#      the repo, or script/.beads is a symlink to a directory outside it,
+#      and leaves the outside unchanged
 #   5. a label shaped like a query does not widen the decision query
 #   6. a bead without an area label still prints, with no decision line
 cd "$(dirname "$0")/../.." || exit 2
@@ -125,16 +127,18 @@ written_state() {
 
 # case 3: one row per kind of invalid --areas
 invalid_areas() {
-	name=$1 doc=$2
+	name=$1 doc=$2 needle=$3
 	repo=$(fresh_repo "invalid-$(printf '%s' "$name" | tr -c 'a-z\n' '_')")
 	before=$(written_state "$repo")
 	output=$("$skill/script/install" --to "$repo" --areas "$doc" 2>&1)
 	code=$?
 	actual="exit: $code
 output names --areas: $(printf '%s\n' "$output" | grep -qF -- '--areas' && echo yes || echo no)
+output holds \"$needle\": $(printf '%s\n' "$output" | grep -qF -- "$needle" && echo yes || echo no)
 $(written_state "$repo")"
 	expected="exit: 2
 output names --areas: yes
+output holds \"$needle\": yes
 $before"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 3: install with --areas that is $name" >&2
@@ -147,9 +151,9 @@ $before"
 		failed=1
 	fi
 }
-invalid_areas "not json" 'not json'
-invalid_areas "json whose areas is not an object" '{"areas":["api"]}'
-invalid_areas "json with an area key outside the allowed pattern" '{"areas":{"A b":{"loads":[],"rules":[],"dirs":[]}}}'
+invalid_areas "not json" 'not json' 'parse error'
+invalid_areas "json whose areas is not an object" '{"areas":["api"]}' '--areas'
+invalid_areas "json with an area key outside the allowed pattern" '{"areas":{"A b":{"loads":[],"rules":[],"dirs":[]}}}' 'A b'
 
 # case 4: one row per managed file
 linked_file() {
@@ -183,6 +187,35 @@ linked_file .beads/PRIME.md
 linked_file .beads/workflow-project-areas.json
 linked_file .beads/workflow-project-setup.json
 
+# case 4, directories: a managed directory that is a symlink to a directory outside the repo
+linked_dir() {
+	rel=$1
+	slug=$(printf '%s' "$rel" | tr -c 'a-zA-Z\n' '_')
+	repo=$(fresh_repo "linkdir-$slug")
+	outside=$work/outside-dir-$slug
+	mkdir "$outside"
+	rm -rf "${repo:?}/$rel"
+	ln -s "$outside" "$repo/$rel"
+	output=$(install_with_areas "$repo")
+	code=$?
+	actual="installer refused: $([ "$code" -ne 0 ] && echo yes || echo no)
+outside directory holds: $(ls -A "$outside" | tr '\n' ' ')"
+	expected="installer refused: yes
+outside directory holds: "
+	if [ "$actual" != "$expected" ]; then
+		echo "case 4: $rel is a symlink to a directory outside the repo" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+linked_dir script
+linked_dir .beads
+
 # A repo with the convention installed and one accepted api decision.
 # Prints the repo path and the decision id.
 context_repo() {
@@ -205,12 +238,21 @@ Decimal strings.'
 # case 5
 set -- $(context_repo injection)
 repo=$1
-t=$(cd "$repo" && bd create "Not a decision" --type task -l area:api --silent 2>/dev/null | tail -n 1)
-(cd "$repo" && bd close "$t" --reason accepted >/dev/null 2>&1)
-b=$(cd "$repo" && bd create "Export one order" -l 'area:api)OR(type=task' --silent 2>/dev/null | tail -n 1)
+body='## Decision
+Use local storage.
+
+## Rationale
+Simple.
+
+## Alternatives Considered
+Cookies.'
+w=$(cd "$repo" && bd create "Web storage is local" --type decision --validate \
+	-d "$body" -l area:web --silent 2>/dev/null | tail -n 1)
+(cd "$repo" && bd close "$w" --reason accepted >/dev/null 2>&1)
+b=$(cd "$repo" && bd create "Export one order" -l 'area:api)OR(label=area:web' --silent 2>/dev/null | tail -n 1)
 output=$(cd "$repo" && script/context "$b" 2>&1)
-actual="holds the task title: $(printf '%s\n' "$output" | grep -qF 'Not a decision' && echo yes || echo no)"
-expected="holds the task title: no"
+actual="holds the web decision title: $(printf '%s\n' "$output" | grep -qF 'Web storage is local' && echo yes || echo no)"
+expected="holds the web decision title: no"
 if [ "$actual" != "$expected" ]; then
 	echo "case 5: a label shaped like a query does not widen the decision query" >&2
 	echo "--- expected" >&2
