@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: script/context <id>
 #
-# Prints what an agent needs to start on a bead: the bead in full, and
+# Prints what an agent needs to start on a bead: the bead in full, its
+# epic's design, its blockers (each as "<id> [<status>] <title>"), and
 # the index of current decisions (accepted, not superseded) for its
 # area labels, one line each as "<id>  <title>".
 
@@ -18,6 +19,26 @@ id=$1
 
 json=$(bd show "$id" --json)
 bd show "$id"
+
+# bd data is user data: ids are compared by jq, never word-split or
+# evaluated. The epic is the parent-child dependency whose id is the
+# bead's parent.
+parent=$(jq -r '.[0].parent // empty' <<<"$json")
+if [ -n "$parent" ]; then
+  printf '\n━━ Epic %s: design\n\n' "$parent"
+  jq -r --arg p "$parent" '
+    .[0].dependencies // [] | .[]
+    | select(.id == $p and .dependency_type == "parent-child")
+    | .design // "(no design)"' <<<"$json"
+fi
+
+printf '\n━━ Dependencies\n\n'
+jq -r '
+  [.[0].dependencies // [] | .[] | select(.dependency_type != "parent-child")]
+  | if length == 0 then "(none)" else .[] |
+      "\(.id) [\(.status)] \(.title)"
+      + (if .close_reason then "\n  closed: \(.close_reason)" else "" end)
+    end' <<<"$json"
 
 # Only well-formed area names reach the query: a label is user data, and
 # one shaped like a query must not widen it.

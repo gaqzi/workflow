@@ -6,8 +6,10 @@ bd ready                         # open, unblocked work
 script/context <id>              # print what you need to start
 ```
 
-`script/context` prints the bead (as `bd show` would) and an index of the
-current decisions for the bead's `area:` labels (bead ID and title). The titles state
-each decision; read the full rationale with `bd show <id>` when it matters
-for the work.
+`script/context` prints the bead (as `bd show` would), its parent epic's
+design when it has one, its dependencies (each as `<id> [<status>] <title>`,
+closed ones with their close reason), and an index of the current decisions
+for the bead's `area:` labels (bead ID and title). The titles state each
+decision; read the full rationale with `bd show <id>` when it matters for
+the work.
 <!-- /workflow:project-setup -->

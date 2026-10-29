@@ -22,6 +22,13 @@
 #      hanging, and leaves out a second decision that is superseded,
 #      rejected, open, or in another area; each row first reads the
 #      second decision back from bd, so a failed setup fails the row
+#   8. a bead's context holds its epic's design and the bead blocking
+#      it, under a Dependencies heading, and leaves out the design of
+#      an epic it is not under; the bead is read back from bd first, so
+#      a failed setup fails the case instead of passing as "absent"
+#   9. a bead with no epic and no blockers still starts: exit 0 and its
+#      title. A regression guard; it already passes before case 8's
+#      behaviour exists and must keep passing
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -431,5 +438,70 @@ holds E title: no"
 	fi
 }
 split_id_decision "an id with whitespace that names a rejected decision does not pull it in"
+
+# case 8: epic E (design) holds B, which is blocked by X; epic F (another
+# design) does not hold B. The setup lines read B and F back from bd.
+repo=$(fresh_repo plan)
+install_with_areas "$repo" >/dev/null
+e=$(cd "$repo" && bd create "Orders" --type epic --design "Orders are append-only." --silent | tail -n 1)
+f=$(cd "$repo" && bd create "Billing" --type epic --design "Orders expire monthly." --silent | tail -n 1)
+x=$(cd "$repo" && bd create "Define the order schema" --silent | tail -n 1)
+b=$(cd "$repo" && bd create "Export one order" --parent "$e" -l area:api --silent | tail -n 1)
+(cd "$repo" && bd dep add "$b" "$x" >/dev/null)
+set_up=$(cd "$repo" && {
+	bd show --json -- "$b" | jq -r '.[0] | [
+		.parent, (.labels | join(",")),
+		([.dependencies[]? | select(.dependency_type == "blocks") | .id] | join(",")),
+		([.dependencies[]? | select(.dependency_type == "parent-child") | .design] | join(","))] | join(" | ")'
+	bd show --json -- "$f" | jq -r '.[0] | [.id, .issue_type, .design] | join(" | ")'
+})
+output=$(cd "$repo" && bounded script/context "$b" 2>&1)
+code=$?
+actual="set up:
+$set_up
+exit: $code
+holds E's design: $(printf '%s\n' "$output" | grep -qF 'Orders are append-only.' && echo yes || echo no)
+holds F's design: $(printf '%s\n' "$output" | grep -qF 'Orders expire monthly.' && echo yes || echo no)
+holds the Dependencies heading: $(printf '%s\n' "$output" | grep -qF '━━ Dependencies' && echo yes || echo no)
+holds the blocker line: $(printf '%s\n' "$output" | grep -qF "$x [open] Define the order schema" && echo yes || echo no)"
+expected="set up:
+$e | area:api | $x | Orders are append-only.
+$f | epic | Orders expire monthly.
+exit: 0
+holds E's design: yes
+holds F's design: no
+holds the Dependencies heading: yes
+holds the blocker line: yes"
+if [ "$actual" != "$expected" ]; then
+	echo "case 8: a bead's context holds its epic's design and its blocker" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- script/context output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# case 9
+repo=$(fresh_repo lone)
+install_with_areas "$repo" >/dev/null
+c=$(cd "$repo" && bd create "Fix a typo in the export" -l area:api --silent | tail -n 1)
+output=$(cd "$repo" && bounded script/context "$c" 2>&1)
+code=$?
+actual="exit: $code
+holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Fix a typo in the export' && echo yes || echo no)"
+expected="exit: 0
+holds the bead title: yes"
+if [ "$actual" != "$expected" ]; then
+	echo "case 9: a bead with no epic and no blockers still starts" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- script/context output" >&2
+	echo "$output" >&2
+	failed=1
+fi
 
 exit "$failed"
