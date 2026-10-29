@@ -31,18 +31,19 @@ parent=$(jq -r '.[0].parent // empty' <<<"$json")
 if [ -n "$parent" ]; then
   printf '\n━━ Epic %s: design\n\n' "$parent"
   jq -r --arg p "$parent" '
-    def flat: tostring | gsub("[\\x00-\\x1f\\x7f\\x{85}\\x{2028}]"; " ");
+    def flat: tostring | gsub("[\\x00-\\x1f\\x7f\\x{85}\\x{2028}\\x{2029}]"; " ");
     (.[0].dependencies // []
       | map(select(.id == $p and .dependency_type == "parent-child"))
       | first) as $epic
     | if $epic == null then "(parent \($p | flat) not found among dependencies)"
       else ($epic.design | if . == null then "(no design)"
-          else split("\n") | map("  " + .) | join("\n") end) end' <<<"$json"
+          else gsub("[\\x00-\\x09\\x0b-\\x1f\\x7f\\x{85}\\x{2028}\\x{2029}]"; " ")
+            | split("\n") | map("  " + .) | join("\n") end) end' <<<"$json"
 fi
 
 printf '\n━━ Dependencies\n\n'
 jq -r '
-  def flat: tostring | gsub("[\\x00-\\x1f\\x7f\\x{85}\\x{2028}]"; " ");
+  def flat: tostring | gsub("[\\x00-\\x1f\\x7f\\x{85}\\x{2028}\\x{2029}]"; " ");
   [.[0].dependencies // [] | .[] | select(.dependency_type != "parent-child")]
   | if length == 0 then "(none)" else .[] |
       "\(.id | flat) [\(.status | flat)] \(.title | flat)"
