@@ -78,5 +78,8 @@ loop.
 Its workspace goes in the session scratchpad, not beside the skill:
 the plugin's skills directory is scanned on load.
 
-Bump the patch version in both plugin.json and marketplace.json once
-per batch of committed skill changes.
+Bump the version in both plugin.json and marketplace.json once per
+batch of committed skill changes, following semver: patch for a fix
+or wording, minor for a new skill, agent, or rule an agent would
+apply differently, major for a change that breaks how a skill is
+invoked.
