@@ -10,7 +10,8 @@
 #      "Starting work" section that names script/context <id>
 #   2. a bead's context holds its area's accepted decision
 #   3. install with an invalid --areas exits 2, names --areas and the
-#      cause (jq's parse error, or the offending key), writes nothing
+#      cause (jq's parse error, the object requirement, or the offending
+#      keys), writes nothing
 #   4. install refuses when a managed file is a symlink to a file outside
 #      the repo, or script/.beads is a symlink to a directory outside it,
 #      and leaves the outside unchanged
@@ -152,8 +153,9 @@ $before"
 	fi
 }
 invalid_areas "not json" 'not json' 'parse error'
-invalid_areas "json whose areas is not an object" '{"areas":["api"]}' '--areas'
+invalid_areas "json whose areas is not an object" '{"areas":["api"]}' 'is an object'
 invalid_areas "json with an area key outside the allowed pattern" '{"areas":{"A b":{"loads":[],"rules":[],"dirs":[]}}}' 'A b'
+invalid_areas "json with an empty key and a newline key" '{"areas":{"":{},"\n":{}}}' '""'
 
 # case 4: one row per managed file
 linked_file() {
