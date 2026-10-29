@@ -26,14 +26,12 @@ Sections and their jobs:
   hook sees, what a tool refuses) goes in Sources with the Claude
   Code version it was checked on: a version stamp is not a date.
 - **Acceptance**: how the skill is judged, the eval method, where
-  the prompts live, and one line with the last measured result and
-  the commit it measured. "None yet" and why is a valid line.
-- **Lessons**: standing principles that still apply: drafts that
-  failed review, each as the principle it broke so it is not retried;
-  and the eval that last regressed, with the model and effort, which
-  the review ladder in CLAUDE.md depends on. "None" is a valid entry
-  when no eval suite exists, and it tells the ladder to skip that
-  run.
+  the prompts live, and the last whole-skill result: the commit it
+  measured and the result per eval. "None yet" and why is valid.
+- **Lessons**: what not to retry: drafts that failed review, each
+  as the principle it broke. When a rule regressed on a specific
+  model, the entry names the rule and the model, because the fable
+  review escalation in CLAUDE.md reads it. "None" is a valid entry.
 - **Open questions**: what is unresolved, including watch items from
   runs.
 
