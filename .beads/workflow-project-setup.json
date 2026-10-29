@@ -1,7 +1,7 @@
 {
-  "release": "c122afc3db2a1143de9b0ed20c9a886b85f9da09347b6ef3eaf3f7d08aac7591",
+  "release": "313fe0dd9c19ff165ea638e7e7f9f9bfb1fbb6c9bc7b94fd7b917fc6f04df599",
   "files": {
-    "script/context": "143876bf828353c9893428c151b3513edb23ac02fd33037476e52d9209462e0e",
+    "script/context": "2db3fe37c2d30158206f6ec9c57a4fa25e5d5939eaa7e846e095a8d075f9bdb0",
     ".beads/PRIME.md#block": "6652c8d2c58e54fc0ac373abda0adda6a13987c1f23396ba36fc49c84cfec88c"
   }
 }

@@ -24,22 +24,25 @@ bd show "$id" | sed 's/^━━/ ━━/'
 
 # bd data is user data: ids are compared by jq, never word-split or
 # evaluated. The epic is the parent-child dependency whose id is the
-# bead's parent.
+# bead's parent. bd derives .parent from that same dependency, so the
+# not-found branch below is defensive. The design keeps its lines, each
+# indented, so none can open with the heading glyph.
 parent=$(jq -r '.[0].parent // empty' <<<"$json")
 if [ -n "$parent" ]; then
   printf '\n━━ Epic %s: design\n\n' "$parent"
   jq -r --arg p "$parent" '
-    def flat: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
+    def flat: tostring | gsub("[\\x00-\\x1f\\x7f\\x{85}\\x{2028}]"; " ");
     (.[0].dependencies // []
       | map(select(.id == $p and .dependency_type == "parent-child"))
       | first) as $epic
     | if $epic == null then "(parent \($p | flat) not found among dependencies)"
-      else $epic.design // "(no design)" end' <<<"$json"
+      else ($epic.design | if . == null then "(no design)"
+          else split("\n") | map("  " + .) | join("\n") end) end' <<<"$json"
 fi
 
 printf '\n━━ Dependencies\n\n'
 jq -r '
-  def flat: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
+  def flat: tostring | gsub("[\\x00-\\x1f\\x7f\\x{85}\\x{2028}]"; " ");
   [.[0].dependencies // [] | .[] | select(.dependency_type != "parent-child")]
   | if length == 0 then "(none)" else .[] |
       "\(.id | flat) [\(.status | flat)] \(.title | flat)"
