@@ -39,9 +39,10 @@ Runs, sized to the change:
 
 Fable runs only under the escalation conditions of the ladder.
 
-Grading: a mechanically checkable assertion is graded by script, a
-judgment assertion by sonnet, a borderline grade by opus. Fable never
-grades.
+Grading: a mechanically checkable assertion is graded by script (a
+skill's grader lives at evals/grade.py beside its evals.json, and the
+grading step runs it), a judgment assertion by sonnet, a borderline
+grade by opus. Fable never grades.
 
 Before launching more than six eval runs, tell the user the count and
 the reason, and wait.

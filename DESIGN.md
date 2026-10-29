@@ -39,6 +39,13 @@ ladder, and grading are in CLAUDE.md, SKILL TEXT CHANGES.
 Acceptance records the last whole-skill result and its commit; the
 rerun conditions are in CLAUDE.md.
 
+**Graders stay with the skill; script/check holds invariants.** A
+skill's grader is evals/grade.py beside its evals.json: it is
+versioned with the assertions it checks and means nothing outside
+that skill's eval run, since it takes a produced story and an eval
+name. script/check holds only tree-level invariants that take no
+input, which script/test runs.
+
 **DESIGN.md holds decisions; commits hold history.** What was tried,
 what it cost, and why the old way went go in the commit message.
 

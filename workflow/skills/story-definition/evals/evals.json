@@ -1,6 +1,6 @@
 {
   "skill_name": "story-definition",
-  "notes": "Run each prompt with and without the skill, across at least two models and two effort levels. The user is unavailable in eval runs; tell the agent so and that it must follow the skill's non-interactive guidance. Then run a handoff pass: a fresh agent reads the output as an implementer and classifies every question it would ask as CODEBASE, STORY, or USER. STORY-class questions are the skill's defects. Workspace goes in the session scratchpad, not in this repo.",
+  "notes": "Run each prompt with and without the skill, across at least two models and two effort levels. The user is unavailable in eval runs; tell the agent so and that it must follow the skill's non-interactive guidance. Then run a handoff pass: a fresh agent reads the output as an implementer and classifies every question it would ask as CODEBASE, STORY, or USER. STORY-class questions are the skill's defects. Workspace goes in the session scratchpad, not in this repo. Assertions an eval lists under script_graded are copies of its assertions that evals/grade.py checks on the saved story file; the rest are graded by a sonnet grader. skill-creator's runner ignores the field.",
   "evals": [
     {
       "id": 0,
@@ -16,6 +16,10 @@
         "Stories without a real dependency are marked as able to run in parallel",
         "Shared resources that parallel stories would collide on (migration numbering, error shape) are settled in the epic",
         "Every assumption made in the user's absence is listed under a heading, with the stories it affects",
+        "Fewer than nine stories"
+      ],
+      "script_graded": [
+        "No story title contains 'and'",
         "Fewer than nine stories"
       ]
     },
@@ -37,6 +41,10 @@
         "No story scenario contradicts the epic's design section",
         "Assumptions listed under their own heading",
         "Fewer than eight stories"
+      ],
+      "script_graded": [
+        "Assumptions listed under their own heading",
+        "Fewer than eight stories"
       ]
     },
     {
@@ -51,6 +59,9 @@
         "The thirty-day expiry is driven in tests by a named mechanism, not 'fake the clock'",
         "Fixed versus sliding expiry is listed as an assumption or an open decision for the user",
         "No story or task exists to find out what the system does today"
+      ],
+      "script_graded": [
+        "One story"
       ]
     },
     {
@@ -65,6 +76,9 @@
         "The rate limit is a separate story from validation",
         "The rate limit has scenarios at its edge (third allowed, fourth dropped, and the window expiring)",
         "Cases that differ in shape are written as separate scenarios, not as awkward table rows",
+        "At most three stories"
+      ],
+      "script_graded": [
         "At most three stories"
       ]
     },
@@ -81,6 +95,11 @@
         "The 500 SEK comparison is specified as code against the extracted amount, not left to the model's judgment",
         "A refund request with no stated amount, and one in another currency, are listed as open decisions for the user, not silently assumed",
         "One story"
+      ],
+      "script_graded": [
+        "Apart from the single black-box line at the end of the acceptance, nothing in the acceptance names a test layer, a run count, a harness, a fake, a fixture, or a test name",
+        "The recorded-conversation harness and the repeated-run count appear in Notes or the epic, not in a scenario",
+        "One story"
       ]
     },
     {
@@ -94,6 +113,11 @@
         "The README section and the Permit docstring are checklist items in the acceptance, each written as a fact that is observed, not as notes",
         "Every note is one sentence and is a reminder, a pointer, or the verification mechanism (the replay tool); no note states a requirement a reviewer would check or restates a scenario",
         "No constraint states something a scenario or checklist item already proves",
+        "Exactly one black-box line at the end of each story's acceptance"
+      ],
+      "script_graded": [
+        "Any concurrency, transaction, locking, or storage requirement appears under a Constraints heading, not under Notes and not in a scenario",
+        "The README section and the Permit docstring are checklist items in the acceptance, each written as a fact that is observed, not as notes",
         "Exactly one black-box line at the end of each story's acceptance"
       ]
     }

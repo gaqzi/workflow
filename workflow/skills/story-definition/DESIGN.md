@@ -368,8 +368,17 @@ questions are the skill's defects. The workspace lives in the session
 scratchpad, not in this repo, because the plugin's skills directory is
 scanned on load.
 
-Last measured result, at the commit that added the Constraints field,
-against ebd99df: assertion pass rate 50/58 with the new text against
+Grading: the assertions an eval lists under `script_graded` are form
+rules (story count, "and" in a title, an assumptions heading, where a
+harness, a requirement or a deliverable sits, the black-box line's
+place) and are graded by `evals/grade.py` on the saved story; the
+rest need reading for meaning and go to a sonnet grader. The script recognises stories by "Title:" lines or "Story <n>:"
+headings and exits 2 when it finds none, so an unparsed output is
+never graded as a pass. Changing how an assertion is graded does not
+change the assertion, so it does not call for a whole-skill run.
+
+Last measured result, at 502a18e (the commit that added the Constraints
+field), against ebd99df: assertion pass rate 50/58 with the new text against
 44/58 with the committed text, over the six prompts on Sonnet medium,
 the contact form also on Sonnet high and the ledger and refund prompts
 also on Opus medium. Visitor permits 5/5 against 2/5; the one cell
@@ -380,6 +389,15 @@ for a single story. Contact form: three stories at Sonnet high on
 both texts. The earlier handoff-pass numbers (STORY-class questions
 ledger 14 without the skill, 3 with; export 28 and 10; remember-me 10
 and 6) were measured at c7e53bd and have not been rerun.
+
+Script grader check, not a whole-skill result: one Sonnet run of
+visitor permits on the text at 05c816f (502a18e's rules without the
+maintainers pointer), graded by the script. Script-graded assertions
+2/3: the requirements sat under Constraints and the README and
+docstring were observed facts in the acceptance, but both stories put
+those checklist items after the black-box line, so the line was not at
+the end of the acceptance. The two judgment assertions were not graded.
+The run split the requested one story into two, one per rule.
 
 ## Lessons
 
