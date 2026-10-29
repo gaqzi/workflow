@@ -1,15 +1,19 @@
 #!/bin/sh
-# Black-box check of workflow:project-setup, story wf-5gs.1. It drives
-# the real installer, then the installed script/context, against
-# throwaway repos (git init, bd init) in $TMPDIR. It never touches this
-# repo's beads and never pushes. This is the only layer for the story:
-# the installer and the context script are shell around files and bd,
-# so there is no pure function to test beneath it. Each case is one
-# scenario and compares one observed state to one literal.
+# Black-box check of workflow:project-setup. It drives the real
+# installer (workflow/skills/project-setup/script/install), then the
+# installed script/context, against throwaway repos (git init, bd init)
+# in $TMPDIR. It never touches this repo's beads and never runs bd dolt
+# push. Each case builds one state and compares it to one literal.
 #
 # Cases:
-#   1. a fresh repo is stamped
+#   1. a fresh repo is stamped, and its PRIME.md block is one
+#      "Starting work" section that names script/context <id>
 #   2. a bead's context holds its area's accepted decision
+#   3. install with an invalid --areas exits 2, names --areas, writes nothing
+#   4. install refuses when a managed file is a symlink to a file outside
+#      the repo, and leaves that file unchanged
+#   5. a label shaped like a query does not widen the decision query
+#   6. a bead without an area label still prints, with no decision line
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -48,7 +52,8 @@ installed_state() {
 	echo "stamp keys: $(jq -r '.files | keys | map(select(. == "script/context" or . == ".beads/PRIME.md#block")) | join(",")' "$stamp" 2>/dev/null)"
 	echo "script/context is the release's: $(same_file "$repo/script/context" "$files/script/context")"
 	echo "PRIME.md block is the release's: $(prime_block "$repo" | cmp -s - "$files/PRIME.md.block" && echo yes || echo no)"
-	echo "PRIME.md block has Starting work: $(prime_block "$repo" | grep -cx '## Starting work')"
+	echo "PRIME.md block first line: $(prime_block "$repo" | head -n 1)"
+	echo "PRIME.md block other headings: $(prime_block "$repo" | tail -n +2 | grep -c '^## ')"
 	echo "PRIME.md block names script/context <id>: $(prime_block "$repo" | grep -cF 'script/context <id>')"
 	echo "area keys: $(jq -r '.areas | keys | join(",")' "$repo/.beads/workflow-project-areas.json" 2>/dev/null)"
 	echo "output starts with: $(printf '%s' "$output" | head -n 1 | cut -c 1-18)"
@@ -63,7 +68,8 @@ expected="release: $release
 stamp keys: .beads/PRIME.md#block,script/context
 script/context is the release's: yes
 PRIME.md block is the release's: yes
-PRIME.md block has Starting work: 1
+PRIME.md block first line: ## Starting work
+PRIME.md block other headings: 0
 PRIME.md block names script/context <id>: 1
 area keys: api,web
 output starts with: installed release "
@@ -99,6 +105,137 @@ expected="holds the bead title: yes
 holds the decision line: yes"
 if [ "$actual" != "$expected" ]; then
 	echo "case 2: a bead's context holds its area's accepted decision" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- script/context output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# Everything an install may write, as one comparable value.
+written_state() {
+	repo=$1
+	echo "script/context: $([ -e "$repo/script/context" ] && echo present || echo absent)"
+	echo "areas file: $([ -e "$repo/.beads/workflow-project-areas.json" ] && echo present || echo absent)"
+	echo "stamp file: $([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)"
+	echo "PRIME.md: $([ -e "$repo/.beads/PRIME.md" ] && cksum < "$repo/.beads/PRIME.md" || echo absent)"
+}
+
+# case 3: one row per kind of invalid --areas
+invalid_areas() {
+	name=$1 doc=$2
+	repo=$(fresh_repo "invalid-$(printf '%s' "$name" | tr -c 'a-z\n' '_')")
+	before=$(written_state "$repo")
+	output=$("$skill/script/install" --to "$repo" --areas "$doc" 2>&1)
+	code=$?
+	actual="exit: $code
+output names --areas: $(printf '%s\n' "$output" | grep -qF -- '--areas' && echo yes || echo no)
+$(written_state "$repo")"
+	expected="exit: 2
+output names --areas: yes
+$before"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 3: install with --areas that is $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+invalid_areas "not json" 'not json'
+invalid_areas "json whose areas is not an object" '{"areas":["api"]}'
+invalid_areas "json with an area key outside the allowed pattern" '{"areas":{"A b":{"loads":[],"rules":[],"dirs":[]}}}'
+
+# case 4: one row per managed file
+linked_file() {
+	rel=$1
+	slug=$(printf '%s' "$rel" | tr -c 'a-zA-Z\n' '_')
+	repo=$(fresh_repo "link-$slug")
+	outside=$work/outside-$slug
+	echo "outside, untouched" > "$outside"
+	mkdir -p "$repo/$(dirname "$rel")"
+	rm -f "$repo/$rel"
+	ln -s "$outside" "$repo/$rel"
+	output=$(install_with_areas "$repo")
+	code=$?
+	actual="installer refused: $([ "$code" -ne 0 ] && echo yes || echo no)
+outside file: $(cat "$outside")"
+	expected="installer refused: yes
+outside file: outside, untouched"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 4: $rel is a symlink to a file outside the repo" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+linked_file script/context
+linked_file .beads/PRIME.md
+linked_file .beads/workflow-project-areas.json
+linked_file .beads/workflow-project-setup.json
+
+# A repo with the convention installed and one accepted api decision.
+# Prints the repo path and the decision id.
+context_repo() {
+	repo=$(fresh_repo "$1")
+	install_with_areas "$repo" >/dev/null
+	body='## Decision
+Store amounts as integer cents.
+
+## Rationale
+Integers do not drift.
+
+## Alternatives Considered
+Decimal strings.'
+	decision=$(cd "$repo" && bd create "Amounts are stored in cents" --type decision --validate \
+		-d "$body" -l area:api --silent 2>/dev/null | tail -n 1)
+	(cd "$repo" && bd close "$decision" --reason accepted >/dev/null 2>&1)
+	echo "$repo $decision"
+}
+
+# case 5
+set -- $(context_repo injection)
+repo=$1
+t=$(cd "$repo" && bd create "Not a decision" --type task -l area:api --silent 2>/dev/null | tail -n 1)
+(cd "$repo" && bd close "$t" --reason accepted >/dev/null 2>&1)
+b=$(cd "$repo" && bd create "Export one order" -l 'area:api)OR(type=task' --silent 2>/dev/null | tail -n 1)
+output=$(cd "$repo" && script/context "$b" 2>&1)
+actual="holds the task title: $(printf '%s\n' "$output" | grep -qF 'Not a decision' && echo yes || echo no)"
+expected="holds the task title: no"
+if [ "$actual" != "$expected" ]; then
+	echo "case 5: a label shaped like a query does not widen the decision query" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- script/context output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# case 6
+set -- $(context_repo unlabelled)
+repo=$1 d1=$2
+b=$(cd "$repo" && bd create "Export one order" --silent 2>/dev/null | tail -n 1)
+output=$(cd "$repo" && script/context "$b" 2>&1)
+code=$?
+actual="exit: $code
+holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Export one order' && echo yes || echo no)
+holds a decision line: $(printf '%s\n' "$output" | grep -qF "$d1  " && echo yes || echo no)"
+expected="exit: 0
+holds the bead title: yes
+holds a decision line: no"
+if [ "$actual" != "$expected" ]; then
+	echo "case 6: a bead without an area label still prints, with no decision line" >&2
 	echo "--- expected" >&2
 	echo "$expected" >&2
 	echo "--- actual" >&2

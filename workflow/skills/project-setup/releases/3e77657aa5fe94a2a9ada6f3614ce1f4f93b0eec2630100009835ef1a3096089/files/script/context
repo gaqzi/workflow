@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Usage: script/context <id>
+#
+# Prints what an agent needs to start on a bead: the bead in full, and
+# the index of accepted decisions for its area labels, one line each as
+# "<id>  <title>".
+
+set -euo pipefail
+# No glob expansion: labels are words, never file names.
+set -f
+cd "$(dirname "$0")/.."
+
+if [ $# -ne 1 ]; then
+  echo "usage: script/context <id>" >&2
+  exit 2
+fi
+id=$1
+
+json=$(bd show "$id" --json)
+bd show "$id"
+
+# Only well-formed area names reach the query: a label is user data, and
+# one shaped like a query must not widen it.
+areas=$(jq -r '.[0].labels // [] | .[] | select(startswith("area:")) | ltrimstr("area:") | select(test("\\A[a-z0-9][a-z0-9_-]*\\z"))' <<<"$json")
+
+printf '\n━━ Decisions for: %s\n\n' "$(echo $areas)"
+if [ -n "$areas" ]; then
+  query="type=decision AND status=closed AND ("
+  sep=
+  for a in $areas; do
+    query="$query${sep}label=area:$a"
+    sep=" OR "
+  done
+  query="$query)"
+
+  bd query "$query" --all --limit 0 --json |
+    jq -r 'sort_by(.id)[] | select(.issue_type == "decision" and .close_reason == "accepted") | "\(.id)  \(.title)"'
+fi
+
+printf '\nRead a decision in full, with its rationale: bd show <id>\n'

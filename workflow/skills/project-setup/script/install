@@ -25,12 +25,18 @@ release=$(cat "$here/releases/current")
 files=$here/releases/$release/files
 manifest=$here/releases/$release/release.json
 
+printf '%s\n' "$areas" | jq -e '(.areas | type == "object") and ([.areas | keys[] | test("\\A[a-z0-9][a-z0-9_-]*\\z")] | all)' >/dev/null 2>&1 ||
+  { echo "install: --areas must be a JSON document whose .areas is an object with keys matching [a-z0-9][a-z0-9_-]*" >&2; exit 2; }
+
+for managed in script/context .beads/PRIME.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+  [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
+done
+
 mkdir -p "$to/script" "$to/.beads"
 cp "$files/script/context" "$to/script/context"
 chmod +x "$to/script/context"
 
 prime=$to/.beads/PRIME.md
-[ -f "$prime" ] || : > "$prime"
 {
   echo '<!-- workflow:project-setup -->'
   cat "$files/PRIME.md.block"
