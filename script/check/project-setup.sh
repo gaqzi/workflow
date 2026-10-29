@@ -17,6 +17,9 @@
 #      and leaves the outside unchanged
 #   5. a label shaped like a query does not widen the decision query
 #   6. a bead without an area label still prints, with no decision line
+#   7. a bead's context lists its area's accepted decision and leaves out
+#      a second decision that is superseded, rejected, open, or in
+#      another area
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -288,5 +291,51 @@ if [ "$actual" != "$expected" ]; then
 	echo "$output" >&2
 	failed=1
 fi
+
+# case 7: one row per state of a second decision, D2
+other_decision() {
+	name=$1 label=$2 state=$3
+	slug=$(printf '%s' "$name" | tr -c 'a-z\n' '_')
+	set -- $(context_repo "other-$slug")
+	repo=$1 d1=$2
+	body='## Decision
+Store amounts as decimal dollars.
+
+## Rationale
+Readable.
+
+## Alternatives Considered
+Integer cents.'
+	d2=$(cd "$repo" && bd create "Amounts are stored in dollars" --type decision --validate \
+		-d "$body" -l "$label" --silent 2>/dev/null | tail -n 1)
+	case $state in
+	open) ;;
+	rejected) (cd "$repo" && bd close "$d2" --reason rejected >/dev/null 2>&1) ;;
+	accepted) (cd "$repo" && bd close "$d2" --reason accepted >/dev/null 2>&1) ;;
+	superseded)
+		(cd "$repo" && bd close "$d2" --reason accepted >/dev/null 2>&1)
+		(cd "$repo" && bd supersede "$d2" --with "$d1" >/dev/null 2>&1) ;;
+	esac
+	b=$(cd "$repo" && bd create "Export one order" -l area:api --silent 2>/dev/null | tail -n 1)
+	output=$(cd "$repo" && script/context "$b" 2>&1)
+	actual="holds D1 line: $(printf '%s\n' "$output" | grep -qFx "$d1  Amounts are stored in cents" && echo yes || echo no)
+holds D2 title: $(printf '%s\n' "$output" | grep -qF 'Amounts are stored in dollars' && echo yes || echo no)"
+	expected="holds D1 line: yes
+holds D2 title: no"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 7: a second decision that is $name stays out of the context" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- script/context output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+other_decision "accepted and superseded by D1" area:api superseded
+other_decision "rejected" area:api rejected
+other_decision "open" area:api open
+other_decision "accepted in area web" area:web accepted
 
 exit "$failed"

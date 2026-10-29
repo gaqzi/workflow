@@ -2,8 +2,8 @@
 # Usage: script/context <id>
 #
 # Prints what an agent needs to start on a bead: the bead in full, and
-# the index of accepted decisions for its area labels, one line each as
-# "<id>  <title>".
+# the index of current decisions (accepted, not superseded) for its
+# area labels, one line each as "<id>  <title>".
 
 set -euo pipefail
 # No glob expansion: labels are words, never file names.
@@ -33,8 +33,15 @@ if [ -n "$areas" ]; then
   done
   query="$query)"
 
-  bd query "$query" --all --limit 0 --json |
-    jq -r 'sort_by(.id)[] | select(.issue_type == "decision" and .close_reason == "accepted") | "\(.id)  \(.title)"'
+  accepted=$(bd query "$query" --all --limit 0 --json |
+    jq -r '.[] | select(.issue_type == "decision" and .close_reason == "accepted") | .id')
+  # bd query omits dependencies; bd show lists a superseded decision's
+  # "supersedes" dependency.
+  if [ -n "$accepted" ]; then
+    # shellcheck disable=SC2086 # ids are words, never file names (set -f)
+    bd show $accepted --json |
+      jq -r 'map(select(any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)) | sort_by(.id)[] | "\(.id)  \(.title)"'
+  fi
 fi
 
 printf '\nRead a decision in full, with its rationale: bd show <id>\n'
