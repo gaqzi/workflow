@@ -23,7 +23,7 @@ Two routes. The wrapper never touches the user's own script and is the
 default. Editing the script is for a user who wants the usage shown in
 their status line as well, and who says so.
 
-**Wrapper.** Copy `scripts/usage-tee.sh` from this skill to
+**Wrapper.** Copy `script/usage-tee.sh` from this skill to
 `~/.claude/usage-tee.sh`. Then change `statusLine.command` in
 `~/.claude/settings.json` to run the wrapper with the original command
 as its single argument:
@@ -82,7 +82,7 @@ the account has no usage windows (API billing) and pacing stays off.
 Then:
 
 ```
-bash <this skill's dir>/scripts/pace.sh 95
+bash <this skill's dir>/script/pace.sh 95
 ```
 
 Expect `CONTINUE <used>`, or `PAUSE` if the window really is that full.

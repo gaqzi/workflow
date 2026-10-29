@@ -179,7 +179,7 @@ keep the main session small.
 **Pacing lives in the skill, driven by a script, fed by the status
 line.** The usage window is readable nowhere but the status line's
 stdin JSON, so a status line command writes `~/.claude/usage.json` and
-`scripts/pace.sh` turns it into one of OFF, CONTINUE, PAUSE, or
+`script/pace.sh` turns it into one of OFF, CONTINUE, PAUSE, or
 PAUSE_WEEK. A script rather than prose because the rule has edges (a
 stale file, a window dropped after its reset, the weekly window) that
 prose gets wrong under compaction and a script gets right every time,
@@ -277,7 +277,7 @@ Method: run the skill on two or three stories produced by
 story-definition in a small real repo, across the default models, then
 inspect the ledger, the hook log, and the main-session transcript
 against the six criteria. Count user questions and classify each as
-necessary or avoidable. No eval suite exists yet. `scripts/pace.sh` is
+necessary or avoidable. No eval suite exists yet. `script/pace.sh` is
 checked against fake usage files for the high, low, just-reset,
 weekly, stale, missing, and threshold-100 cases.
 

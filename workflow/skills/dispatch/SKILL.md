@@ -85,7 +85,7 @@ of every window left for their own work. Before every spawn you make
 story starts, run:
 
 ```
-bash <this skill's dir>/scripts/pace.sh <threshold>
+bash <this skill's dir>/script/pace.sh <threshold>
 ```
 
 The threshold is, in precedence order: `--pace N` in the dispatch
