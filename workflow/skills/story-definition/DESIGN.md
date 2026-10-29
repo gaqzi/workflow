@@ -183,6 +183,27 @@ back" did not cover a quoted thread question nobody reads back, and
 messages. The line that held is whether an earlier step wrote the
 text.
 
+**Constraints are a field of their own.** The mechanism and run count
+go in the epic's verification, or in Notes when there is no epic;
+every other drafted line is sorted by who would catch it missing. A
+test proves it, acceptance, and a thing to deliver (README section,
+docstring) is proven by observing it, so it is a checklist item
+written as the observed fact. Neither a test nor a thing to observe
+proves it and a reviewer checks it, a constraint: the cross-functional
+requirements (concurrency, performance, migration, compatibility,
+permissions, where a thing is stored) are usually constraints, and one
+a test of the story proves is acceptance. The implementer would find
+it anyway, a note when it saves a search, or nothing. Nine runs of the
+parking-permit prompt on three models filled Notes with requirements
+no scenario proved: the transaction behind the concurrency guarantee,
+the refusal shape, where a counter lives, which mailer to reuse. A
+Notes-only rule (a note earns its line when neither acceptance, epic
+nor codebase gives it and a wrong guess would pass and be sent back)
+passed review but left those requirements with no home. Constraints
+file in the story bead's `--design`, notes at the end of its
+`--description`; reviewer-spec treats an unmet constraint as a `must`
+finding and dispatch checks constraints as it checks notes.
+
 **Two budgets: expression and black-box tests.** The scenarios are the
 requirement, as expressive as the rules demand; a rule with many
 instances is a Scenario Outline with an Examples table, every row a
@@ -332,12 +353,14 @@ The skill works if, for a realistic feature prompt:
 6. Where the user is unavailable, every assumption made is listed under
    its own heading rather than silently baked in.
 
-Method: the skill-creator eval loop over the five prompts in
+Method: the skill-creator eval loop over the six prompts in
 evals/evals.json (greenfield Go/Postgres ledger; scheduled CSV export
 on a Django app; a "remember me" login option; a Rails contact form
 with validation and a rate limit; a refund-escalation rule for a
 support bot, whose prompt baits the scenarios with a test harness and
-run counts), each run with and without the
+run counts; a visitor-permit limit on a FastAPI app, whose prompt
+baits Notes with deliverables, a replay tool and a concurrency
+requirement), each run with and without the
 skill across models and effort levels. Then a handoff pass: a fresh
 agent reads each produced story as the implementer and classifies
 every question it would ask as CODEBASE, STORY, or USER; STORY-class
@@ -345,16 +368,18 @@ questions are the skill's defects. The workspace lives in the session
 scratchpad, not in this repo, because the plugin's skills directory is
 scanned on load.
 
-Last measured result, at the commit that split SKILL.md into core and
-references: assertion pass rate 59/69 with the new text against 54/62
-with the committed text, over the five prompts on Sonnet medium, the
-contact form also on Sonnet high and the ledger and refund prompts
-also on Opus medium, with second samples for the ledger and export
-prompts. All ten new-text runs read `references/session.md`. Contact
-form: three stories at Sonnet high on both texts. The earlier
-handoff-pass numbers (STORY-class questions ledger 14 without the
-skill, 3 with; export 28 and 10; remember-me 10 and 6) were measured
-at c7e53bd and have not been rerun.
+Last measured result, at the commit that added the Constraints field,
+against ebd99df: assertion pass rate 50/58 with the new text against
+44/58 with the committed text, over the six prompts on Sonnet medium,
+the contact form also on Sonnet high and the ledger and refund prompts
+also on Opus medium. Visitor permits 5/5 against 2/5; the one cell
+lost is the ledger on Opus, a title holding "and", which both texts
+also fail on Sonnet. Fourteen of eighteen runs read
+`references/session.md`; the four that did not took the short path
+for a single story. Contact form: three stories at Sonnet high on
+both texts. The earlier handoff-pass numbers (STORY-class questions
+ledger 14 without the skill, 3 with; export 28 and 10; remember-me 10
+and 6) were measured at c7e53bd and have not been rerun.
 
 ## Lessons
 
@@ -367,7 +392,7 @@ at c7e53bd and have not been rerun.
 - Eval prompts must come from a domain no example in the skill uses,
   or agents copy the example verbatim. Domains in use: contact form,
   scheduled export, remember-me, ledger, session close dialog, refund
-  escalation, pinned notes.
+  escalation, pinned notes, parking permits.
 - A rule that ships with a contrast pair must derive the good example
   from the bad one in the rule's own words. Drafts that only described
   the good sentence ("narrow to one reason", "everything else is a
@@ -408,6 +433,16 @@ at c7e53bd and have not been rerun.
   paragraph saying so too; "seam" (no other sentence uses it); "a
   task in the session" (task is a beads issue type; say settled in
   the session, never filed as a story).
+- Don't retry, constraints rule: "a changed description" as a
+  deliverable example (collides with a tool's or model's description);
+  "one line each" (read as a printed line); a derivation that cites a
+  scenario the pair does not show (the concurrency outcome); a "first
+  task: check whether..." note (a question the code answers is a task,
+  per Before starting); the mechanism sentence after the sorting
+  sentences (it passes the constraint test first); "a reviewer checks
+  it and no test proves it" without the thing-to-observe carve-out
+  (fits every deliverable); the black-box line anywhere but last; a
+  "this scenario" black-box trailer.
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the
@@ -435,6 +470,8 @@ at c7e53bd and have not been rerun.
 - The evals forbid reading a codebase, which inflates STORY defects
   from invented names. The next full loop should run against a real
   small repo.
+- Watch: the visitor-permits prompt asks for one story and Sonnet
+  split it in two on the new text; no assertion checks the count.
 - Watch: agents reporting lane counts as if they were a score; and
   runs writing "pinned in unit tests" in Notes or the black-box line.
   If the second grows into named tests, cut that sentence from the

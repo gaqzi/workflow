@@ -126,14 +126,82 @@ Out of scope: <what this story deliberately does not do>
 Acceptance:
   <scenarios, a checklist, or scenarios with a line or two of checks>
 
+Constraints: <a requirement neither a test nor a thing to observe
+  proves, so a reviewer checks it, if any>
+
 Depends on: <story that must land first, if any>
 
-Notes: <an implementation decision the implementer must honour, if any>
+Notes: <a reminder, a pointer, or the verification mechanism and run
+  count when there is no epic, if any>
 ```
 
-Notes carry decisions, not suggestions: the flag this ships behind, the
-library the epic standardised on. If the implementer could reasonably
-choose otherwise and the user would mind, it is a note.
+The mechanism the verification needs and the run count go in the epic's
+verification, or in Notes when the story has no epic. Any other drafted
+line is sorted by who would catch it missing. A test proves it:
+acceptance; a line that restates what a scenario's steps already say
+is cut. A thing to deliver, a README section or a docstring, is proven
+by observing it, so it is acceptance too, a checklist item written as
+the fact that is observed. Neither a test nor a thing to
+observe proves it, and a reviewer checks it: a constraint. The
+cross-functional requirements, concurrency, performance, migration of
+existing data, compatibility, permissions, where a thing is stored, are
+usually constraints; one that a test of this story proves is acceptance.
+None of these, because the implementer would find it anyway: a note when
+it saves a search, a pointer into the code or a reminder of a step, or
+nothing when the story already names the file or step it would point to.
+Each constraint and each note is one sentence.
+
+  As drafted:  Acceptance:
+               Scenario: a third visitor permit is refused
+                 Given resident R with two active visitor permits
+                 When R issues a visitor permit for "KLM456"
+                 Then the response is refused with reason "resident
+                   already has two active visitor permits"
+                 And no event is appended to the audit log
+
+               Black-box: the third-permit refusal.
+
+               Notes:
+               - A refused request appends nothing to the audit log.
+               - README Permits section: describe the two-permit
+                 limit.
+               - The count of active permits and the insert run in
+                 one database transaction, so two requests at once
+                 cannot both take the last slot.
+               - The audit log's append is in app/audit.py.
+               - The black-box scenario runs through the replay tool
+                 under tests/replays, as one recorded session with
+                 its expected audit log.
+  Sorted:      Acceptance:
+               (the scenario, unchanged)
+               - The README's Permits section says a resident holds
+                 at most two active visitor permits
+
+               Black-box: the third-permit refusal.
+
+               Constraints:
+               - The count of active permits and the insert run in
+                 one database transaction, so two requests at once
+                 cannot both take the last slot.
+
+               Notes:
+               - The audit log's append is in app/audit.py.
+               - The black-box scenario runs through the replay tool
+                 under tests/replays, as one recorded session with
+                 its expected audit log.
+
+Taking it apart: this story has no epic, so the fifth note, the
+mechanism the verification needs, stays in Notes. The first note
+restates the scenario's last And, so it is cut. The second names a
+thing to deliver, the README section, so it is acceptance, a
+checklist item written as the fact that is observed. The third is a
+requirement no test of this story proves, the scenario has one request
+and a test sending two at once passes or fails by timing, and no thing
+to observe proves it either; a reviewer reading the code checks that
+the count and the insert cannot interleave, so it is a constraint, one
+sentence. The fourth is something the implementer would find anyway,
+where the audit log is appended; it is a pointer into the code that
+saves a search, so it stays a note.
 
 The title names the capability from the actor's side, not the
 mechanism from the code's. It is the line someone scans in a story
@@ -426,13 +494,20 @@ Per story:
   the implementer picks one and the user discovers it in production.
 - When a failure is handled, does the story say which failures: what
   counts as transient and is retried, what is permanent and is not?
-- Does it name permissions, performance, migration of existing data, or
-  compatibility constraints where they apply? These hide behind a
-  well-defined entry point.
+- Does the story cover concurrency, permissions, performance,
+  migration of existing data, compatibility, and where a thing is
+  stored, where they apply, in Acceptance when a test proves it and in
+  Constraints when none does? These hide behind a well-defined entry
+  point.
+- Does any constraint state what a test of this story or a thing to
+  observe proves, or any note other than the verification mechanism
+  and run count state a requirement? The first is acceptance; the
+  second is a constraint, or acceptance when a test of this story or a
+  thing to observe proves it.
 - If the verification needs a mechanism (a controllable clock, expiring
-  a key, a captured outbound message), does the epic say which one?
-  "Fake the clock" is not an instruction when the expiry lives in
-  Redis.
+  a key, a captured outbound message), does the epic, or the story's
+  Notes when there is no epic, say which one? "Fake the clock" is not
+  an instruction when the expiry lives in Redis.
 - Does it depend on a story that is not yet written?
 - Does it mix structural and behavioural change?
 
@@ -464,8 +539,11 @@ follow its create checklist. The mapping is:
 - Shared contracts, the rule list for unit tests, and anything parallel
   agents would collide on go in the epic's `--design`.
 - Each story's sentence and out-of-scope lines go in `--description`,
-  its scenarios or checklist in `--acceptance`, with `--parent <epic>`.
-  Stories don't repeat the epic; the parent link is the one hop back.
+  with its notes at the end of it. Its scenarios or checklist go in
+  `--acceptance`, its constraints in `--design`, which beads-workflow
+  defines as how the thing is built, and each story takes
+  `--parent <epic>`. Stories don't repeat the epic; the parent link is
+  the one hop back.
 - Scenarios, in the epic's acceptance and in a story's, go inside one
   fenced ```gherkin block holding the Background, the scenarios and
   any Examples table. The other verification decisions, checklist

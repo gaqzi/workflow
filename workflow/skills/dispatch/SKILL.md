@@ -31,7 +31,7 @@ story, its epic, and the codebase. Check each story:
 
 - It names the entry point to drive and what to observe.
 - Every decision the implementer would otherwise have to make is in
-  the story's notes or the epic.
+  the story's constraints or notes, or the epic.
 - It is one rule, structural or behavioural, not both.
 - Its dependencies have landed on main or are earlier in this chain.
 

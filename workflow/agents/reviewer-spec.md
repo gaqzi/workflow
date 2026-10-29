@@ -19,7 +19,8 @@ Look for:
 - Behaviour in the diff that no scenario asks for.
 - A test that asserts a subset of the result, a negative ("is not X"),
   or message text, where the story names a value.
-- A decision in the brief's notes that the code does not honour.
+- A constraint in the brief that the code does not honour, a `must`
+  finding, or a note it does not honour.
 - An edge the story names (a limit, a window, a retry) with no test at
   it.
 

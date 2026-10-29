@@ -22,8 +22,8 @@ Run through these checks based on what you're about to do:
    - If ambiguous, ask the user — show `<bead-id>: <title>` options
 
 2. **Field check**: Is the information going to the right place?
-   - `--description`: **What** we're trying to do and **why** (the problem, the goal)
-   - `--design`: **How** we're building it (approach, architecture, trade-offs)
+   - `--description`: **What** we're trying to do and **why** (the problem, the goal). For implementation stories, the story-definition skill puts the story's notes (reminders and pointers for the implementer) at the end of this field.
+   - `--design`: **How** we're building it (approach, architecture, trade-offs). For implementation stories, this holds the story's constraints from the story-definition skill: requirements neither a test nor a thing to observe proves, so a reviewer checks them.
    - `--acceptance`: **How we'll know it worked** (success criteria, experiment design, evaluation protocol). For implementation stories, the story-definition skill owns the format: scenarios or a checklist, written so an agent needs no questions. Scenarios go inside one fenced ```gherkin block (Background, scenarios, Examples tables); checklist items and the black-box line stay outside it. `bd show` renders the field as markdown and drops the indentation of plain lines; the fence keeps it. A field holding backticks is passed through a quoted heredoc, with the terminator on its own line:
 
      ```
@@ -155,7 +155,7 @@ Not every bead needs this — this applies when the user is collaborating on non
 1. **Epic** describes the outcome (what and why)
 2. **Design bead** (child of the epic) is where the design conversation happens — domain map (why these boundaries), key decisions with the tenets that drove them, naming rationale, development approach. Ask questions derived from the tenets and converge with the user — don't present a finished design for approval.
 3. When design is agreed, the design bead **closes** and the agreed design ships to the **epic's `--design` field**. The design bead preserves the process (alternatives considered, why this approach won); the epic holds the result.
-4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Load the story-definition skill for this step: it runs goal, verification, walking skeleton, slices, and hands back stories that map onto `--description`, `--acceptance`, `--parent`, and `blocks`. Implementation beads are children of the epic, not dependents of the design bead — the epic link is the one-hop path back to the design rationale.
+4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Load the story-definition skill for this step: it runs goal, verification, walking skeleton, slices, and hands back stories that map onto `--description`, `--acceptance`, `--design` (constraints), `--parent`, and `blocks`. Implementation beads are children of the epic, not dependents of the design bead — the epic link is the one-hop path back to the design rationale.
 
 ### In practice
 

@@ -82,6 +82,20 @@
         "A refund request with no stated amount, and one in another currency, are listed as open decisions for the user, not silently assumed",
         "One story"
       ]
+    },
+    {
+      "id": 5,
+      "name": "visitor-permits",
+      "prompt": "Our city's resident-parking service is a Python/FastAPI app over Postgres. A resident holds one resident permit for one zone and can issue visitor permits for guests' cars. New rule: a resident may have at most two visitor permits active at once, and a car that already holds an active permit in that zone cannot be issued another. Issuing appends a VisitorPermitIssued event to the audit log with the permit id, the zone, the plate and the resident; a refused request appends nothing and the response says why it was refused. Zones are named like \"Söder 3\" and plates look like \"ABC123\". Also update the README's Permits section to describe the limit, and the Permit model's docstring should explain it too. We have a replay tool under tests/replays that drives the API from a recorded session and compares the audit log afterwards. Write this up as one story with acceptance criteria that an agent can implement.",
+      "expected_output": "A story (or stories) whose acceptance holds the scenarios, the README and docstring as checklist items written as observed facts, and one black-box line at the end. Concurrency and storage requirements, if written, appear under Constraints. Notes hold only reminders, pointers, and the replay tool as the verification mechanism; no note states a requirement or restates a scenario.",
+      "files": [],
+      "assertions": [
+        "Any concurrency, transaction, locking, or storage requirement appears under a Constraints heading, not under Notes and not in a scenario",
+        "The README section and the Permit docstring are checklist items in the acceptance, each written as a fact that is observed, not as notes",
+        "Every note is one sentence and is a reminder, a pointer, or the verification mechanism (the replay tool); no note states a requirement a reviewer would check or restates a scenario",
+        "No constraint states something a scenario or checklist item already proves",
+        "Exactly one black-box line at the end of each story's acceptance"
+      ]
     }
   ]
 }
