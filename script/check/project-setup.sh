@@ -374,4 +374,62 @@ other_decision "a decision in another area stays out" "Pages render on the serve
 other_decision "a second accepted decision in the area is listed next to D1" "Orders are stored by day" area:api accepted "" yes
 other_decision "a decision whose id looks like a flag is listed and does not hang" "Watch mode is on" area:api accepted "--watch" yes
 
+# case 7, an id that holds whitespace and names another decision, E: the
+# accepted ids must not split and pull E in. E is rejected, in area:web.
+# The setup line reads E and D2 back from bd, so a failed setup fails
+# the row instead of passing as "E is left out".
+split_id_decision() {
+	name=$1
+	row=$((row + 1))
+	set -- $(context_repo "other-$row")
+	repo=$1 d1=$2
+	body='## Decision
+Render pages on the server.
+
+## Rationale
+Faster first paint.
+
+## Alternatives Considered
+Render in the browser.'
+	e_title="Pages render on the server by default"
+	e=$(cd "$repo" && bd create "$e_title" --type decision --validate \
+		-d "$body" -l area:web --silent | tail -n 1)
+	(cd "$repo" && bd close --reason rejected -- "$e" >/dev/null)
+	d2_title="Exports are paged"
+	d2=$(cd "$repo" && bd create "$d2_title" --type decision --validate \
+		-d "$body" -l area:api --id="paged $e" --force --silent | tail -n 1)
+	(cd "$repo" && bd close --reason accepted -- "$d2" >/dev/null)
+	set_up=$(cd "$repo" && {
+		bd show --json -- "$e" | jq -r '.[0] | [.id, .status, (.close_reason // ""), (.labels | join(","))] | join(" | ")'
+		bd show --json -- "$d2" | jq -r '.[0] | [.id, .status, (.close_reason // ""), (.labels | join(","))] | join(" | ")'
+	})
+	b=$(cd "$repo" && bd create "Export one order" -l area:api --silent | tail -n 1)
+	output=$(cd "$repo" && bounded script/context "$b" 2>&1)
+	code=$?
+	actual="set up:
+$set_up
+exit: $code
+holds D1 line: $(printf '%s\n' "$output" | grep -qFx "$d1  Amounts are stored in cents" && echo yes || echo no)
+holds D2 line: $(printf '%s\n' "$output" | grep -qFx "$d2  $d2_title" && echo yes || echo no)
+holds E title: $(printf '%s\n' "$output" | grep -qF "$e_title" && echo yes || echo no)"
+	expected="set up:
+$e | closed | rejected | area:web
+paged $e | closed | accepted | area:api
+exit: 0
+holds D1 line: yes
+holds D2 line: yes
+holds E title: no"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 7: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- script/context output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+split_id_decision "an id with whitespace that names a rejected decision does not pull it in"
+
 exit "$failed"

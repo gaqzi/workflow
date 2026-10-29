@@ -33,14 +33,24 @@ if [ -n "$areas" ]; then
   done
   query="$query)"
 
-  accepted=$(bd query "$query" --all --limit 0 --json |
+  ids=()
+  while IFS= read -r line; do
+    ids+=("$line")
+  done < <(bd query "$query" --all --limit 0 --json |
     jq -r '.[] | select(.issue_type == "decision" and .close_reason == "accepted") | .id')
   # bd query omits dependencies; bd show lists a superseded decision's
-  # "supersedes" dependency.
-  if [ -n "$accepted" ]; then
-    # shellcheck disable=SC2086 # ids are words, never file names (set -f)
-    bd show --json -- $accepted |
-      jq -r 'map(select(any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)) | sort_by(.id)[] | "\(.id)  \(.title)"'
+  # "supersedes" dependency. The ids go to bd show as separate arguments,
+  # and the query's terms are applied again to what it returns, so an id
+  # that bd show reads as another decision cannot add that decision.
+  if [ ${#ids[@]} -gt 0 ]; then
+    areas_json=$(jq -Rn '[inputs]' <<<"$areas")
+    bd show --json -- "${ids[@]}" |
+      jq -r --argjson areas "$areas_json" '
+        map(select(
+          .issue_type == "decision" and .close_reason == "accepted" and .status == "closed"
+          and any(.labels // [] | .[]; startswith("area:") and (ltrimstr("area:") | IN($areas[])))
+          and (any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)
+        )) | sort_by(.id)[] | "\(.id)  \(.title)"'
   fi
 fi
 
