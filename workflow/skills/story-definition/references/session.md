@@ -24,8 +24,10 @@ several.
 
 Write one happy and one unhappy scenario per boundary at this level.
 These are the feature's definition of done, the tests to write failing
-first, not a cap on what the stories may say. Stories express every
-rule they carry; the black-box budget is decided separately, below.
+first, not a cap on what the stories may say. Each story expresses
+the whole of its rule; a story scenario that already holds stays, and
+its test passes from the start. The black-box budget is decided
+separately, below.
 
 To pick the unhappy path here, list the failures a consumer could hit
 and rank by how hard they are to undo and who pays: data lost or
@@ -89,12 +91,13 @@ Scaffolding that no scenario exercises is not thin, it is speculative;
 the second story will show which parts of the pattern need adjusting,
 and that is cheaper than guessing.
 
-In an existing system where the path is already wired, the skeleton is
-the smallest behaviour change through the existing path. Don't invent a
-scaffolding story for wiring that exists. When existing code has to be
-extracted before the new path can reach it, that is a structural story
-that lands before the skeleton; it is the one case where the skeleton
-is not story one.
+In an existing system where the path is already wired, the skeleton
+is the smallest new behaviour through the existing path, its
+acceptance written as its end state. Don't invent a scaffolding story
+for wiring that exists. When existing code has to be extracted before
+the new path can reach it, that is a structural story that lands
+before the skeleton; it is the one case where the skeleton is not
+story one.
 
 **Exit test:** the skeleton story has at least one scenario that
 crosses every layer, and it could ship alone. Its rule is "the path
@@ -107,11 +110,14 @@ Every later story adds one rule on top of the skeleton. Order them so
 each is demonstrable on top of what came before, retiring the biggest
 unknown first and otherwise in the order the actor would notice.
 
-Each story is either structural (reorganising, no behaviour change) or
-behavioural (new or changed behaviour), never both. When a behaviour
-needs structural work first, that is a separate story that lands before
-it and leaves every existing test passing unchanged. The reviewer of a
-mixed change cannot tell which differences are intentional.
+Each story is either structural (reorganising code that exists, no
+behaviour change) or behavioural (new or changed behaviour), never
+both. When a behaviour needs structural work first, that is a separate
+story that lands before it and leaves every existing test passing
+unchanged. The reviewer of a mixed change cannot tell which
+differences are intentional. A capability the story assumes, which
+the system lacks and no story in the set provides, is not structural
+work; it is a gap raised to the user, as The story in SKILL.md says.
 
 **What makes a story: one rule.** A rule is a business decision the
 system enforces: a threshold, a permission, an ordering guarantee, an
@@ -123,11 +129,13 @@ handling of the first.
 Instances of a rule are not rules. "A submission must be well-formed"
 is one rule, and the email format, the required fields, and the ticked
 checkbox are its instances, written as rows of one table in one story.
-A check earns its own story when it needs its own mechanism: an
-external lookup, its own state, its own failure mode, a different
-actor. The test is the same as for scenarios: instances differ in
-values, rules differ in shape. One story per validator is the
-horizontal split this skill exists to prevent.
+A check earns its own story when it needs a mechanism of its own, an
+external lookup, its own state or a different actor, and that
+mechanism has a failure the actor sees. Its own handler or module is
+not one. The test is the same as
+for scenarios: instances differ in values, rules differ in shape. One
+story per validator is the horizontal split this skill exists to
+prevent.
 
 Conventional responses are not rules: not-found, malformed input, and
 the framework's default validation sit in the story whose path they
@@ -148,11 +156,50 @@ means the rule is too big; much smaller, and not demonstrable alone,
 means it is a scenario of another story. Structural stories are their
 own commits, which is what keeps them reviewable as pure moves.
 
-Each story adds one capability the system did not have, testable on
-its own. That is the unit of growth: the skeleton is the first
-capability, and every later story is the next one the actor would
-notice. Slice by how the capability grows, not by how the code is laid
-out.
+Each story's one rule gives the actor a capability the system did not
+have, testable on its own. That is the unit of growth: the skeleton
+is the first capability, and every later story is the next one the
+actor would notice. Slice by how the capability grows, not by how the
+code is laid out; a handler, a file, a middleware or a module is how
+the code is laid out. Scenarios are enumerated from the actions the
+actor takes on the system, each in a state where the capability has
+already been used and one where it has not, and what is observed
+after each; an action that only observes is the Then of the others,
+and the When where no other action precedes it; a combination that
+repeats another scenario or shows nothing is dropped. The scenarios
+that show one rule are one story. Where the code changes to make a
+scenario pass is the implementer's finding, not a story.
+
+  Cut on code:     Story: Pin a note (the pin handler sets pinned_at)
+                   Story: List pinned notes first (first task: check
+                     whether the list already sorts by pinned_at; if it
+                     does, add the scenario as a test and close)
+                   Story: Unpin a note (the unpin handler clears
+                     pinned_at)
+  Cut on actions:  Story: Keep a note at the top of my list while it
+                     is pinned
+                   Scenario: a note the owner pins is listed first
+                   Scenario: a list with nothing pinned keeps its order
+                   Scenario: a note the owner unpins returns to its
+                     place
+
+Taking it apart: the three stories are cut where the code changes,
+the pin handler, the list, the unpin handler, which is how the code
+is laid out. The new capability is pinning. The actions the actor
+takes on the system are pin, unpin and view the list. Viewing only
+observes, so it is the Then of pin and unpin, and the When where no
+other action precedes it, with nothing pinned. Enumerated with and
+without a pinned note: pin then view; view with nothing pinned; unpin
+then view. Pin with a note already pinned and view with a pinned note
+each repeat pin then view, and unpin with nothing pinned shows
+nothing, so all three are dropped. The three that remain show one
+rule, a pinned note is listed first, so they are one story. "Check
+whether the list already sorts" asks what the system does today; the
+story describes the end state, as The story in SKILL.md says, so its
+Then says the pinned note is listed first whether or not the list
+sorts today, and the implementer reads the code to find what is left
+to build. The check is settled in the session, as Before starting in
+SKILL.md says, not filed as a story.
 
 Signs a story is too big, and what they mean:
 

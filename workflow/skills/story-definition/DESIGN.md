@@ -95,11 +95,44 @@ cookie, Opus ten for the ledger. A later reading of "a rule is a
 threshold, a permission..." as "each validator is a rule" split the
 contact form into seven; the rule-versus-instance paragraph answers it.
 
+**A story describes the end state, not the delta.** A story says what
+holds after it lands for the behaviour its one rule governs, as its
+actor's actions exercise it; Then lines that already hold stay, and
+the implementer reads the code for what is left to build. A
+capability the story assumes, which the system lacks and no story in
+the set provides, is a gap raised to the user, because it changes
+the goal; a question the code can answer is settled in the session,
+never filed as a story; a question that needs a proof of concept is a spike,
+which the skill names and stops on. Forced by the eval loop on the
+remember-me prompt, where both texts split one rule into three
+stories along handler seams (login, logout, cookie middleware) and
+wrote two of them "first task: check whether this already holds; if
+so, add the scenario as a test and close"; the eval forbids a
+codebase, so the lookup became a story and "look up facts" had
+nowhere to send it. Beck's "make the change easy, then make the easy
+change" is the implementer's commit order, which the skill already
+requires, not a reason to split a story.
+
+**Scenarios are enumerated from the actor's actions.** They come
+from the actions the actor takes on the system, each in a state where
+the capability has been used and one where it has not, and what is
+observed after each; an observing action is the Then of the others;
+repeats and empty combinations drop; the scenarios that show one rule
+are one story. A handler, a file or a middleware is how the code is
+laid out, and where the code changes is the implementer's finding.
+Same evidence as above. The
+pair sits in session.md Slices, in a notes-list domain, because every
+run that split had loaded that file and the login domain belongs to
+an eval. The guard against the end-state rule making stories too
+coarse is one rule per story and the five-scenario smell; the contact
+form's three-story bar shows if it slips.
+
 **Slicing rules are borrowed, not invented.** Each traces to a
 bjornstack source (see Sources), so the skill doesn't drift from the
 tenets the rest of the workflow is built on. The additions without a
-source are the one-rule-per-story reading above and the story format,
-Gherkin, and agent-readiness material, which bjornstack does not cover.
+source are the one-rule-per-story reading above, the end-state rule,
+and the story format, Gherkin, and agent-readiness material, which
+bjornstack does not cover.
 
 **Scenarios are the integration-test list, nothing more.** This is what
 keeps Gherkin short. Validation, calculation, and edge-case tables are
@@ -210,8 +243,9 @@ worked without one; every example is read on every load.
 it is how you get a story that passes it. The one question the session
 is allowed to leave open is a decision the user hasn't made, and then
 the session stops rather than guessing. Its items come from handoff
-passes: a story already true once its dependency lands, "is not X"
-assertions, time and retry rules with no edge scenario, transient
+passes: a story wholly true once another lands (cut on a seam, so
+its lines belong there; verifying today's behaviour is never a task
+inside a story), "is not X" assertions, time and retry rules with no edge scenario, transient
 versus permanent failures unnamed, a mechanism named but not specified
 ("fake the clock" against a Redis TTL), a story contradicting the epic,
 parallel stories editing one function, test mechanics in scenarios.
@@ -324,14 +358,16 @@ at c7e53bd and have not been rerun.
 
 ## Lessons
 
-- Eval that last regressed: contact-form-validation (eval 3) on
-  Sonnet at high effort, which split validation into seven stories,
-  one per validator. Rerun after the rule-versus-instance paragraph:
-  three stories.
+- Eval that last regressed: remember-me (eval 2) on Sonnet at medium
+  effort, which split one rule into three stories along handler seams
+  and wrote two of them verify-first. Before it, contact-form-
+  validation (eval 3) on Sonnet at high effort split validation into
+  seven stories; its three-story result is the bar that shows if the
+  end-state rule makes stories too coarse.
 - Eval prompts must come from a domain no example in the skill uses,
   or agents copy the example verbatim. Domains in use: contact form,
   scheduled export, remember-me, ledger, session close dialog, refund
-  escalation.
+  escalation, pinned notes.
 - A rule that ships with a contrast pair must derive the good example
   from the bad one in the rule's own words. Drafts that only described
   the good sentence ("narrow to one reason", "everything else is a
@@ -356,6 +392,22 @@ at c7e53bd and have not been rerun.
   (the outline's error messages are composed and quoted); a
   derivation that cuts the unread criterion first and quotes what is
   left (the cut presupposes the fixed Then).
+- Don't retry, end-state rule: "a capability the system lacks" as
+  the gap (every later story assumes what the skeleton provides;
+  the gap excludes what any story in the set provides); the end
+  state of "the behaviour the actions exercise" without tying it to
+  the rule (invites Then lines for existing list behaviour); "with
+  and without the new option" (option is undefined, and "without"
+  reads as today's system; say a state where the capability has
+  been used and one where it has not); an enumeration rule that does
+  not say the observing action is the Then of the others and the
+  When where nothing precedes it, or that repeats drop (three actions
+  times two states is six, and the pair shows three); "its own
+  failure mode" in the mechanism list (licenses splitting error
+  handling); a spike sentence that says stop without the absence
+  paragraph saying so too; "seam" (no other sentence uses it); "a
+  task in the session" (task is a beads issue type; say settled in
+  the session, never filed as a story).
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the
@@ -363,11 +415,13 @@ at c7e53bd and have not been rerun.
 
 ## Open questions
 
-- Eval assertions flagged by graders in the last loop: the structural
-  story check never discriminates because no prompt has code to
-  restructure; the export due-window assertion does not name the rule
-  it means; the remember-me no-test-only assertion has two clauses
-  that can disagree; the refund expectations are nearly saturated.
+- Spikes. A spike's deliverable is the answers that unblock the
+  remaining stories, a different acceptance shape from everything in
+  this skill, and the description already excludes them. The
+  lookup-story pattern showed that without a named place for big
+  questions, models invent stories for small ones. Decide whether a
+  spike is this skill's or a sibling's; do not define it until a real
+  need appears.
 - Should the skill ask the user to pick the unhappy path from the top
   two blast-radius candidates every time, or only when ranking is
   ambiguous? Currently only when ambiguous.

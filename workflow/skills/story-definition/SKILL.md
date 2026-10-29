@@ -29,6 +29,16 @@ existing patterns, what is already wired. Read the code before asking
 anything the code can answer. An agent that asks the user which endpoint
 to drive when the router is one grep away has wasted the user's time.
 
+A question the code can answer is settled in this session, never
+filed as a story: read the code for what shapes the story (entry
+points, nouns, wiring), not to remove Then lines that already hold.
+When the user is present, say what you are checking, so they can
+answer it or stop you. When the code does not settle it and the user
+is away, it is an assumption under the heading below, and the story
+is written as if it holds. A question that needs a proof of concept
+to settle is a spike; this skill does not write spikes, so name it
+and stop.
+
 **Starting from an epic or bead:** read its description, design, and
 acceptance first. Ask only about the gaps.
 
@@ -36,7 +46,8 @@ acceptance first. Ask only about the gaps.
 non-interactive): record each question with the assumption you made
 under a heading "Assumptions made in the user's absence", say which
 stories the assumption affects, and continue. Stop only when the
-assumption would change the feature's goal, not merely its shape.
+assumption would change the feature's goal, not merely its shape, or
+when the question is a spike, as above.
 
 **Short path.** For a single story, a bug, or filling one acceptance
 field, skip to [The story](#the-story) and the handoff checklist. The
@@ -139,8 +150,21 @@ remains, name the capability that gives it, put the checks in the
 acceptance. Something the actor would want without this capability is
 a second story.
 
-A structural story has no actor outcome. Replace the sentence with one
-line saying what it reorganises and which behavioural story needs it.
+A story describes the end state of the behaviour its one rule
+governs, as its actor's actions exercise it, not the difference from
+today. In an existing system some of the story's Then lines already
+hold; they stay, because the story is the requirement and the
+implementer reads the code to find what is left to build. What those
+actions do not touch is outside the story even when the implementer
+would find it missing: a capability the story assumes, which the
+system lacks and no story in the set provides, is a gap. Raise it to
+the user as a decision; in their absence it is the assumption that
+changes the goal, so stop, as Before starting says.
+
+A structural story has no actor outcome: it reorganises code that
+exists, with no behaviour change. Replace the sentence with one line
+saying what it reorganises and which behavioural story needs it. A
+missing capability is not structural work; it is a gap, as above.
 
 ### Scenarios or checklist
 
@@ -393,11 +417,9 @@ Per story:
   for the laziest passing implementation. If one exists, the acceptance
   is too loose. The usual leaks: an assertion of the form "is not X",
   which anything else satisfies, so state the expected value; and a
-  story whose acceptance is already true once its dependency lands, so
-  there is nothing to build. When you cannot tell whether existing
-  behaviour already covers it, say so in the story and make the first
-  task verifying it: if it holds, the story collapses into a line of
-  the dependency's acceptance.
+  story wholly true today or once another story lands, which has
+  nothing of its own to build; its lines belong in the story whose
+  rule they show.
 - Does every rule about time, limits, or retries have a scenario at
   its edge? Just inside and just outside the window, the first run
   with no history, the attempt after the last retry. Without the edge
