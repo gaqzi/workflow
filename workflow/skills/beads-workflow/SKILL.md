@@ -17,7 +17,7 @@ Run through these checks based on what you're about to do:
    - Created as part of an epic → `--parent <epic-id>`
    - Exists because of work on another bead → `--deps caused-by:<id>`
    - Discovered while working on something else → `--deps discovered-from:<id>`
-   - Can't start until another bead finishes → `--deps blocks:<blocker-id>`
+   - Can't start until another bead finishes → `--deps blocked-by:<blocker-id>`. Not `blocks:<id>`: that reverses the edge, so the new bead blocks `<id>`
    - Standalone thought with no obvious connection → leave unlinked, that's fine
    - If ambiguous, ask the user — show `<bead-id>: <title>` options
 
@@ -122,7 +122,7 @@ Pick the most specific type that fits. "related" is the catch-all — use it onl
 
 | Situation | Type | How |
 |---|---|---|
-| B can't start until A is done | blocks | `bd dep add A B --type blocks` |
+| B can't start until A is done | blocks | `bd dep add B --blocked-by A`, or `--deps blocked-by:A` when creating B |
 | Filing a task under an epic | parent-child | `bd create --parent <epic>` |
 | A was created because of B | caused-by | `--deps caused-by:<id>` |
 | Found A while working on B | discovered-from | `--deps discovered-from:<id>` |
@@ -155,7 +155,7 @@ Not every bead needs this — this applies when the user is collaborating on non
 1. **Epic** describes the outcome (what and why)
 2. **Design bead** (child of the epic) is where the design conversation happens — domain map (why these boundaries), key decisions with the tenets that drove them, naming rationale, development approach. Ask questions derived from the tenets and converge with the user — don't present a finished design for approval.
 3. When design is agreed, the design bead **closes** and the agreed design ships to the **epic's `--design` field**. The design bead preserves the process (alternatives considered, why this approach won); the epic holds the result.
-4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Load the story-definition skill for this step: it runs goal, verification, walking skeleton, slices, and hands back stories that map onto `--description`, `--acceptance`, `--design` (constraints), `--parent`, and `blocks`. Implementation beads are children of the epic, not dependents of the design bead — the epic link is the one-hop path back to the design rationale.
+4. A sequencing conversation may follow, producing a breakdown bead (e.g., "break into TDD deliverables"), which creates the implementation beads with acceptance criteria. Load the story-definition skill for this step: it runs goal, verification, walking skeleton, slices, and hands back stories that map onto `--description`, `--acceptance`, `--design` (constraints), `--parent`, and `blocks` (a story that waits on another is created with `--deps blocked-by:<that-story-id>`). Implementation beads are children of the epic, not dependents of the design bead — the epic link is the one-hop path back to the design rationale.
 
 ### In practice
 
