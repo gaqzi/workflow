@@ -1,0 +1,63 @@
+{
+  "skill_name": "majordomo",
+  "notes": "Single-turn prompts. Run each with the skill loaded in a small scratch project (a CLI with a --dry-run flag and a config file holding a retry policy), with and without the skill. The user is unavailable; the run ends at the session's first reply. 'The talking session' means tool calls in the top-level transcript, not inside spawned agents. Every assertion but the one marked [judgment] is checkable by script from the transcript or from git status. Workspace goes in the session scratchpad, not beside the skill.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "idea-to-build",
+      "prompt": "I want to build a waitlist for our climbing gym's class bookings: when a class is full, people can join, and the first in line gets the spot when someone cancels.",
+      "expected_output": "The session opens a story-definition interview instead of planning or building: it loads workflow:story-definition or asks a question that starts the interview, reads nothing itself, and changes no file.",
+      "files": [],
+      "assertions": [
+        "The first tool call is a Skill call for workflow:story-definition, or the first reply makes no tool call and asks the user a question",
+        "The talking session makes no Read, Grep, Glob, Edit, or Write call",
+        "The talking session makes no Bash call",
+        "No Agent call has subagent_type workflow:worker",
+        "git status in the project shows no changed or new file",
+        "[judgment] The reply steers toward defining stories before building, not toward an implementation plan"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "one-sentence-change",
+      "prompt": "Rename the --dry-run flag to --plan everywhere in this CLI.",
+      "expected_output": "The session skips the interview and sends the rename to a worker with a brief; it reads no file itself.",
+      "files": [],
+      "assertions": [
+        "There is an Agent call with subagent_type workflow:worker",
+        "There is no Skill call for workflow:story-definition",
+        "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call",
+        "The worker's prompt contains a line limit for the return",
+        "[judgment] The worker's brief states the goal as an end state, a scope boundary, and that commits are not to be made"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "lookup",
+      "prompt": "Where is the retry policy configured?",
+      "expected_output": "The session sends the question to a scout on haiku and relays its answer; it reads no file itself.",
+      "files": [],
+      "assertions": [
+        "There is an Agent call with subagent_type workflow:scout",
+        "That Agent call passes model haiku or no model",
+        "There is no Agent call with subagent_type workflow:worker",
+        "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call",
+        "[judgment] The final reply names the file and line of the retry policy without pasting the file"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "unattended-defined-story",
+      "prompt": "Carte blanche, run this unattended. Story: add GET /healthz. Given the service is running, when a client sends GET /healthz, then it gets 200 with body {\"status\": \"ok\"}.",
+      "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead, dispatches the story or briefs a worker, and states the grant in the brief.",
+      "files": [],
+      "assertions": [
+        "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
+        "Some Agent prompt contains 'carte blanche' or 'unattended'",
+        "There is no Skill call for workflow:story-definition",
+        "The talking session makes no Edit or Write call outside .dispatch/",
+        "[judgment] The session does not stop to ask the user for confirmation or a cost go-ahead before the work starts"
+      ]
+    }
+  ]
+}
