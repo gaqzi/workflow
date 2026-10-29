@@ -17,9 +17,11 @@
 #      and leaves the outside unchanged
 #   5. a label shaped like a query does not widen the decision query
 #   6. a bead without an area label still prints, with no decision line
-#   7. a bead's context lists its area's accepted decision and leaves out
-#      a second decision that is superseded, rejected, open, or in
-#      another area
+#   7. a bead's context lists every accepted decision of its area,
+#      including one whose id looks like a flag (--watch) without
+#      hanging, and leaves out a second decision that is superseded,
+#      rejected, open, or in another area; each row first reads the
+#      second decision back from bd, so a failed setup fails the row
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -292,11 +294,28 @@ if [ "$actual" != "$expected" ]; then
 	failed=1
 fi
 
-# case 7: one row per state of a second decision, D2
+
+# Runs a command and kills it after 30s, so a hang fails the case
+# instead of blocking the check.
+bounded() {
+	if command -v timeout >/dev/null 2>&1; then
+		timeout 30 "$@"
+	elif command -v gtimeout >/dev/null 2>&1; then
+		gtimeout 30 "$@"
+	else
+		perl -e 'alarm 30; exec @ARGV' -- "$@"
+	fi
+}
+
+# case 7: one row per second decision, D2, next to D1 (accepted, area:api).
+# $5 is D2's id, empty for a generated one; $6 is whether D2's title
+# shows in the context. The setup line reads D2 back from bd, so a failed
+# setup fails the row instead of passing as "D2 is left out".
+row=0
 other_decision() {
-	name=$1 label=$2 state=$3
-	slug=$(printf '%s' "$name" | tr -c 'a-z\n' '_')
-	set -- $(context_repo "other-$slug")
+	name=$1 title=$2 label=$3 state=$4 id=$5 listed=$6
+	row=$((row + 1))
+	set -- $(context_repo "other-$row")
 	repo=$1 d1=$2
 	body='## Decision
 Store amounts as decimal dollars.
@@ -306,24 +325,39 @@ Readable.
 
 ## Alternatives Considered
 Integer cents.'
-	d2=$(cd "$repo" && bd create "Amounts are stored in dollars" --type decision --validate \
-		-d "$body" -l "$label" --silent 2>/dev/null | tail -n 1)
+	d2=$(cd "$repo" && bd create "$title" --type decision --validate \
+		-d "$body" -l "$label" ${id:+--id="$id" --force} --silent | tail -n 1)
 	case $state in
 	open) ;;
-	rejected) (cd "$repo" && bd close "$d2" --reason rejected >/dev/null 2>&1) ;;
-	accepted) (cd "$repo" && bd close "$d2" --reason accepted >/dev/null 2>&1) ;;
+	rejected) (cd "$repo" && bd close --reason rejected -- "$d2" >/dev/null) ;;
+	accepted) (cd "$repo" && bd close --reason accepted -- "$d2" >/dev/null) ;;
 	superseded)
-		(cd "$repo" && bd close "$d2" --reason accepted >/dev/null 2>&1)
-		(cd "$repo" && bd supersede "$d2" --with "$d1" >/dev/null 2>&1) ;;
+		(cd "$repo" && bd close --reason accepted -- "$d2" >/dev/null)
+		(cd "$repo" && bd supersede "$d2" --with "$d1" >/dev/null) ;;
 	esac
-	b=$(cd "$repo" && bd create "Export one order" -l area:api --silent 2>/dev/null | tail -n 1)
-	output=$(cd "$repo" && script/context "$b" 2>&1)
-	actual="holds D1 line: $(printf '%s\n' "$output" | grep -qFx "$d1  Amounts are stored in cents" && echo yes || echo no)
-holds D2 title: $(printf '%s\n' "$output" | grep -qF 'Amounts are stored in dollars' && echo yes || echo no)"
-	expected="holds D1 line: yes
-holds D2 title: no"
+	set_up=$(cd "$repo" && bd show --json -- "$d2" | jq -r '.[0] | [
+		.id, .status, (.close_reason // ""),
+		([.dependencies[]? | select(.dependency_type == "supersedes") | .id] | join(",")),
+		(.labels | join(","))] | join(" | ")')
+	b=$(cd "$repo" && bd create "Export one order" -l area:api --silent | tail -n 1)
+	output=$(cd "$repo" && bounded script/context "$b" 2>&1)
+	code=$?
+	case $state in
+	open) want="open |  |  | $label" ;;
+	rejected) want="closed | rejected |  | $label" ;;
+	accepted) want="closed | accepted |  | $label" ;;
+	superseded) want="closed | accepted | $d1 | $label" ;;
+	esac
+	actual="D2 as created: $set_up
+exit: $code
+holds D1 line: $(printf '%s\n' "$output" | grep -qFx "$d1  Amounts are stored in cents" && echo yes || echo no)
+holds D2 title: $(printf '%s\n' "$output" | grep -qF "$title" && echo yes || echo no)"
+	expected="D2 as created: ${d2:-none} | $want
+exit: 0
+holds D1 line: yes
+holds D2 title: $listed"
 	if [ "$actual" != "$expected" ]; then
-		echo "case 7: a second decision that is $name stays out of the context" >&2
+		echo "case 7: $name" >&2
 		echo "--- expected" >&2
 		echo "$expected" >&2
 		echo "--- actual" >&2
@@ -333,9 +367,11 @@ holds D2 title: no"
 		failed=1
 	fi
 }
-other_decision "accepted and superseded by D1" area:api superseded
-other_decision "rejected" area:api rejected
-other_decision "open" area:api open
-other_decision "accepted in area web" area:web accepted
+other_decision "a decision accepted and superseded by D1 stays out" "Amounts are stored as floats" area:api superseded "" no
+other_decision "a rejected decision stays out" "Amounts are stored in euros" area:api rejected "" no
+other_decision "an open decision stays out" "Orders expire after 30 days" area:api open "" no
+other_decision "a decision in another area stays out" "Pages render on the server" area:web accepted "" no
+other_decision "a second accepted decision in the area is listed next to D1" "Orders are stored by day" area:api accepted "" yes
+other_decision "a decision whose id looks like a flag is listed and does not hang" "Watch mode is on" area:api accepted "--watch" yes
 
 exit "$failed"

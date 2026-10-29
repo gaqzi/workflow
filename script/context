@@ -39,7 +39,7 @@ if [ -n "$areas" ]; then
   # "supersedes" dependency.
   if [ -n "$accepted" ]; then
     # shellcheck disable=SC2086 # ids are words, never file names (set -f)
-    bd show $accepted --json |
+    bd show --json -- $accepted |
       jq -r 'map(select(any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)) | sort_by(.id)[] | "\(.id)  \(.title)"'
   fi
 fi
