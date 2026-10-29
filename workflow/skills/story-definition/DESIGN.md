@@ -488,8 +488,29 @@ The run split the requested one story into two, one per rule.
 - The evals forbid reading a codebase, which inflates STORY defects
   from invented names. The next full loop should run against a real
   small repo.
-- Watch: the visitor-permits prompt asks for one story and Sonnet
-  split it in two on the new text; no assertion checks the count.
+- Visitor permits on Sonnet, text at 05c816f (502a18e's rules), two
+  defects:
+  - Checklist after the black-box line, in both stories. Breaks
+    "Exactly one black-box line at the end of each story's
+    acceptance":
+
+        Black-box: the third-permit refusal, and the first permit
+        issued.
+
+        Also observed:
+        - The README's Permits section says a resident holds at most
+          two active visitor permits at once.
+
+    A fix decides where observed items (README, docstring) belong:
+    inside the acceptance above the black-box line, as the template's
+    sorted example has them, or in a field of their own that the
+    assertion would then have to allow.
+  - One requested story split in two, one per rule: "The request
+    asked for one story. ... Under 'one story, one rule' they are two
+    stories, 1 and 2." No visitor-permits assertion checks the count.
+    A fix decides whether an explicit one-story request overrides the
+    one-rule-per-story split, or the split stands and the output says
+    so, as this run did.
 - Watch: agents reporting lane counts as if they were a score; and
   runs writing "pinned in unit tests" in Notes or the black-box line.
   If the second grows into named tests, cut that sentence from the
