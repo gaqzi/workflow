@@ -1,0 +1,104 @@
+{
+  "areas": {
+    "beads-workflow": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/beads-workflow/"
+      ]
+    },
+    "commit-style": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/commit-style/"
+      ]
+    },
+    "dispatch": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/dispatch/"
+      ]
+    },
+    "hear-me-out": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/hear-me-out/"
+      ]
+    },
+    "majordomo": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/majordomo/"
+      ]
+    },
+    "project-setup": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/project-setup/"
+      ]
+    },
+    "***REMOVED***": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/***REMOVED***/"
+      ]
+    },
+    "story-definition": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/story-definition/"
+      ]
+    },
+    "test-design": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/test-design/"
+      ]
+    },
+    "feedback": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/feedback/"
+      ]
+    },
+    "repo": {
+      "loads": [],
+      "rules": [],
+      "dirs": [
+        "CLAUDE.md",
+        "script/",
+        ".claude-plugin/",
+        "workflow/.claude-plugin/"
+      ]
+    }
+  }
+}
