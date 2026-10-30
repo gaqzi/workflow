@@ -41,17 +41,18 @@ valid_areas=$(jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z")
 # show as separate arguments, and what it returns is filtered again on
 # the query's terms.
 list=$(bd query "type=decision" --all --limit 0 --json)
-if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$list"; then
+if ! jq -e 'type == "array" and all(.[]; type == "object")' >/dev/null 2>&1 <<<"$list"; then
   echo "script/decisions: bd query did not return a list of decisions: $list" >&2
   exit 1
 fi
+id_lines=$(jq -r '.[] | select(.issue_type == "decision") | .id' <<<"$list")
 ids=()
 while IFS= read -r line; do
-  ids+=("$line")
-done < <(jq -r '.[] | select(.issue_type == "decision") | .id' <<<"$list")
+  if [ -n "$line" ]; then ids+=("$line"); fi
+done <<<"$id_lines"
 if [ ${#ids[@]} -gt 0 ]; then
   shown=$(bd show --json -- "${ids[@]}")
-  if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$shown"; then
+  if ! jq -e 'type == "array" and all(.[]; type == "object")' >/dev/null 2>&1 <<<"$shown"; then
     echo "script/decisions: bd show did not return a list of decisions: $shown" >&2
     exit 1
   fi
@@ -78,7 +79,7 @@ tmp=$(mktemp docs/.decisions.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 
 jq -r '
-  def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
+  def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ") | gsub("<"; "&lt;");
   def cell: flat | gsub("\\\\"; "\\\\") | gsub("\\|"; "\\|");
   # Free text keeps its newlines and loses other control characters. Each
   # line is stripped of what could open a block that outlives the line: a
@@ -89,7 +90,7 @@ jq -r '
     gsub("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; "")
     | split("\n")
     | map((if test("^ {0,3}#{1,6}([ \\t]|$)") then "#### " + sub("^ {0,3}#{1,6}[ \\t]*"; "")
-           elif test("^ {0,3}((=+|-+)[ \\t]*$|[`~]{3,}|>|[-*+]([ \\t]|$))") then "\\" + sub("^ +"; "")
+           elif test("^ {0,3}((=+|-+)[ \\t]*$|[`~]{3,}|>|\\[|[-*+]([ \\t]|$))") then "\\" + sub("^ +"; "")
            elif test("^ {0,3}[0-9]+[.)]") then sub("^ {0,3}(?<n>[0-9]+)(?<p>[.)])"; "\(.n)\\\(.p)")
            else . end)
           | gsub("<"; "&lt;"))

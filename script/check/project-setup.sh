@@ -25,8 +25,9 @@
 #   render_refusals
 #              cases 25, 27 and 28, which own the repo: one valid
 #              accepted decision, then rows that make script/decisions
-#              refuse; a row deletes the bead it made and starts from a
-#              docs/decisions.md of known content.
+#              refuse; case 25's rows each add a bead and delete it, and
+#              every row starts from a docs/decisions.md of known
+#              content.
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
@@ -37,10 +38,13 @@
 # Each group is a job (job_install, job_decisions, job_render_groups,
 # job_render_refusals, job_loads, job_plan, job_claims, job_notices,
 # job_static) that runs in a subshell with its own work dir and log, so
-# groups share no repo and no temp file. At most four jobs run at once,
-# longest first; four keeps a small machine from running eight
-# CPU-bound bd databases at once. Each job is its own process group, so an interrupt stops the
-# jobs' children too. A job passing prints nothing. When all have
+# groups share no repo and no temp file. At most four jobs run at once;
+# four keeps a small machine from running eight CPU-bound bd databases
+# at once. When the cap is reached the scheduler waits for the oldest
+# started job, not for the first to end, so the launch order puts the
+# jobs that end soonest first and render_refusals right after the
+# first four. Each job is its own process group, so an interrupt stops
+# the jobs' children too. A job passing prints nothing. When all have
 # ended, the log of every failed job is printed whole, in case order;
 # a job that dies (a failed bd init exits 2) fails the run and is
 # named. The cases of a job run in the order below, and the exit
@@ -80,7 +84,8 @@
 #   4. install refuses when a managed file (script/context,
 #      script/decisions, the PRIME.md, areas, stamp and CLAUDE.md files)
 #      is a symlink to a file outside the repo, or script or .beads is a
-#      symlink to a directory outside it, and leaves the outside unchanged and CLAUDE.md as it was
+#      symlink to a directory outside it, and leaves the outside
+#      unchanged and CLAUDE.md as it was
 #   5. an install refuses before its first write when CLAUDE.md is a
 #      directory or a read-only file, or the repo root is read-only: exit
 #      non-zero naming CLAUDE.md, no temp file, and PRIME.md,
@@ -272,8 +277,11 @@
 #      line (a setext heading), one entry heading and one table row of
 #      three cells (four unescaped pipes) for it, and the description's
 #      text still present. A decision whose id is "--watch" renders
-#      (entry and table row) without hanging. The beads are read back
-#      from bd first
+#      (entry and table row) without hanging. A decision whose title
+#      and close reason hold <plaintext>, <textarea>, <style> and
+#      <script> (superseded by another) renders its entry heading,
+#      Closed: line and table row with no raw "<" ("&lt;" instead).
+#      The beads are read back from bd first
 #  27. docs a symlink to a directory outside the repo, and
 #      docs/decisions.md a symlink to a file outside it, or a
 #      directory holding a file: exit 1, the outside directory empty,
@@ -282,16 +290,19 @@
 #      control puts the real docs/ back, runs again and gets exit 0
 #      and a regular file with "# Decisions" first
 #  28. a bd that fails leaves the index alone: with a bd first on PATH
-#      that exits 1, prints text that is not JSON, or prints a JSON
-#      object (an error) and exits 0, script/decisions exits non-zero
+#      that exits 1, prints text that is not JSON, prints a JSON object
+#      (an error), a list of numbers, or a list holding a decision and
+#      a string, and exits 0, script/decisions exits non-zero
 #      and a seeded docs/decisions.md is byte-identical with nothing
 #      else in docs/; the control runs the real bd: exit 0, the file
 #      rewritten and holding the repo's decision. The seed is read
 #      back first
 #  29. containment. Decisions whose description or notes open a ```
 #      fence or a ~~~ fence and never close it, open an HTML comment
-#      with a line starting "<!--", or hold "> # Accepted" and
-#      "- # Accepted" lines, are accepted, with three later decisions
+#      with a line starting "<!--", hold "> # Accepted", "- # Accepted",
+#      "* # Accepted" and "1. # Accepted" lines, or a footnote
+#      definition with indented heading lines and a link reference
+#      definition, are accepted, with three later decisions
 #      (accepted, open, rejected). In the rendered file no fence and no
 #      comment is open at a "## " heading or a "### " entry heading or
 #      at the end, no line puts a heading in a quote or list item, the
@@ -411,7 +422,15 @@ bead_lines() {
 		(.labels // [] | join(",") | if . == "" then "no labels" else . end)] | join(" | ")')
 }
 
-has() { printf '%s\n' "$1" | grep -qF -- "$2" && echo yes || echo no; }
+# Runs script/decisions of repo $1; sets $out, $err and $code.
+render() {
+	out=$(cd "$1" && bounded script/decisions 2>"$work/render-stderr")
+	code=$?
+	err=$(cat "$work/render-stderr")
+}
+
+has() {
+ printf '%s\n' "$1" | grep -qF -- "$2" && echo yes || echo no; }
 has_line() { printf '%s\n' "$1" | grep -qxF -- "$2" && echo yes || echo no; }
 
 # The block body between the markers, without the markers.
@@ -1813,13 +1832,6 @@ install_with_areas "$rnd" >/dev/null
 docs=$rnd/docs/decisions.md
 raw_control='/[\x00-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xa8\xa9]/'
 
-# Runs the repo's script/decisions; sets $out, $err and $code.
-render() {
-	out=$(cd "$rnd" && bounded script/decisions 2>"$work/render-stderr")
-	code=$?
-	err=$(cat "$work/render-stderr")
-}
-
 # The "### <id>: <title>" entries of the file in $1, each with the "## "
 # section it sits under, sorted.
 placement() {
@@ -1837,22 +1849,19 @@ entry_of() {
 # rejected and a withdrawn one, an open and an in_progress one, and an
 # accepted one in area:web. The renders must find docs/ missing.
 d1=$(decision "$rnd" "Amounts are stored in cents" area:api)
-close_as "$rnd" "$d1" accepted
 d2=$(decision "$rnd" "Amounts are stored as floats" area:api)
-close_as "$rnd" "$d2" accepted
-(cd "$rnd" && bd supersede "$d2" --with "$d1" >/dev/null)
 rej=$(decision "$rnd" "Amounts are stored in euros" area:api)
-close_as "$rnd" "$rej" rejected
 wdr=$(decision "$rnd" "Amounts are stored in yen" area:api)
-close_as "$rnd" "$wdr" withdrawn
 opn=$(decision "$rnd" "Orders expire after 30 days" area:api)
 inp=$(decision "$rnd" "Orders are archived after a year" area:api)
 (cd "$rnd" && bd update "$inp" --status in_progress >/dev/null)
 web=$(decision "$rnd" "Pages render on the server" area:web)
-close_as "$rnd" "$web" accepted
+(cd "$rnd" && bd close --reason accepted --reason accepted --reason rejected \
+	--reason withdrawn --reason accepted -- "$d1" "$d2" "$rej" "$wdr" "$web" >/dev/null)
+(cd "$rnd" && bd supersede "$d2" --with "$d1" >/dev/null)
 set_up=$(bead_lines "$rnd" "$d1" "$d2" "$rej" "$wdr" "$opn" "$inp" "$web")
 docs_before=$([ -e "$rnd/docs" ] && echo present || echo absent)
-render
+render "$rnd"
 header=$(sed '/^| Bead /q' "$docs" 2>/dev/null)
 actual="set up:
 $set_up
@@ -1906,11 +1915,15 @@ hostile_notes="# Forged notes
 Forged notes
 ==="
 h=$(cd "$rnd" && bd create "$hostile_title" --type decision --validate \
-	-d "$hostile_desc" -l area:api --silent | tail -n 1)
-(cd "$rnd" && bd update "$h" --notes "$hostile_notes" >/dev/null)
+	-d "$hostile_desc" --notes "$hostile_notes" -l area:api --silent | tail -n 1)
 close_as "$rnd" "$h" accepted
 w=$(decision "$rnd" "Watch mode is on" area:api "--watch")
 close_as "$rnd" "$w" accepted
+html_title='Raw <plaintext> <textarea> <style> <script>alert(1)</script> end'
+html_reason='<plaintext><textarea><style><script>'
+x=$(decision "$rnd" "$html_title" area:api)
+close_as "$rnd" "$x" "$html_reason"
+(cd "$rnd" && bd supersede "$x" --with "$w" >/dev/null)
 hostile_set_up=$(cd "$rnd" && bd show --json -- "$h" | jq -r '.[0] | [
 	.status, .close_reason,
 	(.title | contains("\n## Accepted\n")), (.title | contains("|")),
@@ -1918,13 +1931,18 @@ hostile_set_up=$(cd "$rnd" && bd show --json -- "$h" | jq -r '.[0] | [
 	(.description | contains("\n# Forged\n")), (.description | contains("\nForged\n---\n")),
 	(.notes | contains("\nForged notes\n==="))] | join(" | ")')
 watch_set_up=$(bead_lines "$rnd" "$w")
+html_set_up=$(bead_lines "$rnd" "$x")
 rm -rf "$rnd/docs"
-render
+render "$rnd"
 ids=$h
-for id in $d1 $d2 $rej $wdr $opn $inp $web; do ids="$ids|$id"; done
+for id in $d1 $d2 $rej $wdr $opn $inp $web $x; do ids="$ids|$id"; done
 ids="$ids|--watch"
+html_lines="$(grep -F -- "### $x: " "$docs" 2>/dev/null)
+$(entry_of "$docs" "$x" | grep -e '^Closed: ' -e '^Superseded by: ')
+$(grep -F -- "| $x | " "$docs" 2>/dev/null)"
 actual="set up: $hostile_set_up
 $watch_set_up
+$html_set_up
 exit: $code
 lines with a control character: $(perl -ne "print if $raw_control" "$docs" 2>/dev/null | wc -l | tr -d ' ')
 ## Accepted lines: $(grep -cx '## Accepted' "$docs" 2>/dev/null)
@@ -1936,9 +1954,14 @@ H entry headings: $(grep -c "^### $h: " "$docs" 2>/dev/null)
 H table rows: $(grep -c "^| $h | " "$docs" 2>/dev/null)
 H table row pipes not escaped: $(grep "^| $h | " "$docs" 2>/dev/null | perl -ne 'my $n = () = /(?<!\\)\|/g; print $n')
 --watch entry: $(grep -cxF -- '### --watch: Watch mode is on' "$docs" 2>/dev/null)
---watch table row: $(grep -cxF -- '| --watch | Watch mode is on | api |' "$docs" 2>/dev/null)"
+--watch table row: $(grep -cxF -- '| --watch | Watch mode is on | api |' "$docs" 2>/dev/null)
+HTML heading, Closed, Superseded by and table row lines: $(printf '%s\n' "$html_lines" | grep -c .)
+of them holding a raw <: $(printf '%s\n' "$html_lines" | grep -c '<')
+of them holding &lt;: $(printf '%s\n' "$html_lines" | grep -c '&lt;')
+Superseded by line names the replacement: $(has_line "$(entry_of "$docs" "$x" | grep '^Superseded by: ')" "Superseded by: $w")"
 expected="set up: closed | accepted | true | true | true | true | true | true | true | true
 --watch | closed | accepted |  | area:api
+$x | closed | $html_reason | $w | area:api
 exit: 0
 lines with a control character: 0
 ## Accepted lines: 1
@@ -1950,7 +1973,11 @@ H entry headings: 1
 H table rows: 1
 H table row pipes not escaped: 4
 --watch entry: 1
---watch table row: 1"
+--watch table row: 1
+HTML heading, Closed, Superseded by and table row lines: 4
+of them holding a raw <: 0
+of them holding &lt;: 3
+Superseded by line names the replacement: yes"
 verify "case 26: a decision cannot forge a heading or break a table row" "$expected" "$actual" "script/decisions stderr" "$err"
 
 # case 29: containment. Each hostile decision, accepted in area:api,
@@ -1976,10 +2003,8 @@ marker-$contain_n kept"
 $body" -l area:api --silent | tail -n 1)
 	else
 		id=$(cd "$rnd" && bd create "Contained $name in the $field" --type decision --validate \
-			-d "$decision_body" -l area:api --silent | tail -n 1)
-		(cd "$rnd" && bd update "$id" --notes "$body" >/dev/null)
+			-d "$decision_body" --notes "$body" -l area:api --silent | tail -n 1)
 	fi
-	close_as "$rnd" "$id" accepted
 	contain_ids="$contain_ids $id"
 }
 contain_bead "a backtick fence" description "$fence
@@ -1995,17 +2020,26 @@ unclosed comment"
 contain_bead "an HTML comment" notes "<!-- hidden
 unclosed comment"
 contain_bead "a quoted and a listed heading" description "> # Accepted
-- # Accepted"
+- # Accepted
+* # Accepted
+1. # Accepted"
 contain_bead "a quoted and a listed heading" notes "> # Accepted
-- # Accepted"
+- # Accepted
+* # Accepted
+1. # Accepted"
+contain_bead "a footnote and a link reference" description "
+[^a]: x
+    ## Accepted
+    ### fake-1: Forged
+[h]: http://x"
 late_accepted=$(decision "$rnd" "Late accepted decision" area:api)
-close_as "$rnd" "$late_accepted" accepted
+(cd "$rnd" && bd close --reason accepted -- $contain_ids "$late_accepted" >/dev/null)
 late_open=$(decision "$rnd" "Late open decision" area:api)
 late_rejected=$(decision "$rnd" "Late rejected decision" area:api)
 close_as "$rnd" "$late_rejected" rejected
 contain_set_up=$(bead_lines "$rnd" $contain_ids "$late_accepted" "$late_open" "$late_rejected")
 contain_markers=$(cd "$rnd" && bd show --json -- $contain_ids | jq -r '[.[] | select(((.description // "") + (.notes // "")) | contains("marker-"))] | length')
-render
+render "$rnd"
 scan='BEGIN { $fc = ""; $fl = 0; $cm = 0 }
 chomp;
 if (/^###? / && ($fc ne "" || $cm)) { print "heading inside an open block: $_\n" }
@@ -2023,6 +2057,11 @@ exit: $code
 open blocks: ${open_blocks:-none}
 lines with a heading in a quote or list item: $(grep -cE '^ {0,3}(>|[-*+] |[0-9]+[.)] )[> ]*#' "$docs" 2>/dev/null)
 marker lines kept: $(grep -c 'marker-[0-9]' "$docs" 2>/dev/null)
+entry headings forged from the footnote: $(grep -cE '^ {0,3}(> ?)*#{1,6} +fake-1: ' "$docs" 2>/dev/null)
+headings of level 1-3 but the script's own: $(grep -E '^ {0,3}(> ?)*#{1,3}( |$)' "$docs" 2>/dev/null | grep -vE '^(# Decisions|## (Accepted|To decide|Superseded or withdrawn)|### [^ ]+: )' | grep -c .)
+forged heading text kept: $(grep -c 'fake-1: Forged' "$docs" 2>/dev/null)
+link reference definition text kept: $(grep -c 'http://x' "$docs" 2>/dev/null)
+footnote or link reference definitions left unescaped: $(grep -cE '^ {0,3}\[[^]]+\]:' "$docs" 2>/dev/null)
 section headings: $(grep '^## ' "$docs" 2>/dev/null | paste -sd'|' -)
 entries:
 $(placement "$docs" | grep -E "^($contain_re): ")"
@@ -2031,11 +2070,16 @@ $(for id in $contain_ids; do echo "$id | closed | accepted |  | area:api"; done)
 $late_accepted | closed | accepted |  | area:api
 $late_open | open |  |  | area:api
 $late_rejected | closed | rejected |  | area:api
-hostile decisions holding a marker: 8
+hostile decisions holding a marker: 9
 exit: 0
 open blocks: none
 lines with a heading in a quote or list item: 0
-marker lines kept: 8
+marker lines kept: 9
+entry headings forged from the footnote: 0
+headings of level 1-3 but the script's own: 0
+forged heading text kept: 1
+link reference definition text kept: 1
+footnote or link reference definitions left unescaped: 0
 section headings: ## Accepted|## To decide|## Superseded or withdrawn
 entries:
 $(set -- $contain_ids
@@ -2048,6 +2092,7 @@ $(set -- $contain_ids
 		"$6: Contained an HTML comment in the notes -> Accepted" \
 		"$7: Contained a quoted and a listed heading in the description -> Accepted" \
 		"$8: Contained a quoted and a listed heading in the notes -> Accepted" \
+		"$9: Contained a footnote and a link reference in the description -> Accepted" \
 		"$late_accepted: Late accepted decision -> Accepted" \
 		"$late_open: Late open decision -> To decide" \
 		"$late_rejected: Late rejected decision -> Superseded or withdrawn"
@@ -2058,21 +2103,14 @@ verify "case 29: unclosed fences, comments and quoted headings stay inside their
 job_render_refusals() {
 # One repo for cases 25, 27 and 28, installed with the shared areas
 # file. It holds one valid accepted decision, so a run that succeeds
-# writes an entry a run on an empty database would not. Rows add a bead
-# of their own and delete it again.
+# writes an entry a run on an empty database would not. Case 25's rows
+# add a bead of their own and delete it again; the other rows add none.
 fresh_repo render_refusals
 rnd=$repo
 install_with_areas "$rnd" >/dev/null
 docs=$rnd/docs/decisions.md
 valid=$(decision "$rnd" "Amounts are stored in cents" area:api)
 close_as "$rnd" "$valid" accepted
-
-# Runs the repo's script/decisions; sets $out, $err and $code.
-render() {
-	out=$(cd "$rnd" && bounded script/decisions 2>"$work/render-stderr")
-	code=$?
-	err=$(cat "$work/render-stderr")
-}
 
 # case 25: one row per bad decision D5 ("Retry exports twice", open).
 # docs/decisions.md is first set to a known content; the refused run
@@ -2092,13 +2130,13 @@ refuse_row() {
 		-d "$decision_body" "$@" --silent 2>/dev/null | tail -n 1)
 	set_up=$(bead_lines "$rnd" "$d5")
 	keys=$(jq -r '.areas | keys | join(",")' "$rnd/.beads/workflow-project-areas.json")
-	render
+	render "$rnd"
 	refused="exit: $code
 stderr holds the message: $(has_line "$err" "$d5: $message")
 file unchanged: $([ "$(cksum <"$docs")" = "$stale" ] && echo yes || echo no)
 docs/ entries: $(ls -A "$rnd/docs" | paste -sd'|' -)"
 	(cd "$rnd" && bd delete --force -- "$d5" >/dev/null)
-	render
+	render "$rnd"
 	actual="set up: $set_up
 areas file keys: $keys
 $refused
@@ -2157,12 +2195,12 @@ link_row() {
 	mkdir "$outside_dir"
 	"$prepare"
 	set_up="docs is $(kind_of "$rnd/docs"); docs/decisions.md is $(kind_of "$docs")"
-	render
+	render "$rnd"
 	refused="exit: $code
 $("$inspect")"
 	rm -rf "$rnd/docs"
 	mkdir "$rnd/docs"
-	render
+	render "$rnd"
 	actual="set up: $set_up
 $refused
 control exit: $code
@@ -2195,7 +2233,6 @@ docs is still a link: yes"
 link_row "docs/decisions.md a symlink to a file outside the repo is refused and the file left alone" link_docs_file inspect_docs_file "docs is a directory; docs/decisions.md is a link" "outside file: outside, untouched
 decisions.md is still a link: yes"
 
-
 link_docs_decisions_dir() {
 	mkdir -p "$docs"
 	echo "kept" >"$docs/keep"
@@ -2226,12 +2263,12 @@ seed: $(cat "$docs")
 decision: $(bead_lines "$rnd" "$valid")"
 	saved_path=$PATH
 	PATH=$fakebin:$PATH
-	render
+	render "$rnd"
 	PATH=$saved_path
 	refused="exits non-zero: $([ "$code" != 0 ] && echo yes || echo no)
 file unchanged: $([ "$(cksum <"$docs")" = "$stale" ] && echo yes || echo no)
 docs/ entries: $(ls -A "$rnd/docs" | paste -sd'|' -)"
-	render
+	render "$rnd"
 	actual="set up: $set_up
 $refused
 control exit: $code
@@ -2251,6 +2288,8 @@ control holds the decision's entry: yes"
 fake_bd_row "a bd that exits 1 leaves the index alone" 'echo "bd: database is locked" >&2; exit 1'
 fake_bd_row "a bd that prints text that is not JSON leaves the index alone" 'echo "this is not json"'
 fake_bd_row "a bd that prints an error object leaves the index alone" 'printf "%s\n" "{\"error\":\"database is locked\"}"'
+fake_bd_row "a bd that prints a list of numbers leaves the index alone" "echo '[1]'"
+fake_bd_row "a bd that prints a list holding a decision and a string leaves the index alone" "echo '[{\"id\":\"x\",\"issue_type\":\"decision\"},\"junk\"]'"
 
 } # job_render_refusals
 
@@ -2381,7 +2420,7 @@ verify "case 21: the skill's shape" "$expected" "$actual"
 # the order logs are printed in; both must name the same jobs, or a job
 # could run and its failure never be read.
 cap=4
-start="render_groups decisions loads plan render_refusals notices claims install static"
+start="plan loads decisions render_groups render_refusals claims notices install static"
 order="install decisions render_groups render_refusals loads plan claims notices static"
 
 for name in $start; do
