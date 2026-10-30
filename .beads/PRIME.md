@@ -4,7 +4,7 @@
 ```bash
 bd ready                         # open, unblocked work
 script/context <id> --claim      # claim it, and print what you need to start
-script/context --area <area>     # decisions for areas, before a bead exists
+script/context --area <area>     # read-only: decisions for areas, before a bead exists
 ```
 
 `script/context` prints the bead (as `bd show` would), its parent
@@ -47,8 +47,8 @@ A decision bead records a lasting constraint. The test:
   `## Alternatives Considered`; the notes say how it was decided.
 - Open means still to decide; closed with reason "accepted" means in force.
   Replace one with `bd supersede <old> --with <new>`.
-- After creating or changing one, run `script/decisions` and commit
-  `docs/decisions.md` with the change.
+- After creating or changing one, run `script/decisions` and include
+  `docs/decisions.md` in that change.
 
 ## Ending a session
 

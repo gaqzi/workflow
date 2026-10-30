@@ -85,12 +85,26 @@
 #      other sections kept, exactly one heading, one marker pair, the
 #      block the release's, bd init's section unchanged; the seeded
 #      CLAUDE.md is read back before the install, and the row without a
-#      section is the one where the block must appear on its own
+#      section is the one where the block must appear on its own; two
+#      more rows: an old section just before bd init's markers, and one
+#      holding a fenced code block with a "#" line; bd's marker pair and
+#      section stay byte-identical and the whole old section goes
 #  22. the shipped blocks have their shape: the PRIME.md block has the
-#      four ## sections in order and fewer than 60 lines; the CLAUDE.md
-#      block is its heading and three non-empty lines naming the claim,
-#      area, areas file, decisions script and decisions file, and holds
-#      none of "release", "stamp", "sha"
+#      four ## sections in order and fewer than 60 lines, marks the
+#      "script/context --area" line read-only and never says to commit
+#      docs/decisions.md; the CLAUDE.md block is its heading and three
+#      non-empty lines, read per line: line 1 the claim and area forms
+#      and "decisions", line 2 the areas file, line 3 the decisions
+#      script and file; it holds "at least one", not the word "commit",
+#      and none of "release", "stamp", "sha"
+#  23. an install refuses before its first write when CLAUDE.md is a
+#      directory or a read-only file: exit non-zero naming CLAUDE.md,
+#      and PRIME.md, script/context, the stamp, the areas file and
+#      CLAUDE.md read back as before
+#  24. an install keeps CLAUDE.md's mode and leaves no .CLAUDE.md.* temp
+#      file in the repo root
+#  25. an install creates CLAUDE.md when the repo has none
+#  26. the release note says "areas' current decisions"
 #  Cases 3 and 4 also read CLAUDE.md back: a refused install leaves it
 #  as it was.
 cd "$(dirname "$0")/../.." || exit 2
@@ -1075,34 +1089,160 @@ bd init's section is unchanged: yes"
 replace_row "a section with another section after it is replaced and the other kept" seed_middle 1 1
 replace_row "a section that is last in the file is replaced" seed_last 1 0
 replace_row "without a section the block is appended and the other section kept" seed_none 0 1
+seed_before_beads() {
+	awk '/^<!-- BEGIN BEADS INTEGRATION/ { print "## BEADS WITH DECISIONS"; print "Old text."; print "" } { print }' "$1/CLAUDE.md" >"$work/seed.tmp" &&
+		cp "$work/seed.tmp" "$1/CLAUDE.md"
+}
+seed_fenced() { printf '\n## BEADS WITH DECISIONS\n```\n# comment\n```\nOld text.\n\n## Build\nBuild with make.\n' >>"$1/CLAUDE.md"; }
+replace_row "a section just before bd init's markers is replaced and bd's lines kept" seed_before_beads 1 0
+replace_row "a section holding a fenced code block with a # line is replaced whole" seed_fenced 1 1
 
 # case 22: the shipped blocks. Each line is one property, read from the
-# release's files/.
+# release's files/. The CLAUDE.md block is read per line: line 1 is the
+# first non-empty line after the heading.
 block_text=$(cat "$files/CLAUDE.md.block" 2>/dev/null)
+block_line() { tail -n +2 "$files/CLAUDE.md.block" 2>/dev/null | grep . | sed -n "$1p"; }
+line_holds() { block_line "$1" | grep -qF -- "$2" && echo yes || echo no; }
+prime_text=$(cat "$files/PRIME.md.block" 2>/dev/null)
 actual="PRIME.md block headings: $(grep '^## ' "$files/PRIME.md.block" 2>/dev/null | paste -sd'|' -)
 PRIME.md block has fewer than 60 lines: $([ -f "$files/PRIME.md.block" ] && [ "$(wc -l <"$files/PRIME.md.block")" -lt 60 ] && echo yes || echo no)
+PRIME.md area line marked read-only: $(printf '%s\n' "$prime_text" | grep -F 'script/context --area <area>' | grep -cF 'read-only')
+PRIME.md lines saying commit docs/decisions.md: $(printf '%s\n' "$prime_text" | tr '\n' ' ' | sed 's/  */ /g' | grep -cF 'commit `docs/decisions.md`')
 CLAUDE.md block first line: $(head -n 1 "$files/CLAUDE.md.block" 2>/dev/null)
 CLAUDE.md block headings: $(grep -c '^## ' "$files/CLAUDE.md.block" 2>/dev/null)
 CLAUDE.md block non-empty lines after the heading: $(tail -n +2 "$files/CLAUDE.md.block" 2>/dev/null | grep -c .)
-names script/context <id> --claim: $(printf '%s\n' "$block_text" | grep -qF 'script/context <id> --claim' && echo yes || echo no)
-names script/context --area <area>: $(printf '%s\n' "$block_text" | grep -qF 'script/context --area <area>' && echo yes || echo no)
-names .beads/workflow-project-areas.json: $(printf '%s\n' "$block_text" | grep -qF '.beads/workflow-project-areas.json' && echo yes || echo no)
-names script/decisions: $(printf '%s\n' "$block_text" | grep -qF 'script/decisions' && echo yes || echo no)
-names docs/decisions.md: $(printf '%s\n' "$block_text" | grep -qF 'docs/decisions.md' && echo yes || echo no)
+line 1 names script/context <id> --claim: $(line_holds 1 'script/context <id> --claim')
+line 1 names script/context --area <area>: $(line_holds 1 'script/context --area <area>')
+line 1 says decisions for the area form: $(line_holds 1 'decisions')
+line 2 names .beads/workflow-project-areas.json: $(line_holds 2 '.beads/workflow-project-areas.json')
+line 3 names script/decisions: $(line_holds 3 'script/decisions')
+line 3 names docs/decisions.md: $(line_holds 3 'docs/decisions.md')
+block holds at least one: $(printf '%s\n' "$block_text" | grep -cF 'at least one')
+block lines with the word commit: $(printf '%s\n' "$block_text" | grep -ciw 'commit')
 lines naming release, stamp or sha: $(printf '%s\n' "$block_text" | grep -ciE 'release|stamp|sha')"
 expected="PRIME.md block headings: ## Starting work|## Recording work|## Decisions|## Ending a session
 PRIME.md block has fewer than 60 lines: yes
+PRIME.md area line marked read-only: 1
+PRIME.md lines saying commit docs/decisions.md: 0
 CLAUDE.md block first line: ## BEADS WITH DECISIONS
 CLAUDE.md block headings: 1
 CLAUDE.md block non-empty lines after the heading: 3
-names script/context <id> --claim: yes
-names script/context --area <area>: yes
-names .beads/workflow-project-areas.json: yes
-names script/decisions: yes
-names docs/decisions.md: yes
+line 1 names script/context <id> --claim: yes
+line 1 names script/context --area <area>: yes
+line 1 says decisions for the area form: yes
+line 2 names .beads/workflow-project-areas.json: yes
+line 3 names script/decisions: yes
+line 3 names docs/decisions.md: yes
+block holds at least one: 1
+block lines with the word commit: 0
 lines naming release, stamp or sha: 0"
 if [ "$actual" != "$expected" ]; then
 	echo "case 22: the shipped blocks have their sections, size and lines" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
+
+# case 23: a CLAUDE.md the installer cannot write. The state before is
+# read back with the setup; the install must refuse before any write, so
+# the same state reads back after.
+claude_kind() { if [ -d "$1/CLAUDE.md" ]; then echo directory; elif [ -w "$1/CLAUDE.md" ]; then echo writable-file; elif [ -f "$1/CLAUDE.md" ]; then echo read-only-file; else echo absent; fi; }
+refused_row() {
+	name=$1 prepare=$2 kind=$3
+	repo=$(fresh_repo "refused-$kind")
+	"$prepare" "$repo"
+	before=$(written_state "$repo")
+	set_up="CLAUDE.md is a $(claude_kind "$repo")"
+	output=$(install_with_areas "$repo")
+	code=$?
+	chmod u+w "$repo/CLAUDE.md" 2>/dev/null
+	actual="set up: $set_up
+exit is non-zero: $([ "$code" -ne 0 ] && echo yes || echo no)
+output names CLAUDE.md: $(printf '%s\n' "$output" | grep -cF 'CLAUDE.md')
+$(written_state "$repo")"
+	expected="set up: CLAUDE.md is a $kind
+exit is non-zero: yes
+output names CLAUDE.md: 1
+$before"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 23: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+make_directory() { rm -f "$1/CLAUDE.md" && mkdir "$1/CLAUDE.md"; }
+make_read_only() { chmod a-w "$1/CLAUDE.md"; }
+refused_row "a CLAUDE.md that is a directory is refused before anything is written" make_directory directory
+refused_row "a read-only CLAUDE.md is refused before anything is written" make_read_only read-only-file
+
+# case 24: the mode of CLAUDE.md survives, and no temp file is left.
+repo=$(fresh_repo mode)
+chmod 640 "$repo/CLAUDE.md"
+mode_of() { ls -l "$1/CLAUDE.md" 2>/dev/null | cut -c 1-10; }
+mode_before=$(mode_of "$repo")
+output=$(install_with_areas "$repo")
+code=$?
+actual="set up: mode before the install: $mode_before
+exit: $code
+mode after the install: $(mode_of "$repo")
+temp files in the repo root: $(find "$repo" -maxdepth 1 -name '.CLAUDE.md.*' | wc -l | tr -d ' ')"
+expected="set up: mode before the install: -rw-r-----
+exit: 0
+mode after the install: -rw-r-----
+temp files in the repo root: 0"
+if [ "$actual" != "$expected" ]; then
+	echo "case 24: an install keeps CLAUDE.md's mode and leaves no temp file" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# case 25: a repo with no CLAUDE.md at all.
+repo=$(fresh_repo no-claude)
+rm -f "$repo/CLAUDE.md"
+set_up="CLAUDE.md before the install: $([ -e "$repo/CLAUDE.md" ] && echo present || echo absent)"
+output=$(install_with_areas "$repo")
+code=$?
+actual="set up: $set_up
+exit: $code
+CLAUDE.md block is the release's: $(claude_block "$repo" | cmp -s - "$files/CLAUDE.md.block" && echo yes || echo no)
+BEADS WITH DECISIONS headings: $(holds_line "$repo" '## BEADS WITH DECISIONS')
+marker pairs: $(holds_line "$repo" '<!-- workflow:project-setup -->') $(holds_line "$repo" '<!-- /workflow:project-setup -->')"
+expected="set up: CLAUDE.md before the install: absent
+exit: 0
+CLAUDE.md block is the release's: yes
+BEADS WITH DECISIONS headings: 1
+marker pairs: 1 1"
+if [ "$actual" != "$expected" ]; then
+	echo "case 25: an install creates CLAUDE.md when the repo has none" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# case 26: the note names the areas' decisions with the possessive.
+note=$(jq -r .note "$manifest" 2>/dev/null)
+actual="note holds areas' current decisions: $(printf '%s\n' "$note" | grep -cF "areas' current decisions")
+note holds areas current decisions: $(printf '%s\n' "$note" | grep -cF 'areas current decisions')"
+expected="note holds areas' current decisions: 1
+note holds areas current decisions: 0"
+if [ "$actual" != "$expected" ]; then
+	echo "case 26: the release note says areas' current decisions" >&2
 	echo "--- expected" >&2
 	echo "$expected" >&2
 	echo "--- actual" >&2

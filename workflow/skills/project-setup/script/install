@@ -34,6 +34,12 @@ for managed in script script/context .beads .beads/PRIME.md CLAUDE.md .beads/wor
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
+claude=$to/CLAUDE.md
+if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$claude" ]; }; then
+  echo "install: $claude must be a regular file this user can read and write; nothing was written" >&2
+  exit 1
+fi
+
 mkdir -p "$to/script" "$to/.beads"
 cp "$files/script/context" "$to/script/context"
 chmod +x "$to/script/context"
@@ -45,26 +51,35 @@ prime=$to/.beads/PRIME.md
   echo '<!-- /workflow:project-setup -->'
 } >> "$prime"
 
-claude=$to/CLAUDE.md
 block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
-merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-claude.XXXXXX")
+merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
 trap 'rm -f "$block" "$merged"' EXIT
 {
   echo '<!-- workflow:project-setup -->'
   cat "$files/CLAUDE.md.block"
   echo '<!-- /workflow:project-setup -->'
 } > "$block"
-[ -f "$claude" ] || : > "$claude"
-# Replace the BEADS WITH DECISIONS section up to the next # or ## heading,
-# else append the block after a blank line.
+# Keep the original's mode; a new file gets 644 (mktemp makes 600).
+if [ -e "$claude" ]; then
+  cp -p "$claude" "$merged"
+  current=$claude
+else
+  chmod 644 "$merged"
+  current=/dev/null
+fi
+# Replace the BEADS WITH DECISIONS section, which ends at the next # or ##
+# heading outside a code fence or at an HTML comment line (bd init's BEGIN
+# marker); else append the block after a blank line.
 awk -v block="$block" '
   function emit(  line) { while ((getline line < block) > 0) print line; close(block) }
-  skipping && /^##? / { print ""; skipping = 0 }
-  !skipping && $0 == "## BEADS WITH DECISIONS" { emit(); skipping = 1; found = 1; next }
-  !skipping { print }
+  skipping && /^```/ { infence = !infence; next }
+  skipping && !infence && (/^##? / || /^<!--/) { print ""; skipping = 0 }
+  skipping { next }
+  $0 == "## BEADS WITH DECISIONS" { emit(); skipping = 1; found = 1; next }
+  { print }
   END { if (!found) { if (NR > 0) print ""; emit() } }
-' "$claude" > "$merged"
-cp "$merged" "$claude"
+' "$current" > "$merged"
+mv "$merged" "$claude"
 
 printf '%s\n' "$areas" | jq . > "$to/.beads/workflow-project-areas.json"
 
