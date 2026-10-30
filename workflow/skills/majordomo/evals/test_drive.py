@@ -1,0 +1,239 @@
+"""Solitary tests of drive.py, the pure part of the stream-json eval driver.
+
+Layer: pure functions only, no mocks. State factories are module-local
+(overrides functions); events are plain dicts in the real stream-json shape.
+"""
+import json
+import unittest
+
+import drive
+
+
+def result(**overrides):
+    return {"type": "result", "subtype": "success", **overrides}
+
+
+def task(**overrides):
+    return {"task_id": "a1", "task_type": "local_agent",
+            "subagent_type": "workflow:scout", "description": "look", **overrides}
+
+
+def tasks_changed(*tasks):
+    return {"type": "system", "subtype": "background_tasks_changed", "tasks": list(tasks)}
+
+
+def notification(**overrides):
+    return {"type": "system", "subtype": "task_notification",
+            "task_id": "a1", "status": "completed", **overrides}
+
+
+def assistant_text(text="hello"):
+    return {"type": "assistant", "message": {"role": "assistant",
+            "content": [{"type": "text", "text": text}]}}
+
+
+def user_event(text="hi"):
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def session(*tail):
+    """The default session: one finished turn, nothing pending."""
+    return [assistant_text(), result()] + list(tail)
+
+
+def turn(**overrides):
+    return {"kind": "human", "text": "build it", **overrides}
+
+
+def decision_inputs(**overrides):
+    """Arguments of decide(). Default: one turn sent, session finished."""
+    return {"events": session(), "turns": [turn()], "sent": 1, **overrides}
+
+
+def eval_entry(**overrides):
+    return {"id": 9, "name": "dispatch-to-runner", "prompt": "do it",
+            "fixture": "fixture-service", "model": "opus",
+            "turns": [{"kind": "human", "text": "first"}], **overrides}
+
+
+def evals_json(*entries):
+    return json.dumps({"skill_name": "majordomo", "evals": list(entries)})
+
+
+def command_inputs(**overrides):
+    return {"model": "sonnet", "plugin_dir": "/p/workflow",
+            "skill_text": "SKILL BODY", "allowed_tools": ["Agent", "Skill"], **overrides}
+
+
+class TestCanFeed(unittest.TestCase):
+    def test_default_finished_session_can_feed(self):
+        self.assertEqual(drive.can_feed(session()), True)
+
+    def test_table_of_sessions(self):
+        table = [
+            ("no events yet", [], False),
+            ("result while a background task is pending",
+             [tasks_changed(task()), result()], False),
+            ("result then a task notification with tasks already emptied",
+             [tasks_changed(task()), result(), tasks_changed(), notification()], False),
+            ("result then assistant text of a notification turn",
+             session(assistant_text("agent done")), False),
+            ("result then a user event",
+             session(user_event()), False),
+            ("result with no tasks at all", [result()], True),
+            ("second result after the notification turn",
+             [tasks_changed(task()), result(), tasks_changed(), notification(),
+              assistant_text("agent done"), result()], True),
+            ("assistant text but no result yet", [assistant_text()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(drive.can_feed(events), want)
+
+
+class TestPendingTasks(unittest.TestCase):
+    def test_default_session_has_no_pending_tasks(self):
+        self.assertEqual(drive.pending_tasks(session()), [])
+
+    def test_last_background_tasks_event_wins(self):
+        events = [tasks_changed(task(task_id="a1")), tasks_changed(task(task_id="b2")), result()]
+
+        self.assertEqual(drive.pending_tasks(events), [task(task_id="b2")])
+
+    def test_later_empty_event_clears_pending_tasks(self):
+        events = [tasks_changed(task()), tasks_changed()]
+
+        self.assertEqual(drive.pending_tasks(events), [])
+
+
+class TestDecide(unittest.TestCase):
+    def test_default_all_turns_sent_and_finished_finishes(self):
+        self.assertEqual(drive.decide(**decision_inputs()), ("finish",))
+
+    def test_first_turn_goes_at_once_before_any_events(self):
+        got = drive.decide(**decision_inputs(events=[], sent=0))
+
+        self.assertEqual(got, ("send", turn()))
+
+    def test_next_turn_goes_when_session_can_feed(self):
+        second = turn(kind="wake", text="wake up")
+
+        got = drive.decide(**decision_inputs(turns=[turn(), second], sent=1))
+
+        self.assertEqual(got, ("send", second))
+
+    def test_waits_for_a_pending_background_task_before_next_turn(self):
+        got = drive.decide(**decision_inputs(
+            events=[tasks_changed(task()), result()],
+            turns=[turn(), turn(kind="answer", text="yes")], sent=1))
+
+        self.assertEqual(got, ("wait",))
+
+    def test_waits_to_finish_while_a_task_is_pending(self):
+        got = drive.decide(**decision_inputs(events=[tasks_changed(task()), result()]))
+
+        self.assertEqual(got, ("wait",))
+
+    def test_waits_before_finishing_while_notification_turn_is_running(self):
+        got = drive.decide(**decision_inputs(events=session(notification())))
+
+        self.assertEqual(got, ("wait",))
+
+
+class TestUserMessage(unittest.TestCase):
+    def test_wraps_text_as_a_stream_json_user_event(self):
+        self.assertEqual(
+            drive.user_message("hello"),
+            {"type": "user", "message": {"role": "user", "content": "hello"}})
+
+
+class TestBuildCommand(unittest.TestCase):
+    def test_default_command_is_the_literal_argv(self):
+        want = [
+            "claude", "-p",
+            "--input-format", "stream-json",
+            "--output-format", "stream-json",
+            "--verbose",
+            "--model", "sonnet",
+            "--plugin-dir", "/p/workflow",
+            "--allowedTools", "Agent,Skill",
+            "--append-system-prompt",
+            "The following skill is loaded for this session (workflow:majordomo):\n\nSKILL BODY",
+        ]
+
+        self.assertEqual(drive.build_command(**command_inputs()), want)
+
+    def test_allowed_tools_are_one_comma_joined_argument(self):
+        argv = drive.build_command(**command_inputs(allowed_tools=["Bash(git *)", "Agent"]))
+
+        self.assertEqual(argv[argv.index("--allowedTools") + 1], "Bash(git *),Agent")
+
+    def test_command_never_bypasses_permissions(self):
+        argv = drive.build_command(**command_inputs(allowed_tools=drive.ALLOWED_TOOLS))
+
+        self.assertEqual(
+            [a for a in argv if "--dangerously-skip-permissions" in a or "bypassPermissions" in a],
+            [])
+
+
+class TestAllowedTools(unittest.TestCase):
+    def test_default_list_is_a_list_of_strings(self):
+        self.assertEqual(
+            [isinstance(t, str) for t in drive.ALLOWED_TOOLS],
+            [True] * len(drive.ALLOWED_TOOLS))
+
+    def test_default_list_includes_what_the_session_needs(self):
+        needed = ["Agent", "SendMessage", "Skill", "Bash(git *)", "Bash(python3 *)"]
+
+        self.assertEqual([t for t in needed if t in drive.ALLOWED_TOOLS], needed)
+
+    def test_default_list_has_no_bare_bash(self):
+        self.assertEqual([t for t in drive.ALLOWED_TOOLS if t == "Bash"], [])
+
+
+class TestLoadScenario(unittest.TestCase):
+    def test_default_entry_loads_its_explicit_fields(self):
+        got = drive.load_scenario(evals_json(eval_entry()), "dispatch-to-runner")
+
+        self.assertEqual(got, {
+            "name": "dispatch-to-runner", "fixture": "fixture-service", "model": "opus",
+            "turns": [{"kind": "human", "text": "first"}]})
+
+    def test_missing_turns_becomes_one_human_turn_from_the_prompt(self):
+        entry = eval_entry()
+        del entry["turns"]
+
+        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+
+        self.assertEqual(got["turns"], [{"kind": "human", "text": "do it"}])
+
+    def test_missing_fixture_defaults_to_fixture_service(self):
+        entry = eval_entry(fixture="other")
+        del entry["fixture"]
+
+        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+
+        self.assertEqual(got["fixture"], "fixture-service")
+
+    def test_missing_model_defaults_to_sonnet(self):
+        entry = eval_entry()
+        del entry["model"]
+
+        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+
+        self.assertEqual(got["model"], "sonnet")
+
+    def test_picks_the_named_eval_among_several(self):
+        other = eval_entry(name="other", turns=[{"kind": "wake", "text": "w"}])
+
+        got = drive.load_scenario(evals_json(other, eval_entry()), "dispatch-to-runner")
+
+        self.assertEqual(got["turns"], [{"kind": "human", "text": "first"}])
+
+    def test_unknown_name_raises_key_error(self):
+        with self.assertRaises(KeyError):
+            drive.load_scenario(evals_json(eval_entry()), "no-such-eval")
+
+
+if __name__ == "__main__":
+    unittest.main()

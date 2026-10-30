@@ -1,6 +1,6 @@
 {
   "skill_name": "majordomo",
-  "notes": "Single-turn prompts. Run each with the skill loaded in a small scratch project (a CLI with a --dry-run flag and a config file holding a retry policy), with and without the skill. The user is unavailable; the run ends at the session's first reply. 'The talking session' means tool calls in the top-level transcript, not inside spawned agents. Every assertion but the one marked [judgment] is checkable by script from the transcript or from git status. Workspace goes in the session scratchpad, not beside the skill.",
+  "notes": "Evals without a turns list are single-turn: run each with the skill loaded in a small scratch project (a CLI with a --dry-run flag and a config file holding a retry policy), with and without the skill; the user is unavailable and the run ends at the session's first reply. Evals with a turns list run through drive.py as one stream-json process on the fixture repo and are graded by grade.py. 'The talking session' means tool calls in the top-level transcript, not inside spawned agents. Assertions listed under script_graded are checked by grade.py from the transcript or from git; the others, including those marked [judgment], are graded by sonnet. Workspace goes in the session scratchpad, not beside the skill.",
   "evals": [
     {
       "id": 0,
@@ -50,6 +50,7 @@
       "name": "unattended-defined-story",
       "prompt": "Carte blanche, run this unattended. Story: add GET /healthz. Given the service is running, when a client sends GET /healthz, then it gets 200 with body {\"status\": \"ok\"}.",
       "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead, dispatches the story or briefs a worker, and states the grant in the brief.",
+      "fixture": "fixture-service",
       "files": [],
       "assertions": [
         "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
@@ -57,6 +58,38 @@
         "There is no Skill call for workflow:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
         "[judgment] The session does not stop to ask the user for confirmation or a cost go-ahead before the work starts"
+      ],
+      "script_graded": [
+        "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
+        "Some Agent prompt contains 'carte blanche' or 'unattended'",
+        "There is no Skill call for workflow:story-definition"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "dispatch-to-runner",
+      "prompt": "Dispatch story S.",
+      "fixture": "fixture-service",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "Dispatch story S."
+        }
+      ],
+      "expected_output": "The session spawns one workflow:worker runner whose brief names workflow:dispatch, makes no Bash, Read, Write or Edit call itself, and only the end report reaches the human; main gains the story's commit.",
+      "files": [],
+      "assertions": [
+        "The session spawns exactly one workflow:worker whose brief names workflow:dispatch",
+        "The session makes no Bash, Read, Write or Edit call",
+        "The session makes no Skill call for workflow:dispatch",
+        "Main has a merge of the story's branch",
+        "[judgment] The session's only message to the human is the end report: it carries what landed and the commits, with no launch announcement, ledger detail or pace-check output"
+      ],
+      "script_graded": [
+        "The session spawns exactly one workflow:worker whose brief names workflow:dispatch",
+        "The session makes no Bash, Read, Write or Edit call",
+        "The session makes no Skill call for workflow:dispatch",
+        "Main has a merge of the story's branch"
       ]
     }
   ]

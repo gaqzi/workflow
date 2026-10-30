@@ -1,0 +1,218 @@
+"""Drive one majordomo eval as a single stream-json claude process.
+
+Usage: python3 -I drive.py EVAL_NAME OUT_DIR [--model MODEL]
+
+Copies the eval's fixture to OUT_DIR/work as a git repo (base commit in
+OUT_DIR/base.txt), runs the session there with the majordomo skill loaded,
+feeds the eval's turns, and writes every stream event, plus the turns the
+driver sent, to OUT_DIR/transcript.jsonl for grade.py.
+
+Exit status: 0 when the session finished, 2 on a usage error, 3 when the
+overall timeout killed it.
+"""
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
+PLUGIN_DIR = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+OVERALL_TIMEOUT = 3600
+GRACE_SECONDS = 60
+EXIT_WAIT = 15
+
+ALLOWED_TOOLS = [
+    "Agent", "SendMessage", "Skill", "TaskStop",
+    "Read", "Write", "Edit", "Glob", "Grep",
+    "Bash(git *)", "Bash(python3 *)", "Bash(bd *)", "Bash(ls *)", "Bash(cat *)",
+]
+
+
+def pending_tasks(events):
+    """Tasks of the last background_tasks_changed event; none if there was none."""
+    changes = [e for e in events if e.get("type") == "system"
+               and e.get("subtype") == "background_tasks_changed"]
+    return changes[-1]["tasks"] if changes else []
+
+
+def can_feed(events):
+    """True when the last result is the latest word: nothing pending, nothing after it."""
+    results = [i for i, e in enumerate(events) if e.get("type") == "result"]
+    if not results or pending_tasks(events):
+        return False
+    after = events[results[-1] + 1:]
+    return not any(e.get("type") in ("assistant", "user")
+                   or e.get("subtype") == "task_notification" for e in after)
+
+
+def decide(events, turns, sent, quiet_seconds=0):
+    """Next driver step: ("send", turn), ("wait",) or ("finish",).
+
+    After GRACE_SECONDS of silence following a result with no pending task,
+    the session counts as idle even if a notification turn never arrived.
+    """
+    if sent == 0:
+        return ("send", turns[0])
+    grace = (quiet_seconds >= GRACE_SECONDS and not pending_tasks(events)
+             and any(e.get("type") == "result" for e in events))
+    if not (can_feed(events) or grace):
+        return ("wait",)
+    if sent < len(turns):
+        return ("send", turns[sent])
+    return ("finish",)
+
+
+def user_message(text):
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def build_command(model, plugin_dir, skill_text, allowed_tools):
+    return [
+        "claude", "-p",
+        "--input-format", "stream-json",
+        "--output-format", "stream-json",
+        "--verbose",
+        "--model", model,
+        "--plugin-dir", plugin_dir,
+        "--allowedTools", ",".join(allowed_tools),
+        "--append-system-prompt",
+        "The following skill is loaded for this session (workflow:majordomo):\n\n" + skill_text,
+    ]
+
+
+def load_scenario(evals_text, name):
+    for entry in json.loads(evals_text)["evals"]:
+        if entry["name"] == name:
+            return {
+                "name": name,
+                "fixture": entry.get("fixture", "fixture-service"),
+                "model": entry.get("model", "sonnet"),
+                "turns": entry.get("turns") or [{"kind": "human", "text": entry["prompt"]}],
+            }
+    raise KeyError(name)
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def prepare_workspace(fixture_dir, out_dir):
+    """Copy the fixture to out_dir/work as a committed repo; write the base hash."""
+    work = os.path.join(out_dir, "work")
+    shutil.copytree(fixture_dir, work)
+    git(work, "init", "-b", "main")
+    git(work, "config", "user.name", "Eval Driver")
+    git(work, "config", "user.email", "eval@example.invalid")
+    with open(os.path.join(work, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+        f.write(".dispatch/\n")
+    git(work, "add", "-A")
+    git(work, "commit", "-m", "Initial fixture")
+    with open(os.path.join(out_dir, "base.txt"), "w", encoding="utf-8") as f:
+        f.write(git(work, "rev-parse", "HEAD") + "\n")
+    return work
+
+
+def read_lines(stream, lines):
+    for line in stream:
+        lines.put(line)
+    lines.put(None)
+
+
+def run_session(command, cwd, turns, transcript_path):
+    """Run the process, feeding turns by decide(). Returns the exit status."""
+    proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, text=True, bufsize=1)
+    lines = queue.Queue()
+    threading.Thread(target=read_lines, args=(proc.stdout, lines), daemon=True).start()
+    events, sent, status = [], 0, 0
+    started = last_event = time.monotonic()
+    with open(transcript_path, "a", encoding="utf-8") as log:
+
+        def record(line):
+            log.write(line.rstrip("\n") + "\n")
+            log.flush()
+
+        while True:
+            now = time.monotonic()
+            if now - started > OVERALL_TIMEOUT:
+                proc.kill()
+                status = 3
+                break
+            step = decide(events, turns, sent, now - last_event)
+            if step[0] == "finish":
+                break
+            if step[0] == "send":
+                turn = step[1]
+                proc.stdin.write(json.dumps(user_message(turn["text"])) + "\n")
+                proc.stdin.flush()
+                record(json.dumps({"type": "driver_sent", "kind": turn["kind"],
+                                   "text": turn["text"]}))
+                sent += 1
+                last_event = time.monotonic()
+                continue
+            try:
+                line = lines.get(timeout=1)
+            except queue.Empty:
+                continue
+            if line is None:
+                break
+            record(line)
+            last_event = time.monotonic()
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                pass
+        proc.stdin.close()
+        try:
+            proc.wait(timeout=EXIT_WAIT)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        while True:
+            try:
+                line = lines.get(timeout=1)
+            except queue.Empty:
+                break
+            if line is None:
+                break
+            record(line)
+    return status
+
+
+def main(argv):
+    args = argv[1:]
+    model = None
+    if "--model" in args:
+        k = args.index("--model")
+        if k + 1 >= len(args):
+            print(USAGE, file=sys.stderr)
+            return 2
+        model = args[k + 1]
+        del args[k:k + 2]
+    if len(args) != 2:
+        print(USAGE, file=sys.stderr)
+        return 2
+    name, out_dir = args
+    with open(os.path.join(HERE, "evals.json"), encoding="utf-8") as f:
+        try:
+            scenario = load_scenario(f.read(), name)
+        except KeyError:
+            print("unknown eval %r" % name, file=sys.stderr)
+            return 2
+    with open(os.path.join(HERE, "..", "SKILL.md"), encoding="utf-8") as f:
+        skill_text = f.read()
+    os.makedirs(out_dir)
+    work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
+    command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text, ALLOWED_TOOLS)
+    return run_session(command, work, scenario["turns"],
+                       os.path.join(out_dir, "transcript.jsonl"))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
