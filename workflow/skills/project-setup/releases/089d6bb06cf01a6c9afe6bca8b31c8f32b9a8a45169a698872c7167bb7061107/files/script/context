@@ -57,11 +57,12 @@ print_decision_index() {
     areas_json=$(jq -Rn '[inputs]' <<<"$areas")
     bd show --json -- "${ids[@]}" |
       jq -r --argjson areas "$areas_json" '
+        def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
         map(select(
           .issue_type == "decision" and .close_reason == "accepted" and .status == "closed"
           and any(.labels // [] | .[]; startswith("area:") and (ltrimstr("area:") | IN($areas[])))
           and (any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)
-        )) | sort_by(.id)[] | "\(.id)  \(.title)"'
+        )) | sort_by(.id)[] | "\(.id | flat)  \(.title | flat)"'
   fi
 }
 
@@ -100,7 +101,7 @@ if [ "$area_given" -eq 1 ]; then
     | ($named | split(",")) as $names
     | $names[] | select((test("\\A[a-z0-9][a-z0-9_-]*\\z") and IN($valid[])) | not)
     | "\(. | flat) is not listed; valid areas: \($valid | map(flat) | join(", "))"' 2>/dev/null); then
-    echo "script/context: cannot read .beads/workflow-project-areas.json; areas not checked" >&2
+    echo "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed" >&2
     exit 2
   fi
   if [ -n "$unlisted" ]; then

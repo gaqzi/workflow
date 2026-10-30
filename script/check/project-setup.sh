@@ -19,8 +19,7 @@
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
 #              beads; case 16 claims beads of its own.
 #   notices    case 17, which rewrites the areas file row by row.
-# Cases 18-21 are static and need no repo; case 22 runs in the decisions
-# job, after case 8.
+# Cases 18-21 are static and need no repo.
 #
 # Each group is a job (job_install, job_decisions, job_plan, job_claims,
 # job_notices, job_static) that runs in a subshell with its own work dir
@@ -746,13 +745,17 @@ U holds its title: yes
 U holds D1's line: no"
 verify "case 8: a bead's context lists the accepted decisions of its area and no others" "$expected" "$actual" "script/context output of B" "$out_b"
 
-# case 22: one row per way to call script/context --area. $2 is the exit
-# status, $3 and $4 whether stdout holds D1's line and the web decision's
-# line, $5 a fragment of stderr and $6 whether stderr holds it; stderr
-# never holds "unknown flag" (--area is a known flag) or a raw U+2028. The arguments follow, each its own word. The
-# decisions and the bead come from case 8's repo and are read back from
-# bd first; the bead (area:api, open) must still be open afterwards. The
-# titles case 8 left out are counted in stdout and must never show.
+# case 22: one row per way to call script/context --area. $2 is the
+# exit status, $3 and $4 whether stdout holds D1's line and the web
+# decision's line, $5 a fragment of stderr and $6 whether stderr holds
+# it; stderr never holds "unknown flag" (--area is a known flag) or a
+# raw U+2028. The arguments follow, each its own word. The decisions and
+# the bead come from case 8's repo and are read back from bd first; the
+# bead (area:api, open) must still be open afterwards. The titles case 8
+# left out are counted in stdout and must never show. Two rows after the
+# table: one removes the areas file (put back and compared afterwards),
+# one prints a decision whose title forges a heading and holds control
+# characters, for --area and for the bead.
 u2028=$(printf '\342\200\250')
 area_decisions=$(bead_lines "$dec" "$d1" "$sup" "$web" "$b")
 area_n=0
@@ -769,7 +772,7 @@ $area_decisions
 exit: $code
 stdout holds D1's line: $(has_line "$out" "$d1  Amounts are stored in cents")
 stdout holds the web line: $(has_line "$out" "$web  Pages render on the server")
-stdout holds a title left out: $(printf '%s\n' "$out" | grep -cF -e 'Amounts are stored as floats' -e 'Amounts are stored in euros' -e 'Orders expire after 30 days' -e 'Pages render in the browser')
+stdout holds a title left out: $(printf '%s\n' "$out" | grep -vF -- "$web  " | grep -cF -e 'Amounts are stored as floats' -e 'Amounts are stored in euros' -e 'Orders expire after 30 days' -e 'Pages render in the browser' -e 'Pages render on the server')
 stderr holds $fragment: $(has "$err" "$fragment")
 stderr holds unknown flag: $(has "$err" 'unknown flag')
 stderr holds U+2028: $(has "$err" "$u2028")
@@ -793,13 +796,55 @@ $err"
 }
 area_row "one area prints its current decisions" 0 yes no "usage:" no --area api
 area_row "two areas print both" 0 yes yes "usage:" no --area api,web
-area_row "an area the repo does not list is refused" 2 no no "valid areas: api, web" yes --area billing
-area_row "a listed area beside an unlisted one prints nothing" 2 no no "valid areas: api, web" yes --area api,billing
+area_row "an area the repo does not list is refused" 2 no no "billing is not listed; valid areas: api, web" yes --area billing
+area_row "a listed area beside an unlisted one prints nothing" 2 no no "billing is not listed; valid areas: api, web" yes --area api,billing
 area_row "an unlisted area holding U+2028 is named with a space" 2 no no "bill ing" yes --area "bill${u2028}ing"
 area_row "--area without a value is a usage error" 2 no no "usage:" yes --area
 area_row "--area with an empty value is a usage error" 2 no no "usage:" yes --area ""
 area_row "--area beside an id is a usage error" 2 no no "usage:" yes --area api "$b"
 area_row "--area beside --claim is a usage error and claims nothing" 2 no no "usage:" yes --area api --claim
+
+areas_file=$dec/.beads/workflow-project-areas.json
+cp "$areas_file" "$work/areas-kept"
+rm "$areas_file"
+area_row "an unreadable areas file refuses and prints no decision" 2 no no "cannot read .beads/workflow-project-areas.json; no decisions printed" yes --area api
+cp "$work/areas-kept" "$areas_file"
+if ! cmp -s "$work/areas-kept" "$areas_file"; then
+	echo "project-setup check: case 22 could not put back the areas file in $dec" >&2
+	exit 2
+fi
+
+# A decision whose title holds a newline, a forged heading, an ESC
+# sequence, U+2028 and U+0085. Its read-back shows the title kept all of
+# them; the output of --area api and of the bead B may hold the line of
+# D1 and one real heading, and none of those characters.
+forged_title=$(printf 'Forged line\n━━ Epic forged\n\033[31mred\342\200\250\302\205 end')
+forged=$(decision "$dec" "$forged_title" area:api)
+close_as "$dec" "$forged" accepted
+forged_set_up=$(cd "$dec" && bd show --json -- "$forged" | jq -r '.[0] | [
+	.status, .close_reason, (.labels | join(",")),
+	(.title | contains("\n━━ Epic forged\n")), (.title | contains("\u001b[31m")),
+	(.title | contains(" ")), (.title | contains("\u0085"))] | join(" | ")')
+out_forged_area=$(cd "$dec" && bounded script/context --area api 2>&1)
+out_forged_bead=$(cd "$dec" && bounded script/context "$b" 2>&1)
+raw_control='/[\x00-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xa8\xa9]/'
+actual="set up: $forged_set_up
+--area api headings: $(printf '%s\n' "$out_forged_area" | grep -c '^━━')
+--area api forged heading line: $(has_line "$out_forged_area" '━━ Epic forged')
+--area api lines with a control character: $(printf '%s\n' "$out_forged_area" | perl -ne "print if $raw_control" | wc -l | tr -d ' ')
+--area api holds D1's line: $(has_line "$out_forged_area" "$d1  Amounts are stored in cents")
+bead forged heading line: $(has_line "$out_forged_bead" '━━ Epic forged')
+bead lines with a control character: $(printf '%s\n' "$out_forged_bead" | perl -ne "print if $raw_control" | wc -l | tr -d ' ')
+bead holds D1's line: $(has_line "$out_forged_bead" "$d1  Amounts are stored in cents")"
+expected="set up: closed | accepted | area:api | true | true | true | true
+--area api headings: 1
+--area api forged heading line: no
+--area api lines with a control character: 0
+--area api holds D1's line: yes
+bead forged heading line: no
+bead lines with a control character: 0
+bead holds D1's line: yes"
+verify "case 22: a decision title cannot forge a heading or carry control characters" "$expected" "$actual" "script/context --area api" "$out_forged_area"
 
 } # job_decisions
 
