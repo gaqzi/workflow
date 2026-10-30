@@ -30,7 +30,7 @@ printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
 printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
   { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s\n' "$areas" | jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)]')" >&2; exit 2; }
 
-for managed in script script/context .beads .beads/PRIME.md CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+for managed in script script/context script/decisions .beads .beads/PRIME.md CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -48,6 +48,8 @@ fi
 mkdir -p "$to/script" "$to/.beads"
 cp "$files/script/context" "$to/script/context"
 chmod +x "$to/script/context"
+cp "$files/script/decisions" "$to/script/decisions"
+chmod +x "$to/script/decisions"
 
 prime=$to/.beads/PRIME.md
 {

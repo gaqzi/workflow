@@ -6,7 +6,7 @@
 # never runs bd dolt push. Each case builds one state and compares it to
 # one literal.
 #
-# A bd init costs about 5 s, so a case does not build its own repo. Six
+# A bd init costs about 5 s, so a case does not build its own repo. Seven
 # repos carry the cases, each used by cases that cannot see each other:
 #   install    cases 1-7. Every case starts from reset_repo, which puts
 #              back what a fresh bd init left and stops the run (exit 2,
@@ -18,6 +18,10 @@
 #              restores the areas file.
 #   loads      case 23, which owns the repo: it is installed with its own
 #              areas file (the shared one holds no loads or rules).
+#   render     cases 24-27, which own the repo: they run the installed
+#              script/decisions over decisions of their own, adding
+#              beads as they go; a refusal row deletes the bead it made
+#              and starts from a docs/decisions.md of known content.
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
@@ -25,11 +29,11 @@
 #   notices    case 17, which rewrites the areas file row by row.
 # Cases 18-21 are static and need no repo.
 #
-# Each group is a job (job_install, job_decisions, job_loads,
+# Each group is a job (job_install, job_decisions, job_render, job_loads,
 # job_plan, job_claims, job_notices, job_static) that runs in a
 # subshell with its own work dir and log, so groups share no repo and
 # no temp file. At most four jobs run at once, longest first; four
-# keeps a small machine from running six CPU-bound bd databases at
+# keeps a small machine from running seven CPU-bound bd databases at
 # once. Each job is its own process group, so an interrupt stops the
 # jobs' children too. A job passing prints nothing. When all have
 # ended, the log of every failed job is printed whole, in case order;
@@ -41,9 +45,12 @@
 # Cases:
 #   1. a fresh install (CLAUDE.md at mode 640) is stamped with the release
 #      named in releases/current and the same files map as release.json;
-#      script/context, the PRIME.md block body and the CLAUDE.md block
-#      body equal the release's, their sha256 equal the map's entries
-#      (read back as 64 hex); the PRIME.md block holds the four sections
+#      script/context, script/decisions (executable), the PRIME.md block
+#      body and the CLAUDE.md block body equal the release's, their
+#      sha256 equal the map's entries (read back as 64 hex); the map's
+#      keys are exactly script/context, script/decisions,
+#      .beads/PRIME.md#block, CLAUDE.md#block, in that order; the
+#      PRIME.md block holds the four sections
 #      in order and names script/context <id>; the CLAUDE.md block starts
 #      "## BEADS WITH DECISIONS"; bd init's "## Beads Issue Tracker"
 #      section is read back before and left as it was; the mode of
@@ -65,8 +72,9 @@
 #      --release) exits 2, names --areas and, for an invalid one, the
 #      cause, and writes nothing; each row reads the stamp back (absent)
 #      before the install
-#   4. install refuses when a managed file is a symlink to a file outside
-#      the repo, or script or .beads is a symlink to a directory outside
+#   4. install refuses when a managed file (script/context,
+#      script/decisions, the PRIME.md, areas, stamp and CLAUDE.md files)
+#      is a symlink to a file outside the repo, or script or .beads is a symlink to a directory outside
 #      it, and leaves the outside unchanged and CLAUDE.md as it was
 #   5. an install refuses before its first write when CLAUDE.md is a
 #      directory or a read-only file, or the repo root is read-only: exit
@@ -141,7 +149,7 @@
 #      file prove the line appears where the other rows prove it absent
 #  18. the release named in releases/current is the sha256 of its
 #      shipped files concatenated in the key order of its release.json
-#      (a "#block" key is files/<basename>.block); the three keys and
+#      (a "#block" key is files/<basename>.block); the four keys and
 #      files are counted first, so an empty current or a missing file
 #      fails
 #  19. release.json of the current release has from null, a non-empty
@@ -224,6 +232,46 @@
 #      the rows that expect something absent have the thing that would
 #      wrongly show it on disk or in bd, and a sibling row proving the
 #      right thing appears
+#  24. script/decisions writes docs/decisions.md (made by the run when
+#      docs/ is missing), exit 0: "# Decisions" first, a header that
+#      names .beads/PRIME.md and holds no bead id of the repo and no
+#      "zeigarnik", the table "| Bead | Decision | Areas |" with a row
+#      per decision (areas as written), and the sections in the order
+#      Accepted, To decide, Superseded or withdrawn. Each decision is
+#      an entry "### <id>: <title>" under: Accepted for the closed
+#      accepted ones with no supersedes dependency (an area:api one and
+#      an area:web one); To decide for an open one and an in_progress
+#      one; Superseded or withdrawn for one closed rejected, one closed
+#      withdrawn and one closed accepted that D1 replaced (so deciding
+#      by the close reason alone puts it under Accepted); the replaced
+#      one's entry holds the id of D1. The beads are read back from bd
+#      first, with the supersedes dependency on the replaced one
+#  25. a decision without a valid area label fails the whole run: exit
+#      1, "<id>: no valid area label" for no labels, and "<id>: unknown
+#      area label" for area:billing, for area:Bad Name (not a
+#      well-formed name) and for area:api beside area:billing; and
+#      docs/decisions.md stays byte-identical to a seeded file of other
+#      content with nothing else in docs/. Each row's control deletes
+#      the bad decision and runs again: exit 0, the file rewritten
+#      ("# Decisions" first). The bead is read back from bd first
+#  26. hostile data. A decision whose title holds a newline, a forged
+#      "## Accepted" line, "|", ESC, U+2028 and U+0085, with a
+#      description and notes holding "# Forged", "## Forged",
+#      "### Forged" and a "Forged" line over "---" or "===", renders to
+#      a file with no control character, exactly one "## Accepted"
+#      line, no heading of level 1-3 but the script's own and the
+#      entries "### <id>: ", no line of dashes or equals under a text
+#      line (a setext heading), one entry heading and one table row of
+#      three cells (four unescaped pipes) for it, and the description's
+#      text still present. A decision whose id is "--watch" renders
+#      (entry and table row) without hanging. The beads are read back
+#      from bd first
+#  27. docs a symlink to a directory outside the repo, and
+#      docs/decisions.md a symlink to a file outside it: exit 1, the
+#      outside directory empty and the outside file as it was, the
+#      link still a link; the control puts the real docs/ back, runs
+#      again and gets exit 0 and a regular file with "# Decisions"
+#      first
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -425,6 +473,10 @@ release: $(jq -r .release "$stamp" 2>/dev/null)
 files: $(jq -c .files "$stamp" 2>/dev/null)
 script/context is the release's: $(same_file "$repo/script/context" "$files/script/context")
 script/context sha256: $(shasum -a 256 <"$repo/script/context" | cut -d' ' -f1)
+script/decisions is the release's: $(same_file "$repo/script/decisions" "$files/script/decisions")
+script/decisions sha256: $({ shasum -a 256 <"$repo/script/decisions"; } 2>/dev/null | cut -d' ' -f1)
+script/decisions is executable: $([ -x "$repo/script/decisions" ] && echo yes || echo no)
+stamp file keys: $(jq -r '.files | keys_unsorted | join(",")' "$stamp" 2>/dev/null)
 PRIME.md block is the release's: $(prime_block "$repo" | cmp -s - "$files/PRIME.md.block" && echo yes || echo no)
 PRIME.md block sha256: $(prime_block "$repo" | shasum -a 256 | cut -d' ' -f1)
 PRIME.md block headings: $(prime_block "$repo" | grep '^## ' | paste -sd'|' -)
@@ -433,7 +485,7 @@ CLAUDE.md block is the release's: $(claude_block "$repo" | cmp -s - "$files/CLAU
 CLAUDE.md block sha256: $(claude_block "$repo" | shasum -a 256 | cut -d' ' -f1)
 CLAUDE.md block first line: $(claude_block "$repo" | head -n 1)
 bd init's section is unchanged: $([ "$(beads_section "$repo")" = "$beads_before" ] && echo yes || echo no)
-stamp hashes are 64 hex: $(jq -r '.files | [.["script/context"], .[".beads/PRIME.md#block"], .["CLAUDE.md#block"]] | map(test("^[0-9a-f]{64}$")) | all' "$stamp" 2>/dev/null)
+stamp hashes are 64 hex: $(jq -r '.files | [.["script/context"], .["script/decisions"], .[".beads/PRIME.md#block"], .["CLAUDE.md#block"]] | map(test("^[0-9a-f]{64}$")) | all' "$stamp" 2>/dev/null)
 area keys: $(jq -r '.areas | keys | join(",")' "$repo/.beads/workflow-project-areas.json" 2>/dev/null)
 mode of CLAUDE.md after the install: $(mode_of "$repo")
 temp files in the repo root: $(find "$repo" -maxdepth 1 -name '.CLAUDE.md.*' | wc -l | tr -d ' ')"
@@ -445,6 +497,10 @@ release: $(cat "$skill/releases/current" 2>/dev/null)
 files: $(jq -c .files "$manifest" 2>/dev/null)
 script/context is the release's: yes
 script/context sha256: $(jq -r '.files["script/context"]' "$manifest" 2>/dev/null)
+script/decisions is the release's: yes
+script/decisions sha256: $(jq -r '.files["script/decisions"]' "$manifest" 2>/dev/null)
+script/decisions is executable: yes
+stamp file keys: script/context,script/decisions,.beads/PRIME.md#block,CLAUDE.md#block
 PRIME.md block is the release's: yes
 PRIME.md block sha256: $(jq -r '.files[".beads/PRIME.md#block"]' "$manifest" 2>/dev/null)
 PRIME.md block headings: ## Starting work|## Recording work|## Decisions|## Ending a session
@@ -590,6 +646,7 @@ CLAUDE.md as it was: yes"
 	verify "case 4: $rel is a symlink to a directory outside the repo" "$expected" "$actual" "installer output" "$output"
 }
 linked_file script/context
+linked_file script/decisions
 linked_file .beads/PRIME.md
 linked_file .beads/workflow-project-areas.json
 linked_file .beads/workflow-project-setup.json
@@ -1720,6 +1777,259 @@ $out"
 
 } # job_loads
 
+job_render() {
+# One repo for cases 24-27, installed with the shared areas file. Its
+# decisions are read back from bd before each run.
+fresh_repo render
+rnd=$repo
+install_with_areas "$rnd" >/dev/null
+docs=$rnd/docs/decisions.md
+u2028=$(printf '\342\200\250')
+raw_control='/[\x00-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xa8\xa9]/'
+
+# Runs the repo's script/decisions; sets $out, $err and $code.
+render() {
+	out=$(cd "$rnd" && bounded script/decisions 2>"$work/render-stderr")
+	code=$?
+	err=$(cat "$work/render-stderr")
+}
+
+# The "### <id>: <title>" entries of the file in $1, each with the "## "
+# section it sits under, sorted.
+placement() {
+	awk '/^## / { s = substr($0, 4) } /^### / { print substr($0, 5) " -> " s }' "$1" 2>/dev/null | sort
+}
+
+# The lines of the file in $1 from the entry "### $2: " up to the next
+# "## " or "### " line.
+entry_of() {
+	awk -v head="### $2: " 'index($0, head) == 1 { on = 1; next } /^##+ / { on = 0 } on' "$1" 2>/dev/null
+}
+
+# case 24: D1 is accepted and replaces D2 (accepted too, so a render by
+# the close reason alone would list both as current). Around them: a
+# rejected and a withdrawn one, an open and an in_progress one, and an
+# accepted one in area:web. The renders must find docs/ missing.
+d1=$(decision "$rnd" "Amounts are stored in cents" area:api)
+close_as "$rnd" "$d1" accepted
+d2=$(decision "$rnd" "Amounts are stored as floats" area:api)
+close_as "$rnd" "$d2" accepted
+(cd "$rnd" && bd supersede "$d2" --with "$d1" >/dev/null)
+rej=$(decision "$rnd" "Amounts are stored in euros" area:api)
+close_as "$rnd" "$rej" rejected
+wdr=$(decision "$rnd" "Amounts are stored in yen" area:api)
+close_as "$rnd" "$wdr" withdrawn
+opn=$(decision "$rnd" "Orders expire after 30 days" area:api)
+inp=$(decision "$rnd" "Orders are archived after a year" area:api)
+(cd "$rnd" && bd update "$inp" --status in_progress >/dev/null)
+web=$(decision "$rnd" "Pages render on the server" area:web)
+close_as "$rnd" "$web" accepted
+set_up=$(bead_lines "$rnd" "$d1" "$d2" "$rej" "$wdr" "$opn" "$inp" "$web")
+docs_before=$([ -e "$rnd/docs" ] && echo present || echo absent)
+render
+header=$(sed '/^| Bead /q' "$docs" 2>/dev/null)
+actual="set up:
+$set_up
+docs/ before the run: $docs_before
+exit: $code
+first line: $(head -n 1 "$docs" 2>/dev/null)
+header names .beads/PRIME.md: $(has "$header" '.beads/PRIME.md')
+header lines naming a bead of the repo: $(printf '%s\n' "$header" | grep -cF -e "$d1" -e "$d2" -e "$rej" -e "$wdr" -e "$opn" -e "$inp" -e "$web" -e 'render-')
+header lines naming a wf- or zg- bead: $(printf '%s\n' "$header" | grep -cE '(wf|zg)-[a-z0-9]')
+header lines naming zeigarnik: $(printf '%s\n' "$header" | grep -ci 'zeigarnik')
+section order: $(grep '^## ' "$docs" 2>/dev/null | paste -sd'|' -)
+table: $(grep '^| ' "$docs" 2>/dev/null | sort | paste -sd'~' -)
+entries:
+$(placement "$docs")
+D2's entry holds D1's id: $(has "$(entry_of "$docs" "$d2")" "$d1")"
+expected="set up:
+$d1 | closed | accepted |  | area:api
+$d2 | closed | accepted | $d1 | area:api
+$rej | closed | rejected |  | area:api
+$wdr | closed | withdrawn |  | area:api
+$opn | open |  |  | area:api
+$inp | in_progress |  |  | area:api
+$web | closed | accepted |  | area:web
+docs/ before the run: absent
+exit: 0
+first line: # Decisions
+header names .beads/PRIME.md: yes
+header lines naming a bead of the repo: 0
+header lines naming a wf- or zg- bead: 0
+header lines naming zeigarnik: 0
+section order: ## Accepted|## To decide|## Superseded or withdrawn
+table: $(printf '%s\n' "| Bead | Decision | Areas |" "| $d1 | Amounts are stored in cents | api |" "| $d2 | Amounts are stored as floats | api |" "| $rej | Amounts are stored in euros | api |" "| $wdr | Amounts are stored in yen | api |" "| $opn | Orders expire after 30 days | api |" "| $inp | Orders are archived after a year | api |" "| $web | Pages render on the server | web |" | sort | paste -sd'~' -)
+entries:
+$(printf '%s\n' "$d1: Amounts are stored in cents -> Accepted" "$web: Pages render on the server -> Accepted" "$opn: Orders expire after 30 days -> To decide" "$inp: Orders are archived after a year -> To decide" "$d2: Amounts are stored as floats -> Superseded or withdrawn" "$rej: Amounts are stored in euros -> Superseded or withdrawn" "$wdr: Amounts are stored in yen -> Superseded or withdrawn" | sort)
+D2's entry holds D1's id: yes"
+verify "case 24: decisions are grouped by state under a header that names no bead" "$expected" "$actual" "script/decisions stderr" "$err"
+
+# case 25: one row per bad decision D5 ("Retry exports twice", open).
+# docs/decisions.md is first set to a known content; the refused run
+# must leave it and docs/ as they were. The control deletes D5 and
+# runs again: it succeeds and rewrites the file, so the unchanged file
+# was the refusal's doing. $2 is the message stderr must hold; the
+# labels follow as -l arguments, or none.
+refuse_n=0
+refuse_row() {
+	name=$1 message=$2
+	shift 2
+	refuse_n=$((refuse_n + 1))
+	mkdir -p "$rnd/docs"
+	printf 'Stale content %s\n' "$refuse_n" >"$docs"
+	stale=$(cksum <"$docs")
+	d5=$(cd "$rnd" && bd create "Retry exports twice" --type decision --validate \
+		-d "$decision_body" "$@" --silent | tail -n 1)
+	set_up=$(bead_lines "$rnd" "$d5")
+	render
+	refused="exit: $code
+stderr holds the message: $(has "$err" "$d5: $message")
+file unchanged: $([ "$(cksum <"$docs")" = "$stale" ] && echo yes || echo no)
+docs/ entries: $(ls -A "$rnd/docs" | paste -sd'|' -)"
+	(cd "$rnd" && bd delete --force -- "$d5" >/dev/null)
+	render
+	actual="set up: $set_up
+$refused
+control exit: $code
+control file rewritten: $([ "$(cksum <"$docs")" != "$stale" ] && echo yes || echo no)
+control first line: $(head -n 1 "$docs")"
+	expected="set up: $d5 | open |  |  | $labels_read
+exit: 1
+stderr holds the message: yes
+file unchanged: yes
+docs/ entries: decisions.md
+control exit: 0
+control file rewritten: yes
+control first line: # Decisions"
+	verify "case 25: $name" "$expected" "$actual" "script/decisions stderr of the refused run" "$refused"
+}
+labels_read="no labels"
+refuse_row "a decision with no labels is refused and the file left alone" "no valid area label"
+labels_read="area:billing"
+refuse_row "a decision labelled with an unlisted area is refused" "unknown area label area:billing" -l area:billing
+labels_read="area:Bad Name"
+refuse_row "a decision whose area label is not a well-formed name is refused" "unknown area label" -l 'area:Bad Name'
+labels_read="area:api,area:billing"
+refuse_row "a listed area beside an unlisted one is refused" "unknown area label area:billing" -l area:api -l area:billing
+
+# case 26: hostile data. H holds in its title a newline, a forged
+# "## Accepted" line, a pipe, ESC, U+2028 and U+0085; its description
+# and notes hold forged headings and setext lines. W has the id
+# "--watch". Both are accepted in area:api.
+hostile_title=$(printf 'Hostile\n## Accepted\nbar | baz \033[31mred\342\200\250\302\205 end')
+hostile_desc="$decision_body
+# Forged
+## Forged
+### Forged
+Forged
+---
+After the rule."
+hostile_notes="# Forged notes
+Forged notes
+==="
+h=$(cd "$rnd" && bd create "$hostile_title" --type decision --validate \
+	-d "$hostile_desc" -l area:api --silent | tail -n 1)
+(cd "$rnd" && bd update "$h" --notes "$hostile_notes" >/dev/null)
+close_as "$rnd" "$h" accepted
+w=$(decision "$rnd" "Watch mode is on" area:api "--watch")
+close_as "$rnd" "$w" accepted
+hostile_set_up=$(cd "$rnd" && bd show --json -- "$h" | jq -r '.[0] | [
+	.status, .close_reason,
+	(.title | contains("\n## Accepted\n")), (.title | contains("|")),
+	(.title | contains("\u001b[31m")), (.title | contains(" ")), (.title | contains("\u0085")),
+	(.description | contains("\n# Forged\n")), (.description | contains("\nForged\n---\n")),
+	(.notes | contains("\nForged notes\n==="))] | join(" | ")')
+watch_set_up=$(bead_lines "$rnd" "$w")
+rm -rf "$rnd/docs"
+render
+ids=$h
+for id in $d1 $d2 $rej $wdr $opn $inp $web; do ids="$ids|$id"; done
+ids="$ids|--watch"
+actual="set up: $hostile_set_up
+$watch_set_up
+exit: $code
+lines with a control character: $(perl -ne "print if $raw_control" "$docs" 2>/dev/null | wc -l | tr -d ' ')
+## Accepted lines: $(grep -cx '## Accepted' "$docs" 2>/dev/null)
+headings of level 1-3 but the entries: $(grep -E '^ {0,3}#{1,3}( |$)' "$docs" 2>/dev/null | grep -vE "^### ($ids): " | paste -sd'|' -)
+setext underlines under a text line: $(perl -ne 'if (/^ {0,3}(-{2,}|={2,})[ \t]*$/ && $prev =~ /\S/ && $prev !~ /^\|/) { $n++ } $prev = $_; END { print $n + 0 }' "$docs" 2>/dev/null)
+description text kept: $(has "$(cat "$docs" 2>/dev/null)" 'After the rule.')
+Forged text kept: $(grep -q 'Forged' "$docs" 2>/dev/null && echo yes || echo no)
+H entry headings: $(grep -c "^### $h: " "$docs" 2>/dev/null)
+H table rows: $(grep -c "^| $h | " "$docs" 2>/dev/null)
+H table row pipes not escaped: $(grep "^| $h | " "$docs" 2>/dev/null | perl -ne 'my $n = () = /(?<!\\)\|/g; print $n')
+--watch entry: $(grep -cxF -- '### --watch: Watch mode is on' "$docs" 2>/dev/null)
+--watch table row: $(grep -cxF -- '| --watch | Watch mode is on | api |' "$docs" 2>/dev/null)"
+expected="set up: closed | accepted | true | true | true | true | true | true | true | true
+--watch | closed | accepted |  | area:api
+exit: 0
+lines with a control character: 0
+## Accepted lines: 1
+headings of level 1-3 but the entries: # Decisions|## Accepted|## To decide|## Superseded or withdrawn
+setext underlines under a text line: 0
+description text kept: yes
+Forged text kept: yes
+H entry headings: 1
+H table rows: 1
+H table row pipes not escaped: 4
+--watch entry: 1
+--watch table row: 1"
+verify "case 26: a decision cannot forge a heading or break a table row" "$expected" "$actual" "script/decisions stderr" "$err"
+
+# case 27: an output path that leads outside the repo. The setup is
+# read back (the link kinds and the outside contents) before each run;
+# the control restores the real docs/ and runs again.
+outside_dir=$work/outside-docs
+outside_file=$work/outside-decisions
+kind_of() {
+	if [ -L "$1" ]; then echo a link; elif [ -d "$1" ]; then echo a directory; elif [ -e "$1" ]; then echo a file; else echo absent; fi
+}
+link_row() {
+	name=$1 prepare=$2 inspect=$3
+	rm -rf "$rnd/docs" "$outside_dir"
+	rm -f "$outside_file"
+	mkdir "$outside_dir"
+	"$prepare"
+	set_up="docs is $(kind_of "$rnd/docs"); docs/decisions.md is $(kind_of "$docs")"
+	render
+	refused="exit: $code
+$("$inspect")"
+	rm -rf "$rnd/docs"
+	mkdir "$rnd/docs"
+	render
+	actual="set up: $set_up
+$refused
+control exit: $code
+control file is regular: $([ -f "$docs" ] && [ ! -L "$docs" ] && echo yes || echo no)
+control first line: $(head -n 1 "$docs" 2>/dev/null)"
+	expected="set up: $4
+exit: 1
+$5
+control exit: 0
+control file is regular: yes
+control first line: # Decisions"
+	verify "case 27: $name" "$expected" "$actual" "script/decisions stderr of the refused run" "$err"
+}
+link_docs_dir() { ln -s "$outside_dir" "$rnd/docs"; }
+inspect_docs_dir() {
+	echo "outside directory entries: $(ls -A "$outside_dir" | wc -l | tr -d ' ')"
+	echo "docs is still a link: $([ -L "$rnd/docs" ] && echo yes || echo no)"
+}
+link_docs_file() {
+	mkdir "$rnd/docs"
+	echo "outside, untouched" >"$outside_file"
+	ln -s "$outside_file" "$docs"
+}
+inspect_docs_file() {
+	echo "outside file: $(cat "$outside_file")"
+	echo "decisions.md is still a link: $([ -L "$docs" ] && echo yes || echo no)"
+}
+link_row "docs/ a symlink to a directory outside the repo is refused and nothing is written outside" link_docs_dir inspect_docs_dir "docs is a link; docs/decisions.md is absent" "outside directory entries: 0
+docs is still a link: yes"
+link_row "docs/decisions.md a symlink to a file outside the repo is refused and the file left alone" link_docs_file inspect_docs_file "docs is a directory; docs/decisions.md is a link" "outside file: outside, untouched
+decisions.md is still a link: yes"
+
+} # job_render
+
 job_static() {
 # case 18: recompute the release's name from release.json's .files keys
 # in their stored order. A key ending in "#block" is the file
@@ -1745,8 +2055,8 @@ done
 actual="keys read: $(printf '%s' "$keys" | grep -c .)
 shipped files found: $found
 release name: $computed"
-expected="keys read: 3
-shipped files found: 3
+expected="keys read: 4
+shipped files found: 4
 release name: $release"
 verify "case 18: the release name is the sha256 of its shipped files in stamp key order" "$expected" "$actual"
 
@@ -1847,8 +2157,8 @@ verify "case 21: the skill's shape" "$expected" "$actual"
 # the order logs are printed in; both must name the same jobs, or a job
 # could run and its failure never be read.
 cap=4
-start="plan install decisions loads notices claims static"
-order="install decisions loads plan claims notices static"
+start="plan install decisions render loads notices claims static"
+order="install decisions render loads plan claims notices static"
 
 for name in $start; do
 	case " $order " in *" $name "*) ;; *) echo "project-setup check: job $name is in start but not in order" >&2; exit 2 ;; esac
