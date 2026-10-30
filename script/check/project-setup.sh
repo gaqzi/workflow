@@ -1321,9 +1321,8 @@ hook_row "the hook bd init wrote is not reported" leave_settings 1 0
 hook_row "the hook under another event is reported" make_other_event 1 1
 hook_row "the hook text in a non-command field is reported" make_other_field 1 1
 
-# A FIFO as settings.json must not hang the install: it runs in its own
-# process group under a 20 s watchdog (macOS has no timeout) that kills
-# the group, and the test never opens the FIFO itself.
+# A settings.json that is a FIFO is reported and the install does not
+# hang; the FIFO is left in place.
 repo=$(fresh_repo hook-fifo)
 rm -f "$repo/.claude/settings.json"
 mkfifo "$repo/.claude/settings.json"
