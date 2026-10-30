@@ -48,8 +48,10 @@
 #      before the print); without --claim the bead stays open and prints
 #      OPEN; the status is read back from bd before and after
 #  16. script/context with an unknown flag, a second id, or no id exits
-#      2 and leaves every bead open; the first two name the offender on
-#      stderr (output captured with 2>&1)
+#      2 and leaves every bead open, even with --claim given (the
+#      arguments are rejected before any claim); the first two name the
+#      offender on stderr (output captured with 2>&1); an offender
+#      holding U+2028 is named with a space in its place
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -805,8 +807,9 @@ holds the message: yes"
 		failed=1
 	fi
 }
-reject_row "an unknown flag is named and nothing is claimed" "{B} --bogus" "script/context: unknown flag: --bogus"
-reject_row "a second id is named and nothing is claimed" "{B} {C}" "script/context: more than one id: {B} {C}"
+reject_row "an unknown flag is named and nothing is claimed" "{B} --claim --bogus" "script/context: unknown flag: --bogus"
+reject_row "a second id is named and nothing is claimed" "{B} --claim {C}" "script/context: more than one id: {B} {C}"
+reject_row "an unknown flag holding U+2028 is named with a space" "{B} --claim $(printf -- '--bo\342\200\250gus')" "script/context: unknown flag: --bo gus"
 reject_row "--claim without an id claims nothing" "--claim" "usage: script/context <id> [--claim]"
 
 exit "$failed"
