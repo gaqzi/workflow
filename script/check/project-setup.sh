@@ -828,12 +828,11 @@ reject_row "--claim without an id claims nothing" "--claim" "usage: script/conte
 # case 17: one row per label set. $2 is the comma-separated labels the
 # bead is created with (empty for none); $3 is the notice lines the
 # output must hold, joined by "|" (empty for none). $4 names the function
-# that rewrites the areas file after the install (default: keep it); $5 is
-# the file's keys in file order, read back after $4 ran (default
-# "api,web"; empty when the file holds none); $6 is how many of stdout's notice lines precede the
-# "Decisions for:" heading (default 0: notices follow it); $7 is what
-# stderr must hold (default none). stdout and stderr are captured apart.
-# The labels are read back from bd before the call.
+# that rewrites the areas file after the install (default: keep it); $5
+# is the file's keys in file order, read back after $4 ran (default
+# "api,web"; empty when the file holds none); $6 is what stderr must
+# hold (default none). stdout and stderr are captured apart. The labels
+# are read back from bd before the call.
 areas_keep() { :; }
 areas_missing() { rm -f "$1/.beads/workflow-project-areas.json"; }
 areas_malformed() { printf 'not json\n' >"$1/.beads/workflow-project-areas.json"; }
@@ -844,7 +843,7 @@ areas_key_with_u2028() {
 	printf '%s\n' '{"areas":{"a b":{"loads":[],"rules":[],"dirs":[]}}}' >"$1/.beads/workflow-project-areas.json"
 }
 notice_row() {
-	name=$1 labels=$2 notices=$3 rewrite=${4:-areas_keep} keys=${5-api,web} before=${6:-0} err=${7:-}
+	name=$1 labels=$2 notices=$3 rewrite=${4:-areas_keep} keys=${5-api,web} err=${6:-}
 	row=$((row + 1))
 	repo=$(fresh_repo "notice-$row")
 	install_with_areas "$repo" >/dev/null
@@ -871,7 +870,7 @@ areas file keys: $keys
 exit: 0
 holds the bead title: yes
 notices: $notices
-notices before the Decisions heading: $before
+notices before the Decisions heading: 0
 stderr: $err"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 17: $name" >&2
@@ -893,7 +892,7 @@ notice_row "an unlisted area holding U+2028 is named with a space" "area:bill${u
 notice_row "a bead without an area label prints no notice" "" ""
 notice_row "valid areas are sorted, not in file order" "area:billing" "area:billing is not listed; valid areas: api, docs, web" areas_web_api_docs "web,api,docs"
 notice_row "an areas key holding U+2028 is shown with a space" "area:billing" "area:billing is not listed; valid areas: a b" areas_key_with_u2028 "a${u2028}b"
-notice_row "a missing areas file prints no notice and says so on stderr" "area:billing" "" areas_missing "" 0 "$cannot_read"
-notice_row "a malformed areas file prints no notice and says so on stderr" "area:billing" "" areas_malformed "" 0 "$cannot_read"
+notice_row "a missing areas file prints no notice and says so on stderr" "area:billing" "" areas_missing "" "$cannot_read"
+notice_row "a malformed areas file prints no notice and says so on stderr" "area:billing" "" areas_malformed "" "$cannot_read"
 
 exit "$failed"
