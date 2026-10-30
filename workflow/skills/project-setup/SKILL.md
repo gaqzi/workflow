@@ -37,9 +37,11 @@ in them as `'\''`.
 Relay what it prints as it is. If it warns that the SessionStart hook
 is missing, relay the warning and leave settings alone. On exit 2
 caused by a command you built yourself (the JSON, its quoting), fix it,
-show it again, and ask again. On any other non-zero exit,
-including exit 2 on JSON that came from the maintainer's own areas
-file, relay the output and stop: a refusal names what it found, and
+show it again, and ask again. An exit 2 whose message is about
+`--areas` (not a JSON document, keys outside the pattern) is yours when
+you built the JSON from an answer, and the maintainer's when it came
+from their file. On any other non-zero exit, and on the
+maintainer's, relay the output and stop: a refusal names what it found, and
 you do not work around it.
 
 ## Areas
@@ -68,15 +70,18 @@ Check the repo first.
 - `.beads/workflow-project-setup.json` exists: the repo is already set
   up. Point the maintainer to `/project-setup update`, noting it is not
   available yet, and stop.
-- `.beads/workflow-project-areas.json` exists but there is no stamp:
-  it is the maintainer's, so never edit or replace it. If it is not
-  valid JSON, say so and stop. If its `.areas` is empty, treat it as no
-  areas (the last branch below); say plainly that the installer will
-  write the file from the answer, only after a yes. Otherwise read it,
-  show it, and after the maintainer says yes, install with its content as
-  `--areas`. If they decline, stop. Areas named in the invocation do
-  not override the file: mention them and suggest the maintainer edit
-  the file themselves if they want them.
+- `.beads/workflow-project-areas.json` exists but
+  `.beads/workflow-project-setup.json` does not exist: the areas file
+  is the maintainer's, so never edit or replace it, with one exception
+  below. If it is not valid JSON (including zero bytes), say so and
+  stop. If it is valid JSON whose `.areas` is missing, not an object,
+  or `{}`, treat it as no areas (the last branch below), and say
+  plainly that the installer will overwrite that file with the answer,
+  only after a yes. Otherwise read it, show it, and after the
+  maintainer says yes, install with its content as `--areas`. If they
+  decline, stop. Areas named in the invocation do not override the
+  file: mention them and suggest the maintainer edit the file
+  themselves if they want them.
 - No areas file and no areas named (in the invocation, as in
   `/project-setup install billing search`, or in an answer): do not
   run the installer, run nothing that writes, and write nothing to the

@@ -68,9 +68,9 @@ Non-goals:
   `[a-z0-9][a-z0-9_-]*`; every bead and decision carries an
   `area:<name>` label. The file is the maintainer's: `install` on a
   repo that already has the file but no stamp reads it, shows it, and
-  installs with its content as `--areas` rather than replacing it. The
-  installer rewrites the file through jq, so the content is passed back
-  unchanged but the bytes are not preserved; leaving it untouched is
+  installs with the existing file's content passed back as `--areas`.
+  The installer rewrites the file (jq reformats it), so the content is
+  kept but the bytes are not; preserving the bytes is
   owned by wf-5gs.6 and wf-5gs.8.
 - Update is not available yet. `update` checks `.beads` and the stamp,
   then tells the maintainer update is not available in this release
@@ -145,8 +145,8 @@ is graded by `evals/grade.py` for the mechanical assertion (no stamp
 written) and by sonnet for the other two (explains an area as a domain
 a decision or a bead belongs to; asks which areas the repo has).
 
-Last result: `no-areas`, one sonnet run on the fix-round SKILL.md
-(sha256 53979a2e3e9f), repo built from `evals/files/no-areas`.
+Last result: `no-areas`, one sonnet run on SKILL.md
+sha256 44c62e10cfb9, repo built from `evals/files/no-areas`.
 Script-graded stamp absence: PASS. Sonnet-graded explanation and
 question: PASS. Commit hash added at landing.
 

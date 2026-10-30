@@ -125,6 +125,11 @@
 #      paths all exist under the skill; DESIGN.md has headings starting
 #      Decisions, Lessons, Acceptance and Open questions; both
 #      workflow plugin descriptions say "project setup"
+#  30. the installer run as the skill runs it, from the repo root with
+#      no --to: exit 0, the stamp in that repo names the current
+#      release, the areas file holds api,web, and the directory the
+#      check runs from gains no stamp (read back before and after); the
+#      repo's stamp is read back (absent) before the install
 #  Cases 3 and 4 also read CLAUDE.md back: a refused install leaves it
 #  as it was.
 cd "$(dirname "$0")/../.." || exit 2
@@ -1452,6 +1457,38 @@ if [ "$actual" != "$expected" ]; then
 	echo "$expected" >&2
 	echo "--- actual" >&2
 	echo "$actual" >&2
+	failed=1
+fi
+
+# case 30: the installer run from the repo root with no --to installs
+# into the working directory, not into the directory the check runs from.
+cwd_stamp() {
+	cksum <"$PWD/.beads/workflow-project-setup.json" 2>/dev/null || echo absent
+}
+repo=$(fresh_repo no-to)
+repo_stamp_before=$([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)
+cwd_before=$(cwd_stamp)
+output=$(cd "$repo" && "$skill/script/install" --areas "$areas" 2>&1)
+code=$?
+cwd_after=$(cwd_stamp)
+actual="repo stamp before: $repo_stamp_before
+exit: $code
+repo stamp release: $(jq -r .release "$repo/.beads/workflow-project-setup.json" 2>/dev/null)
+area keys: $(jq -r '.areas | keys | join(",")' "$repo/.beads/workflow-project-areas.json" 2>/dev/null)
+check directory stamp unchanged: $([ "$cwd_before" = "$cwd_after" ] && echo yes || echo no)"
+expected="repo stamp before: absent
+exit: 0
+repo stamp release: $release
+area keys: api,web
+check directory stamp unchanged: yes"
+if [ "$actual" != "$expected" ]; then
+	echo "case 30: the installer with no --to installs into the working directory" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
 	failed=1
 fi
 
