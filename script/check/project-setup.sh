@@ -12,13 +12,15 @@
 #              back what a fresh bd init left and stops the run (exit 2,
 #              naming the paths) if the repo's file listing then differs
 #              from the one taken right after bd init.
-#   decisions  case 8, which owns the repo.
+#   decisions  cases 8 and 22, which own the repo; case 22 reads what
+#              case 8 built and changes no bead.
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
 #              beads; case 16 claims beads of its own.
 #   notices    case 17, which rewrites the areas file row by row.
-# Cases 18-21 are static and need no repo.
+# Cases 18-21 are static and need no repo; case 22 runs in the decisions
+# job, after case 8.
 #
 # Each group is a job (job_install, job_decisions, job_plan, job_claims,
 # job_notices, job_static) that runs in a subshell with its own work dir
@@ -156,6 +158,19 @@
 #      paths all exist under the skill; DESIGN.md has headings starting
 #      Decisions, Lessons, Acceptance and Open questions; both
 #      workflow plugin descriptions say "project setup"
+#  22. script/context --area <area>[,<area>] (read-only, no bead) prints
+#      the accepted, current decision lines of the named areas: api
+#      holds D1's line and none of the superseded, rejected, open or
+#      area:web titles; api,web also holds the web decision's line; an
+#      area the areas file does not list (billing, alone or beside api,
+#      or one holding U+2028, shown with a space) exits 2, names itself
+#      and "valid areas: api, web" on stderr and prints no decision
+#      line, not even the valid half's; --area with no value, with an
+#      empty one, or beside an id or --claim exits 2 with "usage:" on
+#      stderr and no decision line, and the bead is still open; stdout
+#      and stderr are captured apart; the decisions and the bead are
+#      read back from bd first, and the api rows prove the lines appear
+#      where the other rows prove them absent
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -730,6 +745,61 @@ U exit: 0
 U holds its title: yes
 U holds D1's line: no"
 verify "case 8: a bead's context lists the accepted decisions of its area and no others" "$expected" "$actual" "script/context output of B" "$out_b"
+
+# case 22: one row per way to call script/context --area. $2 is the exit
+# status, $3 and $4 whether stdout holds D1's line and the web decision's
+# line, $5 a fragment of stderr and $6 whether stderr holds it; stderr
+# never holds "unknown flag" (--area is a known flag) or a raw U+2028. The arguments follow, each its own word. The
+# decisions and the bead come from case 8's repo and are read back from
+# bd first; the bead (area:api, open) must still be open afterwards. The
+# titles case 8 left out are counted in stdout and must never show.
+u2028=$(printf '\342\200\250')
+area_decisions=$(bead_lines "$dec" "$d1" "$sup" "$web" "$b")
+area_n=0
+area_row() {
+	name=$1 code_wanted=$2 d1_wanted=$3 web_wanted=$4 fragment=$5 fragment_wanted=$6
+	shift 6
+	area_n=$((area_n + 1))
+	out=$(cd "$dec" && bounded script/context "$@" 2>"$work/area-stderr-$area_n")
+	code=$?
+	err=$(cat "$work/area-stderr-$area_n")
+	status_b=$(cd "$dec" && bd show --json -- "$b" | jq -r '.[0].status')
+	actual="set up:
+$area_decisions
+exit: $code
+stdout holds D1's line: $(has_line "$out" "$d1  Amounts are stored in cents")
+stdout holds the web line: $(has_line "$out" "$web  Pages render on the server")
+stdout holds a title left out: $(printf '%s\n' "$out" | grep -cF -e 'Amounts are stored as floats' -e 'Amounts are stored in euros' -e 'Orders expire after 30 days' -e 'Pages render in the browser')
+stderr holds $fragment: $(has "$err" "$fragment")
+stderr holds unknown flag: $(has "$err" 'unknown flag')
+stderr holds U+2028: $(has "$err" "$u2028")
+status of the bead afterwards: $status_b"
+	expected="set up:
+$d1 | closed | accepted |  | area:api
+$sup | closed | accepted | $d1 | area:api
+$web | closed | accepted |  | area:web
+$b | open |  |  | area:api
+exit: $code_wanted
+stdout holds D1's line: $d1_wanted
+stdout holds the web line: $web_wanted
+stdout holds a title left out: 0
+stderr holds $fragment: $fragment_wanted
+stderr holds unknown flag: no
+stderr holds U+2028: no
+status of the bead afterwards: open"
+	verify "case 22: $name" "$expected" "$actual" "script/context stdout" "$out
+--- stderr
+$err"
+}
+area_row "one area prints its current decisions" 0 yes no "usage:" no --area api
+area_row "two areas print both" 0 yes yes "usage:" no --area api,web
+area_row "an area the repo does not list is refused" 2 no no "valid areas: api, web" yes --area billing
+area_row "a listed area beside an unlisted one prints nothing" 2 no no "valid areas: api, web" yes --area api,billing
+area_row "an unlisted area holding U+2028 is named with a space" 2 no no "bill ing" yes --area "bill${u2028}ing"
+area_row "--area without a value is a usage error" 2 no no "usage:" yes --area
+area_row "--area with an empty value is a usage error" 2 no no "usage:" yes --area ""
+area_row "--area beside an id is a usage error" 2 no no "usage:" yes --area api "$b"
+area_row "--area beside --claim is a usage error and claims nothing" 2 no no "usage:" yes --area api --claim
 
 } # job_decisions
 

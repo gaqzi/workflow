@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: script/context <id> [--claim]
+#        script/context --area <area>[,<area>...]
 #
 # Prints what an agent needs to start on a bead: the bead in full, its
 # epic's design, its dependencies (each as "<id> [<status>] <title>"),
@@ -8,6 +9,11 @@
 # not a key of .beads/workflow-project-areas.json gets a notice line
 # naming the valid areas. With --claim (before or after the id) the bead
 # is claimed first, so the printed bead is in_progress.
+#
+# With --area it reads no bead and claims nothing: it prints the same
+# decision index for the named areas. Every named area must be a key of
+# .beads/workflow-project-areas.json; otherwise it names the ones that are
+# not, with the valid areas, prints no decisions, and exits 2.
 
 set -euo pipefail
 # No glob expansion: labels are words, never file names.
@@ -16,6 +22,7 @@ cd "$(dirname "$0")/.."
 
 usage() {
   echo "usage: script/context <id> [--claim]" >&2
+  echo "       script/context --area <area>[,<area>...]" >&2
   exit 2
 }
 
@@ -25,11 +32,53 @@ flat() {
   jq -rn --arg v "$1" '$v | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ")'
 }
 
+# Prints the index of current decisions for the areas in $1 (one
+# well-formed name per line): accepted, closed, not superseded.
+print_decision_index() {
+  local areas=$1 query sep a line ids areas_json
+  query="type=decision AND status=closed AND ("
+  sep=
+  for a in $areas; do
+    query="$query${sep}label=area:$a"
+    sep=" OR "
+  done
+  query="$query)"
+
+  ids=()
+  while IFS= read -r line; do
+    ids+=("$line")
+  done < <(bd query "$query" --all --limit 0 --json |
+    jq -r '.[] | select(.issue_type == "decision" and .close_reason == "accepted") | .id')
+  # bd query omits dependencies; bd show lists a superseded decision's
+  # "supersedes" dependency. The ids go to bd show as separate arguments,
+  # and the query's terms are applied again to what it returns, so an id
+  # that bd show reads as another decision cannot add that decision.
+  if [ ${#ids[@]} -gt 0 ]; then
+    areas_json=$(jq -Rn '[inputs]' <<<"$areas")
+    bd show --json -- "${ids[@]}" |
+      jq -r --argjson areas "$areas_json" '
+        map(select(
+          .issue_type == "decision" and .close_reason == "accepted" and .status == "closed"
+          and any(.labels // [] | .[]; startswith("area:") and (ltrimstr("area:") | IN($areas[])))
+          and (any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)
+        )) | sort_by(.id)[] | "\(.id)  \(.title)"'
+  fi
+}
+
 claim=0
 id=
-for arg in "$@"; do
+area_arg=
+area_given=0
+while [ $# -gt 0 ]; do
+  arg=$1
+  shift
   case $arg in
     --claim) claim=1 ;;
+    --area)
+      [ $# -gt 0 ] && [ -n "$1" ] || usage
+      area_given=1
+      area_arg=$1
+      shift ;;
     -*)
       echo "script/context: unknown flag: $(flat "$arg")" >&2
       usage ;;
@@ -41,6 +90,29 @@ for arg in "$@"; do
       id=$arg ;;
   esac
 done
+
+if [ "$area_given" -eq 1 ]; then
+  [ -z "$id" ] && [ "$claim" -eq 0 ] || usage
+  # Every named area must be well formed and listed, or nothing prints.
+  if ! unlisted=$(jq -rn --arg named "$area_arg" --slurpfile listed .beads/workflow-project-areas.json '
+    def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
+    ($listed[0].areas | keys) as $valid
+    | ($named | split(",")) as $names
+    | $names[] | select((test("\\A[a-z0-9][a-z0-9_-]*\\z") and IN($valid[])) | not)
+    | "\(. | flat) is not listed; valid areas: \($valid | map(flat) | join(", "))"' 2>/dev/null); then
+    echo "script/context: cannot read .beads/workflow-project-areas.json; areas not checked" >&2
+    exit 2
+  fi
+  if [ -n "$unlisted" ]; then
+    printf '%s\n' "$unlisted" >&2
+    exit 2
+  fi
+  areas=${area_arg//,/$'\n'}
+  printf '━━ Decisions for: %s\n\n' "$(echo $areas)"
+  print_decision_index "$areas"
+  printf '\nRead a decision in full, with its rationale: bd show <id>\n'
+  exit 0
+fi
 [ -n "$id" ] || usage
 
 # bd update prints the claimed bead; the bead is printed below, once.
@@ -100,33 +172,7 @@ else
   echo "script/context: cannot read .beads/workflow-project-areas.json; area labels not checked" >&2
 fi
 if [ -n "$areas" ]; then
-  query="type=decision AND status=closed AND ("
-  sep=
-  for a in $areas; do
-    query="$query${sep}label=area:$a"
-    sep=" OR "
-  done
-  query="$query)"
-
-  ids=()
-  while IFS= read -r line; do
-    ids+=("$line")
-  done < <(bd query "$query" --all --limit 0 --json |
-    jq -r '.[] | select(.issue_type == "decision" and .close_reason == "accepted") | .id')
-  # bd query omits dependencies; bd show lists a superseded decision's
-  # "supersedes" dependency. The ids go to bd show as separate arguments,
-  # and the query's terms are applied again to what it returns, so an id
-  # that bd show reads as another decision cannot add that decision.
-  if [ ${#ids[@]} -gt 0 ]; then
-    areas_json=$(jq -Rn '[inputs]' <<<"$areas")
-    bd show --json -- "${ids[@]}" |
-      jq -r --argjson areas "$areas_json" '
-        map(select(
-          .issue_type == "decision" and .close_reason == "accepted" and .status == "closed"
-          and any(.labels // [] | .[]; startswith("area:") and (ltrimstr("area:") | IN($areas[])))
-          and (any(.dependencies // [] | .[]; .dependency_type == "supersedes") | not)
-        )) | sort_by(.id)[] | "\(.id)  \(.title)"'
-  fi
+  print_decision_index "$areas"
 fi
 
 printf '\nRead a decision in full, with its rationale: bd show <id>\n'
