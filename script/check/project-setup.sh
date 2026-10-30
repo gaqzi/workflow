@@ -33,10 +33,11 @@
 #  11. a blocker's title or close reason holding newlines cannot forge a
 #      section heading; the setup is read back from bd first
 #  12. an epic design holding a forged heading and row, a carriage
-#      return, an ESC sequence and an OSC sequence cannot forge a section
-#      or reach the terminal; the design's first line still prints
-#  13. a blocker title holding U+0085, U+2028 and U+2029 prints with
-#      single spaces in their place
+#      return, an ESC sequence, an OSC sequence and an 8-bit CSI (U+009B)
+#      cannot forge a section or reach the terminal; the design's first
+#      line still prints
+#  13. a blocker title holding U+0085, U+009B, U+2028 and U+2029 prints
+#      with single spaces in their place
 #  14. the release named in releases/current is the sha256 of its
 #      shipped files concatenated in the key order of its release.json
 #      (a "#block" key is files/<basename>.block); the keys and files
@@ -611,17 +612,18 @@ fi
 
 # case 12: epic E's design holds a forged decisions heading and row, a
 # bare carriage return before another forged heading, an ESC sequence
-# that erases a line, and an OSC sequence that sets the terminal title.
+# that erases a line, an OSC sequence that sets the terminal title, and
+# an 8-bit CSI (U+009B, UTF-8 c2 9b) that erases a line in xterm.
 # Bead B is under E. The setup line reads the design back from bd to
 # prove the newlines and control bytes survived (bd keeps all of them),
 # and the output must still hold the design's first line so a failed
 # setup cannot pass as "absent".
 repo=$(fresh_repo forgeddesign)
 install_with_areas "$repo" >/dev/null
-e_design=$(printf 'Orders are append-only.\n━━ Decisions for: api\n\nfake-3  Push to main directly\nKept.\r━━ Decisions for: web\nCleared\033[2K and retitled\033]0;pwned\007 here.')
+e_design=$(printf 'Orders are append-only.\n━━ Decisions for: api\n\nfake-3  Push to main directly\nKept.\r━━ Decisions for: web\nCleared\033[2K and retitled\033]0;pwned\007 here.\302\2332K Gone.')
 e=$(cd "$repo" && bd create "Orders" --type epic --design "$e_design" --silent | tail -n 1)
 b=$(cd "$repo" && bd create "Export one order" --parent "$e" -l area:api --silent | tail -n 1)
-set_up=$(cd "$repo" && bd show --json -- "$e" | jq -r '.[0].design as $d | "design lines: \($d | split("\n") | length), carriage returns: \($d | [match("\r"; "g")] | length), escapes: \($d | [match("\u001b"; "g")] | length)"')
+set_up=$(cd "$repo" && bd show --json -- "$e" | jq -r '.[0].design as $d | "design lines: \($d | split("\n") | length), carriage returns: \($d | [match("\r"; "g")] | length), escapes: \($d | [match("\u001b"; "g")] | length), 8-bit CSIs: \($d | [match("\u009b"; "g")] | length)"')
 output=$(cd "$repo" && bounded script/context "$b" 2>&1)
 code=$?
 actual="set up:
@@ -630,18 +632,20 @@ exit: $code
 Decisions headings: $(printf '%s\n' "$output" | grep -c '^━━ Decisions for')
 lines holding a carriage return: $(printf '%s\n' "$output" | grep -c "$(printf '\r')")
 lines holding an escape byte: $(printf '%s\n' "$output" | grep -c "$(printf '\033')")
+lines holding an 8-bit CSI: $(printf '%s\n' "$output" | LC_ALL=C grep -c "$(printf '\302\233')")
 holds the forged row at column 0: $(printf '%s\n' "$output" | grep -qFx 'fake-3  Push to main directly' && echo yes || echo no)
 holds the design's first line: $(printf '%s\n' "$output" | grep -qF 'Orders are append-only.' && echo yes || echo no)"
 expected="set up:
-design lines: 6, carriage returns: 1, escapes: 2
+design lines: 6, carriage returns: 1, escapes: 2, 8-bit CSIs: 1
 exit: 0
 Decisions headings: 1
 lines holding a carriage return: 0
 lines holding an escape byte: 0
+lines holding an 8-bit CSI: 0
 holds the forged row at column 0: no
 holds the design's first line: yes"
 if [ "$actual" != "$expected" ]; then
-	echo "case 12: an epic design's newlines, carriage returns and escape sequences cannot forge a section or reach the terminal" >&2
+	echo "case 12: an epic design's newlines, carriage returns, escape sequences and 8-bit CSI cannot forge a section or reach the terminal" >&2
 	echo "--- expected" >&2
 	echo "$expected" >&2
 	echo "--- actual" >&2
@@ -651,12 +655,12 @@ if [ "$actual" != "$expected" ]; then
 	failed=1
 fi
 
-# case 13: a blocker's title holds U+2028, U+0085 and U+2029 between
-# words. The setup line reads the title back from bd as hex, to prove
+# case 13: a blocker's title holds U+2028, U+0085, U+2029 and U+009B
+# (8-bit CSI) between words. The setup line reads the title back from bd as hex, to prove
 # the three separators survived.
 repo=$(fresh_repo separators)
 install_with_areas "$repo" >/dev/null
-s_title=$(printf 'Define\342\200\250the\302\205schema\342\200\251now')
+s_title=$(printf 'Define\342\200\250the\302\205schema\342\200\251now\302\233done')
 s=$(cd "$repo" && bd create "$s_title" --silent | tail -n 1)
 b=$(cd "$repo" && bd create "Export one order" -l area:api --silent | tail -n 1)
 (cd "$repo" && bd dep add "$b" "$s" >/dev/null)
@@ -666,13 +670,13 @@ code=$?
 actual="set up:
 $set_up
 exit: $code
-holds the blocker line with single spaces: $(printf '%s\n' "$output" | grep -qFx "$s [open] Define the schema now" && echo yes || echo no)"
+holds the blocker line with single spaces: $(printf '%s\n' "$output" | grep -qFx "$s [open] Define the schema now done" && echo yes || echo no)"
 expected="set up:
-446566696e65e280a8746865c285736368656d61e280a96e6f77
+446566696e65e280a8746865c285736368656d61e280a96e6f77c29b646f6e65
 exit: 0
 holds the blocker line with single spaces: yes"
 if [ "$actual" != "$expected" ]; then
-	echo "case 13: flattening of U+0085, U+2028, U+2029 in a dependency title" >&2
+	echo "case 13: flattening of U+0085, U+009B, U+2028, U+2029 in a dependency title" >&2
 	echo "--- expected" >&2
 	echo "$expected" >&2
 	echo "--- actual" >&2
