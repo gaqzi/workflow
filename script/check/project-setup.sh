@@ -9,9 +9,9 @@
 # A bd init costs about 5 s, so a case does not build its own repo. Five
 # repos carry the cases, each used by cases that cannot see each other:
 #   install    cases 1-7. Every case starts from reset_repo, which puts
-#              back what a fresh bd init left (the installer writes only
-#              script/, PRIME.md, the areas file, the stamp and CLAUDE.md,
-#              and never touches bd's database).
+#              back what a fresh bd init left and stops the run (exit 2,
+#              naming the paths) if the repo's file listing then differs
+#              from the one taken right after bd init.
 #   decisions  case 8, which owns the repo.
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
@@ -23,14 +23,14 @@
 # Each group is a job (job_install, job_decisions, job_plan, job_claims,
 # job_notices, job_static) that runs in a subshell with its own work dir
 # and log, so groups share no repo and no temp file. At most four jobs
-# run at once, longest first. Four keeps a small machine from running
-# six CPU-bound bd databases at once; on the author's machine it took
-# 72 s against 57 s with all six, and 462 s before the cases shared
-# repos. A job passing prints nothing. When all have ended, the
-# log of every failed job is printed whole, in case order; a job that
-# dies (a failed bd init exits 2) fails the run and is named. The cases
-# of a job run in the order below, and the exit status is 0 only when
-# every job exited 0.
+# run at once, longest first; four keeps a small machine from running
+# six CPU-bound bd databases at once. Each job is its own process
+# group, so an interrupt stops the jobs' children too. A job passing
+# prints nothing. When all have ended, the log of every failed job is
+# printed whole, in case order; a job that dies (a failed bd init exits
+# 2) fails the run and is named. The cases of a job run in the order
+# below, and the exit status is 0 only when every job exited 0. The
+# scheduler is at the end of the file.
 #
 # Cases:
 #   1. a fresh install (CLAUDE.md at mode 640) is stamped with the release
@@ -304,16 +304,23 @@ written_state() {
 	echo "CLAUDE.md: $(claude_sum "$repo")"
 }
 
-# The jobs. Each group below runs in its own job (see the end of the file),
-# in its own work dir, so a group shares nothing with another.
+# The jobs, run by the scheduler at the end of the file. A job body is not
+# indented, and the helpers it defines exist only in that job's subshell.
 job_install() {
 # The install repo: the CLAUDE.md and settings.json that bd init wrote
-# are kept aside, so reset_repo can put the repo back to a fresh one.
+# are kept aside, with a listing of the repo's files, so reset_repo can
+# put the repo back to a fresh one and check that it did.
 fresh_repo install
 home=$repo
 mkdir "$work/pristine"
 cp -p "$home/CLAUDE.md" "$work/pristine/CLAUDE.md"
 cp -p "$home/.claude/settings.json" "$work/pristine/settings.json"
+
+# The repo's paths, without .git and bd's database.
+listing() {
+	(cd "$1" && find . -path ./.git -prune -o -path ./.beads/embeddeddolt -prune -o -print | sort)
+}
+listing "$home" >"$work/pristine/listing"
 
 reset_repo() {
 	chmod 755 "${1:?}"
@@ -322,6 +329,12 @@ reset_repo() {
 	mkdir -p "$1/.claude"
 	cp -p "$work/pristine/CLAUDE.md" "$1/CLAUDE.md"
 	cp -p "$work/pristine/settings.json" "$1/.claude/settings.json"
+	listing "$1" >"$work/now.listing"
+	if ! cmp -s "$work/pristine/listing" "$work/now.listing"; then
+		echo "project-setup check: reset_repo did not restore a fresh repo; paths only after (>) or only before (<) the reset:" >&2
+		diff "$work/pristine/listing" "$work/now.listing" >&2
+		exit 2
+	fi
 }
 
 # case 1: one install of a fresh repo, read in full. CLAUDE.md is set to
@@ -492,7 +505,7 @@ linked_dir() {
 	reset_repo "$repo"
 	outside=$work/outside-dir-$slug
 	mkdir "$outside"
-	mv "$repo/$rel" "$work/kept-$slug" 2>/dev/null
+	[ -e "$repo/$rel" ] && { mv "$repo/$rel" "$work/kept-$slug" || { echo "project-setup check: could not move $rel aside in $repo" >&2; exit 2; }; }
 	ln -s "$outside" "$repo/$rel"
 	claude_before=$(claude_sum "$repo")
 	output=$(install_with_areas "$repo")
@@ -501,7 +514,7 @@ linked_dir() {
 outside directory entries: $(ls -A "$outside" | wc -l | tr -d ' ')
 CLAUDE.md as it was: $([ "$(claude_sum "$repo")" = "$claude_before" ] && echo yes || echo no)"
 	rm -f "$repo/$rel"
-	mv "$work/kept-$slug" "$repo/$rel" 2>/dev/null
+	[ -e "$work/kept-$slug" ] && { mv "$work/kept-$slug" "$repo/$rel" || { echo "project-setup check: could not restore $rel in $repo" >&2; exit 2; }; }
 	expected="installer refused: yes
 outside directory entries: 0
 CLAUDE.md as it was: yes"
@@ -630,7 +643,7 @@ area keys: api,web
 check directory stamp unchanged: yes"
 verify "case 7: the installer with no --to installs into the working directory" "$expected" "$actual" "installer output" "$output"
 
-}
+} # job_install
 
 job_decisions() {
 # case 8: one repo, every decision and bead read back from bd. D1 is
@@ -717,7 +730,7 @@ U holds its title: yes
 U holds D1's line: no"
 verify "case 8: a bead's context lists the accepted decisions of its area and no others" "$expected" "$actual" "script/context output of B" "$out_b"
 
-}
+} # job_decisions
 
 job_plan() {
 # The plan repo: cases 9-14 each create their own beads in it and read
@@ -894,7 +907,7 @@ exit: 0
 holds the blocker line with single spaces: yes"
 verify "case 14: flattening of U+0085, U+009B, U+2028, U+2029 in a dependency title" "$expected" "$actual" "script/context output" "$output"
 
-}
+} # job_plan
 
 job_claims() {
 # The claims repo: case 15 creates two beads and reads only them, before
@@ -960,7 +973,7 @@ claim_row "--claim after the id takes the bead" "" "--claim" in_progress IN_PROG
 claim_row "--claim before the id takes the bead" "--claim" "" in_progress IN_PROGRESS
 claim_row "without --claim the bead stays open" "" "" open OPEN
 
-}
+} # job_claims
 
 job_notices() {
 # case 17: one row per label set. $2 is the comma-separated labels the
@@ -1027,7 +1040,7 @@ notice_row "an areas key holding U+2028 is shown with a space" "area:billing" "a
 notice_row "a missing areas file prints no notice and says so on stderr" "area:billing" "" areas_missing "" "$cannot_read"
 notice_row "a malformed areas file prints no notice and says so on stderr" "area:billing" "" areas_malformed "" "$cannot_read"
 
-}
+} # job_notices
 
 job_static() {
 # case 18: recompute the release's name from release.json's .files keys
@@ -1149,21 +1162,37 @@ plugin.json says project setup: true
 marketplace.json says project setup: true'
 verify "case 21: the skill's shape" "$expected" "$actual"
 
-}
+} # job_static
 
-# Runs the jobs, at most $cap at a time, longest first. Each job runs in
-# a subshell with its own work dir and writes to its own log; its exit
-# status is 1 when a case failed and 2 when it died (a failed bd init,
-# for one). Once every job has ended, the log of each failed job is
-# printed whole, in case order, so output never interleaves, and the
-# run fails if any job did.
+# The scheduler (described in the header). A job's exit status is 1 when
+# a case failed and 2 when it died. $start is the launch order, $order
+# the order logs are printed in; both must name the same jobs, or a job
+# could run and its failure never be read.
 cap=4
 start="plan install decisions notices claims static"
 order="install decisions plan claims notices static"
 
+for name in $start; do
+	case " $order " in *" $name "*) ;; *) echo "project-setup check: job $name is in start but not in order" >&2; exit 2 ;; esac
+done
+for name in $order; do
+	case " $start " in *" $name "*) ;; *) echo "project-setup check: job $name is in order but not in start" >&2; exit 2 ;; esac
+done
+
 jobs_dir=$work/jobs
 mkdir "$jobs_dir" || exit 2
-trap 'kill $(jobs -p) 2>/dev/null; exit 2' INT TERM
+
+# Each job is its own process group (set -m), so killing the group stops
+# bd and its children too; the work dir is removed only after they end.
+stop_jobs() {
+	for pidfile in "$jobs_dir"/*/pid; do
+		kill -TERM -- "-$(cat "$pidfile")" 2>/dev/null
+	done
+	wait
+	exit 2
+}
+trap stop_jobs INT TERM
+set -m
 
 reap() {
 	wait "$(cat "$jobs_dir/$1/pid")"
