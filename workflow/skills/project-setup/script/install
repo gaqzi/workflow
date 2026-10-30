@@ -30,7 +30,7 @@ printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
 printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
   { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s\n' "$areas" | jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)]')" >&2; exit 2; }
 
-for managed in script script/context .beads .beads/PRIME.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+for managed in script script/context .beads .beads/PRIME.md CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -44,6 +44,27 @@ prime=$to/.beads/PRIME.md
   cat "$files/PRIME.md.block"
   echo '<!-- /workflow:project-setup -->'
 } >> "$prime"
+
+claude=$to/CLAUDE.md
+block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
+merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-claude.XXXXXX")
+trap 'rm -f "$block" "$merged"' EXIT
+{
+  echo '<!-- workflow:project-setup -->'
+  cat "$files/CLAUDE.md.block"
+  echo '<!-- /workflow:project-setup -->'
+} > "$block"
+[ -f "$claude" ] || : > "$claude"
+# Replace the BEADS WITH DECISIONS section up to the next # or ## heading,
+# else append the block after a blank line.
+awk -v block="$block" '
+  function emit(  line) { while ((getline line < block) > 0) print line; close(block) }
+  skipping && /^##? / { print ""; skipping = 0 }
+  !skipping && $0 == "## BEADS WITH DECISIONS" { emit(); skipping = 1; found = 1; next }
+  !skipping { print }
+  END { if (!found) { if (NR > 0) print ""; emit() } }
+' "$claude" > "$merged"
+cp "$merged" "$claude"
 
 printf '%s\n' "$areas" | jq . > "$to/.beads/workflow-project-areas.json"
 

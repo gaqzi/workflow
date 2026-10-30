@@ -6,8 +6,9 @@
 # push. Each case builds one state and compares it to one literal.
 #
 # Cases:
-#   1. a fresh repo is stamped, and its PRIME.md block is one
-#      "Starting work" section that names script/context <id>
+#   1. a fresh repo is stamped, and its PRIME.md block holds the four
+#      sections (Starting work, Recording work, Decisions, Ending a
+#      session), in that order, and names script/context <id>
 #   2. a bead's context holds its area's accepted decision
 #   3. install with an invalid --areas exits 2, names --areas and the
 #      cause (jq's parse error, the object requirement, or the offending
@@ -40,8 +41,9 @@
 #      with single spaces in their place
 #  14. the release named in releases/current is the sha256 of its
 #      shipped files concatenated in the key order of its release.json
-#      (a "#block" key is files/<basename>.block); the keys and files
-#      are counted first, so an empty current or a missing file fails
+#      (a "#block" key is files/<basename>.block); the three keys and
+#      files are counted first, so an empty current or a missing file
+#      fails
 #  15. script/context <id> --claim, with the flag before or after the
 #      id, moves the bead from open to in_progress and still prints its
 #      title, with its status printed as IN_PROGRESS (the claim comes
@@ -67,11 +69,30 @@
 #      file prove the line appears where the other rows prove it absent
 #  18. a fresh install's stamp holds the release named in
 #      releases/current and the same files map as release.json; the
-#      sha256 of the installed script/context and of the PRIME.md
-#      block body equal the map's entries, and both entries read back
-#      as 64 hex
+#      sha256 of the installed script/context, of the PRIME.md block
+#      body and of the CLAUDE.md block body equal the map's entries, and
+#      the three entries read back as 64 hex
 #  19. release.json of the current release has from null, a non-empty
 #      note, and no migrate file beside it
+#  20. a fresh install writes the release's CLAUDE.md block between the
+#      markers, starting "## BEADS WITH DECISIONS", leaves bd init's
+#      "## Beads Issue Tracker" section as it was (the section is read
+#      back before the install, so a bd init that wrote none fails the
+#      case), and stamps CLAUDE.md#block with the hash of that body
+#  21. an install replaces an existing "## BEADS WITH DECISIONS" section
+#      of CLAUDE.md (one row with a section after it, one with it last)
+#      or appends the block when there is none: no "Old text.", the
+#      other sections kept, exactly one heading, one marker pair, the
+#      block the release's, bd init's section unchanged; the seeded
+#      CLAUDE.md is read back before the install, and the row without a
+#      section is the one where the block must appear on its own
+#  22. the shipped blocks have their shape: the PRIME.md block has the
+#      four ## sections in order and fewer than 60 lines; the CLAUDE.md
+#      block is its heading and three non-empty lines naming the claim,
+#      area, areas file, decisions script and decisions file, and holds
+#      none of "release", "stamp", "sha"
+#  Cases 3 and 4 also read CLAUDE.md back: a refused install leaves it
+#  as it was.
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -100,6 +121,20 @@ prime_block() {
 	sed -n '/^<!-- workflow:project-setup -->$/,/^<!-- \/workflow:project-setup -->$/{//!p;}' "$1/.beads/PRIME.md" 2>/dev/null
 }
 
+# The block body in CLAUDE.md between the markers, without the markers.
+claude_block() {
+	sed -n '/^<!-- workflow:project-setup -->$/,/^<!-- \/workflow:project-setup -->$/{//!p;}' "$1/CLAUDE.md" 2>/dev/null
+}
+
+# bd init's section of CLAUDE.md, markers included.
+beads_section() {
+	sed -n '/^<!-- BEGIN BEADS INTEGRATION/,/^<!-- END BEADS INTEGRATION -->$/p' "$1/CLAUDE.md" 2>/dev/null
+}
+
+claude_sum() {
+	cksum < "$1/CLAUDE.md" 2>/dev/null || echo absent
+}
+
 same_file() {
 	cmp -s "$1" "$2" && echo yes || echo no
 }
@@ -108,12 +143,11 @@ installed_state() {
 	repo=$1 output=$2
 	stamp=$repo/.beads/workflow-project-setup.json
 	echo "release: $(jq -r .release "$stamp" 2>/dev/null)"
-	echo "stamp keys: $(jq -r '.files | keys | map(select(. == "script/context" or . == ".beads/PRIME.md#block")) | join(",")' "$stamp" 2>/dev/null)"
+	echo "stamp keys: $(jq -r '.files | keys | map(select(. == "script/context" or . == ".beads/PRIME.md#block" or . == "CLAUDE.md#block")) | join(",")' "$stamp" 2>/dev/null)"
 	echo "script/context is the release's: $(same_file "$repo/script/context" "$files/script/context")"
 	echo "PRIME.md block is the release's: $(prime_block "$repo" | cmp -s - "$files/PRIME.md.block" && echo yes || echo no)"
-	echo "PRIME.md block first line: $(prime_block "$repo" | head -n 1)"
-	echo "PRIME.md block other headings: $(prime_block "$repo" | tail -n +2 | grep -c '^## ')"
-	echo "PRIME.md block names script/context <id>: $(prime_block "$repo" | grep -cF 'script/context <id>')"
+	echo "PRIME.md block headings: $(prime_block "$repo" | grep '^## ' | paste -sd'|' -)"
+	echo "PRIME.md block names script/context <id>: $(prime_block "$repo" | grep -qF 'script/context <id>' && echo yes || echo no)"
 	echo "area keys: $(jq -r '.areas | keys | join(",")' "$repo/.beads/workflow-project-areas.json" 2>/dev/null)"
 	echo "output starts with: $(printf '%s' "$output" | head -n 1 | cut -c 1-18)"
 }
@@ -124,12 +158,11 @@ repo=$(fresh_repo stamped)
 output=$(install_with_areas "$repo")
 actual=$(installed_state "$repo" "$output")
 expected="release: $release
-stamp keys: .beads/PRIME.md#block,script/context
+stamp keys: .beads/PRIME.md#block,CLAUDE.md#block,script/context
 script/context is the release's: yes
 PRIME.md block is the release's: yes
-PRIME.md block first line: ## Starting work
-PRIME.md block other headings: 0
-PRIME.md block names script/context <id>: 1
+PRIME.md block headings: ## Starting work|## Recording work|## Decisions|## Ending a session
+PRIME.md block names script/context <id>: yes
 area keys: api,web
 output starts with: installed release "
 if [ "$actual" != "$expected" ]; then
@@ -180,6 +213,7 @@ written_state() {
 	echo "areas file: $([ -e "$repo/.beads/workflow-project-areas.json" ] && echo present || echo absent)"
 	echo "stamp file: $([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)"
 	echo "PRIME.md: $([ -e "$repo/.beads/PRIME.md" ] && cksum < "$repo/.beads/PRIME.md" || echo absent)"
+	echo "CLAUDE.md: $([ -e "$repo/CLAUDE.md" ] && cksum < "$repo/CLAUDE.md" || echo absent)"
 }
 
 # case 3: one row per kind of invalid --areas
@@ -220,15 +254,18 @@ linked_file() {
 	repo=$(fresh_repo "link-$slug")
 	outside=$work/outside-$slug
 	echo "outside, untouched" > "$outside"
-	mkdir -p "$repo/$(dirname "$rel")"
+		mkdir -p "$repo/$(dirname "$rel")"
 	rm -f "$repo/$rel"
 	ln -s "$outside" "$repo/$rel"
+	claude_before=$(claude_sum "$repo")
 	output=$(install_with_areas "$repo")
 	code=$?
 	actual="installer refused: $([ "$code" -ne 0 ] && echo yes || echo no)
-outside file: $(cat "$outside")"
+outside file: $(cat "$outside")
+CLAUDE.md as it was: $([ "$(claude_sum "$repo")" = "$claude_before" ] && echo yes || echo no)"
 	expected="installer refused: yes
-outside file: outside, untouched"
+outside file: outside, untouched
+CLAUDE.md as it was: yes"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 4: $rel is a symlink to a file outside the repo" >&2
 		echo "--- expected" >&2
@@ -244,6 +281,7 @@ linked_file script/context
 linked_file .beads/PRIME.md
 linked_file .beads/workflow-project-areas.json
 linked_file .beads/workflow-project-setup.json
+linked_file CLAUDE.md
 
 # case 4, directories: a managed directory that is a symlink to a directory outside the repo
 linked_dir() {
@@ -253,13 +291,16 @@ linked_dir() {
 	outside=$work/outside-dir-$slug
 	mkdir "$outside"
 	rm -rf "${repo:?}/$rel"
-	ln -s "$outside" "$repo/$rel"
+		ln -s "$outside" "$repo/$rel"
+	claude_before=$(claude_sum "$repo")
 	output=$(install_with_areas "$repo")
 	code=$?
 	actual="installer refused: $([ "$code" -ne 0 ] && echo yes || echo no)
-outside directory holds: $(ls -A "$outside" | tr '\n' ' ')"
+outside directory holds: $(ls -A "$outside" | tr '\n' ' ')
+CLAUDE.md as it was: $([ "$(claude_sum "$repo")" = "$claude_before" ] && echo yes || echo no)"
 	expected="installer refused: yes
-outside directory holds: "
+outside directory holds: ${nothing:-}
+CLAUDE.md as it was: yes"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 4: $rel is a symlink to a directory outside the repo" >&2
 		echo "--- expected" >&2
@@ -741,8 +782,8 @@ done
 actual="keys read: $(printf '%s' "$keys" | grep -c .)
 shipped files found: $found
 release name: $computed"
-expected="keys read: 2
-shipped files found: 2
+expected="keys read: 3
+shipped files found: 3
 release name: $release"
 if [ "$actual" != "$expected" ]; then
 	echo "case 14: the release name is the sha256 of its shipped files in stamp key order" >&2
@@ -915,11 +956,13 @@ actual="release: $(jq -r .release "$stamp" 2>/dev/null)
 files: $(jq -c .files "$stamp" 2>/dev/null)
 script/context sha256: $(shasum -a 256 <"$repo/script/context" | cut -d' ' -f1)
 PRIME.md block sha256: $(prime_block "$repo" | shasum -a 256 | cut -d' ' -f1)
-stamp hashes are 64 hex: $(jq -r '.files | [.["script/context"], .[".beads/PRIME.md#block"]] | map(test("^[0-9a-f]{64}$")) | all' "$stamp" 2>/dev/null)"
+CLAUDE.md block sha256: $(claude_block "$repo" | shasum -a 256 | cut -d' ' -f1)
+stamp hashes are 64 hex: $(jq -r '.files | [.["script/context"], .[".beads/PRIME.md#block"], .["CLAUDE.md#block"]] | map(test("^[0-9a-f]{64}$")) | all' "$stamp" 2>/dev/null)"
 expected="release: $(cat "$skill/releases/current" 2>/dev/null)
 files: $(jq -c .files "$manifest" 2>/dev/null)
 script/context sha256: $(jq -r '.files["script/context"]' "$manifest" 2>/dev/null)
 PRIME.md block sha256: $(jq -r '.files[".beads/PRIME.md#block"]' "$manifest" 2>/dev/null)
+CLAUDE.md block sha256: $(jq -r '.files["CLAUDE.md#block"]' "$manifest" 2>/dev/null)
 stamp hashes are 64 hex: true"
 if [ "$actual" != "$expected" ]; then
 	echo "case 18: the stamp records the release and the hashes of what was installed" >&2
@@ -940,6 +983,126 @@ note is a non-empty string: true
 has migrate file: no"
 if [ "$actual" != "$expected" ]; then
 	echo "case 19: release.json names no predecessor, carries a note and no migrate file" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
+
+# case 20: a fresh install. The setup line reads bd init's section back
+# from the repo before the install; the same section must read back
+# unchanged afterwards.
+repo=$(fresh_repo both-blocks)
+beads_before=$(beads_section "$repo")
+output=$(install_with_areas "$repo")
+code=$?
+stamp=$repo/.beads/workflow-project-setup.json
+actual="set up: bd init's section holds its heading: $(printf '%s\n' "$beads_before" | grep -cx '## Beads Issue Tracker')
+exit: $code
+CLAUDE.md block is the release's: $(claude_block "$repo" | cmp -s - "$files/CLAUDE.md.block" && echo yes || echo no)
+CLAUDE.md block first line: $(claude_block "$repo" | head -n 1)
+bd init's section is unchanged: $([ "$(beads_section "$repo")" = "$beads_before" ] && echo yes || echo no)
+stamp CLAUDE.md#block: $(jq -r '.files["CLAUDE.md#block"]' "$stamp" 2>/dev/null)
+CLAUDE.md block sha256: $(claude_block "$repo" | shasum -a 256 | cut -d' ' -f1)"
+hash=$(jq -r '.files["CLAUDE.md#block"]' "$manifest" 2>/dev/null)
+expected="set up: bd init's section holds its heading: 1
+exit: 0
+CLAUDE.md block is the release's: yes
+CLAUDE.md block first line: ## BEADS WITH DECISIONS
+bd init's section is unchanged: yes
+stamp CLAUDE.md#block: $hash
+CLAUDE.md block sha256: $hash"
+if [ "$actual" != "$expected" ]; then
+	echo "case 20: a fresh install writes the CLAUDE.md block and leaves bd init's section" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# case 21: one row per CLAUDE.md before the install. $2 names the
+# function that appends the seed to the file bd init wrote; $3 is how
+# many "## BEADS WITH DECISIONS" sections the seed holds (each with
+# "Old text."), $4 how many "## Build" sections ("Build with make.").
+# The setup line reads the seed back, so a failed setup fails the row.
+seed_middle() { printf '\n## BEADS WITH DECISIONS\nOld text.\n\n## Build\nBuild with make.\n' >>"$1/CLAUDE.md"; }
+seed_last() { printf '\n## BEADS WITH DECISIONS\nOld text.\n' >>"$1/CLAUDE.md"; }
+seed_none() { printf '\n## Build\nBuild with make.\n' >>"$1/CLAUDE.md"; }
+holds() { grep -cF -- "$2" "$1/CLAUDE.md"; }
+holds_line() { grep -cx -- "$2" "$1/CLAUDE.md"; }
+replace_row() {
+	name=$1 seed=$2 section=$3 build=$4
+	row=$((row + 1))
+	repo=$(fresh_repo "replace-$row")
+	"$seed" "$repo"
+	beads_before=$(beads_section "$repo")
+	set_up="bd init's section: $(printf '%s\n' "$beads_before" | grep -cx '## Beads Issue Tracker'), BEADS WITH DECISIONS: $(holds_line "$repo" '## BEADS WITH DECISIONS'), Old text.: $(holds "$repo" 'Old text.'), Build: $(holds_line "$repo" '## Build'), Build with make.: $(holds "$repo" 'Build with make.')"
+	output=$(install_with_areas "$repo")
+	code=$?
+	actual="set up: $set_up
+exit: $code
+Old text.: $(holds "$repo" 'Old text.')
+Build: $(holds_line "$repo" '## Build')
+Build with make.: $(holds "$repo" 'Build with make.')
+BEADS WITH DECISIONS headings: $(holds_line "$repo" '## BEADS WITH DECISIONS')
+marker pairs: $(holds_line "$repo" '<!-- workflow:project-setup -->') $(holds_line "$repo" '<!-- /workflow:project-setup -->')
+CLAUDE.md block is the release's: $(claude_block "$repo" | cmp -s - "$files/CLAUDE.md.block" && echo yes || echo no)
+bd init's section is unchanged: $([ "$(beads_section "$repo")" = "$beads_before" ] && echo yes || echo no)"
+	expected="set up: bd init's section: 1, BEADS WITH DECISIONS: $section, Old text.: $section, Build: $build, Build with make.: $build
+exit: 0
+Old text.: 0
+Build: $build
+Build with make.: $build
+BEADS WITH DECISIONS headings: 1
+marker pairs: 1 1
+CLAUDE.md block is the release's: yes
+bd init's section is unchanged: yes"
+	if [ "$actual" != "$expected" ]; then
+	echo "case 21: $name" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
+	failed=1
+	fi
+}
+replace_row "a section with another section after it is replaced and the other kept" seed_middle 1 1
+replace_row "a section that is last in the file is replaced" seed_last 1 0
+replace_row "without a section the block is appended and the other section kept" seed_none 0 1
+
+# case 22: the shipped blocks. Each line is one property, read from the
+# release's files/.
+block_text=$(cat "$files/CLAUDE.md.block" 2>/dev/null)
+actual="PRIME.md block headings: $(grep '^## ' "$files/PRIME.md.block" 2>/dev/null | paste -sd'|' -)
+PRIME.md block has fewer than 60 lines: $([ -f "$files/PRIME.md.block" ] && [ "$(wc -l <"$files/PRIME.md.block")" -lt 60 ] && echo yes || echo no)
+CLAUDE.md block first line: $(head -n 1 "$files/CLAUDE.md.block" 2>/dev/null)
+CLAUDE.md block headings: $(grep -c '^## ' "$files/CLAUDE.md.block" 2>/dev/null)
+CLAUDE.md block non-empty lines after the heading: $(tail -n +2 "$files/CLAUDE.md.block" 2>/dev/null | grep -c .)
+names script/context <id> --claim: $(printf '%s\n' "$block_text" | grep -qF 'script/context <id> --claim' && echo yes || echo no)
+names script/context --area <area>: $(printf '%s\n' "$block_text" | grep -qF 'script/context --area <area>' && echo yes || echo no)
+names .beads/workflow-project-areas.json: $(printf '%s\n' "$block_text" | grep -qF '.beads/workflow-project-areas.json' && echo yes || echo no)
+names script/decisions: $(printf '%s\n' "$block_text" | grep -qF 'script/decisions' && echo yes || echo no)
+names docs/decisions.md: $(printf '%s\n' "$block_text" | grep -qF 'docs/decisions.md' && echo yes || echo no)
+lines naming release, stamp or sha: $(printf '%s\n' "$block_text" | grep -ciE 'release|stamp|sha')"
+expected="PRIME.md block headings: ## Starting work|## Recording work|## Decisions|## Ending a session
+PRIME.md block has fewer than 60 lines: yes
+CLAUDE.md block first line: ## BEADS WITH DECISIONS
+CLAUDE.md block headings: 1
+CLAUDE.md block non-empty lines after the heading: 3
+names script/context <id> --claim: yes
+names script/context --area <area>: yes
+names .beads/workflow-project-areas.json: yes
+names script/decisions: yes
+names docs/decisions.md: yes
+lines naming release, stamp or sha: 0"
+if [ "$actual" != "$expected" ]; then
+	echo "case 22: the shipped blocks have their sections, size and lines" >&2
 	echo "--- expected" >&2
 	echo "$expected" >&2
 	echo "--- actual" >&2

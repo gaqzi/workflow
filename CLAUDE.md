@@ -83,3 +83,11 @@ batch of committed skill changes, following semver: patch for a fix
 or wording, minor for a new skill, agent, or rule an agent would
 apply differently, major for a change that breaks how a skill is
 invoked.
+
+<!-- workflow:project-setup -->
+## BEADS WITH DECISIONS
+
+Start a bead with `script/context <id> --claim`, and stories with `script/context --area <area>`.
+Areas and their directories are in `.beads/workflow-project-areas.json`; every bead and decision carries one.
+After changing a decision, run `script/decisions` and commit `docs/decisions.md`.
+<!-- /workflow:project-setup -->

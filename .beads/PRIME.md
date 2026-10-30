@@ -3,7 +3,8 @@
 
 ```bash
 bd ready                         # open, unblocked work
-script/context <id>              # print what you need to start
+script/context <id> --claim      # claim it, and print what you need to start
+script/context --area <area>     # decisions for areas, before a bead exists
 ```
 
 `script/context` prints the bead (as `bd show` would), its parent
@@ -14,8 +15,47 @@ and title). The titles state each decision; read the full rationale
 with `bd show <id>` when it matters for the work. When an `area:` label
 names an area the repo does not list, the script prints a notice with
 the valid areas. Raise the notice to the maintainer before you start
-work; do not relabel the bead yourself.
+work; do not relabel the bead yourself. Without `--claim` it only
+prints.
 
-Add `--claim` (before or after the id) to have the script claim the
-bead before printing it, so the printed bead shows `in_progress`.
+## Recording work
+
+```bash
+bd create --title "…" --description "what and why" --type task|feature|bug|chore \
+  --parent <epic> --labels area:<area> --acceptance "…"
+bd update <id> --design "how" | --notes "what we learned"
+bd comments add <id> "what happened, as it happens"
+bd dep add <issue> <depends-on>
+```
+
+Every work bead and decision has at least one `area:<area>` label, for
+the areas its work is about: what it changes or builds on, not every file
+it reads in passing. `.beads/workflow-project-areas.json` lists the areas.
+
+## Decisions
+
+A decision bead records a lasting constraint. The test:
+
+> Would an agent working on a different bead, months from now, go wrong
+> without knowing this?
+> Yes: a decision bead. Only this bead: its design field. Only this
+> session: the handoff.
+
+- Only the human makes decisions. Propose one; never record it unasked.
+- The title is one rule, stated so it reads alone. Two rules are two beads.
+- The description has `## Context`, `## Decision`, `## Rationale` and
+  `## Alternatives Considered`; the notes say how it was decided.
+- Open means still to decide; closed with reason "accepted" means in force.
+  Replace one with `bd supersede <old> --with <new>`.
+- After creating or changing one, run `script/decisions` and commit
+  `docs/decisions.md` with the change.
+
+## Ending a session
+
+1. File beads for anything left to do.
+2. Close finished beads; update the ones in progress.
+3. Hand off: what changed, what was validated, bead status, the next goal.
+
+Never commit, push, or run `bd dolt push` unless the human asks in this
+session; report what changed and propose the commands.
 <!-- /workflow:project-setup -->
