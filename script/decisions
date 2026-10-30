@@ -8,20 +8,25 @@
 # decision without one, or with one that is not, is named on stderr and
 # nothing is written. The file is built beside its destination and moved
 # into place only when complete. docs and docs/decisions.md are never
-# written through a symlink.
+# written through a symlink, and docs/decisions.md is never replaced
+# unless it is a regular file.
 
 set -euo pipefail
 # No glob expansion: labels are words, never file names.
 set -f
 cd "$(dirname "$0")/.."
 
-# A value from the database is user data: control characters become
-# spaces before it is echoed, so it cannot forge a line.
-flat() {
-  jq -rn --arg v "$1" '$v | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ")'
-}
-
 out=docs/decisions.md
+
+# The output path is checked before bd is asked anything.
+if [ -L docs ] || [ -L "$out" ]; then
+  echo "script/decisions: docs or $out is a symlink; refusing to write through it" >&2
+  exit 1
+fi
+if [ -e "$out" ] && [ ! -f "$out" ]; then
+  echo "script/decisions: $out exists and is not a regular file; refusing to replace it" >&2
+  exit 1
+fi
 
 valid_areas=$(jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z"))]' \
   .beads/workflow-project-areas.json 2>/dev/null) || {
@@ -30,16 +35,27 @@ valid_areas=$(jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z")
 }
 
 # Every decision, with its dependencies. bd query omits them; bd show
-# lists a superseded decision's "supersedes" dependency. The ids go to
-# bd show as separate arguments, and what it returns is filtered again on
+# lists a superseded decision's "supersedes" dependency. Both answers
+# are captured whole and checked before anything is read from them, so
+# a failing bd or an error object ends the run here. The ids go to bd
+# show as separate arguments, and what it returns is filtered again on
 # the query's terms.
+list=$(bd query "type=decision" --all --limit 0 --json)
+if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$list"; then
+  echo "script/decisions: bd query did not return a list of decisions: $list" >&2
+  exit 1
+fi
 ids=()
 while IFS= read -r line; do
   ids+=("$line")
-done < <(bd query "type=decision" --all --limit 0 --json |
-  jq -r '.[] | select(.issue_type == "decision") | .id')
+done < <(jq -r '.[] | select(.issue_type == "decision") | .id' <<<"$list")
 if [ ${#ids[@]} -gt 0 ]; then
-  decisions=$(bd show --json -- "${ids[@]}" | jq -c 'map(select(.issue_type == "decision"))')
+  shown=$(bd show --json -- "${ids[@]}")
+  if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$shown"; then
+    echo "script/decisions: bd show did not return a list of decisions: $shown" >&2
+    exit 1
+  fi
+  decisions=$(jq -c 'map(select(.issue_type == "decision"))' <<<"$shown")
 else
   decisions='[]'
 fi
@@ -57,10 +73,6 @@ if [ -n "$problems" ]; then
   exit 1
 fi
 
-if [ -L docs ] || [ -L "$out" ]; then
-  echo "script/decisions: docs or $out is a symlink; refusing to write through it" >&2
-  exit 1
-fi
 mkdir -p docs
 tmp=$(mktemp docs/.decisions.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
@@ -68,14 +80,19 @@ trap 'rm -f "$tmp"' EXIT
 jq -r '
   def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
   def cell: flat | gsub("\\\\"; "\\\\") | gsub("\\|"; "\\|");
-  # Free text keeps its newlines, loses other control characters, and
-  # cannot open a heading or turn the line above it into one.
+  # Free text keeps its newlines and loses other control characters. Each
+  # line is stripped of what could open a block that outlives the line: a
+  # heading becomes a level-4 heading, a setext underline, fence, quote or
+  # list marker is backslash-escaped, and "<" becomes "&lt;" so no HTML
+  # comment or tag starts. Nothing in it reaches past its entry.
   def prose:
     gsub("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; "")
     | split("\n")
-    | map(if test("^ {0,3}#{1,6}([ \\t]|$)") then "#### " + sub("^ {0,3}#{1,6}[ \\t]*"; "")
-          elif test("^ {0,3}(=+|-+)[ \\t]*$") then "\\" + sub("^ +"; "")
-          else . end)
+    | map((if test("^ {0,3}#{1,6}([ \\t]|$)") then "#### " + sub("^ {0,3}#{1,6}[ \\t]*"; "")
+           elif test("^ {0,3}((=+|-+)[ \\t]*$|[`~]{3,}|>|[-*+]([ \\t]|$))") then "\\" + sub("^ +"; "")
+           elif test("^ {0,3}[0-9]+[.)]") then sub("^ {0,3}(?<n>[0-9]+)(?<p>[.)])"; "\(.n)\\\(.p)")
+           else . end)
+          | gsub("<"; "&lt;"))
     | join("\n")
     | gsub("\\A\n+"; "") | gsub("\n+\\z"; "");
   def areas: [.labels // [] | .[] | select(startswith("area:")) | ltrimstr("area:")] | sort | join(", ");
