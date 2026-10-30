@@ -213,7 +213,7 @@ written_state() {
 	echo "areas file: $([ -e "$repo/.beads/workflow-project-areas.json" ] && echo present || echo absent)"
 	echo "stamp file: $([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)"
 	echo "PRIME.md: $([ -e "$repo/.beads/PRIME.md" ] && cksum < "$repo/.beads/PRIME.md" || echo absent)"
-	echo "CLAUDE.md: $([ -e "$repo/CLAUDE.md" ] && cksum < "$repo/CLAUDE.md" || echo absent)"
+	echo "CLAUDE.md: $(claude_sum "$repo")"
 }
 
 # case 3: one row per kind of invalid --areas
@@ -254,7 +254,7 @@ linked_file() {
 	repo=$(fresh_repo "link-$slug")
 	outside=$work/outside-$slug
 	echo "outside, untouched" > "$outside"
-		mkdir -p "$repo/$(dirname "$rel")"
+	mkdir -p "$repo/$(dirname "$rel")"
 	rm -f "$repo/$rel"
 	ln -s "$outside" "$repo/$rel"
 	claude_before=$(claude_sum "$repo")
@@ -291,15 +291,15 @@ linked_dir() {
 	outside=$work/outside-dir-$slug
 	mkdir "$outside"
 	rm -rf "${repo:?}/$rel"
-		ln -s "$outside" "$repo/$rel"
+	ln -s "$outside" "$repo/$rel"
 	claude_before=$(claude_sum "$repo")
 	output=$(install_with_areas "$repo")
 	code=$?
 	actual="installer refused: $([ "$code" -ne 0 ] && echo yes || echo no)
-outside directory holds: $(ls -A "$outside" | tr '\n' ' ')
+outside directory entries: $(ls -A "$outside" | wc -l | tr -d ' ')
 CLAUDE.md as it was: $([ "$(claude_sum "$repo")" = "$claude_before" ] && echo yes || echo no)"
 	expected="installer refused: yes
-outside directory holds: ${nothing:-}
+outside directory entries: 0
 CLAUDE.md as it was: yes"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 4: $rel is a symlink to a directory outside the repo" >&2
@@ -1062,14 +1062,14 @@ marker pairs: 1 1
 CLAUDE.md block is the release's: yes
 bd init's section is unchanged: yes"
 	if [ "$actual" != "$expected" ]; then
-	echo "case 21: $name" >&2
-	echo "--- expected" >&2
-	echo "$expected" >&2
-	echo "--- actual" >&2
-	echo "$actual" >&2
-	echo "--- installer output" >&2
-	echo "$output" >&2
-	failed=1
+		echo "case 21: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
 	fi
 }
 replace_row "a section with another section after it is replaced and the other kept" seed_middle 1 1
