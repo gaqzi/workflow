@@ -421,6 +421,19 @@ bounded() {
 	fi
 }
 
+# Like bounded, but the output goes to the file in $1 and the command may
+# leave children behind. It kills the whole process group: alarm+exec
+# kills only the shell, and the orphaned jq keeps the pipe open. Exits
+# 124 on timeout, 128+signal if the child died from one.
+bounded_group() {
+	perl -e '
+		my $out = shift; my $pid = fork();
+		if ($pid == 0) { setpgrp(0, 0); open(STDOUT, ">", $out); open(STDERR, ">&", \*STDOUT); exec @ARGV; exit 127 }
+		$SIG{ALRM} = sub { kill "KILL", -$pid; waitpid($pid, 0); exit 124 };
+		alarm 20; waitpid($pid, 0); exit(($? & 127) ? 128 + ($? & 127) : $? >> 8);
+	' "$@"
+}
+
 # case 7: one row per second decision, D2, next to D1 (accepted, area:api).
 # $5 is D2's id, empty for a generated one; $6 is whether D2's title
 # shows in the context. The setup line reads D2 back from bd, so a failed
@@ -1311,19 +1324,11 @@ hook_row "the hook text in a non-command field is reported" make_other_field 1 1
 # A FIFO as settings.json must not hang the install: it runs in its own
 # process group under a 20 s watchdog (macOS has no timeout) that kills
 # the group, and the test never opens the FIFO itself.
-bounded() {
-	perl -e '
-		my $out = shift; my $pid = fork();
-		if ($pid == 0) { setpgrp(0, 0); open(STDOUT, ">", $out); open(STDERR, ">&", \*STDOUT); exec @ARGV; exit 127 }
-		$SIG{ALRM} = sub { kill "KILL", -$pid; waitpid($pid, 0); exit 124 };
-		alarm 20; waitpid($pid, 0); exit($? >> 8);
-	' "$@"
-}
 repo=$(fresh_repo hook-fifo)
 rm -f "$repo/.claude/settings.json"
 mkfifo "$repo/.claude/settings.json"
 fifo_before=$([ -p "$repo/.claude/settings.json" ] && echo yes || echo no)
-bounded "$work/fifo.out" "$skill/script/install" --to "$repo" --areas "$areas"
+bounded_group "$work/fifo.out" "$skill/script/install" --to "$repo" --areas "$areas"
 code=$?
 output=$(cat "$work/fifo.out")
 actual="settings is a fifo before the install: $fifo_before
