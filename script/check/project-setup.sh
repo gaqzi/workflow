@@ -970,12 +970,14 @@ job_notices() {
 # one); $5 is the file's keys in file order, read back after $4 ran
 # (default "api,web"; empty when the file holds none); $6 is what stderr
 # must hold (default none). stdout and stderr are captured apart. The
-# labels are read back from bd before the call. Each row writes the file
-# it needs, so no row depends on the one before.
+# labels are read back from bd before the call. The rows with the default
+# $4 come first and read the areas file the installer wrote, so they
+# prove script/context can read it; each later row writes the file it
+# needs and no row after a rewrite uses the default.
 fresh_repo notices
 notices=$repo
 install_with_areas "$notices" >/dev/null
-areas_keep() { printf '%s\n' "$areas" | jq . >"$1/.beads/workflow-project-areas.json"; }
+areas_keep() { :; }
 areas_missing() { rm -f "$1/.beads/workflow-project-areas.json"; }
 areas_malformed() { printf 'not json\n' >"$1/.beads/workflow-project-areas.json"; }
 areas_web_api_docs() {
