@@ -212,10 +212,18 @@
 #      prints; a .claude/rules directory that is itself a symlink to a
 #      directory holding a testing.md prints nothing of it, exit 0, no
 #      stderr, D1 still there, and the real directory is put back
-#      afterwards. The decisions, beads, areas and rules files are read back
-#      first, and the rows that expect something absent have the thing
-#      that would wrongly show it on disk or in bd, and a sibling row
-#      proving the right thing appears
+#      afterwards; a .claude directory that is itself a symlink to an
+#      outside directory holding rules/testing.md prints nothing of it
+#      (exit 0, no stderr), and the real one is put back; a loads entry
+#      that is half of a multi-line areas key (the file holds the key
+#      "core<LF>evil", and the area names "evil", which is not a key)
+#      prints nothing of the area:evil decision in --area or bead
+#      output, while the area's own decision and the loaded core one
+#      still print, and the areas file is put back byte for byte. The
+#      decisions, beads, areas and rules files are read back first, and
+#      the rows that expect something absent have the thing that would
+#      wrongly show it on disk or in bd, and a sibling row proving the
+#      right thing appears
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -1221,7 +1229,9 @@ job_loads() {
 # rules files, one with a --- pair in its body and no leading
 # frontmatter; ctl names one holding control characters; evil loads core
 # and names three rules that must never reach a path; odd loads core
-# beside two loads the file does not list; lnk loads core and names two
+# beside two loads the file does not list, one of them "ghost" with an
+# accepted decision of its own that must not print; lnk loads core and
+# names two
 # rules files that are symlinks and a plain sibling. The decisions and
 # beads are read back from bd, and the rules files and symlinks from
 # disk, in every row.
@@ -1245,11 +1255,13 @@ ca=$(decision "$ld" "Handlers return typed errors" area:api)
 close_as "$ld" "$ca" accepted
 cw=$(decision "$ld" "Pages render on the server" area:web)
 close_as "$ld" "$cw" accepted
+cg=$(decision "$ld" "Ghost rules stay unread" area:ghost)
+close_as "$ld" "$cg" accepted
 cb=$(create "$ld" "Export one order" -l area:api)
 cm=$(create "$ld" "Print one order" -l area:api -l area:web)
 co=$(create "$ld" "Import one order" -l area:odd)
 cl=$(create "$ld" "Link one order" -l area:lnk)
-decs=$(bead_lines "$ld" "$c1" "$ca" "$cw" "$cb" "$cm" "$co" "$cl")
+decs=$(bead_lines "$ld" "$c1" "$ca" "$cw" "$cg" "$cb" "$cm" "$co" "$cl")
 
 mkdir -p "$ld/.claude/rules"
 printf -- '---\npaths:\n  - "src/**"\n---\nTests drive the public entry point.\n' >"$ld/.claude/rules/testing.md"
@@ -1275,6 +1287,7 @@ areas: $(jq -c '.areas | keys' "$ld/.beads/workflow-project-areas.json" 2>/dev/n
 expected_set_up="$c1 | closed | accepted |  | area:core
 $ca | closed | accepted |  | area:api
 $cw | closed | accepted |  | area:web
+$cg | closed | accepted |  | area:ghost
 $cb | open |  |  | area:api
 $cm | open |  |  | area:api,area:web
 $co | open |  |  | area:odd
@@ -1293,6 +1306,7 @@ run_context() {
 d1_line="$c1  Every change ships behind a flag"
 api_line="$ca  Handlers return typed errors"
 web_line="$cw  Pages render on the server"
+ghost_line="$cg  Ghost rules stay unread"
 raw_control='/[\x00-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xa8\xa9]/'
 
 run_context --area api
@@ -1518,19 +1532,23 @@ $set_up
 area exit: $code_odd
 area stderr:${err_odd:+ $err_odd}
 area holds D1's line: $(has_line "$out_odd" "$d1_line")
+area holds the ghost line: $(has_line "$out_odd" "$ghost_line")
 bead exit: $code
 bead stderr:${err:+ $err}
 bead holds its title: $(has "$out" 'Import one order')
-bead holds D1's line: $(has_line "$out" "$d1_line")"
+bead holds D1's line: $(has_line "$out" "$d1_line")
+bead holds the ghost line: $(has_line "$out" "$ghost_line")"
 expected="set up:
 $expected_set_up
 area exit: 0
 area stderr:
 area holds D1's line: yes
+area holds the ghost line: no
 bead exit: 0
 bead stderr:
 bead holds its title: yes
-bead holds D1's line: yes"
+bead holds D1's line: yes
+bead holds the ghost line: no"
 verify "case 23: a load the areas file does not list or that is malformed is skipped silently" "$expected" "$actual" "script/context --area odd" "$out_odd
 --- stderr
 $err_odd"
@@ -1605,6 +1623,101 @@ holds a Rules heading: no"
 verify "case 23: a .claude/rules directory that is a symlink is never read" "$expected" "$actual" "script/context --area api" "$out
 --- stderr
 $err"
+
+mv "$ld/.claude" "$ld/.claude.real"
+mkdir -p "$work/linked-claude/rules"
+printf 'CLAUDE DIR SECRET\n' >"$work/linked-claude/rules/testing.md"
+ln -s "$work/linked-claude" "$ld/.claude"
+claude_linked=$(is_link "$ld/.claude")
+run_context --area api
+rm "$ld/.claude"
+mv "$ld/.claude.real" "$ld/.claude"
+actual="set up:
+$set_up
+.claude a symlink during the run: $claude_linked
+.claude a symlink after: $(is_link "$ld/.claude")
+testing.md back: $(file_lines "$ld/.claude/rules/testing.md")
+exit: $code
+stderr:${err:+ $err}
+holds D1's line: $(has_line "$out" "$d1_line")
+holds api's own line: $(has_line "$out" "$api_line")
+holds the claude directory secret: $(has "$out" 'CLAUDE DIR SECRET')
+holds a Rules heading: $(has "$out" '━━ Rules')"
+expected="set up:
+$expected_set_up
+.claude a symlink during the run: yes
+.claude a symlink after: no
+testing.md back: 5
+exit: 0
+stderr:
+holds D1's line: yes
+holds api's own line: yes
+holds the claude directory secret: no
+holds a Rules heading: no"
+verify "case 23: a .claude directory that is a symlink is never read" "$expected" "$actual" "script/context --area api" "$out
+--- stderr
+$err"
+
+# A key holding a newline is half-listed to a line filter: "core" and
+# "evil" would read as two keys. The installer may refuse such a key,
+# so the file is written after the install and put back afterwards.
+areas_file=$ld/.beads/workflow-project-areas.json
+cp "$areas_file" "$work/loads-areas.orig"
+split_areas='{"areas":{
+"core":{"loads":[],"rules":[],"dirs":[]},
+"core\nevil":{"loads":[],"rules":[],"dirs":[]},
+"split":{"loads":["evil","core"],"rules":[],"dirs":[]}}}'
+ce=$(decision "$ld" "Evil area decision" area:evil)
+close_as "$ld" "$ce" accepted
+cs=$(decision "$ld" "Split area decision" area:split)
+close_as "$ld" "$cs" accepted
+csb=$(create "$ld" "Split one order" -l area:split)
+printf '%s\n' "$split_areas" >"$areas_file"
+split_set_up="$(bead_lines "$ld" "$ce" "$cs" "$csb")
+areas: $(jq -c '.areas | keys' "$areas_file" 2>/dev/null)"
+expected_split_set_up="$ce | closed | accepted |  | area:evil
+$cs | closed | accepted |  | area:split
+$csb | open |  |  | area:split
+areas: [\"core\",\"core\\nevil\",\"split\"]"
+run_context --area split
+out_split=$out code_split=$code err_split=$err
+run_context "$csb"
+cp "$work/loads-areas.orig" "$areas_file"
+evil_line="$ce  Evil area decision"
+split_line="$cs  Split area decision"
+actual="set up:
+$split_set_up
+area exit: $code_split
+area stderr:${err_split:+ $err_split}
+area holds split's own line: $(has_line "$out_split" "$split_line")
+area holds D1's line: $(has_line "$out_split" "$d1_line")
+area holds evil's line: $(has_line "$out_split" "$evil_line")
+bead exit: $code
+bead stderr:${err:+ $err}
+bead holds its title: $(has "$out" 'Split one order')
+bead holds split's own line: $(has_line "$out" "$split_line")
+bead holds D1's line: $(has_line "$out" "$d1_line")
+bead holds evil's line: $(has_line "$out" "$evil_line")
+areas file put back: $(cmp -s "$work/loads-areas.orig" "$areas_file" && echo yes || echo no)"
+expected="set up:
+$expected_split_set_up
+area exit: 0
+area stderr:
+area holds split's own line: yes
+area holds D1's line: yes
+area holds evil's line: no
+bead exit: 0
+bead stderr:
+bead holds its title: yes
+bead holds split's own line: yes
+bead holds D1's line: yes
+bead holds evil's line: no
+areas file put back: yes"
+verify "case 23: a load that is half of a multi-line areas key is not listed" "$expected" "$actual" "script/context --area split" "$out_split
+--- stderr
+$err_split
+--- bead output
+$out"
 
 } # job_loads
 

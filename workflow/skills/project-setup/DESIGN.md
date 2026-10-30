@@ -85,10 +85,11 @@ Non-goals:
   file that is not a regular file, or sits behind a symlinked
   `.claude`, `.claude/rules` or name, is skipped so no link leads out
   of the repo; a named file the repo lacks is skipped silently with
-  exit 0, since rules files are repo-owned. Rules text reaches an agent's context
-  from outside beads, so it gets the same treatment as multi-line bead
-  text: control characters (except newline) become spaces and every
-  line is indented, so it cannot forge a `━━` heading.
+  exit 0, since rules files are repo-owned. Rules text reaches an
+  agent's context from outside beads, so it gets the same treatment as
+  multi-line bead text: control characters (except newline) become
+  spaces and every line is indented, so it cannot forge a `━━`
+  heading.
 - Update is not available yet. `update` checks `.beads` and the stamp,
   then tells the maintainer update is not available in this release
   and stops, without running the installer. Evidence: the installer
