@@ -1,21 +1,37 @@
 #!/usr/bin/env bash
-# Usage: script/context <id>
+# Usage: script/context <id> [--claim]
 #
 # Prints what an agent needs to start on a bead: the bead in full, its
 # epic's design, its dependencies (each as "<id> [<status>] <title>"), and
 # the index of current decisions (accepted, not superseded) for its
-# area labels, one line each as "<id>  <title>".
+# area labels, one line each as "<id>  <title>". With --claim (before or
+# after the id) the bead is claimed first, so the printed bead is in_progress.
 
 set -euo pipefail
 # No glob expansion: labels are words, never file names.
 set -f
 cd "$(dirname "$0")/.."
 
-if [ $# -ne 1 ]; then
-  echo "usage: script/context <id>" >&2
+usage() {
+  echo "usage: script/context <id> [--claim]" >&2
   exit 2
+}
+
+claim=0
+id=
+for arg in "$@"; do
+  case $arg in
+    --claim) claim=1 ;;
+    -*) usage ;;
+    *) [ -z "$id" ] || usage; id=$arg ;;
+  esac
+done
+[ -n "$id" ] || usage
+
+# bd update prints the claimed bead; the bead is printed below, once.
+if [ "$claim" -eq 1 ]; then
+  bd update --claim -- "$id" >/dev/null
 fi
-id=$1
 
 json=$(bd show "$id" --json)
 # bd prints dependency titles as written; a title line that opens with the

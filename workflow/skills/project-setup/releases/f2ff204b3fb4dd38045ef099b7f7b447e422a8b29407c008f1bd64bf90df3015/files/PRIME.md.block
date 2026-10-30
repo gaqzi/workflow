@@ -11,3 +11,6 @@ closed ones with their close reason), and an index of the current decisions
 for the bead's `area:` labels (bead ID and title). The titles state each
 decision; read the full rationale with `bd show <id>` when it matters for
 the work.
+
+Add `--claim` (before or after the id) to claim the bead as it prints, so the
+printed bead shows `in_progress`.

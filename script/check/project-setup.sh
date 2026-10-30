@@ -42,6 +42,10 @@
 #      shipped files concatenated in the key order of its release.json
 #      (a "#block" key is files/<basename>.block); the keys and files
 #      are counted first, so an empty current or a missing file fails
+#  15. script/context <id> --claim, with the flag before or after the
+#      id, moves the bead from open to in_progress and still prints its
+#      title; without --claim the bead stays open and still prints; the
+#      status is read back from bd before and after
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -655,9 +659,9 @@ if [ "$actual" != "$expected" ]; then
 	failed=1
 fi
 
-# case 13: a blocker's title holds U+2028, U+0085, U+2029 and U+009B
-# (8-bit CSI) between words. The setup line reads the title back from bd as hex, to prove
-# the three separators survived.
+# case 13: a blocker's title holds four characters between words:
+# U+0085, U+2028, U+2029 and U+009B (8-bit CSI). The setup line reads
+# the title back from bd as hex, to prove all four survived.
 repo=$(fresh_repo separators)
 install_with_areas "$repo" >/dev/null
 s_title=$(printf 'Define\342\200\250the\302\205schema\342\200\251now\302\233done')
@@ -721,5 +725,43 @@ if [ "$actual" != "$expected" ]; then
 	echo "$actual" >&2
 	failed=1
 fi
+
+# case 15: one row per way to call script/context. $2 goes before the
+# id and $3 after it, unquoted on purpose (flags only); $4 is the
+# status the bead must read back afterwards. The setup line reads the
+# bead's status and area label back from bd before the call.
+claim_row() {
+	name=$1 before=$2 after=$3 status=$4
+	row=$((row + 1))
+	repo=$(fresh_repo "claim-$row")
+	install_with_areas "$repo" >/dev/null
+	b=$(cd "$repo" && bd create "Export one order" -l area:api --silent | tail -n 1)
+	set_up=$(cd "$repo" && bd show --json -- "$b" | jq -r '.[0] | [.status, (.labels | join(","))] | join(" | ")')
+	# shellcheck disable=SC2086
+	output=$(cd "$repo" && bounded script/context $before "$b" $after 2>&1)
+	code=$?
+	claimed=$(cd "$repo" && bd show --json -- "$b" | jq -r '.[0].status')
+	actual="set up: $set_up
+exit: $code
+status afterwards: $claimed
+holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Export one order' && echo yes || echo no)"
+	expected="set up: open | area:api
+exit: 0
+status afterwards: $status
+holds the bead title: yes"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 15: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- script/context output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+claim_row "--claim after the id takes the bead" "" "--claim" in_progress
+claim_row "--claim before the id takes the bead" "--claim" "" in_progress
+claim_row "without --claim the bead stays open" "" "" open
 
 exit "$failed"
