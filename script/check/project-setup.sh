@@ -20,6 +20,18 @@
 #   notices    case 17, which rewrites the areas file row by row.
 # Cases 18-21 are static and need no repo.
 #
+# Each group is a job (job_install, job_decisions, job_plan, job_claims,
+# job_notices, job_static) that runs in a subshell with its own work dir
+# and log, so groups share no repo and no temp file. At most four jobs
+# run at once, longest first. Four keeps a small machine from running
+# six CPU-bound bd databases at once; on the author's machine it took
+# 72 s against 57 s with all six, and 462 s before the cases shared
+# repos. A job passing prints nothing. When all have ended, the
+# log of every failed job is printed whole, in case order; a job that
+# dies (a failed bd init exits 2) fails the run and is named. The cases
+# of a job run in the order below, and the exit status is 0 only when
+# every job exited 0.
+#
 # Cases:
 #   1. a fresh install (CLAUDE.md at mode 640) is stamped with the release
 #      named in releases/current and the same files map as release.json;
@@ -292,6 +304,9 @@ written_state() {
 	echo "CLAUDE.md: $(claude_sum "$repo")"
 }
 
+# The jobs. Each group below runs in its own job (see the end of the file),
+# in its own work dir, so a group shares nothing with another.
+job_install() {
 # The install repo: the CLAUDE.md and settings.json that bd init wrote
 # are kept aside, so reset_repo can put the repo back to a fresh one.
 fresh_repo install
@@ -615,6 +630,9 @@ area keys: api,web
 check directory stamp unchanged: yes"
 verify "case 7: the installer with no --to installs into the working directory" "$expected" "$actual" "installer output" "$output"
 
+}
+
+job_decisions() {
 # case 8: one repo, every decision and bead read back from bd. D1 is
 # accepted in area:api; around it sit a decision superseded by D1, a
 # rejected one, an open one, an accepted one in area:web, an accepted one
@@ -699,6 +717,9 @@ U holds its title: yes
 U holds D1's line: no"
 verify "case 8: a bead's context lists the accepted decisions of its area and no others" "$expected" "$actual" "script/context output of B" "$out_b"
 
+}
+
+job_plan() {
 # The plan repo: cases 9-14 each create their own beads in it and read
 # only those; it holds no accepted decision.
 fresh_repo plan
@@ -873,6 +894,9 @@ exit: 0
 holds the blocker line with single spaces: yes"
 verify "case 14: flattening of U+0085, U+009B, U+2028, U+2029 in a dependency title" "$expected" "$actual" "script/context output" "$output"
 
+}
+
+job_claims() {
 # The claims repo: case 15 creates two beads and reads only them, before
 # case 16 claims beads of its own.
 fresh_repo claims
@@ -936,6 +960,9 @@ claim_row "--claim after the id takes the bead" "" "--claim" in_progress IN_PROG
 claim_row "--claim before the id takes the bead" "--claim" "" in_progress IN_PROGRESS
 claim_row "without --claim the bead stays open" "" "" open OPEN
 
+}
+
+job_notices() {
 # case 17: one row per label set. $2 is the comma-separated labels the
 # bead is created with (empty for none); $3 is the notice lines the
 # output must hold, joined by "|" (empty for none). $4 names the function
@@ -998,6 +1025,9 @@ notice_row "an areas key holding U+2028 is shown with a space" "area:billing" "a
 notice_row "a missing areas file prints no notice and says so on stderr" "area:billing" "" areas_missing "" "$cannot_read"
 notice_row "a malformed areas file prints no notice and says so on stderr" "area:billing" "" areas_malformed "" "$cannot_read"
 
+}
+
+job_static() {
 # case 18: recompute the release's name from release.json's .files keys
 # in their stored order. A key ending in "#block" is the file
 # files/<basename>.block; any other key is files/<key>.
@@ -1116,5 +1146,59 @@ DESIGN.md headings: Acceptance,Decisions,Lessons,Open questions
 plugin.json says project setup: true
 marketplace.json says project setup: true'
 verify "case 21: the skill's shape" "$expected" "$actual"
+
+}
+
+# Runs the jobs, at most $cap at a time, longest first. Each job runs in
+# a subshell with its own work dir and writes to its own log; its exit
+# status is 1 when a case failed and 2 when it died (a failed bd init,
+# for one). Once every job has ended, the log of each failed job is
+# printed whole, in case order, so output never interleaves, and the
+# run fails if any job did.
+cap=4
+start="plan install decisions notices claims static"
+order="install decisions plan claims notices static"
+
+jobs_dir=$work/jobs
+mkdir "$jobs_dir" || exit 2
+trap 'kill $(jobs -p) 2>/dev/null; exit 2' INT TERM
+
+reap() {
+	wait "$(cat "$jobs_dir/$1/pid")"
+	echo $? >"$jobs_dir/$1/status"
+}
+
+started=
+running=0
+for name in $start; do
+	if [ "$running" -ge "$cap" ]; then
+		set -- $started
+		reap "$1"
+		shift
+		started=$*
+		running=$((running - 1))
+	fi
+	mkdir "$jobs_dir/$name" "$jobs_dir/$name/work" || exit 2
+	(
+		trap - EXIT INT TERM
+		work=$jobs_dir/$name/work
+		"job_$name"
+		exit "$failed"
+	) >"$jobs_dir/$name/log" 2>&1 &
+	echo $! >"$jobs_dir/$name/pid"
+	started="$started $name"
+	running=$((running + 1))
+done
+for name in $started; do
+	reap "$name"
+done
+
+for name in $order; do
+	status=$(cat "$jobs_dir/$name/status")
+	[ "$status" = 0 ] && continue
+	cat "$jobs_dir/$name/log" >&2
+	[ "$status" = 1 ] || echo "project-setup check: job $name died with status $status" >&2
+	failed=1
+done
 
 exit "$failed"
