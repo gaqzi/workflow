@@ -91,3 +91,7 @@ printf '%s\n' "$areas" | jq . > "$to/.beads/workflow-project-areas.json"
 jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$to/.beads/workflow-project-setup.json"
 
 echo "installed release $(printf '%s' "$release" | cut -c 1-12)"
+
+if ! jq -e '[.hooks.SessionStart[]?.hooks[]? | select(.command == "bd prime --hook-json")] | length > 0' "$to/.claude/settings.json" >/dev/null 2>&1; then
+  echo 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json'
+fi

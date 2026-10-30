@@ -105,6 +105,14 @@
 #      file in the repo root
 #  25. an install creates CLAUDE.md when the repo has none
 #  26. the release note says "areas' current decisions"
+#  27. an install warns 'SessionStart hook "bd prime --hook-json" not
+#      found in .claude/settings.json' when that file lacks the hook (a
+#      hook-less file without a trailing newline) or is absent, and
+#      leaves the file byte-identical (absent stays absent); with the
+#      hook bd init wrote it prints no such line and its first line
+#      starts "installed release "; the hook count is read back first,
+#      so the untouched row is the one where the hook must be found and
+#      an absence check cannot pass on a failed setup
 #  Cases 3 and 4 also read CLAUDE.md back: a refused install leaves it
 #  as it was.
 cd "$(dirname "$0")/../.." || exit 2
@@ -1256,5 +1264,44 @@ if [ "$actual" != "$expected" ]; then
 	echo "$actual" >&2
 	failed=1
 fi
+
+# case 27: the SessionStart hook warning. Each row reads the hook count
+# back before the install; the settings file is never written.
+hook_count() { cat "$1/.claude/settings.json" 2>/dev/null | grep -cF 'bd prime --hook-json'; }
+settings_state() { if [ -e "$1/.claude/settings.json" ]; then cksum < "$1/.claude/settings.json"; else echo absent; fi; }
+make_hookless() { printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bd prime"}]}]}}' > "$1/.claude/settings.json"; }
+make_no_settings() { rm -f "$1/.claude/settings.json"; }
+leave_settings() { :; }
+hook_row() {
+	name=$1 prepare=$2 hooks=$3 warnings=$4 first=$5
+	repo=$(fresh_repo "hook-$prepare")
+	"$prepare" "$repo"
+	hooks_before=$(hook_count "$repo")
+	before=$(settings_state "$repo")
+	output=$(install_with_areas "$repo")
+	actual="hook lines in settings before the install: $hooks_before
+warning lines: $(printf '%s\n' "$output" | grep -cF 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json')
+SessionStart lines: $(printf '%s\n' "$output" | grep -cF 'SessionStart hook')
+first line starts with installed release: $(printf '%s\n' "$output" | head -n 1 | grep -c '^installed release ')
+settings unchanged: $([ "$(settings_state "$repo")" = "$before" ] && echo yes || echo no)"
+	expected="hook lines in settings before the install: $hooks
+warning lines: $warnings
+SessionStart lines: $warnings
+first line starts with installed release: $first
+settings unchanged: yes"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 27: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+hook_row "settings without the hook are reported and left alone" make_hookless 0 1 1
+hook_row "a missing settings file is reported and stays missing" make_no_settings 0 1 1
+hook_row "the hook bd init wrote is not reported" leave_settings 1 0 1
 
 exit "$failed"
