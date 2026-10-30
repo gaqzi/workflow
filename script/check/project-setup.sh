@@ -37,6 +37,10 @@
 #      or reach the terminal; the design's first line still prints
 #  13. a blocker title holding U+0085, U+2028 and U+2029 prints with
 #      single spaces in their place
+#  14. the release named in releases/current is the sha256 of its
+#      shipped files concatenated in the key order of its release.json
+#      (a "#block" key is files/<basename>.block); the keys and files
+#      are counted first, so an empty current or a missing file fails
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -675,6 +679,42 @@ if [ "$actual" != "$expected" ]; then
 	echo "$actual" >&2
 	echo "--- script/context output" >&2
 	echo "$output" >&2
+	failed=1
+fi
+
+# case 14: recompute the release's name from release.json's .files keys
+# in their stored order. A key ending in "#block" is the file
+# files/<basename>.block; any other key is files/<key>.
+shipped_path() {
+	stem=${1%#block}
+	if [ "$stem" != "$1" ]; then
+		echo "$files/$(basename "$stem").block"
+	else
+		echo "$files/$1"
+	fi
+}
+keys=$(jq -r '.files | keys_unsorted[]' "$skill/releases/$release/release.json" 2>/dev/null)
+found=0
+computed=$(
+	printf '%s\n' "$keys" | while IFS= read -r key; do
+		cat "$(shipped_path "$key")" 2>/dev/null
+	done | shasum -a 256 | cut -d' ' -f1
+)
+for key in $keys; do
+	[ -f "$(shipped_path "$key")" ] && found=$((found + 1))
+done
+actual="keys read: $(printf '%s' "$keys" | grep -c .)
+shipped files found: $found
+release name: $computed"
+expected="keys read: 2
+shipped files found: 2
+release name: $release"
+if [ "$actual" != "$expected" ]; then
+	echo "case 14: the release name is the sha256 of its shipped files in stamp key order" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
 	failed=1
 fi
 
