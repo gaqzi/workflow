@@ -1270,10 +1270,12 @@ fi
 hook_count() { cat "$1/.claude/settings.json" 2>/dev/null | grep -cF 'bd prime --hook-json'; }
 settings_state() { if [ -e "$1/.claude/settings.json" ]; then cksum < "$1/.claude/settings.json"; else echo absent; fi; }
 make_hookless() { printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bd prime"}]}]}}' > "$1/.claude/settings.json"; }
+make_other_event() { printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bd prime"}]}],"PreCompact":[{"hooks":[{"type":"command","command":"bd prime --hook-json"}]}]}}' > "$1/.claude/settings.json"; }
+make_other_field() { printf '{"hooks":{"SessionStart":[{"matcher":"bd prime --hook-json","hooks":[{"type":"command","command":"bd prime","description":"bd prime --hook-json"}]}]}}' > "$1/.claude/settings.json"; }
 make_no_settings() { rm -f "$1/.claude/settings.json"; }
 leave_settings() { :; }
 hook_row() {
-	name=$1 prepare=$2 hooks=$3 warnings=$4 first=$5
+	name=$1 prepare=$2 hooks=$3 warnings=$4
 	repo=$(fresh_repo "hook-$prepare")
 	"$prepare" "$repo"
 	hooks_before=$(hook_count "$repo")
@@ -1287,7 +1289,7 @@ settings unchanged: $([ "$(settings_state "$repo")" = "$before" ] && echo yes ||
 	expected="hook lines in settings before the install: $hooks
 warning lines: $warnings
 SessionStart lines: $warnings
-first line starts with installed release: $first
+first line starts with installed release: 1
 settings unchanged: yes"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 27: $name" >&2
@@ -1302,6 +1304,47 @@ settings unchanged: yes"
 }
 hook_row "settings without the hook are reported and left alone" make_hookless 0 1 1
 hook_row "a missing settings file is reported and stays missing" make_no_settings 0 1 1
-hook_row "the hook bd init wrote is not reported" leave_settings 1 0 1
+hook_row "the hook bd init wrote is not reported" leave_settings 1 0
+hook_row "the hook under another event is reported" make_other_event 1 1
+hook_row "the hook text in a non-command field is reported" make_other_field 1 1
+
+# A FIFO as settings.json must not hang the install: it runs in its own
+# process group under a 20 s watchdog (macOS has no timeout) that kills
+# the group, and the test never opens the FIFO itself.
+bounded() {
+	perl -e '
+		my $out = shift; my $pid = fork();
+		if ($pid == 0) { setpgrp(0, 0); open(STDOUT, ">", $out); open(STDERR, ">&", \*STDOUT); exec @ARGV; exit 127 }
+		$SIG{ALRM} = sub { kill "KILL", -$pid; waitpid($pid, 0); exit 124 };
+		alarm 20; waitpid($pid, 0); exit($? >> 8);
+	' "$@"
+}
+repo=$(fresh_repo hook-fifo)
+rm -f "$repo/.claude/settings.json"
+mkfifo "$repo/.claude/settings.json"
+fifo_before=$([ -p "$repo/.claude/settings.json" ] && echo yes || echo no)
+bounded "$work/fifo.out" "$skill/script/install" --to "$repo" --areas "$areas"
+code=$?
+output=$(cat "$work/fifo.out")
+actual="settings is a fifo before the install: $fifo_before
+install exit code (124 is the watchdog): $code
+warning lines: $(printf '%s\n' "$output" | grep -cF 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json')
+first line starts with installed release: $(printf '%s\n' "$output" | head -n 1 | grep -c '^installed release ')
+settings is still a fifo: $([ -p "$repo/.claude/settings.json" ] && echo yes || echo no)"
+expected="settings is a fifo before the install: yes
+install exit code (124 is the watchdog): 0
+warning lines: 1
+first line starts with installed release: 1
+settings is still a fifo: yes"
+if [ "$actual" != "$expected" ]; then
+	echo "case 27: a settings file that is a FIFO is reported without hanging" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
+	failed=1
+fi
 
 exit "$failed"
