@@ -113,6 +113,17 @@
 #      starts "installed release "; the hook count is read back first,
 #      so the untouched row is the one where the hook must be found and
 #      an absence check cannot pass on a failed setup
+#  28. the installer asks for areas: without --areas it exits 2, names
+#      --areas and writes nothing, with only --to or with --to and the
+#      current --release; a control row with --areas exits 0 and stamps
+#      the repo, so the absence rows cannot pass on a failed setup; each
+#      row reads the stamp back (absent) before the install
+#  29. the skill's shape (static): SKILL.md has the frontmatter name
+#      and disable-model-invocation, names /project-setup install and
+#      /project-setup update, and never zeigarnik or DESIGN.md; the
+#      evals hold one eval, no-areas, with its one script-graded
+#      assertion; DESIGN.md has Decisions, Lessons and Acceptance; both
+#      workflow plugin descriptions say "project setup"
 #  Cases 3 and 4 also read CLAUDE.md back: a refused install leaves it
 #  as it was.
 cd "$(dirname "$0")/../.." || exit 2
@@ -1348,6 +1359,95 @@ if [ "$actual" != "$expected" ]; then
 	echo "$actual" >&2
 	echo "--- installer output" >&2
 	echo "$output" >&2
+	failed=1
+fi
+
+# case 28: the installer asks for areas
+ask_row() {
+	name=$1
+	shift
+	repo=$(fresh_repo "ask-$(printf '%s' "$name" | tr -c 'a-z\n' '_')")
+	stamp_before=$([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)
+	before=$(written_state "$repo")
+	output=$("$skill/script/install" --to "$repo" "$@" 2>&1)
+	code=$?
+	actual="stamp before: $stamp_before
+exit: $code
+output names --areas: $(printf '%s\n' "$output" | grep -qF -- '--areas' && echo yes || echo no)
+$(written_state "$repo")"
+	expected="stamp before: absent
+exit: 2
+output names --areas: yes
+$before"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 28: the installer asks for areas ($name)" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- installer output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+ask_row "no arguments but --to"
+ask_row "--to and the current --release" --release "$release"
+
+repo=$(fresh_repo ask-control)
+stamp_before=$([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)
+output=$("$skill/script/install" --to "$repo" --areas "$areas" 2>&1)
+code=$?
+actual="stamp before: $stamp_before
+exit: $code
+stamp after: $([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)"
+expected="stamp before: absent
+exit: 0
+stamp after: present"
+if [ "$actual" != "$expected" ]; then
+	echo "case 28: the installer with --areas stamps the repo (control)" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	echo "--- installer output" >&2
+	echo "$output" >&2
+	failed=1
+fi
+
+# case 29: the skill's shape, read from the three roots given so a
+# fixture can stand in for any of them.
+shape_state() {
+	dir=$1 plugin=$2 market=$3
+	md=$dir/SKILL.md
+	front=$(awk '/^---$/{n++; next} n==1{print} n>=2{exit}' "$md" 2>/dev/null)
+	echo "SKILL.md exists: $([ -f "$md" ] && echo yes || echo no)"
+	echo "frontmatter name: $(printf '%s\n' "$front" | sed -n 's/^name: *//p')"
+	echo "disable-model-invocation lines: $(printf '%s\n' "$front" | grep -cx 'disable-model-invocation: true')"
+	echo "names /project-setup install: $(grep -qF '/project-setup install' "$md" 2>/dev/null && echo yes || echo no)"
+	echo "names /project-setup update: $(grep -qF '/project-setup update' "$md" 2>/dev/null && echo yes || echo no)"
+	echo "lines naming zeigarnik or DESIGN.md: $(grep -ciE 'zeigarnik|DESIGN\.md' "$md" 2>/dev/null)"
+	echo "evals: $(jq -c '[.evals[] | {name, script_graded}]' "$dir/evals/evals.json" 2>/dev/null)"
+	echo "DESIGN.md headings: $(grep -E '^#+ +(Decisions|Lessons|Acceptance) *$' "$dir/DESIGN.md" 2>/dev/null | sed 's/^#* *//' | sort | paste -sd, -)"
+	echo "plugin.json says project setup: $(jq -r '.description | test("project setup"; "i")' "$plugin" 2>/dev/null)"
+	echo "marketplace.json says project setup: $(jq -r '[.plugins[] | select(.name == "workflow") | .description | test("project setup"; "i")] | join(",")' "$market" 2>/dev/null)"
+}
+actual=$(shape_state "$skill" "$PWD/workflow/.claude-plugin/plugin.json" "$PWD/.claude-plugin/marketplace.json")
+expected='SKILL.md exists: yes
+frontmatter name: project-setup
+disable-model-invocation lines: 1
+names /project-setup install: yes
+names /project-setup update: yes
+lines naming zeigarnik or DESIGN.md: 0
+evals: [{"name":"no-areas","script_graded":[".beads/workflow-project-setup.json does not exist"]}]
+DESIGN.md headings: Acceptance,Decisions,Lessons
+plugin.json says project setup: true
+marketplace.json says project setup: true'
+if [ "$actual" != "$expected" ]; then
+	echo "case 29: the skill's shape" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
 	failed=1
 fi
 
