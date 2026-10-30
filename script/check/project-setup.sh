@@ -52,6 +52,13 @@
 #      arguments are rejected before any claim); the first two name the
 #      offender on stderr (output captured with 2>&1); an offender
 #      holding U+2028 is named with a space in its place
+#  17. script/context prints "area:<name> is not listed; valid areas:
+#      <keys of the areas file, sorted, joined by ", ">" for each area
+#      label whose name is not a key (once per label, a name holding
+#      U+2028 flattened to a space), exits 0 and still prints the bead
+#      title; a listed area, or no area label, prints no such line; the
+#      labels are read back from bd first, and the billing rows prove
+#      the line appears where the other rows prove it absent
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -811,5 +818,47 @@ reject_row "an unknown flag is named and nothing is claimed" "{B} --claim --bogu
 reject_row "a second id is named and nothing is claimed" "{B} --claim {C}" "script/context: more than one id: {B} {C}"
 reject_row "an unknown flag holding U+2028 is named with a space" "{B} --claim $(printf -- '--bo\342\200\250gus')" "script/context: unknown flag: --bo gus"
 reject_row "--claim without an id claims nothing" "--claim" "usage: script/context <id> [--claim]"
+
+# case 17: one row per label set. $2 is the comma-separated labels the
+# bead is created with (empty for none); $3 is the notice lines the
+# output must hold, joined by "|" (empty for none). The labels are read
+# back from bd before the call.
+notice_row() {
+	name=$1 labels=$2 notices=$3
+	row=$((row + 1))
+	repo=$(fresh_repo "notice-$row")
+	install_with_areas "$repo" >/dev/null
+	if [ -n "$labels" ]; then
+		b=$(cd "$repo" && bd create "Export one order" -l "$labels" --silent | tail -n 1)
+	else
+		b=$(cd "$repo" && bd create "Export one order" --silent | tail -n 1)
+	fi
+	set_up=$(cd "$repo" && bd show --json -- "$b" | jq -r '.[0].labels // [] | sort | join(",")')
+	output=$(cd "$repo" && bounded script/context "$b" 2>&1)
+	code=$?
+	actual="set up: $set_up
+exit: $code
+holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Export one order' && echo yes || echo no)
+notices: $(printf '%s\n' "$output" | grep -F ' is not listed' | paste -sd'|' -)"
+	expected="set up: $labels
+exit: 0
+holds the bead title: yes
+notices: $notices"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 17: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- script/context output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+notice_row "an unlisted area is named with the valid areas" "area:billing" "area:billing is not listed; valid areas: api, web"
+notice_row "a listed area prints no notice" "area:api" ""
+notice_row "only the unlisted area of two is named" "area:api,area:billing" "area:billing is not listed; valid areas: api, web"
+notice_row "an unlisted area holding U+2028 is named with a space" "area:bill$(printf '\342\200\250')ing" "area:bill ing is not listed; valid areas: api, web"
+notice_row "a bead without an area label prints no notice" "" ""
 
 exit "$failed"

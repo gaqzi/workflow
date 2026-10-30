@@ -4,7 +4,9 @@
 # Prints what an agent needs to start on a bead: the bead in full, its
 # epic's design, its dependencies (each as "<id> [<status>] <title>"), and
 # the index of current decisions (accepted, not superseded) for its
-# area labels, one line each as "<id>  <title>". With --claim (before or
+# area labels, one line each as "<id>  <title>". An area label that is not
+# a key of .beads/workflow-project-areas.json gets a notice line naming the
+# valid areas. With --claim (before or
 # after the id) the bead is claimed first, so the printed bead is in_progress.
 
 set -euo pipefail
@@ -78,6 +80,15 @@ jq -r '
       "\(.id | flat) [\(.status | flat)] \(.title | flat)"
       + (if .close_reason then "\n  closed: \(.close_reason | flat)" else "" end)
     end' <<<"$json"
+
+# An area label the repo does not list is named, with the areas it does
+# list. No areas file, or one jq cannot read, prints nothing.
+jq -r --slurpfile listed .beads/workflow-project-areas.json '
+  def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
+  ($listed[0].areas | keys) as $valid
+  | (.[0].labels // [])[] | select(startswith("area:"))
+  | select(ltrimstr("area:") | IN($valid[]) | not)
+  | "\(. | flat) is not listed; valid areas: \($valid | join(", "))"' <<<"$json" 2>/dev/null || true
 
 # Only well-formed area names reach the query: a label is user data, and
 # one shaped like a query must not widen it.
