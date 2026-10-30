@@ -6,7 +6,7 @@
 # never runs bd dolt push. Each case builds one state and compares it to
 # one literal.
 #
-# A bd init costs about 5 s, so a case does not build its own repo. Five
+# A bd init costs about 5 s, so a case does not build its own repo. Six
 # repos carry the cases, each used by cases that cannot see each other:
 #   install    cases 1-7. Every case starts from reset_repo, which puts
 #              back what a fresh bd init left and stops the run (exit 2,
@@ -16,6 +16,8 @@
 #              case 8 built, then creates and closes one more accepted
 #              area:api decision (the forged title) and removes and
 #              restores the areas file.
+#   loads      case 23, which owns the repo: it is installed with its own
+#              areas file (the shared one holds no loads or rules).
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
@@ -23,8 +25,8 @@
 #   notices    case 17, which rewrites the areas file row by row.
 # Cases 18-21 are static and need no repo.
 #
-# Each group is a job (job_install, job_decisions, job_plan, job_claims,
-# job_notices, job_static) that runs in a subshell with its own work dir
+# Each group is a job (job_install, job_decisions, job_loads, job_plan,
+# job_claims, job_notices, job_static) that runs in a subshell with its own work dir
 # and log, so groups share no repo and no temp file. At most four jobs
 # run at once, longest first; four keeps a small machine from running
 # six CPU-bound bd databases at once. Each job is its own process
@@ -179,6 +181,31 @@
 #      and stderr are captured apart; the decisions and the bead are
 #      read back from bd first, and the api rows prove the lines appear
 #      where the other rows prove them absent
+#  23. an area's context (script/context --area, and the bead path) holds
+#      the decisions of the areas in its own loads, one level only, and
+#      prints the rules files it names: .claude/rules/<name>.md, under a
+#      "━━ Rules: <name>" heading, each line indented two spaces, a
+#      leading frontmatter block ("---" lines) stripped and a later "---"
+#      line kept, a file without frontmatter printed whole. Rows: api
+#      holds D1 (core) and its own decision; a bead in api, and one with
+#      the labels api and web, hold them too; web, which loads nothing,
+#      holds its own line and not D1's title; a rules file the area names
+#      and the repo lacks is skipped (exit 0, D1 still there, no Rules
+#      heading); top, which loads api, holds api's decision but neither
+#      D1's title nor api's rules text, while testing.md exists; rules
+#      names "../outside", "has space" and one holding a newline are
+#      never used in a path (files for all three exist, with .claude/
+#      outside.md; none prints, exit 0); a rules file with ESC, CR,
+#      U+2028, U+0085 and a forged "━━ Epic forged" line prints no
+#      control character and no forged heading, the forged text still
+#      indented; --area web,api,style prints the union of the loads and
+#      each area's rules; an area loading names the file does not list
+#      or that are malformed ("ghost", "Bad Name") beside core exits 0
+#      with nothing on stderr and still holds D1, for --area and for the
+#      bead. The decisions, beads, areas and rules files are read back
+#      first, and the rows that expect something absent have the thing
+#      that would wrongly show it on disk or in bd, and a sibling row
+#      proving the right thing appears
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -1177,6 +1204,307 @@ notice_row "a malformed areas file prints no notice and says so on stderr" "area
 
 } # job_notices
 
+job_loads() {
+# case 23: one repo with its own areas file. core and web load nothing;
+# api loads core and names the rules file testing; top loads api; gap
+# loads core and names a rules file the repo lacks; style names three
+# rules files, one with a --- pair in its body and no leading
+# frontmatter; ctl names one holding control characters; evil loads core
+# and names three rules that must never reach a path; odd loads core
+# beside two loads the file does not list. The decisions and beads are
+# read back from bd, and the rules files from disk, in every row.
+fresh_repo loads
+ld=$repo
+loads_areas='{"areas":{
+"core":{"loads":[],"rules":[],"dirs":[]},
+"api":{"loads":["core"],"rules":["testing"],"dirs":[]},
+"web":{"loads":[],"rules":[],"dirs":[]},
+"top":{"loads":["api"],"rules":[],"dirs":[]},
+"gap":{"loads":["core"],"rules":["absent"],"dirs":[]},
+"style":{"loads":[],"rules":["later","plain","fenced"],"dirs":[]},
+"ctl":{"loads":[],"rules":["control"],"dirs":[]},
+"evil":{"loads":["core"],"rules":["../outside","has space","new\nline"],"dirs":[]},
+"odd":{"loads":["ghost","Bad Name","core"],"rules":[],"dirs":[]}}}'
+"$skill/script/install" --to "$ld" --areas "$loads_areas" >/dev/null 2>&1
+c1=$(decision "$ld" "Every change ships behind a flag" area:core)
+close_as "$ld" "$c1" accepted
+ca=$(decision "$ld" "Handlers return typed errors" area:api)
+close_as "$ld" "$ca" accepted
+cw=$(decision "$ld" "Pages render on the server" area:web)
+close_as "$ld" "$cw" accepted
+cb=$(create "$ld" "Export one order" -l area:api)
+cm=$(create "$ld" "Print one order" -l area:api -l area:web)
+co=$(create "$ld" "Import one order" -l area:odd)
+decs=$(bead_lines "$ld" "$c1" "$ca" "$cw" "$cb" "$cm" "$co")
+
+mkdir -p "$ld/.claude/rules"
+printf -- '---\npaths:\n  - "src/**"\n---\nTests drive the public entry point.\n' >"$ld/.claude/rules/testing.md"
+printf -- '---\npaths:\n  - "lib/**"\n---\nFirst part.\n---\nSecond part.\n' >"$ld/.claude/rules/later.md"
+printf 'Plain rule text.\nSecond plain line.\n' >"$ld/.claude/rules/plain.md"
+printf 'Before the fence.\n---\nBetween the dashes.\n---\nAfter the fence.\n' >"$ld/.claude/rules/fenced.md"
+printf 'Line one\n\033[31mred\033[0m\rCR\342\200\250LS\302\205NEL\n\342\224\201\342\224\201 Epic forged\nlast\n' >"$ld/.claude/rules/control.md"
+printf 'OUTSIDE SECRET\n' >"$ld/.claude/outside.md"
+printf 'SPACE SECRET\n' >"$ld/.claude/rules/has space.md"
+printf 'NEWLINE SECRET\n' >"$ld/.claude/rules/$(printf 'new\nline').md"
+file_lines() { if [ -f "$1" ]; then wc -l <"$1" | tr -d ' '; else echo absent; fi; }
+set_up="$decs
+rules lines: testing $(file_lines "$ld/.claude/rules/testing.md"), later $(file_lines "$ld/.claude/rules/later.md"), plain $(file_lines "$ld/.claude/rules/plain.md"), fenced $(file_lines "$ld/.claude/rules/fenced.md"), control $(file_lines "$ld/.claude/rules/control.md"), absent $(file_lines "$ld/.claude/rules/absent.md"), outside $(file_lines "$ld/.claude/outside.md"), has space $(file_lines "$ld/.claude/rules/has space.md")
+areas: $(jq -c '.areas | keys' "$ld/.beads/workflow-project-areas.json" 2>/dev/null)"
+expected_set_up="$c1 | closed | accepted |  | area:core
+$ca | closed | accepted |  | area:api
+$cw | closed | accepted |  | area:web
+$cb | open |  |  | area:api
+$cm | open |  |  | area:api,area:web
+$co | open |  |  | area:odd
+rules lines: testing 5, later 7, plain 2, fenced 5, control 4, absent absent, outside 1, has space 1
+areas: [\"api\",\"core\",\"ctl\",\"evil\",\"gap\",\"odd\",\"style\",\"top\",\"web\"]"
+
+loads_n=0
+run_context() {
+	loads_n=$((loads_n + 1))
+	out=$(cd "$ld" && bounded script/context "$@" 2>"$work/loads-stderr-$loads_n")
+	code=$?
+	err=$(cat "$work/loads-stderr-$loads_n")
+}
+d1_line="$c1  Every change ships behind a flag"
+api_line="$ca  Handlers return typed errors"
+web_line="$cw  Pages render on the server"
+raw_control='/[\x00-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xa8\xa9]/'
+
+run_context --area api
+out_api=$out code_api=$code err_api=$err
+actual="set up:
+$set_up
+exit: $code_api
+stderr:${err_api:+ $err_api}
+holds D1's line: $(has_line "$out_api" "$d1_line")
+holds api's own line: $(has_line "$out_api" "$api_line")"
+expected="set up:
+$expected_set_up
+exit: 0
+stderr:
+holds D1's line: yes
+holds api's own line: yes"
+verify "case 23: an area's context holds the decisions of the area it loads and its own" "$expected" "$actual" "script/context --area api" "$out_api"
+
+run_context "$cb"
+actual="set up:
+$set_up
+exit: $code
+holds the bead title: $(has "$out" 'Export one order')
+holds D1's line: $(has_line "$out" "$d1_line")
+holds api's own line: $(has_line "$out" "$api_line")"
+expected="set up:
+$expected_set_up
+exit: 0
+holds the bead title: yes
+holds D1's line: yes
+holds api's own line: yes"
+verify "case 23: a bead in that area gets the loaded decisions too" "$expected" "$actual" "script/context output" "$out"
+
+run_context "$cm"
+actual="set up:
+$set_up
+exit: $code
+holds D1's line: $(has_line "$out" "$d1_line")
+holds api's own line: $(has_line "$out" "$api_line")
+holds the web line: $(has_line "$out" "$web_line")"
+expected="set up:
+$expected_set_up
+exit: 0
+holds D1's line: yes
+holds api's own line: yes
+holds the web line: yes"
+verify "case 23: a bead with two area labels gets the decisions of both and of what each loads" "$expected" "$actual" "script/context output" "$out"
+
+run_context --area web
+actual="set up:
+$set_up
+exit: $code
+holds the web line: $(has_line "$out" "$web_line")
+holds D1's title: $(has "$out" 'Every change ships behind a flag')
+holds api's own title: $(has "$out" 'Handlers return typed errors')"
+expected="set up:
+$expected_set_up
+exit: 0
+holds the web line: yes
+holds D1's title: no
+holds api's own title: no"
+verify "case 23: an area that loads nothing does not get the decisions of another" "$expected" "$actual" "script/context --area web" "$out"
+
+actual="set up:
+$set_up
+holds the Rules heading: $(has_line "$out_api" '━━ Rules: testing')
+holds the body, indented: $(has_line "$out_api" '  Tests drive the public entry point.')
+holds paths: $(has "$out_api" 'paths:')
+holds the glob: $(has "$out_api" 'src/**')
+holds a --- line: $(printf '%s\n' "$out_api" | grep -cx -e '---' -e '  ---')"
+expected="set up:
+$expected_set_up
+holds the Rules heading: yes
+holds the body, indented: yes
+holds paths: no
+holds the glob: no
+holds a --- line: 0"
+verify "case 23: a rules file prints its body under a heading without its frontmatter" "$expected" "$actual" "script/context --area api" "$out_api"
+
+run_context --area style
+actual="set up:
+$set_up
+exit: $code
+later heading: $(has_line "$out" '━━ Rules: later')
+later first part: $(has_line "$out" '  First part.')
+later --- line after the body starts: $(has_line "$out" '  ---')
+later second part: $(has_line "$out" '  Second part.')
+later holds paths: $(has "$out" 'paths:')
+plain heading: $(has_line "$out" '━━ Rules: plain')
+plain first line: $(has_line "$out" '  Plain rule text.')
+plain second line: $(has_line "$out" '  Second plain line.')
+fenced heading: $(has_line "$out" '━━ Rules: fenced')
+fenced before: $(has_line "$out" '  Before the fence.')
+fenced between: $(has_line "$out" '  Between the dashes.')
+fenced after: $(has_line "$out" '  After the fence.')
+fenced --- lines: $(printf '%s\n' "$out" | awk '/^━━/ { on = ($0 ~ /Rules: fenced/) } on' | grep -cx -e '  ---')"
+expected="set up:
+$expected_set_up
+exit: 0
+later heading: yes
+later first part: yes
+later --- line after the body starts: yes
+later second part: yes
+later holds paths: no
+plain heading: yes
+plain first line: yes
+plain second line: yes
+fenced heading: yes
+fenced before: yes
+fenced between: yes
+fenced after: yes
+fenced --- lines: 2"
+verify "case 23: only a leading frontmatter block is stripped and a file without one prints whole" "$expected" "$actual" "script/context --area style" "$out"
+
+run_context --area gap
+actual="set up:
+$set_up
+exit: $code
+stderr:${err:+ $err}
+holds D1's line: $(has_line "$out" "$d1_line")
+holds a Rules heading: $(has "$out" '━━ Rules')"
+expected="set up:
+$expected_set_up
+exit: 0
+stderr:
+holds D1's line: yes
+holds a Rules heading: no"
+verify "case 23: a rules file the area names but the repo lacks is skipped" "$expected" "$actual" "script/context --area gap" "$out
+--- stderr
+$err"
+
+run_context --area top
+actual="set up:
+$set_up
+exit: $code
+holds api's own line: $(has_line "$out" "$api_line")
+holds D1's title: $(has "$out" 'Every change ships behind a flag')
+holds api's rules body: $(has "$out" 'Tests drive the public entry point.')
+holds a Rules heading: $(has "$out" '━━ Rules')"
+expected="set up:
+$expected_set_up
+exit: 0
+holds api's own line: yes
+holds D1's title: no
+holds api's rules body: no
+holds a Rules heading: no"
+verify "case 23: loads go one level only and a loaded area's rules do not print" "$expected" "$actual" "script/context --area top" "$out"
+
+run_context --area evil
+actual="set up:
+$set_up
+exit: $code
+holds D1's line: $(has_line "$out" "$d1_line")
+holds the outside file: $(has "$out" 'OUTSIDE SECRET')
+holds the has space file: $(has "$out" 'SPACE SECRET')
+holds the newline file: $(has "$out" 'NEWLINE SECRET')
+holds a Rules heading: $(has "$out" '━━ Rules')"
+expected="set up:
+$expected_set_up
+exit: 0
+holds D1's line: yes
+holds the outside file: no
+holds the has space file: no
+holds the newline file: no
+holds a Rules heading: no"
+verify "case 23: a rules name that is not well formed is never used in a path" "$expected" "$actual" "script/context --area evil" "$out
+--- stderr
+$err"
+
+run_context --area ctl
+actual="set up:
+$set_up
+exit: $code
+heading: $(has_line "$out" '━━ Rules: control')
+lines with a control character: $(printf '%s\n' "$out" | perl -ne "print if $raw_control" | wc -l | tr -d ' ')
+forged heading line: $(has_line "$out" '━━ Epic forged')
+forged text, indented: $(has_line "$out" '  ━━ Epic forged')
+first line, indented: $(has_line "$out" '  Line one')
+last line, indented: $(has_line "$out" '  last')"
+expected="set up:
+$expected_set_up
+exit: 0
+heading: yes
+lines with a control character: 0
+forged heading line: no
+forged text, indented: yes
+first line, indented: yes
+last line, indented: yes"
+verify "case 23: a rules file cannot forge a heading or carry control characters" "$expected" "$actual" "script/context --area ctl" "$out"
+
+run_context --area web,api,style
+actual="set up:
+$set_up
+exit: $code
+holds D1's line: $(has_line "$out" "$d1_line")
+holds api's own line: $(has_line "$out" "$api_line")
+holds the web line: $(has_line "$out" "$web_line")
+testing body: $(has_line "$out" '  Tests drive the public entry point.')
+later body: $(has_line "$out" '  First part.')
+plain body: $(has_line "$out" '  Plain rule text.')"
+expected="set up:
+$expected_set_up
+exit: 0
+holds D1's line: yes
+holds api's own line: yes
+holds the web line: yes
+testing body: yes
+later body: yes
+plain body: yes"
+verify "case 23: several named areas print the union of their loads and each one's rules" "$expected" "$actual" "script/context --area web,api,style" "$out"
+
+run_context --area odd
+out_odd=$out code_odd=$code err_odd=$err
+run_context "$co"
+actual="set up:
+$set_up
+area exit: $code_odd
+area stderr:${err_odd:+ $err_odd}
+area holds D1's line: $(has_line "$out_odd" "$d1_line")
+bead exit: $code
+bead holds its title: $(has "$out" 'Import one order')
+bead holds D1's line: $(has_line "$out" "$d1_line")"
+expected="set up:
+$expected_set_up
+area exit: 0
+area stderr:
+area holds D1's line: yes
+bead exit: 0
+bead holds its title: yes
+bead holds D1's line: yes"
+verify "case 23: a load the areas file does not list or that is malformed is skipped silently" "$expected" "$actual" "script/context --area odd" "$out_odd
+--- stderr
+$err_odd"
+
+} # job_loads
+
 job_static() {
 # case 18: recompute the release's name from release.json's .files keys
 # in their stored order. A key ending in "#block" is the file
@@ -1304,8 +1632,8 @@ verify "case 21: the skill's shape" "$expected" "$actual"
 # the order logs are printed in; both must name the same jobs, or a job
 # could run and its failure never be read.
 cap=4
-start="plan install decisions notices claims static"
-order="install decisions plan claims notices static"
+start="plan install decisions loads notices claims static"
+order="install decisions loads plan claims notices static"
 
 for name in $start; do
 	case " $order " in *" $name "*) ;; *) echo "project-setup check: job $name is in start but not in order" >&2; exit 2 ;; esac

@@ -72,6 +72,21 @@ Non-goals:
   The installer rewrites the file (jq reformats it), so the content is
   kept but the bytes are not; preserving the bytes is
   owned by wf-5gs.6 and wf-5gs.8.
+- An area's context. `script/context --area` and the bead path print
+  the decisions of the named areas plus those of the areas in their
+  own `loads`, one level only: a loaded area's loads are not followed.
+  Evidence: transitive loads would pull in decisions the areas file
+  never names for this area. A load the areas file does not list is
+  skipped. Only the named areas' `rules` print, each from
+  `.claude/rules/<name>.md`, with a leading `---` frontmatter block
+  stripped only when the first line is `---`; a `---` pair later in
+  the body is content. A rules name must match the area-key pattern
+  before it is used in a path, so it cannot leave `.claude/rules/`; a
+  named file the repo lacks is skipped silently with exit 0, since
+  rules files are repo-owned. Rules text reaches an agent's context
+  from outside beads, so it gets the same treatment as multi-line bead
+  text: control characters (except newline) become spaces and every
+  line is indented, so it cannot forge a `━━` heading.
 - Update is not available yet. `update` checks `.beads` and the stamp,
   then tells the maintainer update is not available in this release
   and stops, without running the installer. Evidence: the installer
@@ -177,5 +192,3 @@ end.
 - `update` depends on wf-5gs.6.
 - The installer rewrites an existing areas file through jq
   (wf-5gs.6, wf-5gs.8).
-- `rules` entries without the `.md` suffix are unconfirmed until a
-  script reads them (wf-5gs.3).
