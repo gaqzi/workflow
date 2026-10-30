@@ -82,8 +82,10 @@ Non-goals:
   stripped only when the first line is `---`; a `---` pair later in
   the body is content. A rules name must match the area-key pattern
   before it is used in a path, so it cannot leave `.claude/rules/`; a
-  named file the repo lacks is skipped silently with exit 0, since
-  rules files are repo-owned. Rules text reaches an agent's context
+  file that is not a regular file, or sits behind a symlinked
+  `.claude`, `.claude/rules` or name, is skipped so no link leads out
+  of the repo; a named file the repo lacks is skipped silently with
+  exit 0, since rules files are repo-owned. Rules text reaches an agent's context
   from outside beads, so it gets the same treatment as multi-line bead
   text: control characters (except newline) become spaces and every
   line is indented, so it cannot forge a `━━` heading.

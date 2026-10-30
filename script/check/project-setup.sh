@@ -25,17 +25,18 @@
 #   notices    case 17, which rewrites the areas file row by row.
 # Cases 18-21 are static and need no repo.
 #
-# Each group is a job (job_install, job_decisions, job_loads, job_plan,
-# job_claims, job_notices, job_static) that runs in a subshell with its own work dir
-# and log, so groups share no repo and no temp file. At most four jobs
-# run at once, longest first; four keeps a small machine from running
-# six CPU-bound bd databases at once. Each job is its own process
-# group, so an interrupt stops the jobs' children too. A job passing
-# prints nothing. When all have ended, the log of every failed job is
-# printed whole, in case order; a job that dies (a failed bd init exits
-# 2) fails the run and is named. The cases of a job run in the order
-# below, and the exit status is 0 only when every job exited 0. The
-# scheduler is at the end of the file.
+# Each group is a job (job_install, job_decisions, job_loads,
+# job_plan, job_claims, job_notices, job_static) that runs in a
+# subshell with its own work dir and log, so groups share no repo and
+# no temp file. At most four jobs run at once, longest first; four
+# keeps a small machine from running six CPU-bound bd databases at
+# once. Each job is its own process group, so an interrupt stops the
+# jobs' children too. A job passing prints nothing. When all have
+# ended, the log of every failed job is printed whole, in case order;
+# a job that dies (a failed bd init exits 2) fails the run and is
+# named. The cases of a job run in the order below, and the exit
+# status is 0 only when every job exited 0. The scheduler is at the
+# end of the file.
 #
 # Cases:
 #   1. a fresh install (CLAUDE.md at mode 640) is stamped with the release
@@ -193,16 +194,25 @@
 #      and the repo lacks is skipped (exit 0, D1 still there, no Rules
 #      heading); top, which loads api, holds api's decision but neither
 #      D1's title nor api's rules text, while testing.md exists; rules
-#      names "../outside", "has space" and one holding a newline are
-#      never used in a path (files for all three exist, with .claude/
-#      outside.md; none prints, exit 0); a rules file with ESC, CR,
+#      names "../outside", "has space" and "new<LF>line" are never used
+#      in a path (files for ../outside and has space exist, and so do
+#      new.md and line.md, which a name split at the newline would
+#      read; none prints, exit 0); a rules file with ESC, CR,
 #      U+2028, U+0085 and a forged "━━ Epic forged" line prints no
 #      control character and no forged heading, the forged text still
 #      indented; --area web,api,style prints the union of the loads and
 #      each area's rules; an area loading names the file does not list
 #      or that are malformed ("ghost", "Bad Name") beside core exits 0
 #      with nothing on stderr and still holds D1, for --area and for the
-#      bead. The decisions, beads, areas and rules files are read back
+#      bead (stderr asserted for both); the bead in api holds the
+#      Rules: testing heading and its body; a rules file that is a
+#      symlink (to a file in the repo root, and to one outside the
+#      repo) prints nothing of its target in --area or bead output,
+#      exit 0, while a plain sibling rules file of the same area still
+#      prints; a .claude/rules directory that is itself a symlink to a
+#      directory holding a testing.md prints nothing of it, exit 0, no
+#      stderr, D1 still there, and the real directory is put back
+#      afterwards. The decisions, beads, areas and rules files are read back
 #      first, and the rows that expect something absent have the thing
 #      that would wrongly show it on disk or in bd, and a sibling row
 #      proving the right thing appears
@@ -1211,8 +1221,10 @@ job_loads() {
 # rules files, one with a --- pair in its body and no leading
 # frontmatter; ctl names one holding control characters; evil loads core
 # and names three rules that must never reach a path; odd loads core
-# beside two loads the file does not list. The decisions and beads are
-# read back from bd, and the rules files from disk, in every row.
+# beside two loads the file does not list; lnk loads core and names two
+# rules files that are symlinks and a plain sibling. The decisions and
+# beads are read back from bd, and the rules files and symlinks from
+# disk, in every row.
 fresh_repo loads
 ld=$repo
 loads_areas='{"areas":{
@@ -1224,6 +1236,7 @@ loads_areas='{"areas":{
 "style":{"loads":[],"rules":["later","plain","fenced"],"dirs":[]},
 "ctl":{"loads":[],"rules":["control"],"dirs":[]},
 "evil":{"loads":["core"],"rules":["../outside","has space","new\nline"],"dirs":[]},
+"lnk":{"loads":["core"],"rules":["linked","extern","sibling"],"dirs":[]},
 "odd":{"loads":["ghost","Bad Name","core"],"rules":[],"dirs":[]}}}'
 "$skill/script/install" --to "$ld" --areas "$loads_areas" >/dev/null 2>&1
 c1=$(decision "$ld" "Every change ships behind a flag" area:core)
@@ -1235,7 +1248,8 @@ close_as "$ld" "$cw" accepted
 cb=$(create "$ld" "Export one order" -l area:api)
 cm=$(create "$ld" "Print one order" -l area:api -l area:web)
 co=$(create "$ld" "Import one order" -l area:odd)
-decs=$(bead_lines "$ld" "$c1" "$ca" "$cw" "$cb" "$cm" "$co")
+cl=$(create "$ld" "Link one order" -l area:lnk)
+decs=$(bead_lines "$ld" "$c1" "$ca" "$cw" "$cb" "$cm" "$co" "$cl")
 
 mkdir -p "$ld/.claude/rules"
 printf -- '---\npaths:\n  - "src/**"\n---\nTests drive the public entry point.\n' >"$ld/.claude/rules/testing.md"
@@ -1245,10 +1259,18 @@ printf 'Before the fence.\n---\nBetween the dashes.\n---\nAfter the fence.\n' >"
 printf 'Line one\n\033[31mred\033[0m\rCR\342\200\250LS\302\205NEL\n\342\224\201\342\224\201 Epic forged\nlast\n' >"$ld/.claude/rules/control.md"
 printf 'OUTSIDE SECRET\n' >"$ld/.claude/outside.md"
 printf 'SPACE SECRET\n' >"$ld/.claude/rules/has space.md"
-printf 'NEWLINE SECRET\n' >"$ld/.claude/rules/$(printf 'new\nline').md"
+printf 'NEW SECRET\n' >"$ld/.claude/rules/new.md"
+printf 'LINE SECRET\n' >"$ld/.claude/rules/line.md"
+printf 'ROOT FILE SECRET\n' >"$ld/.env-secret"
+printf 'EXTERNAL SECRET\n' >"$work/external-secret.md"
+ln -s "$ld/.env-secret" "$ld/.claude/rules/linked.md"
+ln -s "$work/external-secret.md" "$ld/.claude/rules/extern.md"
+printf 'Sibling rule text.\n' >"$ld/.claude/rules/sibling.md"
+is_link() { if [ -L "$1" ]; then echo yes; else echo no; fi; }
 file_lines() { if [ -f "$1" ]; then wc -l <"$1" | tr -d ' '; else echo absent; fi; }
 set_up="$decs
-rules lines: testing $(file_lines "$ld/.claude/rules/testing.md"), later $(file_lines "$ld/.claude/rules/later.md"), plain $(file_lines "$ld/.claude/rules/plain.md"), fenced $(file_lines "$ld/.claude/rules/fenced.md"), control $(file_lines "$ld/.claude/rules/control.md"), absent $(file_lines "$ld/.claude/rules/absent.md"), outside $(file_lines "$ld/.claude/outside.md"), has space $(file_lines "$ld/.claude/rules/has space.md")
+rules lines: testing $(file_lines "$ld/.claude/rules/testing.md"), later $(file_lines "$ld/.claude/rules/later.md"), plain $(file_lines "$ld/.claude/rules/plain.md"), fenced $(file_lines "$ld/.claude/rules/fenced.md"), control $(file_lines "$ld/.claude/rules/control.md"), absent $(file_lines "$ld/.claude/rules/absent.md"), outside $(file_lines "$ld/.claude/outside.md"), has space $(file_lines "$ld/.claude/rules/has space.md"), new $(file_lines "$ld/.claude/rules/new.md"), line $(file_lines "$ld/.claude/rules/line.md"), sibling $(file_lines "$ld/.claude/rules/sibling.md")
+symlinks: linked $(is_link "$ld/.claude/rules/linked.md"), extern $(is_link "$ld/.claude/rules/extern.md"), sibling $(is_link "$ld/.claude/rules/sibling.md"), rules dir $(is_link "$ld/.claude/rules")
 areas: $(jq -c '.areas | keys' "$ld/.beads/workflow-project-areas.json" 2>/dev/null)"
 expected_set_up="$c1 | closed | accepted |  | area:core
 $ca | closed | accepted |  | area:api
@@ -1256,8 +1278,10 @@ $cw | closed | accepted |  | area:web
 $cb | open |  |  | area:api
 $cm | open |  |  | area:api,area:web
 $co | open |  |  | area:odd
-rules lines: testing 5, later 7, plain 2, fenced 5, control 4, absent absent, outside 1, has space 1
-areas: [\"api\",\"core\",\"ctl\",\"evil\",\"gap\",\"odd\",\"style\",\"top\",\"web\"]"
+$cl | open |  |  | area:lnk
+rules lines: testing 5, later 7, plain 2, fenced 5, control 4, absent absent, outside 1, has space 1, new 1, line 1, sibling 1
+symlinks: linked yes, extern yes, sibling no, rules dir no
+areas: [\"api\",\"core\",\"ctl\",\"evil\",\"gap\",\"lnk\",\"odd\",\"style\",\"top\",\"web\"]"
 
 loads_n=0
 run_context() {
@@ -1293,13 +1317,17 @@ $set_up
 exit: $code
 holds the bead title: $(has "$out" 'Export one order')
 holds D1's line: $(has_line "$out" "$d1_line")
-holds api's own line: $(has_line "$out" "$api_line")"
+holds api's own line: $(has_line "$out" "$api_line")
+holds the Rules heading: $(has_line "$out" '━━ Rules: testing')
+holds the body, indented: $(has_line "$out" '  Tests drive the public entry point.')"
 expected="set up:
 $expected_set_up
 exit: 0
 holds the bead title: yes
 holds D1's line: yes
-holds api's own line: yes"
+holds api's own line: yes
+holds the Rules heading: yes
+holds the body, indented: yes"
 verify "case 23: a bead in that area gets the loaded decisions too" "$expected" "$actual" "script/context output" "$out"
 
 run_context "$cm"
@@ -1424,7 +1452,8 @@ exit: $code
 holds D1's line: $(has_line "$out" "$d1_line")
 holds the outside file: $(has "$out" 'OUTSIDE SECRET')
 holds the has space file: $(has "$out" 'SPACE SECRET')
-holds the newline file: $(has "$out" 'NEWLINE SECRET')
+holds the new file: $(has "$out" 'NEW SECRET')
+holds the line file: $(has "$out" 'LINE SECRET')
 holds a Rules heading: $(has "$out" '━━ Rules')"
 expected="set up:
 $expected_set_up
@@ -1432,7 +1461,8 @@ exit: 0
 holds D1's line: yes
 holds the outside file: no
 holds the has space file: no
-holds the newline file: no
+holds the new file: no
+holds the line file: no
 holds a Rules heading: no"
 verify "case 23: a rules name that is not well formed is never used in a path" "$expected" "$actual" "script/context --area evil" "$out
 --- stderr
@@ -1489,6 +1519,7 @@ area exit: $code_odd
 area stderr:${err_odd:+ $err_odd}
 area holds D1's line: $(has_line "$out_odd" "$d1_line")
 bead exit: $code
+bead stderr:${err:+ $err}
 bead holds its title: $(has "$out" 'Import one order')
 bead holds D1's line: $(has_line "$out" "$d1_line")"
 expected="set up:
@@ -1497,11 +1528,83 @@ area exit: 0
 area stderr:
 area holds D1's line: yes
 bead exit: 0
+bead stderr:
 bead holds its title: yes
 bead holds D1's line: yes"
 verify "case 23: a load the areas file does not list or that is malformed is skipped silently" "$expected" "$actual" "script/context --area odd" "$out_odd
 --- stderr
 $err_odd"
+
+run_context --area lnk
+out_lnk=$out code_lnk=$code err_lnk=$err
+run_context "$cl"
+actual="set up:
+$set_up
+area exit: $code_lnk
+area stderr:${err_lnk:+ $err_lnk}
+area holds D1's line: $(has_line "$out_lnk" "$d1_line")
+area holds the sibling rule: $(has_line "$out_lnk" '  Sibling rule text.')
+area holds the root file secret: $(has "$out_lnk" 'ROOT FILE SECRET')
+area holds the external secret: $(has "$out_lnk" 'EXTERNAL SECRET')
+bead exit: $code
+bead stderr:${err:+ $err}
+bead holds its title: $(has "$out" 'Link one order')
+bead holds the sibling rule: $(has_line "$out" '  Sibling rule text.')
+bead holds the root file secret: $(has "$out" 'ROOT FILE SECRET')
+bead holds the external secret: $(has "$out" 'EXTERNAL SECRET')"
+expected="set up:
+$expected_set_up
+area exit: 0
+area stderr:
+area holds D1's line: yes
+area holds the sibling rule: yes
+area holds the root file secret: no
+area holds the external secret: no
+bead exit: 0
+bead stderr:
+bead holds its title: yes
+bead holds the sibling rule: yes
+bead holds the root file secret: no
+bead holds the external secret: no"
+verify "case 23: a rules file that is a symlink to a file outside .claude/rules is never printed" "$expected" "$actual" "script/context --area lnk" "$out_lnk
+--- stderr
+$err_lnk
+--- bead output
+$out"
+
+mv "$ld/.claude/rules" "$ld/.claude/rules.real"
+mkdir "$work/linked-rules"
+printf 'DIRECTORY SECRET\n' >"$work/linked-rules/testing.md"
+ln -s "$work/linked-rules" "$ld/.claude/rules"
+dir_linked=$(is_link "$ld/.claude/rules")
+run_context --area api
+rm "$ld/.claude/rules"
+mv "$ld/.claude/rules.real" "$ld/.claude/rules"
+actual="set up:
+$set_up
+rules dir a symlink during the run: $dir_linked
+rules dir a symlink after: $(is_link "$ld/.claude/rules")
+testing.md back: $(file_lines "$ld/.claude/rules/testing.md")
+exit: $code
+stderr:${err:+ $err}
+holds D1's line: $(has_line "$out" "$d1_line")
+holds api's own line: $(has_line "$out" "$api_line")
+holds the directory secret: $(has "$out" 'DIRECTORY SECRET')
+holds a Rules heading: $(has "$out" '━━ Rules')"
+expected="set up:
+$expected_set_up
+rules dir a symlink during the run: yes
+rules dir a symlink after: no
+testing.md back: 5
+exit: 0
+stderr:
+holds D1's line: yes
+holds api's own line: yes
+holds the directory secret: no
+holds a Rules heading: no"
+verify "case 23: a .claude/rules directory that is a symlink is never read" "$expected" "$actual" "script/context --area api" "$out
+--- stderr
+$err"
 
 } # job_loads
 

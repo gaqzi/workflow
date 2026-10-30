@@ -11,9 +11,9 @@ epic's design when it has one, its dependencies (each as
 `<id> [<status>] <title>`, closed ones with their close reason), and an
 index of the current decisions (ID and title) for the bead's `area:`
 labels and the areas they load, then the rules files
-(`.claude/rules/<name>.md`) those areas name. The titles state each
-decision; read the full rationale with `bd show <id>` when it matters.
-An `area:` label the repo does not list gets a notice with the valid
+(`.claude/rules/<name>.md`) the labelled areas name (not those of the
+areas they load). The titles state each decision; read the full
+rationale with `bd show <id>` when it matters. An `area:` label the repo does not list gets a notice with the valid
 areas: raise it to the maintainer before you start work; do not relabel
 the bead yourself. Without `--claim` it only prints.
 
