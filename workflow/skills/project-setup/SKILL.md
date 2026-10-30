@@ -1,6 +1,6 @@
 ---
 name: project-setup
-description: Installs and keeps current a repo's convention for tracking work and decisions: shipped scripts plus two marked blocks, stamped. Run as /project-setup install or /project-setup update.
+description: Installs and keeps current a repo's convention for tracking work and decisions: shipped scripts plus two marked blocks, stamped. Run as /project-setup install; /project-setup update is not available in this release yet.
 argument-hint: install | update
 disable-model-invocation: true
 ---
@@ -11,7 +11,8 @@ Gives a repo the convention for tracking its work and decisions, and
 keeps it current as the convention changes. The convention is shipped
 scripts copied into the repo, two marked blocks (in `.beads/PRIME.md`
 and `CLAUDE.md`), and a stamp naming the release. Beads is how it is
-done, not what this skill is about.
+done, not what this skill is about. Updating a stamped repo is not
+available in this release yet.
 
 You run the installer and relay its output. You never edit the shipped
 scripts, the blocks, the stamp, or `.claude/settings.json` yourself.
@@ -21,18 +22,22 @@ which is meant.
 
 ## The installer
 
+First get the repo root with `git rev-parse --show-toplevel`. If that
+fails, say this is not a git repo and stop. Every check below is made
+at that root. Then run the installer from it, without `--to`:
+
 ```
-<this skill's base directory>/script/install --to <repo root> --areas '<json>'
+cd '<root>' && '<base-dir>/script/install' --areas '<json>'
 ```
 
-The skill's base directory is given when the skill loads. The repo
-root is `git rev-parse --show-toplevel`. Pass the JSON single-quoted,
-with any `'` in it written as `'\''`.
+The skill's base directory is given when the skill loads. Quote the
+root, the base directory, and the JSON in single quotes; write any `'`
+in them as `'\''`.
 
 Relay what it prints as it is. If it warns that the SessionStart hook
 is missing, relay the warning and leave settings alone. On exit 2
-caused by your own `--areas` JSON (a bad key, malformed JSON), fix the
-JSON, show it again, and ask again. On any other non-zero exit,
+caused by a command you built yourself (the JSON, its quoting), fix it,
+show it again, and ask again. On any other non-zero exit,
 including exit 2 on JSON that came from the maintainer's own areas
 file, relay the output and stop: a refusal names what it found, and
 you do not work around it.
@@ -61,10 +66,14 @@ Check the repo first.
 
 - No `.beads` directory: say `bd init` must run first, and stop.
 - `.beads/workflow-project-setup.json` exists: the repo is already set
-  up. Point the maintainer to `/project-setup update` and stop.
+  up. Point the maintainer to `/project-setup update`, noting it is not
+  available yet, and stop.
 - `.beads/workflow-project-areas.json` exists but there is no stamp:
-  it is the maintainer's, so never edit or replace it. Read it, show
-  it, and after the maintainer says yes, install with its content as
+  it is the maintainer's, so never edit or replace it. If it is not
+  valid JSON, say so and stop. If its `.areas` is empty, treat it as no
+  areas (the last branch below); say plainly that the installer will
+  write the file from the answer, only after a yes. Otherwise read it,
+  show it, and after the maintainer says yes, install with its content as
   `--areas`. If they decline, stop. Areas named in the invocation do
   not override the file: mention them and suggest the maintainer edit
   the file themselves if they want them.
@@ -78,8 +87,10 @@ Check the repo first.
   has. You may propose candidates from what you see in the repo, but
   they are suggestions. Then wait for the answer.
 
-When areas are named, in the invocation or in an answer, ask for any
-directories that are not obvious, build the areas JSON, and show it.
+When areas are named, in the invocation or in an answer, turn each
+name into a key matching the pattern (lowercase, hyphens for spaces)
+and show the mapping. Ask for any directories that are not obvious,
+build the areas JSON, and show it.
 Run the installer only after the maintainer says yes.
 
 ## /project-setup update
@@ -90,5 +101,6 @@ Check the repo first.
 - No `.beads/workflow-project-setup.json`: the repo is not set up.
   Point the maintainer to `/project-setup install` and stop.
 
-Otherwise the areas file already exists and is the maintainer's. Run
-the installer without `--areas` and relay the output.
+Otherwise do not run the installer. Tell the maintainer that update is
+not available in this release yet (the installer cannot yet update a
+stamped repo), and stop.

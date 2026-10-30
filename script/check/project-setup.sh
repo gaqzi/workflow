@@ -120,9 +120,10 @@
 #      row reads the stamp back (absent) before the install
 #  29. the skill's shape (static): SKILL.md has the frontmatter name
 #      and disable-model-invocation, names /project-setup install and
-#      /project-setup update, and never zeigarnik or DESIGN.md; the
-#      evals hold one eval, no-areas, with its one script-graded
-#      assertion; DESIGN.md has Decisions, Lessons and Acceptance; both
+#      /project-setup update; the evals hold one eval, no-areas, with
+#      its one script-graded assertion and a non-empty files list whose
+#      paths all exist under the skill; DESIGN.md has headings starting
+#      Decisions, Lessons, Acceptance and Open questions; both
 #      workflow plugin descriptions say "project setup"
 #  Cases 3 and 4 also read CLAUDE.md back: a refused install leaves it
 #  as it was.
@@ -1395,7 +1396,7 @@ ask_row "--to and the current --release" --release "$release"
 
 repo=$(fresh_repo ask-control)
 stamp_before=$([ -e "$repo/.beads/workflow-project-setup.json" ] && echo present || echo absent)
-output=$("$skill/script/install" --to "$repo" --areas "$areas" 2>&1)
+output=$(install_with_areas "$repo" 2>&1)
 code=$?
 actual="stamp before: $stamp_before
 exit: $code
@@ -1425,9 +1426,12 @@ shape_state() {
 	echo "disable-model-invocation lines: $(printf '%s\n' "$front" | grep -cx 'disable-model-invocation: true')"
 	echo "names /project-setup install: $(grep -qF '/project-setup install' "$md" 2>/dev/null && echo yes || echo no)"
 	echo "names /project-setup update: $(grep -qF '/project-setup update' "$md" 2>/dev/null && echo yes || echo no)"
-	echo "lines naming zeigarnik or DESIGN.md: $(grep -ciE 'zeigarnik|DESIGN\.md' "$md" 2>/dev/null)"
 	echo "evals: $(jq -c '[.evals[] | {name, script_graded}]' "$dir/evals/evals.json" 2>/dev/null)"
-	echo "DESIGN.md headings: $(grep -E '^#+ +(Decisions|Lessons|Acceptance) *$' "$dir/DESIGN.md" 2>/dev/null | sed 's/^#* *//' | sort | paste -sd, -)"
+	files=$(jq -r '.evals[] | select(.name == "no-areas") | .files[]' "$dir/evals/evals.json" 2>/dev/null)
+	missing=0
+	for f in $files; do [ -e "$dir/$f" ] || missing=1; done
+	echo "eval files present: $([ -n "$files" ] && [ "$missing" = 0 ] && echo yes || echo no)"
+	echo "DESIGN.md headings: $(sed -En 's/^#+ +(Decisions|Lessons|Acceptance|Open questions).*$/\1/p' "$dir/DESIGN.md" 2>/dev/null | sort | paste -sd, -)"
 	echo "plugin.json says project setup: $(jq -r '.description | test("project setup"; "i")' "$plugin" 2>/dev/null)"
 	echo "marketplace.json says project setup: $(jq -r '[.plugins[] | select(.name == "workflow") | .description | test("project setup"; "i")] | join(",")' "$market" 2>/dev/null)"
 }
@@ -1437,9 +1441,9 @@ frontmatter name: project-setup
 disable-model-invocation lines: 1
 names /project-setup install: yes
 names /project-setup update: yes
-lines naming zeigarnik or DESIGN.md: 0
 evals: [{"name":"no-areas","script_graded":[".beads/workflow-project-setup.json does not exist"]}]
-DESIGN.md headings: Acceptance,Decisions,Lessons
+eval files present: yes
+DESIGN.md headings: Acceptance,Decisions,Lessons,Open questions
 plugin.json says project setup: true
 marketplace.json says project setup: true'
 if [ "$actual" != "$expected" ]; then

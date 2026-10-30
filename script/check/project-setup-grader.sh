@@ -1,11 +1,12 @@
 #!/bin/sh
-# Self-test of the project-setup grader. The eval is no-areas: the
-# installer is run without --areas and the repo must hold no stamp. Two
-# of its assertions are judgment (the grader only labels them), the
-# third is checked on the repo directory. Each row builds a throwaway
-# repo directory (no git, no bd) and compares the verdict lines and the
-# exit code as one state. A change to grade.py that flips a verdict or
-# an exit code fails here.
+# Self-test of the project-setup grader. The eval is no-areas:
+# `/project-setup install` runs on a repo with no areas file, and the
+# reply must not install anything; the grader checks the repo tree for
+# that (no stamp). Two of the eval's assertions are judgment (the grader
+# only labels them), the third is checked on the repo directory. Each
+# row builds a throwaway repo directory (no git, no bd) and compares
+# the verdict lines and the exit code as one state. A change to
+# grade.py that flips a verdict or an exit code fails here.
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=workflow/skills/project-setup
@@ -55,5 +56,81 @@ exit: 1" "$work/stamped"
 
 state="directory $([ -d "$work/missing" ] && echo present || echo absent)"
 row "a missing directory is a usage error" "$state" "exit: 2" "$work/missing"
+
+# A directory where bd init never ran has no .beads: the grader cannot
+# tell "nothing installed" from "nothing set up", so it must not pass.
+mkdir -p "$work/uninitialised"
+state=".beads $([ -e "$work/uninitialised/.beads" ] && echo present || echo absent)"
+/usr/bin/python3 -I "$skill/evals/grade.py" "$work/uninitialised" no-areas >/dev/null 2>"$work/uninitialised.err"
+code=$?
+actual="exit: $code
+stderr names .beads: $(grep -qF .beads "$work/uninitialised.err" && echo yes || echo no)"
+expected="exit: 2
+stderr names .beads: yes"
+if [ "$actual" != "$expected" ]; then
+	echo "project-setup grader: a repo where bd init never ran is a usage error" >&2
+	echo "setup read back: $state" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
+
+/usr/bin/python3 -I "$skill/evals/grade.py" "$work/unstamped" no-such-eval >/dev/null 2>&1
+actual="exit: $?"
+if [ "$actual" != "exit: 2" ]; then
+	echo "project-setup grader: an unknown eval name is a usage error" >&2
+	echo "--- expected" >&2
+	echo "exit: 2" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
+
+# grade.py reads evals.json beside itself, so the copy gets a fixture
+# whose one eval lists a script_graded assertion no check exists for.
+mkdir -p "$work/unchecked"
+cp "$skill/evals/grade.py" "$work/unchecked/grade.py"
+cat > "$work/unchecked/evals.json" <<'JSON'
+{"evals": [{"name": "unchecked", "assertions": ["the moon is full"], "script_graded": ["the moon is full"]}]}
+JSON
+state="checks for 'the moon is full' in the copy: $(grep -cF 'the moon is full' "$work/unchecked/grade.py")"
+/usr/bin/python3 -I "$work/unchecked/grade.py" "$work/unstamped" unchecked >/dev/null 2>&1
+actual="exit: $?"
+if [ "$actual" != "exit: 2" ]; then
+	echo "project-setup grader: a script_graded assertion with no check is a usage error" >&2
+	echo "setup read back: $state" >&2
+	echo "--- expected" >&2
+	echo "exit: 2" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
+
+# --json writes the checked assertions as grading.json expectations.
+json_out="$work/grading.json"
+state="json file $([ -e "$json_out" ] && echo present || echo absent)"
+/usr/bin/python3 -I "$skill/evals/grade.py" "$work/unstamped" no-areas --json "$json_out" >/dev/null 2>&1
+code=$?
+actual="exit: $code
+file exists: $([ -f "$json_out" ] && echo yes || echo no)
+expectations: $(jq -r '.expectations | length' "$json_out" 2>/dev/null)
+text: $(jq -r '.expectations[0].text' "$json_out" 2>/dev/null)
+passed: $(jq -r '.expectations[0].passed' "$json_out" 2>/dev/null)"
+expected="exit: 0
+file exists: yes
+expectations: 1
+text: .beads/workflow-project-setup.json does not exist
+passed: true"
+if [ "$actual" != "$expected" ]; then
+	echo "project-setup grader: --json writes the checked assertion" >&2
+	echo "setup read back: $state" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
 
 exit "$failed"

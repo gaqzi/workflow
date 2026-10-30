@@ -12,7 +12,9 @@ expectations (text, passed, evidence).
 
 Exit status: 0 when every checked assertion passes, 1 when one fails, 2 on
 a usage error, an unknown eval, a script_graded assertion with no check,
-or a REPO_DIR that is not a directory.
+a REPO_DIR that is not a directory, or a REPO_DIR with no .beads
+directory (bd init never ran, so "nothing installed" cannot be told from
+"nothing set up").
 """
 
 import json
@@ -50,6 +52,9 @@ def main(argv):
     repo, name = args
     if not os.path.isdir(repo):
         print("%s is not a directory" % repo, file=sys.stderr)
+        return 2
+    if not os.path.isdir(os.path.join(repo, ".beads")):
+        print("%s has no .beads directory: bd init never ran there" % repo, file=sys.stderr)
         return 2
     with open(EVALS, encoding="utf-8") as f:
         evals = {e["name"]: e for e in json.load(f)["evals"]}

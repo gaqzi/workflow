@@ -2,7 +2,8 @@
 
 For maintainers of this skill. Not referenced from SKILL.md, so agents
 never load it. It is the current expected state of the skill: what it
-is for, the rules in force and why, how it is judged.
+is for, the rules in force and why, how it is judged. History is in
+git.
 
 ## Description (what and why)
 
@@ -13,12 +14,33 @@ how, not the skill's name. It is invoke-only
 (`disable-model-invocation`), run as `/project-setup install` or
 `/project-setup update`.
 
-## Decisions
+Goals, in priority order:
+
+1. Nothing is written to a repo the maintainer has not confirmed: the
+   agent never invents areas and never installs without a yes.
+2. The installer's output and refusals reach the maintainer as they
+   are; the agent does not work around a refusal.
+3. Every repo gets identical shipped text, and a repo stamped on an
+   older release keeps that release's scripts until updated.
+
+Non-goals:
+
+- Editing shipped scripts, blocks, the stamp, or `.claude/settings.json`
+  from the skill.
+- Updating a stamped repo: the installer cannot yet do it (wf-5gs.6).
+- Teaching beads. It is how the convention is tracked, not what the
+  skill is about.
+
+## Design (how)
+
+### Decisions
 
 - Skill and installer split. The skill text tells the agent to run
   `script/install` and relay its output; it never edits shipped files,
-  blocks, the stamp, or `.claude/settings.json`. The installer is sh and
-  stays in the plugin.
+  blocks, the stamp, or `.claude/settings.json`. Evidence: the
+  installer is sh and checked deterministically by
+  `script/check/project-setup.sh`; a model editing those files could
+  not be.
 - Shipped versus repo-owned. Shipped text is identical in every repo:
   `script/context`, `script/decisions`, and the bodies of two marked
   blocks (`.beads/PRIME.md`, `CLAUDE.md`). They are copied into the
@@ -44,10 +66,16 @@ how, not the skill's name. It is invoke-only
 - Areas. `.beads/workflow-project-areas.json`,
   `{"areas": {"<name>": {"loads", "rules", "dirs"}}}`, keys matching
   `[a-z0-9][a-z0-9_-]*`; every bead and decision carries an
-  `area:<name>` label. The file is the maintainer's: `update` runs the
-  installer without `--areas`, and `install` on a repo that already has
-  the file but no stamp reads it, shows it, and installs with its
-  content rather than replacing it.
+  `area:<name>` label. The file is the maintainer's: `install` on a
+  repo that already has the file but no stamp reads it, shows it, and
+  installs with its content as `--areas` rather than replacing it. The
+  installer rewrites the file through jq, so the content is passed back
+  unchanged but the bytes are not preserved; leaving it untouched is
+  owned by wf-5gs.6 and wf-5gs.8.
+- Update is not available yet. `update` checks `.beads` and the stamp,
+  then tells the maintainer update is not available in this release
+  and stops, without running the installer. Evidence: the installer
+  cannot yet update a stamped repo; wf-5gs.6 lifts this.
 - Preconditions. `install` and `update` both check the repo first. A
   repo with no `.beads` directory is told to run `bd init` first. On
   `install`, a repo that already has the stamp is pointed to `update`;
@@ -65,12 +93,41 @@ how, not the skill's name. It is invoke-only
 - Confirm before install. The agent shows the areas JSON and runs the
   installer only after the maintainer says yes. An exit 2 caused by the
   agent's own JSON is fixed and re-confirmed; any other non-zero exit
-  is relayed and the agent stops.
+  is relayed and the agent stops. Evidence: a refusal on the
+  maintainer's own file is not the agent's to fix.
 - The no-areas conversation. On `install` with no areas file and no
   areas named, the agent explains what an area is (a domain the work is
   about, not a technical layer), asks which the repo has, and writes
   nothing until answered. Inventing areas would put labels in every
   bead that the maintainer never chose.
+- Run from the repo root, paths quoted. The agent changes to
+  `git rev-parse --show-toplevel`, runs the installer without `--to`,
+  and single-quotes the skill's base directory and the JSON, writing
+  any `'` as `'\''`. Evidence: a base directory or area name with a
+  space or quote breaks an unquoted command, and `--to` was a second
+  source of the root that could disagree with the working directory.
+- No git repo root stops the run. The agent gets the root with
+  `git rev-parse --show-toplevel` first and, if that fails, says this
+  is not a git repo and stops. Evidence: an empty root would run the
+  installer from the wrong directory.
+- Checks run at the repo root. The `.beads`, stamp, and areas-file
+  checks are made there for both commands. Evidence: from a
+  subdirectory they would look in the wrong place and report a set-up
+  repo as missing `.beads`.
+- Names become keys before the JSON is built. The agent turns each
+  area name the maintainer gives into a key matching the pattern
+  (lowercase, hyphens for spaces) and shows the mapping. Evidence: an
+  unnormalised name fails the installer's key check, and the
+  maintainer should see what was changed.
+- An empty areas file counts as no areas; an invalid one stops. With
+  an empty `.areas` the agent takes the explain-and-ask branch and
+  says the installer writes the file from the answer only after a yes;
+  a file that is not valid JSON is reported and the run stops.
+  Evidence: showing an empty file for confirmation asks the
+  maintainer to approve nothing.
+- Install on a stamped repo points to update, noting it is not
+  available yet. Evidence: pointing to a command that cannot run
+  leaves the maintainer stuck without the reason.
 - Where the proof lives. The installer's behaviour (refusals, stamp,
   blocks, release chain) is proven by the shell check
   `script/check/project-setup.sh`, which is deterministic. What only a
@@ -79,23 +136,43 @@ how, not the skill's name. It is invoke-only
   by `evals/grade.py`, whose own self-test is
   `script/check/project-setup-grader.sh`.
 
+## Acceptance (how we judge it)
+
+One eval, `no-areas`, in `evals/evals.json`, run on its stored fixture
+repo `evals/files/no-areas/` (a README and `src/recipes`, `src/pantry`)
+copied into a fresh scratchpad repo with `git init` and `bd init`. It
+is graded by `evals/grade.py` for the mechanical assertion (no stamp
+written) and by sonnet for the other two (explains an area as a domain
+a decision or a bead belongs to; asks which areas the repo has).
+
+Last result: `no-areas`, one sonnet run on the fix-round SKILL.md
+(sha256 53979a2e3e9f), repo built from `evals/files/no-areas`.
+Script-graded stamp absence: PASS. Sonnet-graded explanation and
+question: PASS. Commit hash added at landing.
+
+The whole-skill eval loop is pending; the coordinator runs it at chain
+end.
+
 ## Lessons
 
-Nothing recorded yet.
+- An instruction must cover every repo state it can meet, such as an
+  areas file that exists without a stamp.
+- "Show it" without "wait for yes" is not a confirmation gate.
+- A data shape needs a rule for every field the agent fills, or the
+  agent guesses (`loads`, `rules`, `dirs`).
+- A placeholder the agent must resolve (skill directory, repo root)
+  needs its resolution rule in the text.
+- An exit-code rule must tell the agent's own input errors from
+  refusals.
+- Every command branch needs the same precondition checks: `update`
+  ran without checking `.beads` or the stamp.
+- An example in the skill text must not share the eval repo's domain,
+  or the eval no longer tests generalisation.
 
-## Acceptance
+## Open questions
 
-One eval, `no-areas`, in `evals/evals.json`. Its result is recorded
-here after a run.
-
-Last run, on the current text (commit pending): `no-areas`, sonnet,
-one run, in a scratchpad temp repo (`git init`, `bd init`, `src/recipes`
-and `src/pantry`, no areas file).
-
-- `.beads/workflow-project-setup.json does not exist` (script-graded):
-  PASS.
-- Explains an area as a domain a decision or a bead belongs to
-  (sonnet grader): PASS.
-- Asks which areas the repo has (sonnet grader): PASS.
-
-The whole-skill eval loop has not been run yet.
+- `update` depends on wf-5gs.6.
+- The installer rewrites an existing areas file through jq
+  (wf-5gs.6, wf-5gs.8).
+- `rules` entries without the `.md` suffix are unconfirmed until a
+  script reads them (wf-5gs.3).
