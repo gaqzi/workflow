@@ -2,12 +2,12 @@
 # Usage: script/context <id> [--claim]
 #
 # Prints what an agent needs to start on a bead: the bead in full, its
-# epic's design, its dependencies (each as "<id> [<status>] <title>"), and
-# the index of current decisions (accepted, not superseded) for its
-# area labels, one line each as "<id>  <title>". An area label that is not
-# a key of .beads/workflow-project-areas.json gets a notice line naming the
-# valid areas. With --claim (before or
-# after the id) the bead is claimed first, so the printed bead is in_progress.
+# epic's design, its dependencies (each as "<id> [<status>] <title>"),
+# and the index of current decisions (accepted, not superseded) for its
+# area labels, one line each as "<id>  <title>". An area label that is
+# not a key of .beads/workflow-project-areas.json gets a notice line
+# naming the valid areas. With --claim (before or after the id) the bead
+# is claimed first, so the printed bead is in_progress.
 
 set -euo pipefail
 # No glob expansion: labels are words, never file names.
@@ -81,20 +81,24 @@ jq -r '
       + (if .close_reason then "\n  closed: \(.close_reason | flat)" else "" end)
     end' <<<"$json"
 
-# An area label the repo does not list is named, with the areas it does
-# list. No areas file, or one jq cannot read, prints nothing.
-jq -r --slurpfile listed .beads/workflow-project-areas.json '
-  def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
-  ($listed[0].areas | keys) as $valid
-  | (.[0].labels // [])[] | select(startswith("area:"))
-  | select(ltrimstr("area:") | IN($valid[]) | not)
-  | "\(. | flat) is not listed; valid areas: \($valid | join(", "))"' <<<"$json" 2>/dev/null || true
-
 # Only well-formed area names reach the query: a label is user data, and
 # one shaped like a query must not widen it.
 areas=$(jq -r '.[0].labels // [] | .[] | select(startswith("area:")) | ltrimstr("area:") | select(test("\\A[a-z0-9][a-z0-9_-]*\\z"))' <<<"$json")
 
 printf '\n━━ Decisions for: %s\n\n' "$(echo $areas)"
+
+# An area label the repo does not list is named, with the areas it does
+# list. An areas file that is missing or unreadable is said so on stderr.
+if notices=$(jq -r --slurpfile listed .beads/workflow-project-areas.json '
+  def flat: tostring | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ");
+  ($listed[0].areas | keys) as $valid
+  | (.[0].labels // [])[] | select(startswith("area:"))
+  | select(ltrimstr("area:") | IN($valid[]) | not)
+  | "\(. | flat) is not listed; valid areas: \($valid | map(flat) | join(", "))"' <<<"$json" 2>/dev/null); then
+  [ -z "$notices" ] || printf '%s\n' "$notices"
+else
+  echo "script/context: cannot read .beads/workflow-project-areas.json; area labels not checked" >&2
+fi
 if [ -n "$areas" ]; then
   query="type=decision AND status=closed AND ("
   sep=

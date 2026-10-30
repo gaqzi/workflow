@@ -56,9 +56,15 @@
 #      <keys of the areas file, sorted, joined by ", ">" for each area
 #      label whose name is not a key (once per label, a name holding
 #      U+2028 flattened to a space), exits 0 and still prints the bead
-#      title; a listed area, or no area label, prints no such line; the
-#      labels are read back from bd first, and the billing rows prove
-#      the line appears where the other rows prove it absent
+#      title; the line follows the "Decisions for:" heading; a listed
+#      area, or no area label, prints no such line; the valid areas are
+#      sorted whatever the file's key order, and a key holding U+2028 is
+#      shown with a space; a missing or malformed areas file prints no
+#      such line and puts exactly "script/context: cannot read
+#      .beads/workflow-project-areas.json; area labels not checked" on
+#      stderr (captured apart from stdout); the labels and the file's
+#      keys are read back first, and the billing rows with a readable
+#      file prove the line appears where the other rows prove it absent
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -821,29 +827,52 @@ reject_row "--claim without an id claims nothing" "--claim" "usage: script/conte
 
 # case 17: one row per label set. $2 is the comma-separated labels the
 # bead is created with (empty for none); $3 is the notice lines the
-# output must hold, joined by "|" (empty for none). The labels are read
-# back from bd before the call.
+# output must hold, joined by "|" (empty for none). $4 names the function
+# that rewrites the areas file after the install (default: keep it); $5 is
+# the file's keys in file order, read back after $4 ran (default
+# "api,web"; empty when the file holds none); $6 is how many of stdout's notice lines precede the
+# "Decisions for:" heading (default 0: notices follow it); $7 is what
+# stderr must hold (default none). stdout and stderr are captured apart.
+# The labels are read back from bd before the call.
+areas_keep() { :; }
+areas_missing() { rm -f "$1/.beads/workflow-project-areas.json"; }
+areas_malformed() { printf 'not json\n' >"$1/.beads/workflow-project-areas.json"; }
+areas_web_api_docs() {
+	printf '%s\n' '{"areas":{"web":{"loads":[],"rules":[],"dirs":[]},"api":{"loads":[],"rules":[],"dirs":[]},"docs":{"loads":[],"rules":[],"dirs":[]}}}' >"$1/.beads/workflow-project-areas.json"
+}
+areas_key_with_u2028() {
+	printf '%s\n' '{"areas":{"a b":{"loads":[],"rules":[],"dirs":[]}}}' >"$1/.beads/workflow-project-areas.json"
+}
 notice_row() {
-	name=$1 labels=$2 notices=$3
+	name=$1 labels=$2 notices=$3 rewrite=${4:-areas_keep} keys=${5-api,web} before=${6:-0} err=${7:-}
 	row=$((row + 1))
 	repo=$(fresh_repo "notice-$row")
 	install_with_areas "$repo" >/dev/null
+	"$rewrite" "$repo"
 	if [ -n "$labels" ]; then
 		b=$(cd "$repo" && bd create "Export one order" -l "$labels" --silent | tail -n 1)
 	else
 		b=$(cd "$repo" && bd create "Export one order" --silent | tail -n 1)
 	fi
 	set_up=$(cd "$repo" && bd show --json -- "$b" | jq -r '.[0].labels // [] | sort | join(",")')
-	output=$(cd "$repo" && bounded script/context "$b" 2>&1)
+	file_keys=$(jq -r '.areas | keys_unsorted | join(",")' "$repo/.beads/workflow-project-areas.json" 2>/dev/null)
+	output=$(cd "$repo" && bounded script/context "$b" 2>"$work/stderr-$row")
 	code=$?
+	stderr=$(cat "$work/stderr-$row")
 	actual="set up: $set_up
+areas file keys: $file_keys
 exit: $code
 holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Export one order' && echo yes || echo no)
-notices: $(printf '%s\n' "$output" | grep -F ' is not listed' | paste -sd'|' -)"
+notices: $(printf '%s\n' "$output" | grep -F ' is not listed' | paste -sd'|' -)
+notices before the Decisions heading: $(printf '%s\n' "$output" | awk '/^━━ Decisions for:/ {exit} / is not listed/ {n++} END {print n + 0}')
+stderr: $stderr"
 	expected="set up: $labels
+areas file keys: $keys
 exit: 0
 holds the bead title: yes
-notices: $notices"
+notices: $notices
+notices before the Decisions heading: $before
+stderr: $err"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 17: $name" >&2
 		echo "--- expected" >&2
@@ -855,10 +884,16 @@ notices: $notices"
 		failed=1
 	fi
 }
+u2028=$(printf '\342\200\250')
+cannot_read="script/context: cannot read .beads/workflow-project-areas.json; area labels not checked"
 notice_row "an unlisted area is named with the valid areas" "area:billing" "area:billing is not listed; valid areas: api, web"
 notice_row "a listed area prints no notice" "area:api" ""
 notice_row "only the unlisted area of two is named" "area:api,area:billing" "area:billing is not listed; valid areas: api, web"
-notice_row "an unlisted area holding U+2028 is named with a space" "area:bill$(printf '\342\200\250')ing" "area:bill ing is not listed; valid areas: api, web"
+notice_row "an unlisted area holding U+2028 is named with a space" "area:bill${u2028}ing" "area:bill ing is not listed; valid areas: api, web"
 notice_row "a bead without an area label prints no notice" "" ""
+notice_row "valid areas are sorted, not in file order" "area:billing" "area:billing is not listed; valid areas: api, docs, web" areas_web_api_docs "web,api,docs"
+notice_row "an areas key holding U+2028 is shown with a space" "area:billing" "area:billing is not listed; valid areas: a b" areas_key_with_u2028 "a${u2028}b"
+notice_row "a missing areas file prints no notice and says so on stderr" "area:billing" "" areas_missing "" 0 "$cannot_read"
+notice_row "a malformed areas file prints no notice and says so on stderr" "area:billing" "" areas_malformed "" 0 "$cannot_read"
 
 exit "$failed"
