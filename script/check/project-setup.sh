@@ -65,6 +65,13 @@
 #      stderr (captured apart from stdout); the labels and the file's
 #      keys are read back first, and the billing rows with a readable
 #      file prove the line appears where the other rows prove it absent
+#  18. a fresh install's stamp holds the release named in
+#      releases/current and the same files map as release.json; the
+#      sha256 of the installed script/context and of the PRIME.md
+#      block body equal the map's entries, and both entries read back
+#      as 64 hex
+#  19. release.json of the current release has from null, a non-empty
+#      note, and no migrate file beside it
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -894,5 +901,50 @@ notice_row "valid areas are sorted, not in file order" "area:billing" "area:bill
 notice_row "an areas key holding U+2028 is shown with a space" "area:billing" "area:billing is not listed; valid areas: a b" areas_key_with_u2028 "a${u2028}b"
 notice_row "a missing areas file prints no notice and says so on stderr" "area:billing" "" areas_missing "" "$cannot_read"
 notice_row "a malformed areas file prints no notice and says so on stderr" "area:billing" "" areas_malformed "" "$cannot_read"
+
+# case 18: the stamp of a fresh install holds the release's name and
+# its files map, and the map holds the sha256 of what was installed. The
+# expected side is read from releases/<current>/release.json, the actual
+# side from the installed repo; every hash must read back as 64 hex, so
+# an empty read on both sides cannot pass.
+repo=$(fresh_repo stamp-hashes)
+install_with_areas "$repo" >/dev/null
+stamp=$repo/.beads/workflow-project-setup.json
+manifest=$skill/releases/$release/release.json
+actual="release: $(jq -r .release "$stamp" 2>/dev/null)
+files: $(jq -c .files "$stamp" 2>/dev/null)
+script/context sha256: $(shasum -a 256 <"$repo/script/context" | cut -d' ' -f1)
+PRIME.md block sha256: $(prime_block "$repo" | shasum -a 256 | cut -d' ' -f1)
+stamp hashes are 64 hex: $(jq -r '.files | [.["script/context"], .[".beads/PRIME.md#block"]] | map(test("^[0-9a-f]{64}$")) | all' "$stamp" 2>/dev/null)"
+expected="release: $(cat "$skill/releases/current" 2>/dev/null)
+files: $(jq -c .files "$manifest" 2>/dev/null)
+script/context sha256: $(jq -r '.files["script/context"]' "$manifest" 2>/dev/null)
+PRIME.md block sha256: $(jq -r '.files[".beads/PRIME.md#block"]' "$manifest" 2>/dev/null)
+stamp hashes are 64 hex: true"
+if [ "$actual" != "$expected" ]; then
+	echo "case 18: the stamp records the release and the hashes of what was installed" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
+
+# case 19: the first release has no predecessor and no migration, and
+# says what it is. A migration is an optional file beside release.json.
+actual="from: $(jq -c .from "$manifest" 2>/dev/null)
+note is a non-empty string: $(jq -r '.note | type == "string" and length > 0' "$manifest" 2>/dev/null)
+has migrate file: $(if [ -e "$skill/releases/$release/migrate" ]; then echo yes; else echo no; fi)"
+expected="from: null
+note is a non-empty string: true
+has migrate file: no"
+if [ "$actual" != "$expected" ]; then
+	echo "case 19: release.json names no predecessor, carries a note and no migrate file" >&2
+	echo "--- expected" >&2
+	echo "$expected" >&2
+	echo "--- actual" >&2
+	echo "$actual" >&2
+	failed=1
+fi
 
 exit "$failed"
