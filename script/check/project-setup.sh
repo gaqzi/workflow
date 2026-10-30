@@ -227,6 +227,7 @@ bounded_group() {
 		my $out = shift; my $pid = fork();
 		if ($pid == 0) { setpgrp(0, 0); open(STDOUT, ">", $out); open(STDERR, ">&", \*STDOUT); exec @ARGV; exit 127 }
 		$SIG{ALRM} = sub { kill "KILL", -$pid; waitpid($pid, 0); exit 124 };
+		$SIG{TERM} = $SIG{INT} = sub { kill "KILL", -$pid; waitpid($pid, 0); exit 143 };
 		alarm 20; waitpid($pid, 0); exit(($? & 127) ? 128 + ($? & 127) : $? >> 8);
 	' "$@"
 }
@@ -1183,7 +1184,11 @@ jobs_dir=$work/jobs
 mkdir "$jobs_dir" || exit 2
 
 # Each job is its own process group (set -m), so killing the group stops
-# bd and its children too; the work dir is removed only after they end.
+# bd and the job's other children. bounded_group puts its command in a
+# group of its own, so its perl wrapper kills that group when it gets
+# TERM or INT. The work dir is removed only after they end. Only jobs
+# not yet reaped are signalled: reap removes the pid file, because a
+# finished job's pid may be reused.
 stop_jobs() {
 	for pidfile in "$jobs_dir"/*/pid; do
 		kill -TERM -- "-$(cat "$pidfile")" 2>/dev/null
@@ -1197,6 +1202,7 @@ set -m
 reap() {
 	wait "$(cat "$jobs_dir/$1/pid")"
 	echo $? >"$jobs_dir/$1/status"
+	rm -f "$jobs_dir/$1/pid"
 }
 
 started=
