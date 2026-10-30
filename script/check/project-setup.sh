@@ -26,8 +26,8 @@
 #              cases 25, 27 and 28, which own the repo: one valid
 #              accepted decision, then rows that make script/decisions
 #              refuse; case 25's rows each add a bead and delete it, and
-#              every row starts from a docs/decisions.md of known
-#              content.
+#              the rows of cases 25 and 28 start from a
+#              docs/decisions.md of known content.
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
@@ -41,9 +41,10 @@
 # groups share no repo and no temp file. At most four jobs run at once;
 # four keeps a small machine from running eight CPU-bound bd databases
 # at once. When the cap is reached the scheduler waits for the oldest
-# started job, not for the first to end, so the launch order puts the
-# jobs that end soonest first and render_refusals right after the
-# first four. Each job is its own process group, so an interrupt stops
+# started job, not for the first to end. The first four launched are
+# the three shortest long jobs plus render_groups, the longest; plan
+# goes first because it ends first, so render_refusals starts when plan
+# ends. Each job is its own process group, so an interrupt stops
 # the jobs' children too. A job passing prints nothing. When all have
 # ended, the log of every failed job is printed whole, in case order;
 # a job that dies (a failed bd init exits 2) fails the run and is
@@ -300,7 +301,8 @@
 #  29. containment. Decisions whose description or notes open a ```
 #      fence or a ~~~ fence and never close it, open an HTML comment
 #      with a line starting "<!--", hold "> # Accepted", "- # Accepted",
-#      "* # Accepted" and "1. # Accepted" lines, or a footnote
+#      "* # Accepted", "+ # Accepted", "1. # Accepted" and
+#      "1) # Accepted" lines, or a footnote
 #      definition with indented heading lines and a link reference
 #      definition, are accepted, with three later decisions
 #      (accepted, open, rejected). In the rendered file no fence and no
@@ -361,13 +363,18 @@ install_with_areas() {
 
 # Runs a command and kills it after 30s, so a hang fails the case
 # instead of blocking the check.
-bounded() {
+bounded() { bounded_for 30 "$@"; }
+
+# Like bounded, with the limit in seconds as $1.
+bounded_for() {
+	limit=$1
+	shift
 	if command -v timeout >/dev/null 2>&1; then
-		timeout 30 "$@"
+		timeout "$limit" "$@"
 	elif command -v gtimeout >/dev/null 2>&1; then
-		gtimeout 30 "$@"
+		gtimeout "$limit" "$@"
 	else
-		perl -e 'alarm 30; exec @ARGV' -- "$@"
+		perl -e 'alarm shift; exec @ARGV' -- "$limit" "$@"
 	fi
 }
 
@@ -422,15 +429,16 @@ bead_lines() {
 		(.labels // [] | join(",") | if . == "" then "no labels" else . end)] | join(" | ")')
 }
 
-# Runs script/decisions of repo $1; sets $out, $err and $code.
+# Runs script/decisions of repo $1; sets $out, $err and $code. The
+# limit is 90s, not 30s: it only guards against a hang, and a render
+# (about 9s on a quiet machine) has passed 30s under load.
 render() {
-	out=$(cd "$1" && bounded script/decisions 2>"$work/render-stderr")
+	out=$(cd "$1" && bounded_for 90 script/decisions 2>"$work/render-stderr")
 	code=$?
 	err=$(cat "$work/render-stderr")
 }
 
-has() {
- printf '%s\n' "$1" | grep -qF -- "$2" && echo yes || echo no; }
+has() { printf '%s\n' "$1" | grep -qF -- "$2" && echo yes || echo no; }
 has_line() { printf '%s\n' "$1" | grep -qxF -- "$2" && echo yes || echo no; }
 
 # The block body between the markers, without the markers.
@@ -1983,9 +1991,11 @@ verify "case 26: a decision cannot forge a heading or break a table row" "$expec
 # case 29: containment. Each hostile decision, accepted in area:api,
 # puts in its description or in its notes an opener that no line of its
 # own closes: a backtick fence, a tilde fence, an HTML comment, and
-# quote and list lines holding a heading. Three decisions created after
-# them (accepted, open, rejected) and the sections that follow the
-# Accepted one must still be headings. The scan reads the whole file
+# quote and list lines holding a heading (list markers - * + and
+# numbers followed by . or )), a footnote definition with indented
+# heading lines, and a link reference definition. Three decisions
+# created after them (accepted, open, rejected) and the sections that
+# follow the Accepted one must still be headings. The scan reads the whole file
 # once and reports each "## " or "### " heading met inside an open
 # fence or comment, and a block still open at the end.
 fence='```'
@@ -2022,11 +2032,15 @@ unclosed comment"
 contain_bead "a quoted and a listed heading" description "> # Accepted
 - # Accepted
 * # Accepted
-1. # Accepted"
++ # Accepted
+1. # Accepted
+1) # Accepted"
 contain_bead "a quoted and a listed heading" notes "> # Accepted
 - # Accepted
 * # Accepted
-1. # Accepted"
++ # Accepted
+1. # Accepted
+1) # Accepted"
 contain_bead "a footnote and a link reference" description "
 [^a]: x
     ## Accepted
