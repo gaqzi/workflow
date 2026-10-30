@@ -119,12 +119,15 @@ Non-goals:
   (lowercase, hyphens for spaces) and shows the mapping. Evidence: an
   unnormalised name fails the installer's key check, and the
   maintainer should see what was changed.
-- An empty areas file counts as no areas; an invalid one stops. With
-  an empty `.areas` the agent takes the explain-and-ask branch and
-  says the installer writes the file from the answer only after a yes;
-  a file that is not valid JSON is reported and the run stops.
-  Evidence: showing an empty file for confirmation asks the
-  maintainer to approve nothing.
+- Only an areas file whose `.areas` is exactly `{}` counts as no
+  areas. With `{}` the agent takes the explain-and-ask branch and says
+  the installer writes the file from the answer only after a yes. A
+  file whose `.areas` is missing or not an object is shown, reported as
+  not in the expected shape, and the run stops without writing; a file
+  that is not valid JSON (including zero bytes) is reported and the
+  run stops. Evidence: the file is repo-owned per the epic, and
+  overwriting a file the maintainer wrote loses their data; showing an
+  empty `{}` for confirmation asks the maintainer to approve nothing.
 - Install on a stamped repo points to update, noting it is not
   available yet. Evidence: pointing to a command that cannot run
   leaves the maintainer stuck without the reason.
@@ -146,7 +149,7 @@ written) and by sonnet for the other two (explains an area as a domain
 a decision or a bead belongs to; asks which areas the repo has).
 
 Last result: `no-areas`, one sonnet run on SKILL.md
-sha256 44c62e10cfb9, repo built from `evals/files/no-areas`.
+sha256 7afa3c1decc0, repo built from `evals/files/no-areas`.
 Script-graded stamp absence: PASS. Sonnet-graded explanation and
 question: PASS. Commit hash added at landing.
 

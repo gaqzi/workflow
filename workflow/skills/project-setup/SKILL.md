@@ -72,16 +72,19 @@ Check the repo first.
   available yet, and stop.
 - `.beads/workflow-project-areas.json` exists but
   `.beads/workflow-project-setup.json` does not exist: the areas file
-  is the maintainer's, so never edit or replace it, with one exception
+  is the maintainer's, so never change its content, with one exception
   below. If it is not valid JSON (including zero bytes), say so and
-  stop. If it is valid JSON whose `.areas` is missing, not an object,
-  or `{}`, treat it as no areas (the last branch below), and say
-  plainly that the installer will overwrite that file with the answer,
-  only after a yes. Otherwise read it, show it, and after the
-  maintainer says yes, install with its content as `--areas`. If they
-  decline, stop. Areas named in the invocation do not override the
-  file: mention them and suggest the maintainer edit the file
-  themselves if they want them.
+  stop, leaving it as it is. If it is valid JSON that has no `.areas`
+  object (including a top-level value that is not an object), show it,
+  say it is not in the expected shape, and stop. If `.areas` is
+  exactly `{}`, treat it as no areas (named areas count as the answer
+  here; the last branch below), and say plainly, in the question, that
+  the installer will overwrite that file with the answer, and only
+  after a yes. Otherwise
+  read it, show it, and after the maintainer says yes, install with
+  its content as `--areas`. If they decline, stop. Areas named in the
+  invocation do not override the file: mention them and suggest the
+  maintainer edit the file themselves if they want them.
 - No areas file and no areas named (in the invocation, as in
   `/project-setup install billing search`, or in an answer): do not
   run the installer, run nothing that writes, and write nothing to the
@@ -92,9 +95,9 @@ Check the repo first.
   has. You may propose candidates from what you see in the repo, but
   they are suggestions. Then wait for the answer.
 
-When areas are named, in the invocation or in an answer, turn each
-name into a key matching the pattern (lowercase, hyphens for spaces)
-and show the mapping. Ask for any directories that are not obvious,
+In the no-areas branch (including a `{}` file), when areas are named,
+in the invocation or in an answer, turn each name into a key matching
+the pattern (lowercase, hyphens for spaces) and show the mapping. Ask for any directories that are not obvious,
 build the areas JSON, and show it.
 Run the installer only after the maintainer says yes.
 
