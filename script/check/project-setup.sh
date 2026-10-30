@@ -78,6 +78,7 @@ skill=$PWD/workflow/skills/project-setup
 areas='{"areas":{"api":{"loads":[],"rules":[],"dirs":["src/api/"]},"web":{"loads":[],"rules":[],"dirs":["src/web/"]}}}'
 release=$(cat "$skill/releases/current" 2>/dev/null)
 files=$skill/releases/$release/files
+manifest=$skill/releases/$release/release.json
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/project-setup.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT
@@ -910,7 +911,6 @@ notice_row "a malformed areas file prints no notice and says so on stderr" "area
 repo=$(fresh_repo stamp-hashes)
 install_with_areas "$repo" >/dev/null
 stamp=$repo/.beads/workflow-project-setup.json
-manifest=$skill/releases/$release/release.json
 actual="release: $(jq -r .release "$stamp" 2>/dev/null)
 files: $(jq -c .files "$stamp" 2>/dev/null)
 script/context sha256: $(shasum -a 256 <"$repo/script/context" | cut -d' ' -f1)
@@ -932,10 +932,10 @@ fi
 
 # case 19: the first release has no predecessor and no migration, and
 # says what it is. A migration is an optional file beside release.json.
-actual="from: $(jq -c .from "$manifest" 2>/dev/null)
+actual="from is present and null: $(jq -r 'has("from") and .from == null' "$manifest" 2>/dev/null)
 note is a non-empty string: $(jq -r '.note | type == "string" and length > 0' "$manifest" 2>/dev/null)
 has migrate file: $(if [ -e "$skill/releases/$release/migrate" ]; then echo yes; else echo no; fi)"
-expected="from: null
+expected="from is present and null: true
 note is a non-empty string: true
 has migrate file: no"
 if [ "$actual" != "$expected" ]; then
