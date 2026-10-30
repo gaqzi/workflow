@@ -13,6 +13,6 @@ for the bead's `area:` labels (bead ID and title). The titles state each
 decision; read the full rationale with `bd show <id>` when it matters for
 the work.
 
-Add `--claim` (before or after the id) to claim the bead as it prints, so the
-printed bead shows `in_progress`.
+Add `--claim` (before or after the id) to have the script claim the bead before
+printing it, so the printed bead shows `in_progress`.
 <!-- /workflow:project-setup -->

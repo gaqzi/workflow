@@ -44,8 +44,12 @@
 #      are counted first, so an empty current or a missing file fails
 #  15. script/context <id> --claim, with the flag before or after the
 #      id, moves the bead from open to in_progress and still prints its
-#      title; without --claim the bead stays open and still prints; the
-#      status is read back from bd before and after
+#      title, with its status printed as IN_PROGRESS (the claim comes
+#      before the print); without --claim the bead stays open and prints
+#      OPEN; the status is read back from bd before and after
+#  16. script/context with an unknown flag, a second id, or no id exits
+#      2 and leaves every bead open; the first two name the offender on
+#      stderr (output captured with 2>&1)
 cd "$(dirname "$0")/../.." || exit 2
 
 skill=$PWD/workflow/skills/project-setup
@@ -728,10 +732,11 @@ fi
 
 # case 15: one row per way to call script/context. $2 goes before the
 # id and $3 after it, unquoted on purpose (flags only); $4 is the
-# status the bead must read back afterwards. The setup line reads the
-# bead's status and area label back from bd before the call.
+# status the bead must read back afterwards; $5 is the status word the
+# printed bead must hold. The setup line reads the bead's status and
+# area label back from bd before the call.
 claim_row() {
-	name=$1 before=$2 after=$3 status=$4
+	name=$1 before=$2 after=$3 status=$4 printed=$5
 	row=$((row + 1))
 	repo=$(fresh_repo "claim-$row")
 	install_with_areas "$repo" >/dev/null
@@ -744,11 +749,13 @@ claim_row() {
 	actual="set up: $set_up
 exit: $code
 status afterwards: $claimed
-holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Export one order' && echo yes || echo no)"
+holds the bead title: $(printf '%s\n' "$output" | grep -qF 'Export one order' && echo yes || echo no)
+holds $printed: $(printf '%s\n' "$output" | grep -qw "$printed" && echo yes || echo no)"
 	expected="set up: open | area:api
 exit: 0
 status afterwards: $status
-holds the bead title: yes"
+holds the bead title: yes
+holds $printed: yes"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 15: $name" >&2
 		echo "--- expected" >&2
@@ -760,8 +767,46 @@ holds the bead title: yes"
 		failed=1
 	fi
 }
-claim_row "--claim after the id takes the bead" "" "--claim" in_progress
-claim_row "--claim before the id takes the bead" "--claim" "" in_progress
-claim_row "without --claim the bead stays open" "" "" open
+claim_row "--claim after the id takes the bead" "" "--claim" in_progress IN_PROGRESS
+claim_row "--claim before the id takes the bead" "--claim" "" in_progress IN_PROGRESS
+claim_row "without --claim the bead stays open" "" "" open OPEN
+
+# case 16: calls script/context must refuse. $2 is the argument list
+# with {B} and {C} standing for the two bead ids (unquoted on purpose);
+# $3 is the line the output must hold. Both beads are read back from
+# bd afterwards.
+reject_row() {
+	name=$1 args=$2 message=$3
+	row=$((row + 1))
+	repo=$(fresh_repo "reject-$row")
+	install_with_areas "$repo" >/dev/null
+	b=$(cd "$repo" && bd create "Export one order" -l area:api --silent | tail -n 1)
+	c=$(cd "$repo" && bd create "Import one order" -l area:api --silent | tail -n 1)
+	args=$(printf '%s' "$args" | sed "s/{B}/$b/g; s/{C}/$c/g")
+	message=$(printf '%s' "$message" | sed "s/{B}/$b/g; s/{C}/$c/g")
+	# shellcheck disable=SC2086
+	output=$(cd "$repo" && bounded script/context $args 2>&1)
+	code=$?
+	statuses=$(cd "$repo" && bd show --json -- "$b" "$c" | jq -r 'map(.status) | join(",")')
+	actual="exit: $code
+statuses afterwards: $statuses
+holds the message: $(printf '%s\n' "$output" | grep -qxF -- "$message" && echo yes || echo no)"
+	expected="exit: 2
+statuses afterwards: open,open
+holds the message: yes"
+	if [ "$actual" != "$expected" ]; then
+		echo "case 16: $name" >&2
+		echo "--- expected" >&2
+		echo "$expected" >&2
+		echo "--- actual" >&2
+		echo "$actual" >&2
+		echo "--- script/context output" >&2
+		echo "$output" >&2
+		failed=1
+	fi
+}
+reject_row "an unknown flag is named and nothing is claimed" "{B} --bogus" "script/context: unknown flag: --bogus"
+reject_row "a second id is named and nothing is claimed" "{B} {C}" "script/context: more than one id: {B} {C}"
+reject_row "--claim without an id claims nothing" "--claim" "usage: script/context <id> [--claim]"
 
 exit "$failed"

@@ -17,13 +17,26 @@ usage() {
   exit 2
 }
 
+# An argument is user data: control characters become spaces before it is
+# echoed, so it cannot forge a line or reach the terminal.
+flat() {
+  jq -rn --arg v "$1" '$v | gsub("[\\x00-\\x1f\\x7f-\\x{9f}\\x{2028}\\x{2029}]"; " ")'
+}
+
 claim=0
 id=
 for arg in "$@"; do
   case $arg in
     --claim) claim=1 ;;
-    -*) usage ;;
-    *) [ -z "$id" ] || usage; id=$arg ;;
+    -*)
+      echo "script/context: unknown flag: $(flat "$arg")" >&2
+      usage ;;
+    *)
+      if [ -n "$id" ]; then
+        echo "script/context: more than one id: $(flat "$id") $(flat "$arg")" >&2
+        usage
+      fi
+      id=$arg ;;
   esac
 done
 [ -n "$id" ] || usage
