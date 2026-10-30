@@ -3,7 +3,7 @@
 ```bash
 bd ready                         # open, unblocked work
 script/context <id> --claim      # claim it, and print what you need to start
-script/context --area <area>     # read-only: decisions and rules for areas
+script/context --area <area>     # read-only; no bead yet: decisions, rules
 ```
 
 `script/context` prints the bead (as `bd show` would), its parent epic's

@@ -73,8 +73,8 @@ print_decision_index() {
 }
 
 # Prints the well-formed names in the field named by $1 ("loads" or
-# "rules") of the areas in $2 (one per line), sorted, once each. An areas file that cannot be read gives no
-# names.
+# "rules") of the areas in $2 (one per line), sorted, once each. An
+# areas file that cannot be read gives no names.
 area_field_names() {
   jq -rn --arg field "$1" --argjson named "$(jq -Rn '[inputs | select(. != "")]' <<<"$2")" \
     --slurpfile listed .beads/workflow-project-areas.json '

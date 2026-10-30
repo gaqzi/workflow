@@ -1231,10 +1231,9 @@ job_loads() {
 # and names three rules that must never reach a path; odd loads core
 # beside two loads the file does not list, one of them "ghost" with an
 # accepted decision of its own that must not print; lnk loads core and
-# names two
-# rules files that are symlinks and a plain sibling. The decisions and
-# beads are read back from bd, and the rules files and symlinks from
-# disk, in every row.
+# names two rules files that are symlinks and a plain sibling. The
+# decisions and beads are read back from bd, and the rules files and
+# symlinks from disk, in every row.
 fresh_repo loads
 ld=$repo
 loads_areas='{"areas":{
