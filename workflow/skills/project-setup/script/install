@@ -40,6 +40,11 @@ if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$cl
   exit 1
 fi
 
+if [ ! -w "$to" ]; then
+  echo "install: repo root $(printf '%s' "$to" | tr -d '\n\r') is not writable, so CLAUDE.md cannot be replaced; nothing was written" >&2
+  exit 1
+fi
+
 mkdir -p "$to/script" "$to/.beads"
 cp "$files/script/context" "$to/script/context"
 chmod +x "$to/script/context"

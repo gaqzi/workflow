@@ -1149,22 +1149,27 @@ fi
 # read back with the setup; the install must refuse before any write, so
 # the same state reads back after.
 claude_kind() { if [ -d "$1/CLAUDE.md" ]; then echo directory; elif [ -w "$1/CLAUDE.md" ]; then echo writable-file; elif [ -f "$1/CLAUDE.md" ]; then echo read-only-file; else echo absent; fi; }
+dir_kind() { if [ -w "$1" ]; then echo writable; else echo read-only; fi; }
 refused_row() {
-	name=$1 prepare=$2 kind=$3
-	repo=$(fresh_repo "refused-$kind")
+	name=$1 prepare=$2 kind=$3 root=${4:-writable}
+	repo=$(fresh_repo "refused-$kind-$root")
+	mkdir -p "$repo/script"
 	"$prepare" "$repo"
 	before=$(written_state "$repo")
-	set_up="CLAUDE.md is a $(claude_kind "$repo")"
+	set_up="CLAUDE.md is a $(claude_kind "$repo"); repo root is $(dir_kind "$repo"); script/ is $(dir_kind "$repo/script"); .beads is $(dir_kind "$repo/.beads")"
 	output=$(install_with_areas "$repo")
 	code=$?
+	chmod 755 "$repo"
 	chmod u+w "$repo/CLAUDE.md" 2>/dev/null
 	actual="set up: $set_up
 exit is non-zero: $([ "$code" -ne 0 ] && echo yes || echo no)
 output names CLAUDE.md: $(printf '%s\n' "$output" | grep -cF 'CLAUDE.md')
+temp files in the repo root: $(find "$repo" -maxdepth 1 -name '.CLAUDE.md.*' | wc -l | tr -d ' ')
 $(written_state "$repo")"
-	expected="set up: CLAUDE.md is a $kind
+	expected="set up: CLAUDE.md is a $kind; repo root is $root; script/ is writable; .beads is writable
 exit is non-zero: yes
 output names CLAUDE.md: 1
+temp files in the repo root: 0
 $before"
 	if [ "$actual" != "$expected" ]; then
 		echo "case 23: $name" >&2
@@ -1179,8 +1184,10 @@ $before"
 }
 make_directory() { rm -f "$1/CLAUDE.md" && mkdir "$1/CLAUDE.md"; }
 make_read_only() { chmod a-w "$1/CLAUDE.md"; }
+make_read_only_root() { chmod 555 "$1"; }
 refused_row "a CLAUDE.md that is a directory is refused before anything is written" make_directory directory
 refused_row "a read-only CLAUDE.md is refused before anything is written" make_read_only read-only-file
+refused_row "a read-only repo root is refused before anything is written" make_read_only_root writable-file read-only
 
 # case 24: the mode of CLAUDE.md survives, and no temp file is left.
 repo=$(fresh_repo mode)
