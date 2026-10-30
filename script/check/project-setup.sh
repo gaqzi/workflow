@@ -172,9 +172,9 @@
 #      (the file is put back); an accepted area:api decision whose title
 #      holds a newline, a forged heading, ESC, U+2028 and U+0085 prints,
 #      for --area api and for the bead, its own line with each of them
-#      as one space, one real heading, no control character, and D1's
-#      line; --area with no value, with an
-#      empty one, or beside an id or --claim exits 2 with "usage:" on
+#      as one space, no control character, and D1's line, and for
+#      --area api exactly one real heading; --area with no value, with
+#      an empty one, or beside an id or --claim exits 2 with "usage:" on
 #      stderr and no decision line, and the bead is still open; stdout
 #      and stderr are captured apart; the decisions and the bead are
 #      read back from bd first, and the api rows prove the lines appear
@@ -825,8 +825,13 @@ fi
 
 # A decision whose title holds a newline, a forged heading, an ESC
 # sequence, U+2028 and U+0085. Its read-back shows the title kept all of
-# them; the output of --area api and of the bead B may hold the line of
-# D1 and one real heading, and none of those characters.
+# them. The output of --area api must hold the forged decision's own
+# line with each of those characters as one space, D1's line, exactly
+# one real heading and no control character. The output of the bead B
+# must hold the forged line with spaces, D1's line and no control
+# character, and no forged heading line; its heading count is not
+# checked, since a bead prints other real headings (Dependencies,
+# Decisions for).
 forged_title=$(printf 'Forged line\n━━ Epic forged\n\033[31mred\342\200\250\302\205 end')
 forged=$(decision "$dec" "$forged_title" area:api)
 close_as "$dec" "$forged" accepted
