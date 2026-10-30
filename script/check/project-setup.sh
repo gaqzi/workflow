@@ -13,7 +13,9 @@
 #              naming the paths) if the repo's file listing then differs
 #              from the one taken right after bd init.
 #   decisions  cases 8 and 22, which own the repo; case 22 reads what
-#              case 8 built and changes no bead.
+#              case 8 built, then creates and closes one more accepted
+#              area:api decision (the forged title) and removes and
+#              restores the areas file.
 #   plan       cases 9-14, each reading its own beads. Nothing here has an
 #              accepted decision, so no case changes another's output.
 #   claims     cases 15 and 16. Case 15 runs first and reads only its two
@@ -163,8 +165,15 @@
 #      area:web titles; api,web also holds the web decision's line; an
 #      area the areas file does not list (billing, alone or beside api,
 #      or one holding U+2028, shown with a space) exits 2, names itself
-#      and "valid areas: api, web" on stderr and prints no decision
-#      line, not even the valid half's; --area with no value, with an
+#      and "billing is not listed; valid areas: api, web" on stderr and
+#      prints no decision line, not even the valid half's; with the
+#      areas file removed it exits 2, says it cannot read
+#      .beads/workflow-project-areas.json and prints no decision line
+#      (the file is put back); an accepted area:api decision whose title
+#      holds a newline, a forged heading, ESC, U+2028 and U+0085 prints,
+#      for --area api and for the bead, its own line with each of them
+#      as one space, one real heading, no control character, and D1's
+#      line; --area with no value, with an
 #      empty one, or beside an id or --claim exits 2 with "usage:" on
 #      stderr and no decision line, and the bead is still open; stdout
 #      and stderr are captured apart; the decisions and the bead are
@@ -772,7 +781,7 @@ $area_decisions
 exit: $code
 stdout holds D1's line: $(has_line "$out" "$d1  Amounts are stored in cents")
 stdout holds the web line: $(has_line "$out" "$web  Pages render on the server")
-stdout holds a title left out: $(printf '%s\n' "$out" | grep -vF -- "$web  " | grep -cF -e 'Amounts are stored as floats' -e 'Amounts are stored in euros' -e 'Orders expire after 30 days' -e 'Pages render in the browser' -e 'Pages render on the server')
+stdout holds a title left out: $(printf '%s\n' "$out" | grep -vxF -- "$web  Pages render on the server" | grep -cF -e 'Amounts are stored as floats' -e 'Amounts are stored in euros' -e 'Orders expire after 30 days' -e 'Pages render in the browser' -e 'Pages render on the server')
 stderr holds $fragment: $(has "$err" "$fragment")
 stderr holds unknown flag: $(has "$err" 'unknown flag')
 stderr holds U+2028: $(has "$err" "$u2028")
@@ -824,26 +833,31 @@ close_as "$dec" "$forged" accepted
 forged_set_up=$(cd "$dec" && bd show --json -- "$forged" | jq -r '.[0] | [
 	.status, .close_reason, (.labels | join(",")),
 	(.title | contains("\n━━ Epic forged\n")), (.title | contains("\u001b[31m")),
-	(.title | contains(" ")), (.title | contains("\u0085"))] | join(" | ")')
+	(.title | contains("\u2028")), (.title | contains("\u0085"))] | join(" | ")')
 out_forged_area=$(cd "$dec" && bounded script/context --area api 2>&1)
 out_forged_bead=$(cd "$dec" && bounded script/context "$b" 2>&1)
+forged_line=$(printf '%s  Forged line \342\224\201\342\224\201 Epic forged  [31mred   end' "$forged")
 raw_control='/[\x00-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xa8\xa9]/'
 actual="set up: $forged_set_up
 --area api headings: $(printf '%s\n' "$out_forged_area" | grep -c '^━━')
 --area api forged heading line: $(has_line "$out_forged_area" '━━ Epic forged')
 --area api lines with a control character: $(printf '%s\n' "$out_forged_area" | perl -ne "print if $raw_control" | wc -l | tr -d ' ')
 --area api holds D1's line: $(has_line "$out_forged_area" "$d1  Amounts are stored in cents")
+--area api holds the forged line with spaces: $(has_line "$out_forged_area" "$forged_line")
 bead forged heading line: $(has_line "$out_forged_bead" '━━ Epic forged')
 bead lines with a control character: $(printf '%s\n' "$out_forged_bead" | perl -ne "print if $raw_control" | wc -l | tr -d ' ')
-bead holds D1's line: $(has_line "$out_forged_bead" "$d1  Amounts are stored in cents")"
+bead holds D1's line: $(has_line "$out_forged_bead" "$d1  Amounts are stored in cents")
+bead holds the forged line with spaces: $(has_line "$out_forged_bead" "$forged_line")"
 expected="set up: closed | accepted | area:api | true | true | true | true
 --area api headings: 1
 --area api forged heading line: no
 --area api lines with a control character: 0
 --area api holds D1's line: yes
+--area api holds the forged line with spaces: yes
 bead forged heading line: no
 bead lines with a control character: 0
-bead holds D1's line: yes"
+bead holds D1's line: yes
+bead holds the forged line with spaces: yes"
 verify "case 22: a decision title cannot forge a heading or carry control characters" "$expected" "$actual" "script/context --area api" "$out_forged_area"
 
 } # job_decisions
