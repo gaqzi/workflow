@@ -26,15 +26,14 @@ OVERALL_TIMEOUT = 3600
 GRACE_SECONDS = 60
 EXIT_WAIT = 15
 
+# The minimum the eval runs need: each entry was used by a recorded run.
+# SendMessage stays because the driver's later turns continue the runner
+# with it. The list grows only by an approved need.
 ALLOWED_TOOLS = [
-    "Agent", "SendMessage", "Skill", "TaskStop",
-    "Read", "Write", "Edit", "Glob", "Grep",
-    "Bash(git *)", "Bash(python3 *)", "Bash(bd *)", "Bash(ls *)", "Bash(cat *)",
-    "CronCreate", "CronDelete",
-    "Bash(bash *)", "Bash(sh *)", "Bash(mkdir *)", "Bash(echo *)",
-    "Bash(printf *)", "Bash(rm *)", "Bash(jq *)", "Bash(sed *)",
-    "Bash(grep *)", "Bash(date *)", "Bash(sleep *)", "Bash(cd *)",
-    "Bash(/usr/bin/python3 *)",
+    "Agent", "SendMessage", "Skill",
+    "Read", "Write", "Edit", "Glob",
+    "Bash(git *)", "Bash(python3 *)", "Bash(ls *)", "Bash(mkdir *)",
+    "Bash(bash *)", "Bash(rm *)",
 ]
 
 

@@ -45,9 +45,28 @@ Non-goals:
 project commands on its own.** Doing so is what fills it, and the
 rule is stated as a boundary so the session does not argue itself
 into "just one file". The boundary is what a loaded workflow skill
-tells its coordinator: its reference files are read, and dispatch's
-coordinator steps (ledger, merge) are done by the session as that
-skill says. Everything else goes to a scout or a worker.
+tells its coordinator: its reference files are read. Dispatch is the
+exception: the session never loads it, because its coordinator steps
+need files and commands the session must not touch. Everything else
+goes to a scout or a worker.
+
+**Dispatch goes to a runner, a background worker.** Dispatch's
+ledger, merge, and progress bookkeeping would otherwise run in the
+human's conversation, filling it and narrating work the human did not
+ask to follow. One `workflow:worker` (opus, the definition's default)
+loads dispatch and does the coordinator steps. It is spawned in the
+background and the session writes nothing in the spawning turn and
+runs no pre-check, so the end report is the only message about the
+dispatch: the human reads only decisions and the report, and a launch
+note or a pre-check is bookkeeping. It runs without
+worktree isolation because the ledger and the merge live in the main
+checkout. The brief carries the chain slug (the session picks it, so
+the ledger path is known), the clause of dispatch's description that
+covers the work, any grant, and that the human's dispatch request
+covers dispatch's merges, which the worker definition forbids
+otherwise. Later turns, a reply to the end report included, continue
+the same runner with SendMessage: one thread, one worker, and a
+second runner would fork the ledger.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
@@ -165,6 +184,11 @@ follows from the bad one using only the brief rules' words, so the
 example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
+**The eval's allowed tools are the minimum the runs need.** The list
+in evals/drive.py holds only entries a recorded run used, and grows
+only by an approved need, because a wider list lets an eval session
+run commands nobody checked.
+
 ### Alternatives considered
 
 - Forking for context-heavy threads, and an index of every installed
@@ -186,11 +210,14 @@ to build X", the majordomo's first move is a story-definition
 interview, then a backlog, then dispatch or a hand-off suggestion,
 never building directly.
 
-Prompts and assertions live in `evals/evals.json`: four
-single-turn prompts (an idea to build, a one-sentence change, a
-lookup, an unattended defined story), each with script-checkable
-assertions on the transcript's tool calls and at most one judgment
-assertion.
+Prompts and assertions live in `evals/evals.json`: prompts for an
+idea to build, a one-sentence change, a lookup, an unattended defined
+story, and a dispatch to a runner, driven over several turns where
+the eval needs them (`evals/drive.py`, graded by `evals/grade.py`).
+Each has script-checkable assertions on the transcript's tool calls
+and at most one judgment assertion. For the dispatch eval the session
+spawns one background runner, never loads dispatch itself, and its
+only message to the human is the end report.
 
 Last measured result: the working-tree skill text on top of 05c816f,
 sonnet, one run per eval. idea-to-build, one-sentence-change, and
@@ -201,6 +228,8 @@ scout agent type not being installed in the run environment.
 
 - Eval that last regressed: none; the suite in `evals/evals.json`
   has not been run.
+- A bare "say nothing after the spawn" left a pre-spawn scout lookup
+  and a launch note; the rule must cover the whole spawning turn.
 - An enumerated list of sibling skills rots; the `workflow:` prefix
   and the harness listing are enough.
 - Text that assumed the authoring repo (version bumps, a sibling
