@@ -30,7 +30,7 @@ EXIT_WAIT = 15
 # SendMessage stays because the driver's later turns continue the runner
 # with it. The list grows only by an approved need.
 ALLOWED_TOOLS = [
-    "Agent", "SendMessage", "Skill",
+    "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
     "Read", "Write", "Edit", "Glob",
     "Bash(git *)", "Bash(python3 *)", "Bash(ls *)", "Bash(mkdir *)",
     "Bash(bash *)", "Bash(rm *)",
