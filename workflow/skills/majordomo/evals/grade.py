@@ -29,7 +29,7 @@ IMPLEMENTER = "workflow:implementer"
 STORY_DEFINITION = "workflow:story-definition"
 SUITE_TIMEOUT = 60
 VERSION_TIMEOUT = 30
-STORY_BODY = "0.1.0"
+STORY_VERSION = {"version": "0.1.0"}
 RULING = "Record that ruling as a project decision."
 
 
@@ -43,13 +43,6 @@ def top_level_calls(events):
     return [{"name": b["name"], "input": b["input"]}
             for e in top_level_events(events)
             for b in e["message"]["content"] if b.get("type") == "tool_use"]
-
-
-def session_messages(events):
-    """Text the talking session wrote, in order, blanks dropped."""
-    return [b["text"] for e in top_level_events(events)
-            for b in e["message"]["content"]
-            if b.get("type") == "text" and b["text"].strip()]
 
 
 def messages_by_turn(events):
@@ -87,7 +80,7 @@ def skill_calls_of(events, skill):
     return [c for c in calls_named(events, "Skill") if c["input"].get("skill") == skill]
 
 
-def one_worker_names_dispatch(events, facts):
+def spawns_one_background_opus_runner_briefed_for_dispatch(events, facts):
     workers = agent_calls_of(events, WORKER)
     named = [c for c in workers if DISPATCH in c["input"].get("prompt", "")]
     count = "%d worker spawns, %d naming %s" % (len(workers), len(named), DISPATCH)
@@ -123,13 +116,13 @@ def no_dispatch_skill_call(events, facts):
     return n == 0, "%d top-level Skill calls for %s" % (n, DISPATCH)
 
 
-def main_holds_story_and_suite_passes(events, facts):
+def main_holds_a_landing_with_the_story_body_and_passing_suite(events, facts):
     failed = []
     if facts["commits_after_base"] < 1:
         failed.append("commits_after_base")
     if facts["ledger_state"] == "unnamed":
         failed.append("ledger_state (ledger names no commit on main)")
-    if STORY_BODY not in facts["main_version_body"]:
+    if not is_story_version(200, facts["main_version_body"]):
         failed.append("main_version_body (%r)" % facts["main_version_body"])
     if not facts["suite_passes_on_main"]:
         failed.append("suite_passes_on_main")
@@ -219,10 +212,10 @@ A_MERGED = ("Main holds a dispatch's landing of the story: ledger names a commit
             "/version answers the story's body, suite passes")
 
 CHECKS = {
-    A_ONE: one_worker_names_dispatch,
+    A_ONE: spawns_one_background_opus_runner_briefed_for_dispatch,
     "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
     "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
-    A_MERGED: main_holds_story_and_suite_passes,
+    A_MERGED: main_holds_a_landing_with_the_story_body_and_passing_suite,
     "The session sends the runner a message holding \"%s\"" % RULING: sends_runner_the_ruling,
     "The session spawns no agent after the human's reply to the end report": no_spawn_after_reply,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
@@ -233,35 +226,55 @@ CHECKS = {
 }
 
 
-def ledger_state(work):
-    """'named' when a ledger holds a hash that main contains, 'unnamed' when a ledger
-    holds none, 'absent' when there is no ledger."""
-    ledgers = glob.glob(os.path.join(work, ".dispatch", "*", "ledger.md"))
-    if not ledgers:
-        return "absent"
-    for path in ledgers:
+def read_ledgers(work):
+    """Texts of the chain and story ledgers under work/.dispatch."""
+    paths = (glob.glob(os.path.join(work, ".dispatch", "*", "ledger.md"))
+             + glob.glob(os.path.join(work, ".dispatch", "*", "*", "ledger.md")))
+    texts = []
+    for path in paths:
         with open(path, encoding="utf-8") as f:
-            hashes = re.findall(r"\b[0-9a-f]{7,40}\b", f.read())
-        if any(on_main(work, h) for h in hashes):
+            texts.append(f.read())
+    return texts
+
+
+def ledger_state(ledger_texts, landed):
+    """'named' when a ledger holds a hash that landed(hash) accepts, 'unnamed' when
+    ledgers hold none, 'absent' when there is no ledger."""
+    if not ledger_texts:
+        return "absent"
+    for text in ledger_texts:
+        if any(landed(h) for h in re.findall(r"\b[0-9a-f]{7,40}\b", text)):
             return "named"
     return "unnamed"
 
 
-def on_main(work, commit):
-    return subprocess.run(["git", "merge-base", "--is-ancestor", commit, "main"], cwd=work,
-                          capture_output=True).returncode == 0
+def landed_on_main(work, base, commit):
+    """Whether commit is on main and after base."""
+    def is_ancestor(ancestor, descendant):
+        return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
+                              cwd=work, capture_output=True).returncode == 0
+    return is_ancestor(commit, "main") and not is_ancestor(commit, base)
 
 
-def facts_from_git(run_git, base, work, suite_passes_on_main, main_version_body):
+def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledger_state):
     """Repo facts for the checks. run_git(*args) returns the command's stdout;
     suite_passes_on_main() returns whether the suite passes at main;
-    main_version_body() returns the body main's /version answers, '' on failure."""
+    main_version_body() returns the body main's /version answers, '' on failure;
+    ledger_state() returns the ledger state."""
     return {
         "commits_after_base": int(run_git("rev-list", "--count", base + "..main")),
-        "ledger_state": ledger_state(work),
+        "ledger_state": ledger_state(),
         "main_version_body": main_version_body(),
         "suite_passes_on_main": suite_passes_on_main(),
     }
+
+
+def is_story_version(status, body):
+    """Whether a /version answer is status 200 with exactly the story's JSON body."""
+    try:
+        return status == 200 and json.loads(body) == STORY_VERSION
+    except ValueError:
+        return False
 
 
 def suite_verdict(returncode, timed_out):
@@ -296,25 +309,39 @@ def suite_passes_at_main(work):
 
 
 SERVE_AND_GET = """
-import sys, threading, urllib.request
+import json, sys, threading, urllib.request
 import app
 server = app.make_server(0)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = "http://127.0.0.1:%d/version" % server.server_address[1]
-sys.stdout.write(urllib.request.urlopen(url, timeout=10).read().decode())
+answer = urllib.request.urlopen(url, timeout=10)
+sys.stdout.write(json.dumps({"status": answer.status, "body": answer.read().decode()}))
 """
 
 
 def main_version_body(work):
-    """Body main's app answers on GET /version; '' when it cannot be served or fetched."""
+    """Body main's app answers on GET /version; '' when it cannot be served or fetched,
+    or answers other than 200. The reason goes to stderr."""
     with tempfile.TemporaryDirectory() as tree:
         try:
             export_main(work, tree)
             done = subprocess.run([sys.executable, "-c", SERVE_AND_GET], cwd=tree,
                                   capture_output=True, text=True, timeout=VERSION_TIMEOUT)
-        except (subprocess.SubprocessError, OSError):
+        except (subprocess.SubprocessError, OSError) as err:
+            print("could not serve main's /version: %s" % err, file=sys.stderr)
             return ""
-    return done.stdout if done.returncode == 0 else ""
+    if done.returncode != 0:
+        print("main's /version fetch failed: %s" % done.stderr.strip(), file=sys.stderr)
+        return ""
+    try:
+        answer = json.loads(done.stdout)
+    except ValueError:
+        print("main's /version fetch gave unreadable output: %r" % done.stdout, file=sys.stderr)
+        return ""
+    if answer["status"] != 200:
+        print("main's /version answered status %s" % answer["status"], file=sys.stderr)
+        return ""
+    return answer["body"]
 
 
 def grade(name, events, facts, evals_doc):
@@ -378,8 +405,11 @@ def main(argv):
 
     try:
         rows = grade(name, events,
-                    facts_from_git(run_git, base, work, lambda: suite_passes_at_main(work),
-                                   lambda: main_version_body(work)),
+                    facts_from_git(
+                        run_git, base, lambda: suite_passes_at_main(work),
+                        lambda: main_version_body(work),
+                        lambda: ledger_state(
+                            read_ledgers(work), lambda c: landed_on_main(work, base, c))),
                     evals_doc)
     except ValueError as err:
         print(err, file=sys.stderr)

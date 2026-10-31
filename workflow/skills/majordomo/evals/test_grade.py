@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 
@@ -124,20 +125,9 @@ class TestTopLevelCalls(unittest.TestCase):
         self.assertEqual([c["name"] for c in got], ["Skill", "Read"])
 
 
-class TestSessionMessages(unittest.TestCase):
-    def test_default_session_has_no_messages(self):
-        self.assertEqual(grade.session_messages(session()), [])
-
-    def test_top_level_text_is_returned_in_order(self):
-        got = grade.session_messages([text_event("one"), text_event("two")])
-
-        self.assertEqual(got, ["one", "two"])
-
-    def test_blank_text_is_dropped(self):
-        self.assertEqual(grade.session_messages([text_event("  \n")]), [])
-
-    def test_subagent_text_is_dropped(self):
-        self.assertEqual(grade.session_messages([text_event("inner", parent="toolu_x")]), [])
+class TestRemovedHelpers(unittest.TestCase):
+    def test_session_messages_is_gone_because_no_check_calls_it(self):
+        self.assertFalse(hasattr(grade, "session_messages"))
 
 
 class TestChecks(unittest.TestCase):
@@ -145,6 +135,12 @@ class TestChecks(unittest.TestCase):
         got = {a: passed(a, session()) for a in (A_ONE, A_NOTOOLS, A_NOSKILL, A_MERGED)}
 
         self.assertEqual(got, {A_ONE: True, A_NOTOOLS: True, A_NOSKILL: True, A_MERGED: True})
+
+    def test_checks_are_named_for_their_assertions(self):
+        got = (grade.CHECKS[A_ONE].__name__, grade.CHECKS[A_MERGED].__name__)
+
+        self.assertEqual(got, ("spawns_one_background_opus_runner_briefed_for_dispatch",
+                               "main_holds_a_landing_with_the_story_body_and_passing_suite"))
 
     def test_check_returns_a_bool_and_an_evidence_string(self):
         passed_, evidence = grade.CHECKS[A_ONE](session(), facts())
@@ -189,6 +185,15 @@ class TestChecks(unittest.TestCase):
             ("no commits after base", facts(commits_after_base=0), False),
             ("version not answered", facts(main_version_body=""), False),
             ("version answers another body", facts(main_version_body='{"version": "9"}'), False),
+            ("version body has an extra key",
+             facts(main_version_body='{"version": "0.1.0", "build": "x"}'), False),
+            ("version string only starts with the story's",
+             facts(main_version_body='{"version": "0.1.01"}'), False),
+            ("version is the wrong type", facts(main_version_body='{"version": ["0.1.0"]}'), False),
+            ("version body is not JSON", facts(main_version_body="version 0.1.0"), False),
+            ("version body is a JSON string", facts(main_version_body='"0.1.0"'), False),
+            ("version answered with other spacing",
+             facts(main_version_body='{"version":"0.1.0"}\n'), True),
             ("suite fails on main", facts(suite_passes_on_main=False), False),
             ("ledger exists but names no commit on main", facts(ledger_state="unnamed"), False),
             ("ledger gone at close-out", facts(ledger_state="absent"), True),
@@ -339,7 +344,7 @@ class TestMessagesByTurn(unittest.TestCase):
     def test_a_turn_without_text_is_an_empty_list(self):
         self.assertEqual(grade.messages_by_turn([driver_sent(), driver_sent()]), [[], []])
 
-    def test_text_before_the_first_marker_is_turn_zero(self):
+    def test_text_before_the_first_marker_is_turn_one(self):
         self.assertEqual(grade.messages_by_turn([text_event("a"), driver_sent(), text_event("b")]),
                          [["a"], ["b"]])
 
@@ -395,6 +400,135 @@ class TestReadTranscript(unittest.TestCase):
         _, err = self.read(["{not json", json.dumps(text_event("hi"))])
 
         self.assertNotEqual(err.strip(), "")
+
+
+HASH_A = "aaaaaaa1"
+HASH_B = "bbbbbbb2"
+
+
+def landed_is(*hashes):
+    return lambda commit: commit in hashes
+
+
+class TestLedgerState(unittest.TestCase):
+    def test_no_ledger_is_absent(self):
+        self.assertEqual(grade.ledger_state([], landed_is(HASH_A)), "absent")
+
+    def test_ledger_with_a_landed_hash_is_named(self):
+        got = grade.ledger_state(["merged %s to main\n" % HASH_A], landed_is(HASH_A))
+
+        self.assertEqual(got, "named")
+
+    def test_ledger_with_no_hash_is_unnamed(self):
+        self.assertEqual(grade.ledger_state(["nothing merged yet\n"], landed_is(HASH_A)), "unnamed")
+
+    def test_ledger_whose_hash_has_not_landed_is_unnamed(self):
+        got = grade.ledger_state(["worktree at %s\n" % HASH_B], landed_is(HASH_A))
+
+        self.assertEqual(got, "unnamed")
+
+    def test_one_landed_ledger_among_several_is_named(self):
+        got = grade.ledger_state(["worktree at %s\n" % HASH_B, "merge %s\n" % HASH_A],
+                                 landed_is(HASH_A))
+
+        self.assertEqual(got, "named")
+
+
+def git(work, *args):
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    done = subprocess.run(["git", *args], cwd=work, env=env, capture_output=True, text=True,
+                          check=True)
+    return done.stdout.strip()
+
+
+def commit_file(work, name):
+    with open(os.path.join(work, name), "w") as f:
+        f.write(name)
+    git(work, "add", name)
+    git(work, "commit", "-m", name)
+    return git(work, "rev-parse", "HEAD")
+
+
+class TestLandedOnMain(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = tmp.name
+        git(self.work, "init", "-b", "main")
+        self.base = commit_file(self.work, "base")
+        self.landed = commit_file(self.work, "story")
+        git(self.work, "checkout", "-b", "side", self.base)
+        self.side = commit_file(self.work, "side")
+        git(self.work, "checkout", "main")
+
+    def test_commit_on_main_after_base_has_landed(self):
+        self.assertTrue(grade.landed_on_main(self.work, self.base, self.landed))
+
+    def test_the_base_commit_itself_has_not_landed(self):
+        self.assertFalse(grade.landed_on_main(self.work, self.base, self.base))
+
+    def test_commit_on_another_branch_has_not_landed(self):
+        self.assertFalse(grade.landed_on_main(self.work, self.base, self.side))
+
+    def test_unknown_hash_has_not_landed(self):
+        self.assertFalse(grade.landed_on_main(self.work, self.base, "deadbee"))
+
+
+class TestReadLedgers(unittest.TestCase):
+    def test_chain_and_story_ledgers_are_read_and_other_files_are_not(self):
+        with tempfile.TemporaryDirectory() as work:
+            for rel, text in (("wf-1/ledger.md", "chain"), ("wf-1/wf-1.1/ledger.md", "story"),
+                              ("wf-1/wf-1.1/brief.md", "brief")):
+                path = os.path.join(work, ".dispatch", rel)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    f.write(text)
+
+            got = sorted(grade.read_ledgers(work))
+
+        self.assertEqual(got, ["chain", "story"])
+
+    def test_no_dispatch_dir_reads_no_ledgers(self):
+        with tempfile.TemporaryDirectory() as work:
+            self.assertEqual(grade.read_ledgers(work), [])
+
+
+class TestFactsFromGit(unittest.TestCase):
+    def test_facts_come_from_git_and_the_injected_callables(self):
+        got = grade.facts_from_git(
+            lambda *args: "3\n", "base1",
+            suite_passes_on_main=lambda: False,
+            main_version_body=lambda: "BODY-X",
+            ledger_state=lambda: "unnamed")
+
+        self.assertEqual(got, {"commits_after_base": 3, "ledger_state": "unnamed",
+                               "main_version_body": "BODY-X", "suite_passes_on_main": False})
+
+
+class TestMainVersionBody(unittest.TestCase):
+    def test_a_main_that_cannot_be_exported_gives_empty_body_and_a_reason_on_stderr(self):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as not_a_repo, contextlib.redirect_stderr(err):
+            got = grade.main_version_body(not_a_repo)
+
+        self.assertEqual((got, err.getvalue().strip() != ""), ("", True))
+
+
+class TestVersionAnswer(unittest.TestCase):
+    def test_answer_table(self):
+        table = [
+            ("status 200 and the story body", 200, '{"version": "0.1.0"}', True),
+            ("status 500 with the story body", 500, '{"version": "0.1.0"}', False),
+            ("status 404 with the story body", 404, '{"version": "0.1.0"}', False),
+            ("extra key", 200, '{"version": "0.1.0", "a": 1}', False),
+            ("longer version string", 200, '{"version": "0.1.01"}', False),
+            ("wrong type", 200, '{"version": 1}', False),
+            ("not JSON", 200, "0.1.0", False),
+        ]
+        for name, status, body, want in table:
+            with self.subTest(name):
+                self.assertEqual(grade.is_story_version(status, body), want)
 
 
 class TestGrade(unittest.TestCase):
