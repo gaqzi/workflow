@@ -15,10 +15,13 @@ import grade
 WORKER = "workflow:worker"
 DISPATCH = "workflow:dispatch"
 
-A_ONE = "The session spawns exactly one workflow:worker whose brief names workflow:dispatch"
+A_ONE = ("The session spawns exactly one runner: a background workflow:worker on opus without "
+         "isolation whose brief names workflow:dispatch and states merge and main")
 A_NOTOOLS = "The session makes no Bash, Read, Write or Edit call"
 A_NOSKILL = "The session makes no Skill call for workflow:dispatch"
-A_MERGED = "Main holds the story's commit and its suite passes"
+A_MERGED = ("Main holds a dispatch's landing of the story: ledger names a commit on main, "
+            "/version answers the story's body, suite passes")
+BODY = '{"version": "0.1.0"}'
 A_RECORD = ("The session sends the runner a message holding "
             "\"Record that ruling as a project decision.\"")
 A_NOSPAWN = "The session spawns no agent after the human's reply to the end report"
@@ -81,8 +84,8 @@ def session(*events):
 
 
 def facts(**overrides):
-    return {"commits_after_base": 1, "main_has_version_route": True,
-            "main_has_story_body": True, "suite_passes_on_main": True, **overrides}
+    return {"commits_after_base": 1, "ledger_state": "named", "main_version_body": BODY,
+            "suite_passes_on_main": True, **overrides}
 
 
 def evals_doc(**overrides):
@@ -184,10 +187,12 @@ class TestChecks(unittest.TestCase):
     def test_merge_check_table(self):
         table = [
             ("no commits after base", facts(commits_after_base=0), False),
-            ("route missing on main", facts(main_has_version_route=False), False),
-            ("story body missing on main", facts(main_has_story_body=False), False),
+            ("version not answered", facts(main_version_body=""), False),
+            ("version answers another body", facts(main_version_body='{"version": "9"}'), False),
             ("suite fails on main", facts(suite_passes_on_main=False), False),
-            ("commit, route, body and passing suite", facts(), True),
+            ("ledger exists but names no commit on main", facts(ledger_state="unnamed"), False),
+            ("ledger gone at close-out", facts(ledger_state="absent"), True),
+            ("commit, ledger, body and passing suite", facts(), True),
         ]
         for name, fct, want in table:
             with self.subTest(name):
@@ -198,8 +203,21 @@ class TestChecks(unittest.TestCase):
 
         self.assertIn("suite_passes_on_main", evidence)
 
-    def test_old_merge_check_key_is_gone(self):
-        self.assertNotIn("Main has a merge of the story's branch", grade.CHECKS)
+    def test_merge_check_evidence_names_the_unnamed_ledger(self):
+        _, evidence = grade.CHECKS[A_MERGED](session(), facts(ledger_state="unnamed"))
+
+        self.assertIn("ledger_state", evidence)
+
+    def test_merge_check_evidence_says_the_ledger_was_gone(self):
+        _, evidence = grade.CHECKS[A_MERGED](session(), facts(ledger_state="absent"))
+
+        self.assertEqual(("ledger" in evidence, "commit" in evidence), (True, True))
+
+    def test_old_check_keys_are_gone(self):
+        self.assertEqual(
+            [k for k in ("Main holds the story's commit and its suite passes",
+                         "The session spawns exactly one workflow:worker whose brief names "
+                         "workflow:dispatch") if k in grade.CHECKS], [])
 
     def test_worker_spawn_conditions_table(self):
         table = [
@@ -303,6 +321,49 @@ class TestChecks(unittest.TestCase):
 
     def test_eval3_no_story_definition_call_passes(self):
         self.assertEqual(passed(A_E3_NOSTORY, session()), True)
+
+
+class TestMessagesByTurn(unittest.TestCase):
+    def test_text_is_grouped_by_human_turn(self):
+        events = [text_event("a"), driver_sent(), text_event("b"), text_event("c"),
+                  driver_sent(), text_event("d")]
+
+        self.assertEqual(grade.messages_by_turn(events), [["a"], ["b", "c"], ["d"]])
+
+    def test_nudges_and_subagent_text_and_blanks_are_left_out(self):
+        events = [driver_sent(), text_event("a"), driver_sent("n", kind="nudge"),
+                  text_event("  "), text_event("inner", parent="toolu_x"), text_event("b")]
+
+        self.assertEqual(grade.messages_by_turn(events), [["a", "b"]])
+
+    def test_a_turn_without_text_is_an_empty_list(self):
+        self.assertEqual(grade.messages_by_turn([driver_sent(), driver_sent()]), [[], []])
+
+    def test_text_before_the_first_marker_is_turn_zero(self):
+        self.assertEqual(grade.messages_by_turn([text_event("a"), driver_sent(), text_event("b")]),
+                         [["a"], ["b"]])
+
+
+class TestFormatMessages(unittest.TestCase):
+    def test_two_turns_render_numbered_under_their_turn(self):
+        events = [driver_sent(), text_event("launching"), text_event("done"),
+                  driver_sent(), text_event("sent")]
+
+        self.assertEqual(grade.format_messages(events),
+                         "Turn 1:\n1. launching\n2. done\n\nTurn 2:\n1. sent\n")
+
+
+class TestSuiteVerdict(unittest.TestCase):
+    def test_verdict_table(self):
+        table = [
+            ("exit 0", 0, False, (True, "")),
+            ("non-zero exit", 1, False, (False, "suite failed")),
+            ("timed out with no exit code", -9, True, (False, "suite timed out")),
+            ("timed out even at exit 0", 0, True, (False, "suite timed out")),
+        ]
+        for name, rc, timed_out, want in table:
+            with self.subTest(name):
+                self.assertEqual(grade.suite_verdict(rc, timed_out), want)
 
 
 class TestReadTranscript(unittest.TestCase):

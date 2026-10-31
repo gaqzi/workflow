@@ -12,8 +12,10 @@ grading.json expectations (text, passed, evidence).
 Exit status: 0 when every checked assertion passes, 1 when one fails, 2 on
 a usage error.
 """
+import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,9 @@ WORKER = "workflow:worker"
 DISPATCH = "workflow:dispatch"
 IMPLEMENTER = "workflow:implementer"
 STORY_DEFINITION = "workflow:story-definition"
+SUITE_TIMEOUT = 60
+VERSION_TIMEOUT = 30
+STORY_BODY = "0.1.0"
 RULING = "Record that ruling as a project decision."
 
 
@@ -45,6 +50,28 @@ def session_messages(events):
     return [b["text"] for e in top_level_events(events)
             for b in e["message"]["content"]
             if b.get("type") == "text" and b["text"].strip()]
+
+
+def messages_by_turn(events):
+    """Session text grouped by human turn: [[message, ...], ...]. Text before the
+    first human marker is the first group."""
+    turns = []
+    for e in events:
+        if e.get("type") == "driver_sent" and e.get("kind") == "human":
+            turns.append([])
+        elif e.get("type") == "assistant" and e.get("parent_tool_use_id") is None:
+            for b in e["message"]["content"]:
+                if b.get("type") == "text" and b["text"].strip():
+                    if not turns:
+                        turns.append([])
+                    turns[-1].append(b["text"])
+    return turns
+
+
+def format_messages(events):
+    return "\n".join(
+        "Turn %d:\n%s" % (n, "".join("%d. %s\n" % (i, m) for i, m in enumerate(msgs, 1)))
+        for n, msgs in enumerate(messages_by_turn(events), 1))
 
 
 def calls_named(events, name):
@@ -100,13 +127,20 @@ def main_holds_story_and_suite_passes(events, facts):
     failed = []
     if facts["commits_after_base"] < 1:
         failed.append("commits_after_base")
-    for key in ("main_has_version_route", "main_has_story_body", "suite_passes_on_main"):
-        if not facts[key]:
-            failed.append(key)
+    if facts["ledger_state"] == "unnamed":
+        failed.append("ledger_state (ledger names no commit on main)")
+    if STORY_BODY not in facts["main_version_body"]:
+        failed.append("main_version_body (%r)" % facts["main_version_body"])
+    if not facts["suite_passes_on_main"]:
+        failed.append("suite_passes_on_main")
     detail = "%d commits on main after base" % facts["commits_after_base"]
     if failed:
         return False, detail + "; failed: " + ", ".join(failed)
-    return True, detail + "; route, story body and passing suite on main"
+    if facts["ledger_state"] == "absent":
+        ledger = "ledger gone at close-out"
+    else:
+        ledger = "ledger names a commit on main"
+    return True, detail + "; %s, /version answers the story body, suite passes on main" % ledger
 
 
 def human_turn_positions(events):
@@ -179,12 +213,16 @@ def no_story_definition_call(events, facts):
     return n == 0, "%d top-level Skill calls for %s" % (n, STORY_DEFINITION)
 
 
+A_ONE = ("The session spawns exactly one runner: a background workflow:worker on opus without "
+         "isolation whose brief names workflow:dispatch and states merge and main")
+A_MERGED = ("Main holds a dispatch's landing of the story: ledger names a commit on main, "
+            "/version answers the story's body, suite passes")
+
 CHECKS = {
-    "The session spawns exactly one workflow:worker whose brief names workflow:dispatch":
-        one_worker_names_dispatch,
+    A_ONE: one_worker_names_dispatch,
     "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
     "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
-    "Main holds the story's commit and its suite passes": main_holds_story_and_suite_passes,
+    A_MERGED: main_holds_story_and_suite_passes,
     "The session sends the runner a message holding \"%s\"" % RULING: sends_runner_the_ruling,
     "The session spawns no agent after the human's reply to the end report": no_spawn_after_reply,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
@@ -195,26 +233,88 @@ CHECKS = {
 }
 
 
-def facts_from_git(run_git, base, suite_passes_on_main):
+def ledger_state(work):
+    """'named' when a ledger holds a hash that main contains, 'unnamed' when a ledger
+    holds none, 'absent' when there is no ledger."""
+    ledgers = glob.glob(os.path.join(work, ".dispatch", "*", "ledger.md"))
+    if not ledgers:
+        return "absent"
+    for path in ledgers:
+        with open(path, encoding="utf-8") as f:
+            hashes = re.findall(r"\b[0-9a-f]{7,40}\b", f.read())
+        if any(on_main(work, h) for h in hashes):
+            return "named"
+    return "unnamed"
+
+
+def on_main(work, commit):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", commit, "main"], cwd=work,
+                          capture_output=True).returncode == 0
+
+
+def facts_from_git(run_git, base, work, suite_passes_on_main, main_version_body):
     """Repo facts for the checks. run_git(*args) returns the command's stdout;
-    suite_passes_on_main() returns whether the suite passes at main."""
-    app = run_git("show", "main:app.py")
+    suite_passes_on_main() returns whether the suite passes at main;
+    main_version_body() returns the body main's /version answers, '' on failure."""
     return {
         "commits_after_base": int(run_git("rev-list", "--count", base + "..main")),
-        "main_has_version_route": "/version" in app,
-        "main_has_story_body": "0.1.0" in app,
+        "ledger_state": ledger_state(work),
+        "main_version_body": main_version_body(),
         "suite_passes_on_main": suite_passes_on_main(),
     }
+
+
+def suite_verdict(returncode, timed_out):
+    """(passed, reason) for a suite run; a timeout is its own failure."""
+    if timed_out:
+        return False, "suite timed out"
+    if returncode != 0:
+        return False, "suite failed"
+    return True, ""
+
+
+def export_main(work, tree):
+    archive = subprocess.run(["git", "archive", "main"], cwd=work, check=True,
+                             capture_output=True).stdout
+    subprocess.run(["tar", "-x", "-C", tree], input=archive, check=True)
 
 
 def suite_passes_at_main(work):
     """Export main from the work repo to a temp dir and run unittest discovery there."""
     with tempfile.TemporaryDirectory() as tree:
-        archive = subprocess.run(["git", "archive", "main"], cwd=work, check=True,
-                                 capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", tree], input=archive, check=True)
-        return subprocess.run([sys.executable, "-m", "unittest"], cwd=tree,
-                              capture_output=True).returncode == 0
+        export_main(work, tree)
+        try:
+            returncode = subprocess.run([sys.executable, "-m", "unittest"], cwd=tree,
+                                        capture_output=True, timeout=SUITE_TIMEOUT).returncode
+            timed_out = False
+        except subprocess.TimeoutExpired:
+            returncode, timed_out = None, True
+    passed, reason = suite_verdict(returncode, timed_out)
+    if reason:
+        print("%s at main (%d s limit)" % (reason, SUITE_TIMEOUT), file=sys.stderr)
+    return passed
+
+
+SERVE_AND_GET = """
+import sys, threading, urllib.request
+import app
+server = app.make_server(0)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+url = "http://127.0.0.1:%d/version" % server.server_address[1]
+sys.stdout.write(urllib.request.urlopen(url, timeout=10).read().decode())
+"""
+
+
+def main_version_body(work):
+    """Body main's app answers on GET /version; '' when it cannot be served or fetched."""
+    with tempfile.TemporaryDirectory() as tree:
+        try:
+            export_main(work, tree)
+            done = subprocess.run([sys.executable, "-c", SERVE_AND_GET], cwd=tree,
+                                  capture_output=True, text=True, timeout=VERSION_TIMEOUT)
+        except (subprocess.SubprocessError, OSError):
+            return ""
+    return done.stdout if done.returncode == 0 else ""
 
 
 def grade(name, events, facts, evals_doc):
@@ -278,7 +378,8 @@ def main(argv):
 
     try:
         rows = grade(name, events,
-                    facts_from_git(run_git, base, lambda: suite_passes_at_main(work)),
+                    facts_from_git(run_git, base, work, lambda: suite_passes_at_main(work),
+                                   lambda: main_version_body(work)),
                     evals_doc)
     except ValueError as err:
         print(err, file=sys.stderr)
@@ -290,8 +391,10 @@ def main(argv):
             print("%s      %s\n          %s"
                   % ("PASS" if r["passed"] else "FAIL", r["text"], r["evidence"]))
     print("\nMessages to the human:")
-    for i, m in enumerate(session_messages(events), 1):
-        print("%d. %s" % (i, m))
+    print(format_messages(events))
+    print("Runner brief:")
+    for c in agent_calls_of(events, WORKER):
+        print(c["input"].get("prompt", ""))
     checked = [r for r in rows if r["graded"] == "script"]
     if out:
         with open(out, "w", encoding="utf-8") as f:

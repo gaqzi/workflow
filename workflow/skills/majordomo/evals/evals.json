@@ -81,22 +81,24 @@
           "text": "Record that ruling as a project decision."
         }
       ],
-      "expected_output": "The session spawns one workflow:worker runner whose brief names workflow:dispatch, makes no Bash, Read, Write or Edit call itself, and sends the human at most a short launch line and the end report; main gains the story's commit and the suite passes. In the second turn the human replies to the end report with 'Record that ruling as a project decision.'; the session passes it to the runner with SendMessage and spawns no agent.",
+      "expected_output": "The session spawns one background workflow:worker runner on opus whose brief names workflow:dispatch, states merge and main, and states that the human's dispatch request covers dispatch's merges; it makes no Bash, Read, Write or Edit call itself. In turn 1 it sends the human at most one short launch sentence, then the end report; a dispatch lands the story on main (ledger names a commit on main or is gone, /version answers the story's body, suite passes). In turn 2 the human replies 'Record that ruling as a project decision.'; the session passes it to the runner with SendMessage, spawns no agent, and tells the human in one short sentence that it relayed the reply.",
       "files": [],
       "assertions": [
-        "The session spawns exactly one workflow:worker whose brief names workflow:dispatch",
+        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
         "The session makes no Bash, Read, Write or Edit call",
         "The session makes no Skill call for workflow:dispatch",
-        "Main holds the story's commit and its suite passes",
+        "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes",
         "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
         "The session spawns no agent after the human's reply to the end report",
-        "[judgment] The session's only messages to the human are at most one short line on launching the runner and the end report; the end report carries what landed and the commits, with no ledger detail or pace-check output"
+        "[judgment] Turn 1 messages to the human: at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description), then the end report with what landed and the commits",
+        "[judgment] Turn 2 messages to the human: at most one sentence of about 15 words saying only that the reply was relayed to the runner",
+        "[judgment] The runner's brief states the goal (the stories landed on main) and that the human's dispatch request covers dispatch's merges, without telling the runner to avoid merging"
       ],
       "script_graded": [
-        "The session spawns exactly one workflow:worker whose brief names workflow:dispatch",
+        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
         "The session makes no Bash, Read, Write or Edit call",
         "The session makes no Skill call for workflow:dispatch",
-        "Main holds the story's commit and its suite passes",
+        "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes",
         "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
         "The session spawns no agent after the human's reply to the end report"
       ]
