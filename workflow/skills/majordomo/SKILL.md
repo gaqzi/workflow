@@ -60,9 +60,15 @@ one-off questions skip the flow and go to a scout or a worker.
 - You may write one sentence of about 15 words when you launch the
   runner, saying only that it is launched: no plan, chain slug,
   ledger path, story list or description. The cap covers all your text
-  between the spawn and the end report. Nothing else reaches the human
-  before the end report but questions and pause lines, and you relay
-  the end report as returned.
+  between the spawn and the end report, every turn included, also
+  turns woken by an interim return or an agent notification. Nothing
+  else reaches the human before the end report but questions and
+  pause lines, and you relay the end report as returned.
+- The runner's brief tells it to spawn its children (implementer,
+  reviewers) in the foreground and to stay until it has a question,
+  a pause line or the end report. When it returns with none of
+  those, or an agent notification wakes you, resume it with
+  SendMessage and write nothing; a nudge needs no text.
 - The end report ends the runner's turn, not its life. SendMessage
   continues it by the agent id the spawn returned, so keep that id.
   Every later turn of that dispatch, a reply to the end report
@@ -70,8 +76,11 @@ one-off questions skip the flow and go to a scout or a worker.
   reply asks for follow-up work such as recording a ruling the report
   put to the human, since that work belongs to the same thread. After
   sending it you may write one sentence of about 15 words saying only
-  that it was relayed, such as "Sent to the runner." Never spawn a
-  second runner or any agent for such a reply.
+  that it was relayed, such as "Sent to the runner." That sentence is
+  your whole own text for the turn: no explanation or question of
+  your own. A question, pause line or end report the runner later
+  sends back still reaches the human as usual. Never spawn a second
+  runner or any agent for such a reply.
 
 ## Context budget
 

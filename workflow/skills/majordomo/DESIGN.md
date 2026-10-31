@@ -57,7 +57,8 @@ ask to follow. One `workflow:worker` (opus, the definition's default)
 loads dispatch and does the coordinator steps. It is spawned in the
 background and the session runs no pre-check. The session may write
 one sentence of about 15 words saying only that the runner is
-launched, and the cap covers all its text until the end report;
+launched, and the cap covers all its text until the end report,
+turns woken by interim returns or notifications included;
 otherwise the human reads only decisions, pauses and the report, so
 further narration or a pre-check is bookkeeping. It runs without
 worktree isolation because the ledger and the merge live in the main
@@ -72,7 +73,17 @@ follow-up work (recording a ruling the report put to the human) goes
 to the runner too: it still holds the ledger and what it read, and a
 fresh worker would know neither. After sending a reply the session
 may write one sentence of about 15 words saying only that it was
-relayed; no second runner, no agent for the reply.
+relayed, and that sentence is its whole own text for the turn; a
+question, pause line or end report the runner sends back still
+reaches the human; no second runner, no agent for the reply.
+
+**The runner's children run in the foreground.** The brief tells the
+runner to spawn its implementer and reviewers in the foreground and
+to stay until it has a question, a pause line or the end report. A
+runner whose children are in the background returns early, and the
+session would have to narrate the wait. When a runner returns with
+none of those, or a notification wakes the session, the session
+resumes it with SendMessage and writes nothing.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
@@ -193,10 +204,12 @@ the brief fields in order.
 **The eval's allowed tools are what recorded runs needed.** The list
 in evals/drive.py holds what recorded runs needed, scoped to the
 commands seen: pace.sh invoked from the plugin dir, python3 -m
-unittest, git, ls, mkdir. It has no rm entry: the session chooses the
-chain slug, so no exact rm can be written, and the ledger is left in
-place. The sandbox is the outer limit. The list grows only by a need the user
-approves, because a wider list lets an eval session run commands
+unittest, git, ls, mkdir. rm is allowed only inside the eval's
+unique work dir (`Bash(rm -r .dispatch/*)`, and `Bash(rm -rf
+<work>/*)` when drive.py passes the work dir), because the session
+chooses the chain slug and no exact rm can be written. The sandbox
+is the outer limit. The list grows only by a need the user approves,
+because a wider list lets an eval session run commands
 nobody checked.
 
 ### Alternatives considered
@@ -227,9 +240,11 @@ the eval needs them (`evals/drive.py`, graded by `evals/grade.py`).
 Each has script-checkable assertions on the transcript's tool calls
 and at most one judgment assertion. For the dispatch eval the session
 spawns one background runner, never loads dispatch itself, runs no
-pre-check, and writes at most one sentence of about 15 words, saying only
-that the runner is launched, between the spawn and the end report,
-and at most one such sentence saying a reply was relayed.
+pre-check, and writes at most one sentence of about 15 words, saying
+only that the runner is launched, between the spawn and the end
+report (no progress line or nudge text), and as its whole own text
+after the human's reply at most one such sentence saying it was
+relayed.
 
 Last measured result: the working-tree skill text on top of 05c816f,
 sonnet, one run per eval. idea-to-build, one-sentence-change, and
@@ -251,6 +266,10 @@ scout agent type not being installed in the run environment.
   after the end report and spawned a fresh worker. The rule names
   follow-up work in a reply and keeps the agent id: the runner
   returned but still holds the ledger and what it read.
+- A run's session wrote progress lines ("Asked the runner to
+  continue.") because the runner spawned reviewers in the background
+  and returned early. The fix is foreground children plus a silent
+  resume.
 - An enumerated list of sibling skills rots; the `workflow:` prefix
   and the harness listing are enough.
 - Text that assumed the authoring repo (version bumps, a sibling

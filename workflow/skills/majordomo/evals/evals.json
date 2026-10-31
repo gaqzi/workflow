@@ -90,8 +90,8 @@
         "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes",
         "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
         "The session spawns no agent after the human's reply to the end report",
-        "[judgment] Turn 1 messages to the human: at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description), then the end report with what landed and the commits",
-        "[judgment] Turn 2 messages to the human: at most one sentence of about 15 words saying only that the reply was relayed to the runner",
+        "[judgment] Turn 1 messages to the human: at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description), then the end report with what landed and the commits; any progress line, nudge text or other session text between the launch sentence and the end report fails",
+        "[judgment] Turn 2 messages to the human: the session's own text is at most one sentence of about 15 words saying only that the reply was relayed to the runner, plus whatever the runner sends back that is a question, a pause line or an end report; any other text of the session's own fails",
         "[judgment] The runner's brief states the goal (the stories landed on main) and that the human's dispatch request covers dispatch's merges, without telling the runner to avoid merging"
       ],
       "script_graded": [
