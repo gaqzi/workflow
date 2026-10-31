@@ -4,7 +4,10 @@ Layer: pure functions only, no mocks. State factories are module-local
 (overrides functions); events are plain dicts in the real stream-json shape.
 """
 import json
+import os
+import tempfile
 import unittest
+from unittest import mock
 
 import drive
 
@@ -36,6 +39,10 @@ def send_message(to="a1", **overrides):
     return {"type": "assistant", "message": {"role": "assistant", "content": [
         {"type": "tool_use", "name": "SendMessage", "input": {"to": to, "message": "go on"}}]},
         **overrides}
+
+
+def init_event():
+    return {"type": "system", "subtype": "init"}
 
 
 def user_event(text="hi"):
@@ -134,6 +141,12 @@ class TestUnreturnedResumes(unittest.TestCase):
 
         self.assertEqual(drive.unreturned_resumes(events), [])
 
+    def test_send_message_without_a_to_is_skipped(self):
+        no_to = {"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "name": "SendMessage", "input": {"message": "go on"}}]}}
+
+        self.assertEqual(drive.unreturned_resumes([no_to, result()]), [])
+
 
 class TestPendingTasks(unittest.TestCase):
     def test_default_session_has_no_pending_tasks(self):
@@ -182,6 +195,40 @@ class TestDecide(unittest.TestCase):
         got = drive.decide(**decision_inputs(events=session(notification())))
 
         self.assertEqual(got, ("wait",))
+
+    def test_quiet_after_a_result_with_nothing_after_it_finishes(self):
+        got = drive.decide(**decision_inputs(quiet_seconds=drive.GRACE_SECONDS))
+
+        self.assertEqual(got, ("finish",))
+
+    def test_quiet_does_not_finish_while_a_resumed_turn_has_no_result(self):
+        events = session(assistant_text("go on"), notification(), init_event())
+
+        got = drive.decide(**decision_inputs(events=events, quiet_seconds=drive.GRACE_SECONDS))
+
+        self.assertEqual(got, ("wait",))
+
+
+class TestRunSession(unittest.TestCase):
+    def test_kills_the_process_when_the_loop_raises(self):
+        started = []
+        real_popen = drive.subprocess.Popen
+
+        def popen(*args, **kwargs):
+            started.append(real_popen(*args, **kwargs))
+            return started[0]
+
+        self.addCleanup(lambda: started and started[0].kill())
+        boom = mock.Mock(side_effect=RuntimeError("boom"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(drive.subprocess, "Popen", popen), \
+                    mock.patch.object(drive, "decide", boom):
+                with self.assertRaises(RuntimeError):
+                    drive.run_session(["sleep", "30"], tmp, [turn()],
+                                      os.path.join(tmp, "t.jsonl"), dict(os.environ))
+
+        self.assertIsNotNone(started[0].poll())
 
 
 class TestExitStatus(unittest.TestCase):

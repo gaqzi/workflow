@@ -117,8 +117,8 @@ def unreturned_resumes(events):
         elif e.get("type") == "assistant" and not e.get("parent_tool_use_id"):
             for block in e["message"]["content"]:
                 if block.get("type") == "tool_use" and block.get("name") == "SendMessage":
-                    to = block["input"]["to"]
-                    if to not in unreturned:
+                    to = block["input"].get("to")
+                    if to and to not in unreturned:
                         unreturned.append(to)
     return unreturned
 
@@ -134,16 +134,27 @@ def can_feed(events):
                    or e.get("subtype") == "task_notification" for e in after)
 
 
+def turn_open_after_last_result(events):
+    """True when a turn began after the last result and has no result yet."""
+    results = [i for i, e in enumerate(events) if e.get("type") == "result"]
+    after = events[results[-1] + 1:] if results else events
+    return any(e.get("type") == "assistant" or e.get("subtype") in ("task_notification", "init")
+               for e in after)
+
+
 def decide(events, turns, sent, quiet_seconds=0):
     """Next driver step: ("send", turn), ("wait",) or ("finish",).
 
     After GRACE_SECONDS of silence following a result with no pending task,
     the session counts as idle even if a notification turn never arrived.
+    A turn begun after the last result and not yet answered with a result
+    keeps the driver waiting.
     """
     if sent == 0:
         return ("send", turns[0])
     grace = (quiet_seconds >= GRACE_SECONDS and not pending_tasks(events)
-             and any(e.get("type") == "result" for e in events))
+             and any(e.get("type") == "result" for e in events)
+             and not turn_open_after_last_result(events))
     if not (can_feed(events) or grace):
         return ("wait",)
     if sent < len(turns):
@@ -231,32 +242,36 @@ def run_session(command, cwd, turns, transcript_path, env):
             record(line)
             events.append(event)
 
-        while True:
-            now = time.monotonic()
-            if now - started > OVERALL_TIMEOUT:
-                proc.kill()
-                timed_out = True
-                break
-            step = decide(events, turns, sent, now - last_event)
-            if step[0] == "finish":
-                break
-            if step[0] == "send":
-                turn = step[1]
-                proc.stdin.write(json.dumps(user_message(turn["text"])) + "\n")
-                proc.stdin.flush()
-                record(json.dumps({"type": "driver_sent", "kind": turn["kind"],
-                                   "text": turn["text"]}))
-                sent += 1
+        try:
+            while True:
+                now = time.monotonic()
+                if now - started > OVERALL_TIMEOUT:
+                    proc.kill()
+                    timed_out = True
+                    break
+                step = decide(events, turns, sent, now - last_event)
+                if step[0] == "finish":
+                    break
+                if step[0] == "send":
+                    turn = step[1]
+                    proc.stdin.write(json.dumps(user_message(turn["text"])) + "\n")
+                    proc.stdin.flush()
+                    record(json.dumps({"type": "driver_sent", "kind": turn["kind"],
+                                       "text": turn["text"]}))
+                    sent += 1
+                    last_event = time.monotonic()
+                    continue
+                try:
+                    line = lines.get(timeout=1)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    break
                 last_event = time.monotonic()
-                continue
-            try:
-                line = lines.get(timeout=1)
-            except queue.Empty:
-                continue
-            if line is None:
-                break
-            last_event = time.monotonic()
-            take(line)
+                take(line)
+        except BaseException:
+            proc.kill()
+            raise
         proc.stdin.close()
         try:
             proc.wait(timeout=EXIT_WAIT)
