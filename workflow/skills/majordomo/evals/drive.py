@@ -8,7 +8,9 @@ feeds the eval's turns, and writes every stream event, plus the turns the
 driver sent, to OUT_DIR/transcript.jsonl for grade.py.
 
 Exit status: 0 when the session finished, 2 on a usage error, 3 when the
-overall timeout killed it.
+overall timeout killed it, 4 when claude exited non-zero, 5 when claude
+exited zero without a result event. main prints the code and reason to
+stderr.
 """
 import json
 import os
@@ -26,15 +28,42 @@ OVERALL_TIMEOUT = 3600
 GRACE_SECONDS = 60
 EXIT_WAIT = 15
 
-# The minimum the eval runs need: each entry was used by a recorded run.
-# SendMessage stays because the driver's later turns continue the runner
-# with it. The list grows only by an approved need.
+# What recorded runs needed, scoped to the commands seen. The sandbox is
+# the outer limit. The list grows only by a need the user approves.
+# SendMessage stays because later turns continue the runner.
 ALLOWED_TOOLS = [
     "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
     "Read", "Write", "Edit", "Glob",
-    "Bash(git *)", "Bash(python3 *)", "Bash(ls *)", "Bash(mkdir *)",
-    "Bash(bash *)", "Bash(rm *)",
+    "Bash(git *)", "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
+    "Bash(bash */skills/dispatch/script/pace.sh *)",
+    "Bash(rm -rf */.dispatch/*)", "Bash(rm -r */.dispatch/*)",
 ]
+EXIT_REASONS = {
+    0: "session finished",
+    3: "overall timeout killed the session",
+    4: "claude exited non-zero",
+    5: "claude exited without a result event",
+}
+
+
+def exit_status(returncode, events, timed_out):
+    """Driver exit code for how the session ended; see the module docstring."""
+    if timed_out:
+        return 3
+    if returncode != 0:
+        return 4
+    if not any(e.get("type") == "result" for e in events):
+        return 5
+    return 0
+
+
+def parse_event_line(line):
+    """The stream event on a stdout line, or None when the line is not a JSON object."""
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    return event if isinstance(event, dict) else None
 
 
 def pending_tasks(events):
@@ -129,12 +158,12 @@ def read_lines(stream, lines):
 
 
 def run_session(command, cwd, turns, transcript_path):
-    """Run the process, feeding turns by decide(). Returns the exit status."""
+    """Run the process, feeding turns by decide(). Returns exit_status()."""
     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True, bufsize=1)
     lines = queue.Queue()
     threading.Thread(target=read_lines, args=(proc.stdout, lines), daemon=True).start()
-    events, sent, status = [], 0, 0
+    events, sent, timed_out = [], 0, False
     started = last_event = time.monotonic()
     with open(transcript_path, "a", encoding="utf-8") as log:
 
@@ -142,11 +171,20 @@ def run_session(command, cwd, turns, transcript_path):
             log.write(line.rstrip("\n") + "\n")
             log.flush()
 
+        def take(line):
+            """Log and keep a stream event; a malformed line goes to stderr only."""
+            event = parse_event_line(line)
+            if event is None:
+                print("malformed stdout line: %r" % line, file=sys.stderr)
+                return
+            record(line)
+            events.append(event)
+
         while True:
             now = time.monotonic()
             if now - started > OVERALL_TIMEOUT:
                 proc.kill()
-                status = 3
+                timed_out = True
                 break
             step = decide(events, turns, sent, now - last_event)
             if step[0] == "finish":
@@ -166,12 +204,8 @@ def run_session(command, cwd, turns, transcript_path):
                 continue
             if line is None:
                 break
-            record(line)
             last_event = time.monotonic()
-            try:
-                events.append(json.loads(line))
-            except json.JSONDecodeError:
-                pass
+            take(line)
         proc.stdin.close()
         try:
             proc.wait(timeout=EXIT_WAIT)
@@ -185,8 +219,8 @@ def run_session(command, cwd, turns, transcript_path):
                 break
             if line is None:
                 break
-            record(line)
-    return status
+            take(line)
+    return exit_status(proc.returncode, events, timed_out)
 
 
 def main(argv):
@@ -214,8 +248,10 @@ def main(argv):
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
     command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text, ALLOWED_TOOLS)
-    return run_session(command, work, scenario["turns"],
-                       os.path.join(out_dir, "transcript.jsonl"))
+    status = run_session(command, work, scenario["turns"],
+                         os.path.join(out_dir, "transcript.jsonl"))
+    print("exit %d: %s" % (status, EXIT_REASONS[status]), file=sys.stderr)
+    return status
 
 
 if __name__ == "__main__":

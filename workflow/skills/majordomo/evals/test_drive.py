@@ -60,6 +60,11 @@ def evals_json(*entries):
     return json.dumps({"skill_name": "majordomo", "evals": list(entries)})
 
 
+def exit_inputs(**overrides):
+    """Arguments of exit_status(). Default: clean exit, result seen, no timeout."""
+    return {"returncode": 0, "events": session(), "timed_out": False, **overrides}
+
+
 def command_inputs(**overrides):
     return {"model": "sonnet", "plugin_dir": "/p/workflow",
             "skill_text": "SKILL BODY", "allowed_tools": ["Agent", "Skill"], **overrides}
@@ -140,6 +145,39 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(got, ("wait",))
 
 
+class TestExitStatus(unittest.TestCase):
+    def test_default_clean_finished_session_is_zero(self):
+        self.assertEqual(drive.exit_status(**exit_inputs()), 0)
+
+    def test_table_of_endings(self):
+        table = [
+            ("timeout wins over everything", exit_inputs(timed_out=True, returncode=1, events=[]), 3),
+            ("timeout with an otherwise clean session", exit_inputs(timed_out=True), 3),
+            ("non-zero return code with a result", exit_inputs(returncode=1), 4),
+            ("non-zero return code and no result", exit_inputs(returncode=2, events=[]), 4),
+            ("clean exit but no result event", exit_inputs(events=[assistant_text()]), 5),
+            ("clean exit and no events at all", exit_inputs(events=[]), 5),
+        ]
+        for name, inputs, want in table:
+            with self.subTest(name):
+                self.assertEqual(drive.exit_status(**inputs), want)
+
+
+class TestParseEventLine(unittest.TestCase):
+    def test_default_json_object_line_parses_to_the_event(self):
+        self.assertEqual(drive.parse_event_line('{"type": "result"}\n'), {"type": "result"})
+
+    def test_table_of_lines_that_are_not_json(self):
+        table = [
+            ("plain text", "warning: something happened\n"),
+            ("truncated object", '{"type": "res'),
+            ("empty line", "\n"),
+        ]
+        for name, line in table:
+            with self.subTest(name):
+                self.assertIsNone(drive.parse_event_line(line))
+
+
 class TestUserMessage(unittest.TestCase):
     def test_wraps_text_as_a_stream_json_user_event(self):
         self.assertEqual(
@@ -183,9 +221,19 @@ class TestAllowedTools(unittest.TestCase):
             [True] * len(drive.ALLOWED_TOOLS))
 
     def test_default_list_includes_what_the_session_needs(self):
-        needed = ["Agent", "SendMessage", "Skill", "Bash(git *)", "Bash(python3 *)"]
+        needed = [
+            "CronCreate", "CronDelete", "Agent", "SendMessage", "Skill",
+            "Bash(git *)", "Bash(python3 -m unittest*)",
+            "Bash(bash */skills/dispatch/script/pace.sh *)",
+            "Bash(rm -rf */.dispatch/*)", "Bash(rm -r */.dispatch/*)",
+        ]
 
         self.assertEqual([t for t in needed if t in drive.ALLOWED_TOOLS], needed)
+
+    def test_default_list_has_no_broad_shell_grants(self):
+        broad = ["Bash(bash *)", "Bash(python3 *)", "Bash(rm *)"]
+
+        self.assertEqual([t for t in broad if t in drive.ALLOWED_TOOLS], [])
 
     def test_default_list_has_no_bare_bash(self):
         self.assertEqual([t for t in drive.ALLOWED_TOOLS if t == "Bash"], [])
