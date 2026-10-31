@@ -283,5 +283,32 @@ class TestLoadScenario(unittest.TestCase):
             drive.load_scenario(evals_json(eval_entry()), "no-such-eval")
 
 
+class UsageFile(unittest.TestCase):
+    def test_usage_file_is_named_usage_json(self):
+        self.assertEqual(drive.USAGE_FILE_NAME, "usage.json")
+
+    def test_fake_usage_is_below_threshold_with_resets_after_now(self):
+        got = drive.fake_usage(1000)
+
+        self.assertEqual(got, {
+            "five_hour": {"used_percentage": 5, "resets_at": 4600},
+            "seven_day": {"used_percentage": 10, "resets_at": 260200},
+        })
+
+
+class RunEnv(unittest.TestCase):
+    def test_sets_the_usage_file_variable_and_keeps_other_keys(self):
+        got = drive.run_env({"PATH": "/bin"}, "/out/usage.json")
+
+        self.assertEqual(got, {"PATH": "/bin", "DISPATCH_USAGE_FILE": "/out/usage.json"})
+
+    def test_does_not_mutate_the_input(self):
+        env = {"PATH": "/bin"}
+
+        drive.run_env(env, "/out/usage.json")
+
+        self.assertEqual(env, {"PATH": "/bin"})
+
+
 if __name__ == "__main__":
     unittest.main()

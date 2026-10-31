@@ -7,6 +7,10 @@ OUT_DIR/base.txt), runs the session there with the majordomo skill loaded,
 feeds the eval's turns, and writes every stream event, plus the turns the
 driver sent, to OUT_DIR/transcript.jsonl for grade.py.
 
+Before the run it writes a fresh fake usage file to OUT_DIR/usage.json and
+points DISPATCH_USAGE_FILE at it, so dispatch's pace.sh reads a low, current
+usage instead of the real account's.
+
 Exit status: 0 when the session finished, 2 on a usage error, 3 when the
 overall timeout killed it, 4 when claude exited non-zero, 5 when claude
 exited zero without a result event. main prints the code and reason to
@@ -27,6 +31,7 @@ PLUGIN_DIR = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 OVERALL_TIMEOUT = 3600
 GRACE_SECONDS = 60
 EXIT_WAIT = 15
+USAGE_FILE_NAME = "usage.json"
 
 # What recorded runs needed, scoped to the commands seen. The sandbox is
 # the outer limit. The list grows only by a need the user approves.
@@ -44,6 +49,19 @@ EXIT_REASONS = {
     4: "claude exited non-zero",
     5: "claude exited without a result event",
 }
+
+
+def fake_usage(now):
+    """Usage JSON far below any threshold, with both windows resetting after now."""
+    return {
+        "five_hour": {"used_percentage": 5, "resets_at": now + 3600},
+        "seven_day": {"used_percentage": 10, "resets_at": now + 259200},
+    }
+
+
+def run_env(env, usage_path):
+    """A copy of env that points dispatch's pace.sh at usage_path."""
+    return {**env, "DISPATCH_USAGE_FILE": usage_path}
 
 
 def exit_status(returncode, events, timed_out):
@@ -157,10 +175,10 @@ def read_lines(stream, lines):
     lines.put(None)
 
 
-def run_session(command, cwd, turns, transcript_path):
+def run_session(command, cwd, turns, transcript_path, env):
     """Run the process, feeding turns by decide(). Returns exit_status()."""
     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
-                            stdout=subprocess.PIPE, text=True, bufsize=1)
+                            stdout=subprocess.PIPE, text=True, bufsize=1, env=env)
     lines = queue.Queue()
     threading.Thread(target=read_lines, args=(proc.stdout, lines), daemon=True).start()
     events, sent, timed_out = [], 0, False
@@ -248,8 +266,12 @@ def main(argv):
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
     command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text, ALLOWED_TOOLS)
+    usage_path = os.path.join(out_dir, USAGE_FILE_NAME)
+    with open(usage_path, "w", encoding="utf-8") as f:
+        json.dump(fake_usage(int(time.time())), f)
     status = run_session(command, work, scenario["turns"],
-                         os.path.join(out_dir, "transcript.jsonl"))
+                         os.path.join(out_dir, "transcript.jsonl"),
+                         run_env(os.environ, usage_path))
     print("exit %d: %s" % (status, EXIT_REASONS[status]), file=sys.stderr)
     return status
 

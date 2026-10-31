@@ -4,6 +4,9 @@
 #
 #   pace.sh [threshold] [file]
 #
+# The usage file is the second argument, else $DISPATCH_USAGE_FILE,
+# else ~/.claude/usage.json.
+#
 #   OFF <reason>                   no pacing: file missing or stale
 #   CONTINUE <used%>               below the threshold
 #   PAUSE <used%> <resets_at> <HH:MM>   five-hour window at or over it
@@ -14,7 +17,7 @@
 # window just reset: Claude Code drops a window once its reset passes.
 set -u
 threshold=${1:-95}
-file=${2:-$HOME/.claude/usage.json}
+file=${2:-${DISPATCH_USAGE_FILE:-$HOME/.claude/usage.json}}
 now=$(date +%s)
 
 if [ "$threshold" -ge 100 ]; then echo "OFF threshold"; exit 0; fi
