@@ -66,7 +66,10 @@ covers the work, any grant, and that the human's dispatch request
 covers dispatch's merges, which the worker definition forbids
 otherwise. Later turns, a reply to the end report included, continue
 the same runner with SendMessage: one thread, one worker, and a
-second runner would fork the ledger.
+second runner would fork the ledger. A reply that asks for
+follow-up work (recording a ruling the report put to the human) goes
+to the runner too: it still holds the ledger and what it read, and a
+fresh worker would know neither.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
@@ -235,6 +238,10 @@ scout agent type not being installed in the run environment.
   spawning turn", the session still wrote a launch note and once ran
   a scout first. The rule allows one launch line and forbids the
   pre-check.
+- An eval session met "Record that ruling as a project decision."
+  after the end report and spawned a fresh worker. The rule names
+  follow-up work in a reply and keeps the agent id: the runner
+  returned but still holds the ledger and what it read.
 - An enumerated list of sibling skills rots; the `workflow:` prefix
   and the harness listing are enough.
 - Text that assumed the authoring repo (version bumps, a sibling

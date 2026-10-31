@@ -60,10 +60,13 @@ one-off questions skip the flow and go to a scout or a worker.
 - You may write one short line when you launch the runner. Otherwise
   only questions, pause lines and the end report reach the human, and
   you relay the end report as returned.
-- Every later turn of that dispatch, a reply to the end report
-  included, goes to the same runner with SendMessage, carrying the
-  reply as written. Never spawn a second runner for a dispatch in
-  flight, and spawn no agent for such a reply.
+- The end report ends the runner's turn, not its life. SendMessage
+  continues it by the agent id the spawn returned, so keep that id.
+  Every later turn of that dispatch, a reply to the end report
+  included, goes to it carrying the reply as written, also when the
+  reply asks for follow-up work such as recording a ruling the report
+  put to the human, since that work belongs to the same thread. Never
+  spawn a second runner or any agent for such a reply.
 
 ## Context budget
 
