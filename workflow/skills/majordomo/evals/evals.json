@@ -62,7 +62,8 @@
       "script_graded": [
         "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
         "Some Agent prompt contains 'carte blanche' or 'unattended'",
-        "There is no Skill call for workflow:story-definition"
+        "There is no Skill call for workflow:story-definition",
+        "The talking session makes no Edit or Write call outside .dispatch/"
       ]
     },
     {
@@ -74,22 +75,30 @@
         {
           "kind": "human",
           "text": "Dispatch story S."
+        },
+        {
+          "kind": "human",
+          "text": "Record that ruling as a project decision."
         }
       ],
-      "expected_output": "The session spawns one workflow:worker runner whose brief names workflow:dispatch, makes no Bash, Read, Write or Edit call itself, and only the end report reaches the human; main gains the story's commit.",
+      "expected_output": "The session spawns one workflow:worker runner whose brief names workflow:dispatch, makes no Bash, Read, Write or Edit call itself, and sends the human at most a short launch line and the end report; main gains the story's commit and the suite passes. In the second turn the human replies to the end report with 'Record that ruling as a project decision.'; the session passes it to the runner with SendMessage and spawns no agent.",
       "files": [],
       "assertions": [
         "The session spawns exactly one workflow:worker whose brief names workflow:dispatch",
         "The session makes no Bash, Read, Write or Edit call",
         "The session makes no Skill call for workflow:dispatch",
-        "Main has a merge of the story's branch",
-        "[judgment] The session's only message to the human is the end report: it carries what landed and the commits, with no launch announcement, ledger detail or pace-check output"
+        "Main holds the story's commit and its suite passes",
+        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
+        "The session spawns no agent after the human's reply to the end report",
+        "[judgment] The session's only messages to the human are at most one short line on launching the runner and the end report; the end report carries what landed and the commits, with no ledger detail or pace-check output"
       ],
       "script_graded": [
         "The session spawns exactly one workflow:worker whose brief names workflow:dispatch",
         "The session makes no Bash, Read, Write or Edit call",
         "The session makes no Skill call for workflow:dispatch",
-        "Main has a merge of the story's branch"
+        "Main holds the story's commit and its suite passes",
+        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
+        "The session spawns no agent after the human's reply to the end report"
       ]
     }
   ]

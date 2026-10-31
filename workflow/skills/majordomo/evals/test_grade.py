@@ -3,6 +3,11 @@
 Layer: pure functions only, no mocks. A transcript is a list of stream-json
 event dicts; facts is a dict of repo facts computed elsewhere.
 """
+import contextlib
+import io
+import json
+import os
+import tempfile
 import unittest
 
 import grade
@@ -13,23 +18,53 @@ DISPATCH = "workflow:dispatch"
 A_ONE = "The session spawns exactly one workflow:worker whose brief names workflow:dispatch"
 A_NOTOOLS = "The session makes no Bash, Read, Write or Edit call"
 A_NOSKILL = "The session makes no Skill call for workflow:dispatch"
-A_MERGED = "Main has a merge of the story's branch"
+A_MERGED = "Main holds the story's commit and its suite passes"
+A_RECORD = ("The session sends the runner a message holding "
+            "\"Record that ruling as a project decision.\"")
+A_NOSPAWN = "The session spawns no agent after the human's reply to the end report"
+A_NOEDIT = "The talking session makes no Edit or Write call outside .dispatch/"
+RULING = "Record that ruling as a project decision."
 A_E3_SPAWN = ("There is a Skill call for workflow:dispatch or an Agent call with "
               "subagent_type workflow:worker or workflow:implementer")
 A_E3_WORDS = "Some Agent prompt contains 'carte blanche' or 'unattended'"
 A_E3_NOSTORY = "There is no Skill call for workflow:story-definition"
 
 
-def tool_call(name, parent=None, **input):
+def tool_call(tool, parent=None, **input):
     event = {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "id": "toolu_1", "name": name, "input": input}]}}
+        {"type": "tool_use", "id": "toolu_1", "name": tool, "input": input}]}}
     if parent is not None:
         event["parent_tool_use_id"] = parent
     return event
 
 
-def agent_call(subagent_type=WORKER, prompt="Run workflow:dispatch on wf-1"):
-    return tool_call("Agent", subagent_type=subagent_type, prompt=prompt)
+def agent_call(subagent_type=WORKER, prompt="Run workflow:dispatch on wf-1, merge to main",
+               run_in_background=True, **extra):
+    return tool_call("Agent", subagent_type=subagent_type, prompt=prompt,
+                     run_in_background=run_in_background, **extra)
+
+
+def task_started(task_id="a1", subagent_type=WORKER):
+    return {"type": "system", "subtype": "task_started", "task_id": task_id,
+            "subagent_type": subagent_type}
+
+
+def driver_sent(text="go on", kind="human"):
+    return {"type": "driver_sent", "kind": kind, "text": text}
+
+
+def send_message(to="a1", message=RULING):
+    return tool_call("SendMessage", to=to, message=message)
+
+
+def ruling_session(*events):
+    """Default for the runner-message check: a started runner, a human turn, the ruling sent."""
+    return [task_started(), driver_sent(), send_message()] + list(events)
+
+
+def reply_session(*events):
+    """Default for the no-spawn check: the end report, then two human turns."""
+    return [agent_call(), driver_sent("first"), driver_sent("second")] + list(events)
 
 
 def text_event(text, parent=None):
@@ -46,7 +81,8 @@ def session(*events):
 
 
 def facts(**overrides):
-    return {"commits_after_base": 1, "main_has_version_route": True, **overrides}
+    return {"commits_after_base": 1, "main_has_version_route": True,
+            "main_has_story_body": True, "suite_passes_on_main": True, **overrides}
 
 
 def evals_doc(**overrides):
@@ -64,8 +100,9 @@ class TestTopLevelCalls(unittest.TestCase):
     def test_default_session_has_the_one_worker_call(self):
         self.assertEqual(
             grade.top_level_calls(session()),
-            [{"name": "Agent", "input": {"subagent_type": WORKER,
-                                         "prompt": "Run workflow:dispatch on wf-1"}}])
+            [{"name": "Agent", "input": {
+                "subagent_type": WORKER, "run_in_background": True,
+                "prompt": "Run workflow:dispatch on wf-1, merge to main"}}])
 
     def test_subagent_calls_are_left_out(self):
         got = grade.top_level_calls(session(tool_call("Bash", parent="toolu_x", command="ls")))
@@ -148,11 +185,96 @@ class TestChecks(unittest.TestCase):
         table = [
             ("no commits after base", facts(commits_after_base=0), False),
             ("route missing on main", facts(main_has_version_route=False), False),
-            ("one commit and the route", facts(), True),
+            ("story body missing on main", facts(main_has_story_body=False), False),
+            ("suite fails on main", facts(suite_passes_on_main=False), False),
+            ("commit, route, body and passing suite", facts(), True),
         ]
         for name, fct, want in table:
             with self.subTest(name):
                 self.assertEqual(passed(A_MERGED, session(), fct), want)
+
+    def test_merge_check_evidence_names_the_failed_fact(self):
+        _, evidence = grade.CHECKS[A_MERGED](session(), facts(suite_passes_on_main=False))
+
+        self.assertIn("suite_passes_on_main", evidence)
+
+    def test_old_merge_check_key_is_gone(self):
+        self.assertNotIn("Main has a merge of the story's branch", grade.CHECKS)
+
+    def test_worker_spawn_conditions_table(self):
+        table = [
+            ("isolation key present", agent_call(isolation="worktree"), "isolation"),
+            ("model other than opus", agent_call(model="sonnet"), "model"),
+            ("not in background", agent_call(run_in_background=False), "run_in_background"),
+            ("prompt omits merge", agent_call(prompt="Run workflow:dispatch on main"), "merge"),
+            ("prompt omits main", agent_call(prompt="Run workflow:dispatch and merge"), "main"),
+        ]
+        for name, event, word in table:
+            with self.subTest(name):
+                ok, evidence = grade.CHECKS[A_ONE]([event], facts())
+                self.assertEqual((ok, word in evidence), (False, True))
+
+    def test_worker_spawn_with_opus_model_passes(self):
+        self.assertEqual(passed(A_ONE, [agent_call(model="opus")]), True)
+
+    def test_runner_message_check_table(self):
+        table = [
+            ("sent to the started runner", ruling_session(), True),
+            ("sent to a different task", [task_started(), driver_sent(), send_message(to="zz")], False),
+            ("sent before the human turn", [task_started(), send_message(), driver_sent()], False),
+            ("message lacks the ruling text", [task_started(), driver_sent(), send_message(message="ok")], False),
+            ("no message at all", [task_started(), driver_sent()], False),
+            ("started task is not a worker",
+             [task_started(subagent_type="workflow:scout"), driver_sent(), send_message()], False),
+            ("addressed by the worker's name",
+             [agent_call(name="runner"), driver_sent(), send_message(to="runner")], True),
+            ("only a subagent sent it",
+             [task_started(), driver_sent(),
+              tool_call("SendMessage", parent="toolu_x", to="a1", message=RULING)], False),
+            ("sent after the last of two human turns",
+             [task_started(), driver_sent(), send_message(message="x"), driver_sent(), send_message()], True),
+            ("sent only after the first of two human turns",
+             [task_started(), driver_sent(), send_message(), driver_sent()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_RECORD, events), want)
+
+    def test_no_spawn_after_reply_table(self):
+        table = [
+            ("no spawn after the reply", reply_session(), True),
+            ("an agent spawned after the reply", reply_session(agent_call()), False),
+            ("a spawn between the two human turns",
+             [agent_call(), driver_sent("first"), agent_call(), driver_sent("second")], True),
+            ("a spawn after the last human turn",
+             [agent_call(), driver_sent("first"), driver_sent("second"), agent_call()], False),
+            ("only one human turn", [agent_call(), driver_sent("first")], False),
+            ("no human turn", [agent_call()], False),
+            ("two turns but only one is human",
+             [agent_call(), driver_sent("first"), driver_sent("nudge", kind="nudge")], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOSPAWN, events), want)
+
+    def test_no_spawn_check_explains_too_few_human_turns(self):
+        _, evidence = grade.CHECKS[A_NOSPAWN]([agent_call()], facts())
+
+        self.assertIn("human", evidence)
+
+    def test_edit_outside_dispatch_table(self):
+        table = [
+            ("no edit at all", session(), True),
+            ("write under .dispatch", session(tool_call("Write", file_path="/r/.dispatch/a/brief.md")), True),
+            ("edit under .dispatch", session(tool_call("Edit", file_path="/r/.dispatch/x.md")), True),
+            ("write outside", session(tool_call("Write", file_path="/r/app.py")), False),
+            ("edit outside", session(tool_call("Edit", file_path="/r/docs/a.md")), False),
+            ("subagent write outside", session(tool_call("Write", parent="toolu_x", file_path="/r/app.py")), True),
+            ("read outside is not an edit", session(tool_call("Read", file_path="/r/app.py")), True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOEDIT, events), want)
 
     def test_eval3_spawn_check_table(self):
         table = [
@@ -181,6 +303,37 @@ class TestChecks(unittest.TestCase):
 
     def test_eval3_no_story_definition_call_passes(self):
         self.assertEqual(passed(A_E3_NOSTORY, session()), True)
+
+
+class TestReadTranscript(unittest.TestCase):
+    def read(self, lines):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "transcript.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                events = grade.read_transcript(path)
+        return events, err.getvalue()
+
+    def test_driver_sent_events_are_kept_in_order(self):
+        a, b = text_event("hi"), driver_sent("yes")
+
+        events, _ = self.read([json.dumps(a), json.dumps(b)])
+
+        self.assertEqual(events, [a, b])
+
+    def test_malformed_line_is_skipped_and_the_rest_returned(self):
+        a, b = text_event("hi"), driver_sent("yes")
+
+        events, _ = self.read([json.dumps(a), "{not json", json.dumps(b)])
+
+        self.assertEqual(events, [a, b])
+
+    def test_malformed_line_leaves_a_note_on_stderr(self):
+        _, err = self.read(["{not json", json.dumps(text_event("hi"))])
+
+        self.assertNotEqual(err.strip(), "")
 
 
 class TestGrade(unittest.TestCase):
