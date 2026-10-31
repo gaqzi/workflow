@@ -32,6 +32,12 @@ def assistant_text(text="hello"):
             "content": [{"type": "text", "text": text}]}}
 
 
+def send_message(to="a1", **overrides):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "name": "SendMessage", "input": {"to": to, "message": "go on"}}]},
+        **overrides}
+
+
 def user_event(text="hi"):
     return {"type": "user", "message": {"role": "user", "content": text}}
 
@@ -90,10 +96,43 @@ class TestCanFeed(unittest.TestCase):
              [tasks_changed(task()), result(), tasks_changed(), notification(),
               assistant_text("agent done"), result()], True),
             ("assistant text but no result yet", [assistant_text()], False),
+            ("resumed runner never reported back", [send_message("a1"), result()], False),
+            ("resumed runner reported back",
+             [send_message("a1"), notification(task_id="a1"), result()], True),
+            ("a different task reported back",
+             [send_message("a1"), notification(task_id="b2"), result()], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
                 self.assertEqual(drive.can_feed(events), want)
+
+
+class TestUnreturnedResumes(unittest.TestCase):
+    def test_default_session_has_no_unreturned_resumes(self):
+        self.assertEqual(drive.unreturned_resumes(session()), [])
+
+    def test_send_message_without_a_later_notification_is_unreturned(self):
+        self.assertEqual(drive.unreturned_resumes([send_message("a1"), result()]), ["a1"])
+
+    def test_notification_for_that_id_after_the_send_returns_it(self):
+        events = [send_message("a1"), notification(task_id="a1"), result()]
+
+        self.assertEqual(drive.unreturned_resumes(events), [])
+
+    def test_notification_before_the_send_does_not_return_it(self):
+        events = [notification(task_id="a1"), send_message("a1"), result()]
+
+        self.assertEqual(drive.unreturned_resumes(events), ["a1"])
+
+    def test_notification_for_another_id_leaves_it_unreturned(self):
+        events = [send_message("a1"), notification(task_id="b2"), result()]
+
+        self.assertEqual(drive.unreturned_resumes(events), ["a1"])
+
+    def test_send_message_from_inside_a_subagent_is_ignored(self):
+        events = [send_message("a1", parent_tool_use_id="toolu_9"), result()]
+
+        self.assertEqual(drive.unreturned_resumes(events), [])
 
 
 class TestPendingTasks(unittest.TestCase):
@@ -157,10 +196,26 @@ class TestExitStatus(unittest.TestCase):
             ("non-zero return code and no result", exit_inputs(returncode=2, events=[]), 4),
             ("clean exit but no result event", exit_inputs(events=[assistant_text()]), 5),
             ("clean exit and no events at all", exit_inputs(events=[]), 5),
+            ("killed after finishing is its own code",
+             exit_inputs(returncode=-9, killed_after_finish=True), 6),
+            ("killed after finishing without a result still reports the kill",
+             exit_inputs(returncode=-9, events=[], killed_after_finish=True), 6),
+            ("timeout wins over killed after finishing",
+             exit_inputs(timed_out=True, returncode=-9, killed_after_finish=True), 3),
+            ("negative return code without the kill flag is a failure",
+             exit_inputs(returncode=-9), 4),
         ]
         for name, inputs, want in table:
             with self.subTest(name):
                 self.assertEqual(drive.exit_status(**inputs), want)
+
+
+class TestExitReasons(unittest.TestCase):
+    def test_killed_after_finish_has_a_reason(self):
+        self.assertEqual(
+            (6 in drive.EXIT_REASONS, isinstance(drive.EXIT_REASONS.get(6), str),
+             bool(drive.EXIT_REASONS.get(6))),
+            (True, True, True))
 
 
 class TestParseEventLine(unittest.TestCase):
@@ -207,36 +262,63 @@ class TestBuildCommand(unittest.TestCase):
         self.assertEqual(argv[argv.index("--allowedTools") + 1], "Bash(git *),Agent")
 
     def test_command_never_bypasses_permissions(self):
-        argv = drive.build_command(**command_inputs(allowed_tools=drive.ALLOWED_TOOLS))
+        argv = drive.build_command(**command_inputs(allowed_tools=drive.allowed_tools("/p/workflow")))
 
         self.assertEqual(
             [a for a in argv if "--dangerously-skip-permissions" in a or "bypassPermissions" in a],
             [])
 
 
+def bash_entries(tools):
+    return [t for t in tools if t.startswith("Bash(")]
+
+
 class TestAllowedTools(unittest.TestCase):
+    def setUp(self):
+        self.tools = drive.allowed_tools("/p/workflow")
+
     def test_default_list_is_a_list_of_strings(self):
-        self.assertEqual(
-            [isinstance(t, str) for t in drive.ALLOWED_TOOLS],
-            [True] * len(drive.ALLOWED_TOOLS))
+        self.assertEqual([isinstance(t, str) for t in self.tools], [True] * len(self.tools))
+
+    def test_old_module_constant_is_gone(self):
+        self.assertFalse(hasattr(drive, "ALLOWED_TOOLS"))
 
     def test_default_list_includes_what_the_session_needs(self):
         needed = [
             "CronCreate", "CronDelete", "Agent", "SendMessage", "Skill",
-            "Bash(git *)", "Bash(python3 -m unittest*)",
-            "Bash(bash */skills/dispatch/script/pace.sh *)",
-            "Bash(rm -rf */.dispatch/*)", "Bash(rm -r */.dispatch/*)",
+            "Read", "Write", "Edit", "Glob",
+            "Bash(git *)", "Bash(ls *)", "Bash(mkdir *)", "Bash(python3 -m unittest*)",
+            "Bash(bash /p/workflow/skills/dispatch/script/pace.sh *)",
         ]
 
-        self.assertEqual([t for t in needed if t in drive.ALLOWED_TOOLS], needed)
+        self.assertEqual([t for t in needed if t in self.tools], needed)
+
+    def test_pace_entry_follows_the_plugin_dir_it_is_given(self):
+        got = drive.allowed_tools("/other/plugin")
+
+        self.assertIn("Bash(bash /other/plugin/skills/dispatch/script/pace.sh *)", got)
 
     def test_default_list_has_no_broad_shell_grants(self):
-        broad = ["Bash(bash *)", "Bash(python3 *)", "Bash(rm *)"]
+        broad = [t for t in self.tools
+                 if t.startswith("Bash(rm") or t in ("Bash(bash *)", "Bash(python3 *)")]
 
-        self.assertEqual([t for t in broad if t in drive.ALLOWED_TOOLS], [])
+        self.assertEqual(broad, [])
 
     def test_default_list_has_no_bare_bash(self):
-        self.assertEqual([t for t in drive.ALLOWED_TOOLS if t == "Bash"], [])
+        self.assertEqual([t for t in self.tools if t == "Bash"], [])
+
+    def test_no_bash_entry_has_a_wildcard_before_its_first_space(self):
+        got = [t for t in bash_entries(self.tools)
+               if "*" in t[len("Bash("):].split(" ")[0]
+               and not t.startswith("Bash(python3 -m unittest*")]
+
+        self.assertEqual(got, [])
+
+    def test_no_bash_script_path_has_a_wildcard(self):
+        got = [t for t in bash_entries(self.tools)
+               if t.startswith("Bash(bash ") and "*" in t.split(" ")[1]]
+
+        self.assertEqual(got, [])
 
 
 class TestLoadScenario(unittest.TestCase):

@@ -13,8 +13,9 @@ usage instead of the real account's.
 
 Exit status: 0 when the session finished, 2 on a usage error, 3 when the
 overall timeout killed it, 4 when claude exited non-zero, 5 when claude
-exited zero without a result event. main prints the code and reason to
-stderr.
+exited zero without a result event, 6 when the driver itself killed
+claude after the session finished. main prints the code, reason and
+claude's return code to stderr.
 """
 import json
 import os
@@ -33,22 +34,31 @@ GRACE_SECONDS = 60
 EXIT_WAIT = 15
 USAGE_FILE_NAME = "usage.json"
 
-# What recorded runs needed, scoped to the commands seen. The sandbox is
-# the outer limit. The list grows only by a need the user approves.
-# SendMessage stays because later turns continue the runner.
-ALLOWED_TOOLS = [
-    "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
-    "Read", "Write", "Edit", "Glob",
-    "Bash(git *)", "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
-    "Bash(bash */skills/dispatch/script/pace.sh *)",
-    "Bash(rm -rf */.dispatch/*)", "Bash(rm -r */.dispatch/*)",
-]
 EXIT_REASONS = {
     0: "session finished",
     3: "overall timeout killed the session",
     4: "claude exited non-zero",
     5: "claude exited without a result event",
+    6: "driver killed claude after the session finished",
 }
+
+
+def allowed_tools(plugin_dir):
+    """Tools the eval session may use, passed to claude as --allowedTools.
+
+    The list holds what recorded runs needed, scoped to the commands seen.
+    The sandbox is the outer limit. The list grows only by a need the user
+    approves. There is no rm entry because the chain slug is chosen by the
+    session, so no path pattern fits it. SendMessage stays because later
+    turns continue the runner.
+    """
+    pace = os.path.join(plugin_dir, "skills", "dispatch", "script", "pace.sh")
+    return [
+        "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
+        "Read", "Write", "Edit", "Glob",
+        "Bash(git *)", "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
+        "Bash(bash %s *)" % pace,
+    ]
 
 
 def fake_usage(now):
@@ -64,10 +74,12 @@ def run_env(env, usage_path):
     return {**env, "DISPATCH_USAGE_FILE": usage_path}
 
 
-def exit_status(returncode, events, timed_out):
+def exit_status(returncode, events, timed_out, killed_after_finish=False):
     """Driver exit code for how the session ended; see the module docstring."""
     if timed_out:
         return 3
+    if killed_after_finish:
+        return 6
     if returncode != 0:
         return 4
     if not any(e.get("type") == "result" for e in events):
@@ -91,10 +103,27 @@ def pending_tasks(events):
     return changes[-1]["tasks"] if changes else []
 
 
+def unreturned_resumes(events):
+    """Task ids the session resumed with SendMessage that sent no notification since."""
+    unreturned = []
+    for e in events:
+        if e.get("type") == "system" and e.get("subtype") == "task_notification":
+            if e.get("task_id") in unreturned:
+                unreturned = [t for t in unreturned if t != e["task_id"]]
+        elif e.get("type") == "assistant" and not e.get("parent_tool_use_id"):
+            for block in e["message"]["content"]:
+                if block.get("type") == "tool_use" and block.get("name") == "SendMessage":
+                    to = block["input"]["to"]
+                    if to not in unreturned:
+                        unreturned.append(to)
+    return unreturned
+
+
 def can_feed(events):
-    """True when the last result is the latest word: nothing pending, nothing after it."""
+    """True when the last result is the latest word: nothing pending or resumed
+    and unreturned, nothing after it."""
     results = [i for i, e in enumerate(events) if e.get("type") == "result"]
-    if not results or pending_tasks(events):
+    if not results or pending_tasks(events) or unreturned_resumes(events):
         return False
     after = events[results[-1] + 1:]
     return not any(e.get("type") in ("assistant", "user")
@@ -176,12 +205,12 @@ def read_lines(stream, lines):
 
 
 def run_session(command, cwd, turns, transcript_path, env):
-    """Run the process, feeding turns by decide(). Returns exit_status()."""
+    """Run the process, feeding turns by decide(). Returns (exit_status(), claude's return code)."""
     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True, bufsize=1, env=env)
     lines = queue.Queue()
     threading.Thread(target=read_lines, args=(proc.stdout, lines), daemon=True).start()
-    events, sent, timed_out = [], 0, False
+    events, sent, timed_out, killed_after_finish = [], 0, False, False
     started = last_event = time.monotonic()
     with open(transcript_path, "a", encoding="utf-8") as log:
 
@@ -229,6 +258,7 @@ def run_session(command, cwd, turns, transcript_path, env):
             proc.wait(timeout=EXIT_WAIT)
         except subprocess.TimeoutExpired:
             proc.kill()
+            killed_after_finish = not timed_out
             proc.wait()
         while True:
             try:
@@ -238,7 +268,8 @@ def run_session(command, cwd, turns, transcript_path, env):
             if line is None:
                 break
             take(line)
-    return exit_status(proc.returncode, events, timed_out)
+    return (exit_status(proc.returncode, events, timed_out, killed_after_finish),
+            proc.returncode)
 
 
 def main(argv):
@@ -265,14 +296,16 @@ def main(argv):
         skill_text = f.read()
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
-    command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text, ALLOWED_TOOLS)
+    command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text,
+                            allowed_tools(PLUGIN_DIR))
     usage_path = os.path.join(out_dir, USAGE_FILE_NAME)
     with open(usage_path, "w", encoding="utf-8") as f:
         json.dump(fake_usage(int(time.time())), f)
-    status = run_session(command, work, scenario["turns"],
+    status, returncode = run_session(command, work, scenario["turns"],
                          os.path.join(out_dir, "transcript.jsonl"),
                          run_env(os.environ, usage_path))
-    print("exit %d: %s" % (status, EXIT_REASONS[status]), file=sys.stderr)
+    print("exit %d: %s (claude returncode %s)"
+          % (status, EXIT_REASONS[status], returncode), file=sys.stderr)
     return status
 
 
