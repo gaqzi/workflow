@@ -56,9 +56,10 @@ human's conversation, filling it and narrating work the human did not
 ask to follow. One `workflow:worker` (opus, the definition's default)
 loads dispatch and does the coordinator steps. It is spawned in the
 background and the session runs no pre-check. The session may write
-one short launch line; otherwise the human reads only decisions,
-pauses and the report, so further narration or a pre-check is
-bookkeeping. It runs without
+one sentence of about 15 words saying only that the runner is
+launched, and the cap covers all its text until the end report;
+otherwise the human reads only decisions, pauses and the report, so
+further narration or a pre-check is bookkeeping. It runs without
 worktree isolation because the ledger and the merge live in the main
 checkout. The brief carries the chain slug (the session picks it, so
 the ledger path is known), the clause of dispatch's description that
@@ -69,7 +70,9 @@ the same runner with SendMessage: one thread, one worker, and a
 second runner would fork the ledger. A reply that asks for
 follow-up work (recording a ruling the report put to the human) goes
 to the runner too: it still holds the ledger and what it read, and a
-fresh worker would know neither.
+fresh worker would know neither. After sending a reply the session
+may write one sentence of about 15 words saying only that it was
+relayed; no second runner, no agent for the reply.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
@@ -189,8 +192,10 @@ the brief fields in order.
 
 **The eval's allowed tools are what recorded runs needed.** The list
 in evals/drive.py holds what recorded runs needed, scoped to the
-commands seen (pace.sh, python3 -m unittest, rm under .dispatch). The
-sandbox is the outer limit. The list grows only by a need the user
+commands seen: pace.sh invoked from the plugin dir, python3 -m
+unittest, git, ls, mkdir. It has no rm entry: the session chooses the
+chain slug, so no exact rm can be written, and the ledger is left in
+place. The sandbox is the outer limit. The list grows only by a need the user
 approves, because a wider list lets an eval session run commands
 nobody checked.
 
@@ -222,8 +227,9 @@ the eval needs them (`evals/drive.py`, graded by `evals/grade.py`).
 Each has script-checkable assertions on the transcript's tool calls
 and at most one judgment assertion. For the dispatch eval the session
 spawns one background runner, never loads dispatch itself, runs no
-pre-check, and writes at most one short launch line before the end
-report.
+pre-check, and writes at most one sentence of about 15 words, saying only
+that the runner is launched, between the spawn and the end report,
+and at most one such sentence saying a reply was relayed.
 
 Last measured result: the working-tree skill text on top of 05c816f,
 sonnet, one run per eval. idea-to-build, one-sentence-change, and
@@ -236,8 +242,11 @@ scout agent type not being installed in the run environment.
   has not been run.
 - With "say nothing after the spawn", and later with "no text in the
   spawning turn", the session still wrote a launch note and once ran
-  a scout first. The rule allows one launch line and forbids the
+  a scout first. The rule allows one launch sentence and forbids the
   pre-check.
+- A run wrote a three-sentence launch message with the plan, chain
+  slug and ledger path. The cap is one sentence of about 15 words
+  saying only that the runner is launched.
 - An eval session met "Record that ruling as a project decision."
   after the end report and spawned a fresh worker. The rule names
   follow-up work in a reply and keeps the agent id: the runner
