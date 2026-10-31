@@ -30,6 +30,11 @@ ALLOWED_TOOLS = [
     "Agent", "SendMessage", "Skill", "TaskStop",
     "Read", "Write", "Edit", "Glob", "Grep",
     "Bash(git *)", "Bash(python3 *)", "Bash(bd *)", "Bash(ls *)", "Bash(cat *)",
+    "CronCreate", "CronDelete",
+    "Bash(bash *)", "Bash(sh *)", "Bash(mkdir *)", "Bash(echo *)",
+    "Bash(printf *)", "Bash(rm *)", "Bash(jq *)", "Bash(sed *)",
+    "Bash(grep *)", "Bash(date *)", "Bash(sleep *)", "Bash(cd *)",
+    "Bash(/usr/bin/python3 *)",
 ]
 
 
