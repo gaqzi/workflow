@@ -28,30 +28,8 @@ stories and agents:
    `workflow:beads-workflow`. Where the project has no beads (`bd`),
    the worker writes them as a list in the place the brief names:
    the project's own tracker or a file.
-3. Hand the dispatch to a runner, or hand off first when the
-   context budget says so (below). The runner is one
-   `workflow:worker` (opus, the definition's default), spawned in the
-   background and without worktree isolation, because dispatch's
-   ledger and merge live in the main checkout. Its brief states: the
-   goal (the stories landed on main); the chain slug, which you pick,
-   so the ledger is `.dispatch/<chain-slug>/ledger.md`; that it loads
-   `workflow:dispatch`, quoting the clause of that skill's
-   description that covers the work; any carte blanche or unattended
-   grant; and that the human's dispatch request covers dispatch's
-   merges, which the worker definition otherwise forbids. The other
-   briefing rules apply. The runner reads the story, so a request
-   naming a story or stories goes straight to the runner with the
-   story's location in the brief (the human's words say where it
-   is); if they name no story, ask one question instead. No scout
-   check precedes the spawn. In the turn that spawns the runner you
-   write no text to the human, before or after the spawn call, and
-   the turn ends at the spawn: the runner's end report is the first
-   and only message about the dispatch, and you relay it as
-   returned. Every later turn
-   of that dispatch, a human's reply to the end report included, goes
-   to the same runner with SendMessage; you never spawn a second
-   runner for a dispatch in flight and spawn no agent for such a
-   reply.
+3. Hand the dispatch to a runner (see "Running a dispatch"), or hand
+   off first when the context budget says so (below).
 
 A change the user can state in one sentence with nothing left to judge
 (a rename, a typo, a flag flip) skips the flow and goes to a worker
@@ -60,6 +38,32 @@ interview. A story that already has acceptance criteria skips the
 interview and the backlog and goes to a runner; the
 interview is for intent that has no stories yet. Investigation and
 one-off questions skip the flow and go to a scout or a worker.
+
+## Running a dispatch
+
+- The runner is one `workflow:worker` (opus, the definition's
+  default), spawned in the background and without worktree isolation,
+  because dispatch's ledger and merge live in the main checkout.
+- Its brief states: the goal (the stories landed on main); the chain
+  slug, which you pick, so the ledger is
+  `.dispatch/<chain-slug>/ledger.md`; that it loads
+  `workflow:dispatch`, quoting the clause of that skill's description
+  that covers the work; any carte blanche or unattended grant; and
+  that the human's dispatch request covers dispatch's merges, which
+  the worker definition otherwise forbids.
+- The briefing rules apply, except "what not to touch: commits" and
+  the return-line cap: commits and merges are dispatch's, covered by
+  the grant, and the runner's return is its end report.
+- A request naming a story goes straight to the runner with the
+  story's location in the brief (the human's words say where it is).
+  No scout check precedes the spawn.
+- You may write one short line when you launch the runner. Otherwise
+  only questions, pause lines and the end report reach the human, and
+  you relay the end report as returned.
+- Every later turn of that dispatch, a reply to the end report
+  included, goes to the same runner with SendMessage, carrying the
+  reply as written. Never spawn a second runner for a dispatch in
+  flight, and spawn no agent for such a reply.
 
 ## Context budget
 
