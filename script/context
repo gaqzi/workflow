@@ -404,6 +404,11 @@ def read_areas():
         sys.exit(2)
 
 
+def deciding_areas_of_argument(argument, areas_map):
+    """The areas named by --area with the areas they load."""
+    return with_loaded(areas_map, areas_of_argument(argument))
+
+
 def print_area_decisions(argument, knobs):
     areas = areas_of_argument(argument)
     areas_map = read_areas()
@@ -413,7 +418,7 @@ def print_area_decisions(argument, knobs):
         sys.stderr.write(refusal)
         sys.exit(2)
     records = read_records()
-    deciding = with_loaded(areas_map, areas)
+    deciding = deciding_areas_of_argument(argument, areas_map)
     decisions = current_decisions(records, deciding, knobs.all_decisions)
     rules = field_names(areas_map, areas, "rules")
     sys.stdout.write(
@@ -565,7 +570,7 @@ def main(argv):
         sys.exit(2)
     if call.area is not None:
         areas_map = print_area_decisions(call.area, knobs)
-        areas = with_loaded(areas_map, areas_of_argument(call.area))
+        areas = deciding_areas_of_argument(call.area, areas_map)
     else:
         record, areas_map = print_bead_context(call.bead_id, call.claim, knobs)
         areas = deciding_areas(record, areas_map)
