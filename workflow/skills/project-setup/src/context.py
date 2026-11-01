@@ -168,7 +168,7 @@ def no_bead_message(bead_id):
 
 def parse_bulk_read(answer):
     records = []
-    for line_number, line in enumerate(answer.splitlines(), start=1):
+    for line_number, line in enumerate(answer.split("\n"), start=1):
         if not line.strip():
             continue
         try:

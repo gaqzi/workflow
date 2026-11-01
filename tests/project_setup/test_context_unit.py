@@ -7,6 +7,8 @@ test_decisions_unit.py, so only the empty answer and the refusals are pinned her
 current_decisions is the rule for which decisions an area's context lists;
 render_decisions turns them into lines.
 """
+import json
+
 import pytest
 
 from project_setup import a
@@ -17,6 +19,12 @@ context = load_script("context")
 
 def test_an_empty_bd_answer_holds_no_records():
     assert context.parse_bulk_read("") == []
+
+
+def test_a_record_holding_a_raw_next_line_character_in_a_string_is_one_record_with_its_title_intact():
+    answer = json.dumps({"id": "rb-t1", "title": "Define\x85schema"}, ensure_ascii=False) + "\n"
+
+    assert context.parse_bulk_read(answer) == [{"id": "rb-t1", "title": "Define\x85schema"}]
 
 
 def test_the_decisions_section_of_an_area_with_no_decisions_is_the_heading_and_how_to_read_one():
