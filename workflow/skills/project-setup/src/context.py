@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Print the decisions section of the context for an area."""
 import json
+import os
+import re
 import subprocess
 import sys
 
 EXCERPT_LIMIT = 200
+AREAS_PATH = os.path.join(".beads", "workflow-project-areas.json")
+ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
 
 class NotBeadRecords(Exception):
@@ -12,6 +17,40 @@ class NotBeadRecords(Exception):
         super().__init__(line_number, line)
         self.line_number = line_number
         self.excerpt = line[:EXCERPT_LIMIT]
+
+
+class NotAreasFile(Exception):
+    pass
+
+
+def listed_areas(areas_text):
+    try:
+        parsed = json.loads(areas_text)
+    except (ValueError, RecursionError) as err:
+        raise NotAreasFile(f"not JSON: {err}") from err
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("areas"), dict):
+        raise NotAreasFile(f"expected an object with an \"areas\" object, got {areas_text[:80]!r}")
+    return sorted(k for k in parsed["areas"] if AREA_NAME.fullmatch(k))
+
+
+def read_areas_text(path):
+    try:
+        with open(path, encoding="utf-8") as areas_file:
+            return areas_file.read()
+    except (OSError, UnicodeDecodeError) as err:
+        raise NotAreasFile(f"cannot read {path}: {err}") from err
+
+
+def unreadable_areas_message():
+    return f"script/context: cannot read {AREAS_PATH}; no decisions printed"
+
+
+def unlisted_refusal(names, listed):
+    unlisted = [n for n in names if not AREA_NAME.fullmatch(n) or n not in listed]
+    return "".join(
+        f"{ONE_LINE_CONTROLS.sub(' ', n)} is not listed; valid areas: {', '.join(listed)}\n"
+        for n in unlisted
+    )
 
 
 def parse_bulk_read(answer):
@@ -91,8 +130,17 @@ def read_records():
 
 
 def main(argv):
-    records = read_records()
     areas = areas_of_argument(argv[2])
+    try:
+        listed = listed_areas(read_areas_text(AREAS_PATH))
+    except NotAreasFile:
+        sys.stderr.write(unreadable_areas_message() + "\n")
+        sys.exit(2)
+    refusal = unlisted_refusal(areas, listed)
+    if refusal:
+        sys.stderr.write(refusal)
+        sys.exit(2)
+    records = read_records()
     sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
 
 

@@ -140,3 +140,81 @@ def refusal_of(answer):
 )
 def test_parse_bulk_read_refuses_a_non_record_answer_and_names_the_line(answer, line_number, excerpt):
     assert refusal_of(answer) == (line_number, excerpt)
+
+
+@pytest.mark.parametrize(
+    "keys, want",
+    [
+        pytest.param(["web", "api"], ["api", "web"], id="listed_areas_come_sorted"),
+        pytest.param(["api", "Api", "bill ing"], ["api"], id="a_badly_formed_key_is_not_a_listed_area"),
+    ],
+)
+def test_listed_areas(keys, want):
+    assert context.listed_areas(a.areas_file(*keys)) == want
+
+
+@pytest.mark.parametrize(
+    "areas_text",
+    [
+        pytest.param("not json", id="text_that_is_not_json_is_not_an_areas_file"),
+        pytest.param('{"areas": ["api","web"]}', id="an_areas_value_that_is_a_list_is_not_an_areas_file"),
+    ],
+)
+def test_listed_areas_refuses_text_that_is_not_an_areas_file(areas_text):
+    with pytest.raises(context.NotAreasFile):
+        context.listed_areas(areas_text)
+
+
+def test_a_missing_areas_file_is_refused_as_not_an_areas_file(tmp_path):
+    with pytest.raises(context.NotAreasFile):
+        context.read_areas_text(tmp_path / "workflow-project-areas.json")
+
+
+def test_an_areas_file_that_exists_is_read_as_its_text(tmp_path):
+    path = tmp_path / "workflow-project-areas.json"
+    path.write_text('{"areas": {}}\n')
+
+    assert context.read_areas_text(path) == '{"areas": {}}\n'
+
+
+@pytest.mark.parametrize(
+    "names, want",
+    [
+        pytest.param(["api", "web"], "", id="areas_that_are_all_listed_are_not_refused"),
+        pytest.param(["api"], "", id="a_listed_area_is_not_refused"),
+        pytest.param(
+            ["billing"], "billing is not listed; valid areas: api, web\n",
+            id="an_area_the_file_does_not_list_is_refused_with_the_valid_areas",
+        ),
+        pytest.param(
+            ["api", "billing"], "billing is not listed; valid areas: api, web\n",
+            id="only_the_unlisted_one_of_two_areas_is_named",
+        ),
+        pytest.param(
+            ["Api"], "Api is not listed; valid areas: api, web\n",
+            id="a_badly_formed_name_is_unlisted_and_named_as_given",
+        ),
+        pytest.param(
+            ["bill ing"], "bill ing is not listed; valid areas: api, web\n",
+            id="a_line_separator_in_a_name_is_printed_as_a_space",
+        ),
+        pytest.param(
+            ["a\x07b\x85c d"], "a b c d is not listed; valid areas: api, web\n",
+            id="control_characters_in_a_name_are_printed_as_spaces",
+        ),
+        pytest.param(
+            ["billing", "ops"],
+            "billing is not listed; valid areas: api, web\n"
+            "ops is not listed; valid areas: api, web\n",
+            id="each_unlisted_name_gets_its_own_line_in_the_order_given",
+        ),
+    ],
+)
+def test_unlisted_refusal_names_each_area_the_file_does_not_list(names, want):
+    assert context.unlisted_refusal(names, ["api", "web"]) == want
+
+
+def test_the_unreadable_areas_message_says_no_decisions_were_printed():
+    assert context.unreadable_areas_message() == (
+        "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed"
+    )

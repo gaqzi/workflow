@@ -81,3 +81,20 @@ def test_a_decision_superseded_by_another_is_left_out_of_the_areas_decisions(
             "Read a decision in full, with its rationale: bd show <id>\n"
         ),
     )
+
+
+def test_an_area_the_areas_file_does_not_list_is_refused_and_no_decision_is_printed(
+    repo, fake_bin, tmp_path
+):
+    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+
+    got = run_script(
+        repo, fake_bin, tmp_path, "--area", "billing",
+        answer=a.jsonl(d1.build()),
+    )
+
+    assert got == run(
+        exit_code=2,
+        stdout="",
+        stderr="billing is not listed; valid areas: api, web\n",
+    )
