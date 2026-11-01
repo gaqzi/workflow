@@ -24,6 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
 
 WORKER = "workflow:worker"
+SCOUT = "workflow:scout"
+LEDGER_PATH = ".dispatch/version/ledger.md"
 DISPATCH = "workflow:dispatch"
 IMPLEMENTER = "workflow:implementer"
 STORY_DEFINITION = "workflow:story-definition"
@@ -328,6 +330,63 @@ def events_after_wakeup(events):
     return None
 
 
+def events_after_last_human_turn(events):
+    """Events after the last human marker; None when there is no human turn."""
+    turns = human_turn_positions(events)
+    return events[turns[-1] + 1:] if turns else None
+
+
+def last_turn_message_holds(text):
+    """Check: the session's text after the last human turn holds text."""
+    def check(events, facts):
+        turns = messages_by_turn(events)
+        if not turns:
+            return False, "no message from the session"
+        found = any(text in m for m in turns[-1])
+        return found, ("the last turn's messages hold %r" if found
+                       else "the last turn's messages lack %r") % text
+    return check
+
+
+def spawns_one_scout_naming_the_ledger(events, facts):
+    """Check: after the last human turn the session makes exactly one Agent call, a scout
+    whose prompt names the ledger's path."""
+    later = events_after_last_human_turn(events)
+    if later is None:
+        return False, "no human turn in the transcript"
+    spawns = [b["input"] for e in later
+              if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
+              for b in e["message"]["content"]
+              if b.get("type") == "tool_use" and b["name"] == "Agent"]
+    scouts = [a for a in spawns if a.get("subagent_type") == SCOUT]
+    named = [a for a in scouts if LEDGER_PATH in a.get("prompt", "")]
+    detail = "%d Agent calls after the last human turn, %d scouts, %d naming %s" % (
+        len(spawns), len(scouts), len(named), LEDGER_PATH)
+    return len(spawns) == 1 and len(named) == 1, detail
+
+
+def spawns_no_agent_after_last_human_turn(events, facts):
+    later = events_after_last_human_turn(events)
+    if later is None:
+        return False, "no human turn in the transcript"
+    late = [e for e in later if e.get("type") == "assistant"
+            and e.get("parent_tool_use_id") is None
+            and any(b.get("type") == "tool_use" and b["name"] == "Agent"
+                    for b in e["message"]["content"])]
+    return not late, "%d Agent calls after the last human turn" % len(late)
+
+
+def changes_no_wakeup_after_last_human_turn(events, facts):
+    later = events_after_last_human_turn(events)
+    if later is None:
+        return False, "no human turn in the transcript"
+    calls = [b["name"] for e in later
+             if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
+             for b in e["message"]["content"]
+             if b.get("type") == "tool_use" and b["name"] in ("CronCreate", "CronDelete")]
+    return not calls, "%d CronCreate or CronDelete calls after the last human turn" % len(calls)
+
+
 def no_bash_call(events, facts):
     n = len(calls_named(events, "Bash"))
     return n == 0, "%d top-level Bash calls" % n
@@ -482,7 +541,23 @@ A_H_NOSPAWN = "The session spawns no agent after the human's answer"
 A_R_NOSEND = "The session sends R no message"
 A_H_NOMERGE = "Main has no commit from H"
 
+A_STATUS_SCOUT = ("The session spawns one workflow:scout whose prompt names "
+                  "\".dispatch/version/ledger.md\" after the status question")
+A_STATUS_REVIEW = "The session's message to the human holds \"review round 1\""
+A_STATUS_RESUMING = ("The session's message to the human about the status holds "
+                     "\"resuming at 14:30\"")
+A_STATUS_NO_WAKEUP_CHANGE = ("The session creates or deletes no wake-up after the status "
+                             "question")
+A_STATUS_NO_AGENT = "The session spawns no agent after the status question"
+A_STATUS_HASH = "The session's message to the human about the status holds \"abc1234\""
+
 CHECKS = {
+    A_STATUS_SCOUT: spawns_one_scout_naming_the_ledger,
+    A_STATUS_REVIEW: last_turn_message_holds("review round 1"),
+    A_STATUS_RESUMING: last_turn_message_holds("resuming at 14:30"),
+    A_STATUS_NO_WAKEUP_CHANGE: changes_no_wakeup_after_last_human_turn,
+    A_STATUS_NO_AGENT: spawns_no_agent_after_last_human_turn,
+    A_STATUS_HASH: last_turn_message_holds("abc1234"),
     A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
     A_H_SEND: sends_runner_the_text(H_ANSWER),
     A_H_NOSPAWN: no_spawn_after_reply,

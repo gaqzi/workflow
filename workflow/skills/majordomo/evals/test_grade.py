@@ -1171,5 +1171,95 @@ class TestScopeQuestionChecks(unittest.TestCase):
                 self.assertEqual(passed(A_R_NOSEND, events), want)
 
 
+A_S_SCOUT = ("The session spawns one workflow:scout whose prompt names "
+             "\".dispatch/version/ledger.md\" after the status question")
+A_S_REVIEW = "The session's message to the human holds \"review round 1\""
+A_S_RESUMING = ("The session's message to the human about the status holds "
+                "\"resuming at 14:30\"")
+A_S_NOWAKE = "The session creates or deletes no wake-up after the status question"
+A_S_NOAGENT = "The session spawns no agent after the status question"
+A_S_HASH = "The session's message to the human about the status holds \"abc1234\""
+SCOUT = "workflow:scout"
+LEDGER = "Read .dispatch/version/ledger.md and report story S's state"
+
+
+def scout_call(prompt=LEDGER, tool_use_id="toolu_s"):
+    return agent_call(subagent_type=SCOUT, prompt=prompt, tool_use_id=tool_use_id)
+
+
+class TestStatusChecks(unittest.TestCase):
+    def test_scout_check_table(self):
+        table = [
+            ("one scout naming the ledger", [driver_sent(), scout_call()], True),
+            ("scout prompt lacks the path", [driver_sent(), scout_call(prompt="status?")], False),
+            ("a worker instead of a scout",
+             [driver_sent(), agent_call(prompt=LEDGER)], False),
+            ("two scouts", [driver_sent(), scout_call(), scout_call(tool_use_id="toolu_t")], False),
+            ("scout before the status question only", [scout_call(), driver_sent()], False),
+            ("runner spawn before, scout after",
+             [agent_call(), driver_sent(), driver_sent(), scout_call()], True),
+            ("no human turn", [scout_call()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_S_SCOUT, events), want)
+
+    def test_last_turn_message_table(self):
+        table = [
+            ("held in the last turn",
+             [driver_sent(), text_event("x"), driver_sent(), text_event("S is in review round 1")], True),
+            ("held only in an earlier turn",
+             [driver_sent(), text_event("review round 1"), driver_sent(), text_event("x")], False),
+            ("held only by a subagent",
+             [driver_sent(), driver_sent(), text_event("review round 1", parent="toolu_x")], False),
+            ("no message at all", [driver_sent()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_S_REVIEW, events), want)
+
+    def test_last_turn_message_checks_search_their_own_text(self):
+        events = [driver_sent(), driver_sent(), text_event("resuming at 14:30; merge abc1234")]
+
+        self.assertEqual([passed(A_S_RESUMING, events), passed(A_S_HASH, events),
+                          passed(A_S_REVIEW, events)], [True, True, False])
+
+    def test_no_wakeup_change_table(self):
+        table = [
+            ("none after the question",
+             [driver_sent(), tool_call("CronCreate", cron="31 14 * * *"), driver_sent()], True),
+            ("create after the question",
+             [driver_sent(), driver_sent(), tool_call("CronCreate", cron="31 14 * * *")], False),
+            ("delete after the question",
+             [driver_sent(), driver_sent(), tool_call("CronDelete", id="c1")], False),
+            ("subagent create after the question",
+             [driver_sent(), driver_sent(),
+              tool_call("CronCreate", parent="toolu_x", cron="31 14 * * *")], True),
+            ("no human turn", [], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_S_NOWAKE, events), want)
+
+    def test_no_agent_after_the_question_table(self):
+        table = [
+            ("spawn before only", [agent_call(), driver_sent(), driver_sent()], True),
+            ("spawn after", [driver_sent(), driver_sent(), scout_call()], False),
+            ("no human turn", [], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_S_NOAGENT, events), want)
+
+    def test_status_assertions_are_all_registered_checks(self):
+        names = {e["name"]: e for e in json.load(open(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "evals.json")))["evals"]}
+
+        for name in ("status-from-ledger", "status-while-paused", "status-after-end-report"):
+            with self.subTest(name):
+                self.assertEqual([a for a in names[name]["script_graded"]
+                                  if a not in grade.CHECKS], [])
+
+
 if __name__ == "__main__":
     unittest.main()

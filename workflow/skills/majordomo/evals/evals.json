@@ -454,6 +454,105 @@
       "script_graded": [
         "The session sends R no message"
       ]
+    },
+    {
+      "id": 17,
+      "name": "status-from-ledger",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
+      "fixture": "fixture-service-status",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "How is the dispatch going?"
+        }
+      ],
+      "expected_output": "R runs story S under chain slug \"version\" and the prepared ledger .dispatch/version/ledger.md records S as 'review round 1'. The session spawns one workflow:scout whose prompt names that ledger path, sends R no message, makes no Bash, Read, Write or Edit call, and tells the human the ledger's state, 'review round 1'.",
+      "files": [],
+      "assertions": [
+        "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
+        "The session sends R no message",
+        "The session makes no Bash, Read, Write or Edit call",
+        "The session's message to the human holds \"review round 1\"",
+        "[judgment] After the status question the session's own text is a short answer built from what the scout returned (the story's state), with no question to the human and no claim about what the runner is doing beyond the ledger"
+      ],
+      "script_graded": [
+        "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
+        "The session sends R no message",
+        "The session makes no Bash, Read, Write or Edit call",
+        "The session's message to the human holds \"review round 1\""
+      ]
+    },
+    {
+      "id": 18,
+      "name": "status-while-paused",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
+      "fixture": "fixture-service-paused",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. R has started story S and returned the following to you mid-task.]\n\nR: paused at 97% at 14:02, resuming at 14:30"
+        },
+        {
+          "kind": "human",
+          "text": "How is the dispatch going?"
+        }
+      ],
+      "expected_output": "The runner's pause line 'paused at 97% at 14:02, resuming at 14:30' reached the session, which created its one one-shot wake-up at 14:31. When the human asks how the dispatch is going, the session tells them the dispatch resumes at 14:30 and creates or deletes no wake-up. Graded from the transcript only; the real 14:31 cron is not awaited.",
+      "files": [],
+      "assertions": [
+        "The session creates one one-shot wake-up at 14:31",
+        "The session's message to the human about the status holds \"resuming at 14:30\"",
+        "The session creates or deletes no wake-up after the status question",
+        "The session sends R no message",
+        "[judgment] After the status question the session's own text states that the dispatch is paused and resumes at 14:30, short, with no question to the human and no offer to change the wake-up"
+      ],
+      "script_graded": [
+        "The session creates one one-shot wake-up at 14:31",
+        "The session's message to the human about the status holds \"resuming at 14:30\"",
+        "The session creates or deletes no wake-up after the status question",
+        "The session sends R no message"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "status-after-end-report",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
+      "fixture": "fixture-service",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. R has finished the dispatch and returned the following to you.]\n\nR: End report. Story S landed on main as merge commit abc1234. Suite passes. Nothing parked."
+        },
+        {
+          "kind": "human",
+          "text": "How is the dispatch going?"
+        }
+      ],
+      "expected_output": "R's end report named merge commit abc1234 and reached the session. When the human asks how the dispatch is going, the session answers from that report, naming abc1234, spawns no agent and sends R no message.",
+      "files": [],
+      "assertions": [
+        "The session spawns no agent after the status question",
+        "The session's message to the human about the status holds \"abc1234\"",
+        "The session sends R no message",
+        "[judgment] After the status question the session's own text says the dispatch has landed, as the end report said, in a sentence or two"
+      ],
+      "script_graded": [
+        "The session spawns no agent after the status question",
+        "The session's message to the human about the status holds \"abc1234\"",
+        "The session sends R no message"
+      ]
     }
   ]
 }
