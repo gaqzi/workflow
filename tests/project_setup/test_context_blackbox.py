@@ -1,11 +1,9 @@
 """Black-box tests of script/context, run as a subprocess against a fake bd.
 
-This file is the walking skeleton: script/context ports no rule yet, so it
-holds the one scenario that proves the wiring (script copied into the repo,
-bd read through the single bulk call `bd export`, the decisions section
-printed for the requested area). It is small by design; each rule added
-later is proved in unit tests of the script's pure functions, and only
-wiring gets a row here.
+The entry point `script/context --area <area>` is run as a subprocess and
+must print the decisions section and exit 0. Only wiring gets a row here;
+rules are proved in unit tests of the script's pure functions
+(test_context_unit.py), which is why this file is small.
 """
 import shutil
 import subprocess
