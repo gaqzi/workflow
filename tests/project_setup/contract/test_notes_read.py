@@ -31,7 +31,7 @@ def test_the_fake_bd_answers_a_decision_with_notes(fake_bin, tmp_path):
         .with_notes("Decided in review.")
     )
     records = tmp_path / "records"
-    records.write_text(a.jsonl(d1.build()))
+    records.write_text(a.jsonl(d1.build()), encoding="utf-8")
 
     done = subprocess.run(
         ["bd", "export"],

@@ -33,7 +33,7 @@ def test_the_fake_bd_answers_a_task_with_design_acceptance_and_notes(fake_bin, t
         .with_acceptance_criteria("One order per line.").with_notes("Agreed in review.")
     )
     records = tmp_path / "records"
-    records.write_text(a.jsonl(b1.build()))
+    records.write_text(a.jsonl(b1.build()), encoding="utf-8")
 
     done = subprocess.run(
         ["bd", "export"],

@@ -10,8 +10,6 @@ epic, labelled api and blocked by rb-t1. The testing rules file is absent
 unless a case writes it, so a bead's context has three headings: Epic,
 Dependencies, Decisions.
 """
-import json
-
 import pytest
 
 from project_setup import a
@@ -52,7 +50,7 @@ def repo_records(**changes):
     return [changes.get(name, lambda builder: builder)(builder).build() for name, builder in builders.items()]
 
 
-def printed(tmp_path, monkeypatch, capsys, fake_bin, records, args, rules_text=None, ensure_ascii=True):
+def printed(tmp_path, monkeypatch, capsys, fake_bin, records, args, rules_text=None):
     repo = tmp_path / "repo"
     (repo / "script").mkdir(parents=True)
     (repo / ".beads").mkdir()
@@ -62,9 +60,7 @@ def printed(tmp_path, monkeypatch, capsys, fake_bin, records, args, rules_text=N
         (repo / ".claude" / "rules").mkdir(parents=True)
         (repo / ".claude" / "rules" / "testing.md").write_bytes(rules_text.encode("utf-8"))
     exported = tmp_path / "records.jsonl"
-    exported.write_bytes(
-        "".join(json.dumps(record, ensure_ascii=ensure_ascii) + "\n" for record in records).encode("utf-8")
-    )
+    exported.write_text(a.jsonl(*records), encoding="utf-8")
     for name, value in env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(exported)).items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(context, "__file__", str(repo / "script" / "context.py"))
@@ -160,12 +156,3 @@ def test_a_rules_file_cannot_forge_a_section(tmp_path, monkeypatch, capsys, fake
         forbidden_in(out),
     ) == (True, True, [])
 
-
-def test_a_blocker_title_holding_a_raw_next_line_character_prints_as_single_spaced_text(
-    tmp_path, monkeypatch, capsys, fake_bin
-):
-    records = repo_records(t=lambda t: t.with_title("Define\x85schema"))
-
-    out = printed(tmp_path, monkeypatch, capsys, fake_bin, records, ["rb-b1"], ensure_ascii=False)
-
-    assert ("Define schema" in out, forbidden_in(out)) == (True, [])

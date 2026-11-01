@@ -99,7 +99,7 @@ def run_script(
     extra = {}
     if answer is not None:
         records = tmp_path / "answer"
-        records.write_text(answer)
+        records.write_text(answer, encoding="utf-8")
         extra["BD_FAKE_RECORDS"] = str(records)
     if fail is not None:
         extra["BD_FAKE_FAIL"] = fail

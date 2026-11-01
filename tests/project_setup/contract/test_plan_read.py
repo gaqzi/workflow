@@ -92,7 +92,7 @@ def test_the_fake_bd_answers_a_task_under_an_epic_blocked_by_a_closed_bead(fake_
         .with_description("").closed_as("JSON chosen").with_dependent_count(1)
     )
     records = tmp_path / "records"
-    records.write_text(a.jsonl(epic.build(), task.build(), blocker.build()))
+    records.write_text(a.jsonl(epic.build(), task.build(), blocker.build()), encoding="utf-8")
 
     done = subprocess.run(
         ["bd", "export"],

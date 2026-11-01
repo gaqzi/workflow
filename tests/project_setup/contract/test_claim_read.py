@@ -30,7 +30,7 @@ B1_AS_CLAIMED = {
 
 def test_the_fake_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(fake_bin, tmp_path):
     records = tmp_path / "records"
-    records.write_text(a.jsonl(a.bead().with_id("rb-b1").build(), a.bead().with_id("rb-b2").build()))
+    records.write_text(a.jsonl(a.bead().with_id("rb-b1").build(), a.bead().with_id("rb-b2").build()), encoding="utf-8")
     env = env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records))
 
     claim = subprocess.run(

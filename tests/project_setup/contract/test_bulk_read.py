@@ -42,7 +42,7 @@ def test_the_fake_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(fa
         .accepted().superseded_by("rb-d1")
     )
     records = tmp_path / "records"
-    records.write_text(a.jsonl(d1.build(), d2.build()))
+    records.write_text(a.jsonl(d1.build(), d2.build()), encoding="utf-8")
 
     done = subprocess.run(
         ["bd", "export"],

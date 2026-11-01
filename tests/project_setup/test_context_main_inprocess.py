@@ -24,7 +24,7 @@ def bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, areas_text, label
     if areas_text is not None:
         (repo / ".beads" / "workflow-project-areas.json").write_text(areas_text)
     records = tmp_path / "records.jsonl"
-    records.write_text(a.jsonl(a.bead().with_labels(label).build()))
+    records.write_text(a.jsonl(a.bead().with_labels(label).build()), encoding="utf-8")
     for name, value in env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)).items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(context, "__file__", str(repo / "script" / "context.py"))
@@ -89,7 +89,7 @@ def test_the_bead_path_prints_the_decisions_of_loaded_areas_and_the_rules_files_
         a.decision().with_id("rb-d2").with_title("Handlers return typed errors")
         .with_labels("area:api").accepted()
     )
-    records.write_text(a.jsonl(a.bead().build(), flags.build(), errors.build()))
+    records.write_text(a.jsonl(a.bead().build(), flags.build(), errors.build()), encoding="utf-8")
 
     context.main(["script/context", "rb-b1"])
 

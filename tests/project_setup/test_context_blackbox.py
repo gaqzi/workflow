@@ -43,7 +43,7 @@ def run(**overrides):
 
 def run_script(repo, fake_bin, tmp_path, *args, answer=""):
     records = tmp_path / "answer"
-    records.write_text(answer)
+    records.write_text(answer, encoding="utf-8")
     shutil.copy(script_path("context"), repo / "script" / "context")
     (repo / "script" / "context").chmod(0o755)
     done = subprocess.run(

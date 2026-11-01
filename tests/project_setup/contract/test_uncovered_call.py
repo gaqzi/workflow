@@ -37,7 +37,7 @@ def test_the_fake_bd_refuses_a_claim_it_does_not_cover_and_names_the_call(
     fake_bin, tmp_path, argv, call_named
 ):
     records = tmp_path / "records"
-    records.write_text(a.jsonl(a.bead().with_id("rb-b1").build()))
+    records.write_text(a.jsonl(a.bead().with_id("rb-b1").build()), encoding="utf-8")
 
     done = subprocess.run(
         ["bd", *argv], env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),

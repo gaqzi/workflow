@@ -94,4 +94,4 @@ def decision():
 
 
 def jsonl(*records):
-    return "".join(json.dumps(record) + "\n" for record in records)
+    return "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records)
