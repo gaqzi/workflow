@@ -18,7 +18,7 @@ import pytest
 
 from project_setup import a
 from project_setup.installer import install_with_areas
-from project_setup.a.beads_init import beads_section
+from project_setup.a.beads_init import BEADS_BEGIN, beads_section
 from project_setup.readback import (
     CLOSE_MARKER, OPEN_MARKER, block_between_markers, lines_equal, lines_holding, text_of,
 )
@@ -26,6 +26,22 @@ from project_setup.scripts import release_dir
 
 SHIPPED_BLOCK = (release_dir() / "files" / "CLAUDE.md.block").read_text()
 OLD_HEADING = "## BEADS WITH DECISIONS"
+ANCHORS = (
+    ("beads", lambda line: line.startswith(BEADS_BEGIN)),
+    ("block", lambda line: line == OPEN_MARKER),
+    ("build", lambda line: line == "## Build"),
+)
+
+
+def anchor_order(text):
+    """Names of the anchor lines found in text, in the order they appear."""
+    found = [
+        (number, name)
+        for number, line in enumerate((text or "").splitlines())
+        for name, is_anchor in ANCHORS
+        if is_anchor(line)
+    ]
+    return tuple(name for _, name in sorted(found))
 
 
 @dataclass(frozen=True)
@@ -44,6 +60,7 @@ class Merged:
     close_markers: int
     block_is_the_releases: bool
     beads_section_unchanged: bool
+    anchor_order: tuple
 
 
 def merged(**overrides):
@@ -63,6 +80,7 @@ def merged(**overrides):
             close_markers=1,
             block_is_the_releases=True,
             beads_section_unchanged=True,
+            anchor_order=("beads", "block", "build"),
         ),
         **overrides,
     )
@@ -90,6 +108,7 @@ def install_and_observe(root, start):
         close_markers=lines_equal(after, CLOSE_MARKER),
         block_is_the_releases=block_between_markers(after) == SHIPPED_BLOCK,
         beads_section_unchanged=beads_section(after) == beads_section(before),
+        anchor_order=anchor_order(after),
     )
 
 
@@ -104,17 +123,22 @@ def test_a_section_with_another_section_after_it_is_replaced_and_the_other_kept(
 ROWS = [
     pytest.param(
         a.repo().with_claude_md(a.claude_md().old_section_last().build()),
-        merged(build_before=0, build_text_before=0, build=0, build_text=0),
+        merged(
+            build_before=0, build_text_before=0, build=0, build_text=0,
+            anchor_order=("beads", "block")),
         id="a section that is last in the file is replaced",
     ),
     pytest.param(
         a.repo().with_claude_md(a.claude_md().only_build_section().build()),
-        merged(old_headings_before=0, old_text_before=0),
+        merged(
+            old_headings_before=0, old_text_before=0, anchor_order=("beads", "build", "block")),
         id="without a section the block is appended and the other section kept",
     ),
     pytest.param(
         a.repo().with_claude_md(a.claude_md().old_section_just_before_beads_markers().build()),
-        merged(build_before=0, build_text_before=0, build=0, build_text=0),
+        merged(
+            build_before=0, build_text_before=0, build=0, build_text=0,
+            anchor_order=("block", "beads")),
         id="a section just before bd init's markers is replaced and bd's lines kept",
     ),
     pytest.param(
@@ -127,6 +151,7 @@ ROWS = [
         merged(
             beads_headings_before=0, old_headings_before=0, old_text_before=0,
             build_before=0, build_text_before=0, build=0, build_text=0,
+            anchor_order=("block",),
         ),
         id="a repo without CLAUDE.md gets one holding the block",
     ),
