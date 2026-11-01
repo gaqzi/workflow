@@ -191,7 +191,11 @@ story the spends are the spawns. Default 95 at the user's request; a
 spawn allowed just under it can still use more than the remaining
 slice, which the user accepts. Wake-up is a one-shot session cron at
 the reset plus a minute, with a background sleep as fallback; neither
-survives closing the terminal, and the ledger is the recovery.
+survives closing the terminal, and the ledger is the recovery. The one
+exception is a coordinator running under another session: it returns
+the pause line and ends, for PAUSE and PAUSE_WEEK alike, and the
+session that spawned it schedules the wake-up, because a wake-up fires
+only in the session that scheduled it.
 
 **The skill knows nothing about beads.** Where rulings and findings
 land is the project's decision, found in the project's instructions.
