@@ -20,6 +20,9 @@ An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
 file is a warning on stderr and no notices, not a refusal; `--area` still
 refuses.
+A call that cannot be read (no id, an unknown flag, a second id, `--area` with
+an id or `--claim`) prints the usage on stderr, after a line naming an unknown
+flag or a second id, and exits 2 before anything is read or claimed.
 """
 import json
 import os
@@ -34,6 +37,10 @@ AREAS_UNCHECKED = f"script/context: cannot read {AREAS_PATH}; area labels not ch
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 RULES_DIR = os.path.join(".claude", "rules")
+USAGE = (
+    "usage: script/context <id> [--claim]",
+    "       script/context --area <area>[,<area>...]",
+)
 
 
 class NotBeadRecords(Exception):
@@ -390,6 +397,35 @@ def bead_arguments(argv_tail):
     return bead_id, claim
 
 
+def parse_call(args):
+    """Read what follows script/context: a bead, an area, or the lines of a refusal."""
+    claim = False
+    bead_id = ""
+    area = None
+    rest = list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg == "--claim":
+            claim = True
+        elif arg == "--area":
+            if not rest or not rest[0]:
+                return ("refusal", [])
+            area = rest.pop(0)
+        elif arg.startswith("-"):
+            return ("refusal", [f"script/context: unknown flag: {flat(arg)}"])
+        elif arg:
+            if bead_id:
+                return ("refusal", [f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"])
+            bead_id = arg
+    if area is not None:
+        if bead_id or claim:
+            return ("refusal", [])
+        return ("area", area)
+    if not bead_id:
+        return ("refusal", [])
+    return ("bead", bead_id, claim)
+
+
 def claim_command(bead_id):
     return ["bd", "update", "--claim", "--", bead_id]
 
@@ -428,10 +464,14 @@ def print_bead_context(bead_id, claim):
 
 def main(argv):
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    if argv[1] == "--area":
-        print_area_decisions(argv[2])
+    call = parse_call(argv[1:])
+    if call[0] == "refusal":
+        sys.stderr.write("".join(line + "\n" for line in (*call[1], *USAGE)))
+        sys.exit(2)
+    if call[0] == "area":
+        print_area_decisions(call[1])
     else:
-        print_bead_context(*bead_arguments(argv[1:]))
+        print_bead_context(call[1], call[2])
 
 
 if __name__ == "__main__":
