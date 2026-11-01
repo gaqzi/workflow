@@ -156,8 +156,43 @@ def listed_areas_of(record, listed):
     return sorted(set(area_labels(record)) & set(listed))
 
 
-def render_context(record, areas, decisions):
-    return f"{render_bead(record)}\n{render_decisions(areas, decisions)}"
+def dependency_targets(record, is_parent):
+    return [
+        d["depends_on_id"]
+        for d in record.get("dependencies") or []
+        if (d.get("type") == "parent-child") == is_parent
+    ]
+
+
+def render_epic_section(record, records):
+    parents = dependency_targets(record, True)
+    if not parents:
+        return ""
+    epic = bead_by_id(records, parents[0]) or {}
+    lines = (epic.get("design") or "").splitlines()
+    body = "".join(f"  {line}\n" for line in lines) if lines else "  (no design)\n"
+    return f"\n━━ Epic {parents[0]}: design\n\n{body}"
+
+
+def render_dependency_line(target):
+    reason = target.get("close_reason")
+    closed = f"  closed: {reason}\n" if reason else ""
+    return f"{target['id']} [{target['status']}] {target['title']}\n{closed}"
+
+
+def render_dependencies_section(record, records):
+    targets = [bead_by_id(records, i) for i in dependency_targets(record, False)]
+    lines = "".join(render_dependency_line(t) for t in targets if t is not None)
+    return f"\n━━ Dependencies\n\n{lines or '(none)' + chr(10)}"
+
+
+def render_context(record, records, areas, decisions):
+    return (
+        f"{render_bead(record)}"
+        f"{render_epic_section(record, records)}"
+        f"{render_dependencies_section(record, records)}"
+        f"\n{render_decisions(areas, decisions)}"
+    )
 
 
 def read_records():
@@ -190,7 +225,7 @@ def bead_context(records, bead_id, listed):
     if record is None:
         return None
     areas = listed_areas_of(record, listed)
-    return render_context(record, areas, current_decisions(records, areas))
+    return render_context(record, records, areas, current_decisions(records, areas))
 
 
 def print_bead_context(bead_id):

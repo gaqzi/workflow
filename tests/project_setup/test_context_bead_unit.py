@@ -159,6 +159,10 @@ def test_the_context_of_a_bead_with_two_areas_is_the_bead_then_the_decisions_of_
         "DESCRIPTION\n"
         "  Write one order as JSON.\n"
         "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "(none)\n"
+        "\n"
         "━━ Decisions for: api web\n"
         "\n"
         "rb-d1  Amounts are stored in cents\n"
@@ -178,6 +182,10 @@ def test_the_context_of_a_bead_with_a_query_shaped_label_is_the_bead_and_an_empt
         "DESCRIPTION\n"
         "  Write one order as JSON.\n"
         "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "(none)\n"
+        "\n"
         "━━ Decisions for: \n"
         "\n"
         "Read a decision in full, with its rationale: bd show <id>\n"
@@ -192,6 +200,10 @@ def test_the_context_of_a_bead_with_no_labels_is_the_bead_and_an_empty_decisions
         "\n"
         "DESCRIPTION\n"
         "  Write one order as JSON.\n"
+        "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "(none)\n"
         "\n"
         "━━ Decisions for: \n"
         "\n"
@@ -230,6 +242,7 @@ def test_only_the_areas_the_file_lists_select_decisions_for_a_bead(listed, label
 
     assert context.bead_context(records, "rb-b1", listed) == (
         context.render_bead(bead)
+        + "\n━━ Dependencies\n\n(none)\n"
         + "\n"
         + want_decisions
         + "Read a decision in full, with its rationale: bd show <id>\n"

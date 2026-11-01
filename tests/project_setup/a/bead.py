@@ -20,9 +20,21 @@ CLEAN = {
 }
 
 
+def dependency(issue_id, depends_on_id, type):
+    return {
+        "issue_id": issue_id,
+        "depends_on_id": depends_on_id,
+        "type": type,
+        "created_at": "2026-11-01T09:06:00Z",
+        "created_by": "Author",
+        "metadata": "{}",
+    }
+
+
 class BeadBuilder:
     def __init__(self):
         self._record = copy.deepcopy(CLEAN)
+        self._dependencies = []
 
     def _set(self, field, value):
         self._record[field] = value
@@ -62,8 +74,37 @@ class BeadBuilder:
             return self
         return self._set("labels", list(labels))
 
+    def with_issue_type(self, issue_type):
+        return self._set("issue_type", issue_type)
+
+    def epic(self):
+        return self.with_issue_type("epic")
+
+    def with_dependent_count(self, count):
+        return self._set("dependent_count", count)
+
+    def with_parent(self, epic_id):
+        self._dependencies.append((epic_id, "parent-child"))
+        return self
+
+    def blocked_by(self, blocker_id):
+        self._dependencies.append((blocker_id, "blocks"))
+        return self
+
+    def closed_as(self, reason):
+        self._record["closed_at"] = "2026-11-01T09:30:00Z"
+        self._record["close_reason"] = reason
+        return self._set("status", "closed")
+
     def build(self):
-        return copy.deepcopy(self._record)
+        record = copy.deepcopy(self._record)
+        if self._dependencies:
+            record["dependencies"] = [
+                dependency(record["id"], target, type) for target, type in self._dependencies
+            ]
+            # bd counts only the blockers, not the parent
+            record["dependency_count"] = sum(1 for _, type in self._dependencies if type == "blocks")
+        return record
 
 
 def bead():
