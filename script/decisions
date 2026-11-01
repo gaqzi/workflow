@@ -31,7 +31,8 @@ class NotBeadRecords(Exception):
 
 def parse_bulk_read(answer):
     records = []
-    for line_number, line in enumerate(answer.splitlines(), start=1):
+    # Split on "\n" only: bd export writes U+0085 raw inside JSON strings.
+    for line_number, line in enumerate(answer.split("\n"), start=1):
         if not line.strip():
             continue
         try:
@@ -193,16 +194,17 @@ def area_refusal(problems, listed):
 
 def read_records():
     try:
-        done = subprocess.run(["bd", "export"], capture_output=True, text=True)
+        done = subprocess.run(["bd", "export"], capture_output=True)
     except OSError as err:
         sys.exit(f"script/decisions: cannot run bd: {err}")
     if done.returncode != 0:
-        sys.stderr.write(done.stderr)
+        sys.stderr.write(done.stderr.decode("utf-8", errors="replace"))
         sys.exit(f"script/decisions: bd export failed with exit code {done.returncode}")
+    # Decode the bytes ourselves: text=True would turn "\r\n" into "\n".
     try:
-        return parse_bulk_read(done.stdout)
+        return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
     except NotBeadRecords as err:
-        sys.exit(f"script/decisions: bd did not return bead records: line {err.line_number}: {err.excerpt}")
+        sys.exit(f"script/decisions: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}")
 
 
 def read_areas():

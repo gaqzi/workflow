@@ -5,6 +5,8 @@ proved in test_decisions_blackbox.py; here only what the functions decide.
 Escaping of bead text is tested in test_decisions_escaping_unit.py.
 """
 
+import json
+
 import pytest
 
 from project_setup import a
@@ -99,6 +101,12 @@ def test_a_single_decision_record_line_parses_to_that_record():
     got = decisions.parse_bulk_read(a.jsonl(a.decision().build()))
 
     assert got == [a.decision().build()]
+
+
+def test_a_record_holding_a_raw_next_line_character_in_a_string_is_one_record_with_its_title_intact():
+    answer = json.dumps(record(title="Define\x85schema"), ensure_ascii=False) + "\n"
+
+    assert decisions.parse_bulk_read(answer) == [record(title="Define\x85schema")]
 
 
 @pytest.mark.parametrize(

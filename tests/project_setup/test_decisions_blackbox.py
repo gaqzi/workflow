@@ -227,6 +227,17 @@ def test_an_answer_that_is_not_bead_records_names_the_line_and_not_the_records_b
     assert "Use a distinctive queue" not in got.stderr
 
 
+def test_an_answer_that_is_not_bead_records_prints_its_excerpt_on_one_line_free_of_controls(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo, fake_bin, tmp_path,
+        stale="Stale content", answer="not json\x1b[2J\r\n",
+    )
+
+    assert got.stderr == "script/decisions: bd did not return bead records: line 1: not json [2J \n"
+
+
 def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which_decision(
     repo, fake_bin, tmp_path
 ):
