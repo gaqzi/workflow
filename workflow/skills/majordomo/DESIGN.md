@@ -76,9 +76,10 @@ and a fresh worker would know neither. After sending a reply the
 session may write one sentence of about 15 words saying only that it
 was relayed. That sentence is its whole own text until the human's
 next message, turns woken by the runner's return included, and a
-question, pause line or end report the runner sends back is passed on
-as written, with nothing of the session's own added (no restating, no
-forecast). No second runner, no agent for the reply.
+pause line or end report the runner sends back is passed on as
+written, with nothing of the session's own added (no restating, no
+forecast); a question it sends back is put as options (below). No
+second runner, no agent for the reply.
 
 **The runner's children run in the foreground.** The brief tells the
 runner to spawn its implementer and reviewers in the foreground and to
@@ -106,12 +107,13 @@ not a project command). A date and time (seven-day window) schedules
 nothing: the reset is too far to wait for. When the wake-up's prompt
 arrives it goes to the same runner with SendMessage, no agent spawned
 and nothing written: the one-thread-one-worker rule, and the runner's
-ledger records where to continue. What the runner sends back after it
-is relayed whole and as written, as before the wake-up, with no
-lead-in or framing line: a runner's words are the human's to read,
-and a session that retells or introduces them drops sections and adds
-its own rulings. The brief says the runner runs under the session,
-which schedules any wake-up.
+ledger records where to continue. A pause line or end report the
+runner sends back after it is relayed whole and as written, as before
+the wake-up, with no lead-in or framing line: a runner's words are the
+human's to read, and a session that retells or introduces them drops
+sections and adds its own rulings. A question is put as options, after
+the wake-up as before it. The brief says the runner runs under the
+session, which schedules any wake-up.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
@@ -244,8 +246,25 @@ the user gets at most one sentence of about 10 words naming what was
 decided ("Told W: ..."), no options and no ask: a bare "sent" notice
 does not say what was decided, and the user needs that to object.
 Questions that ask for the user's own words (story-definition's
-intent questions) are not choices, and a dispatch runner's question is
-passed on as written, per "Running a dispatch"; both stay outside it.
+intent questions) are not choices and stay outside it.
+
+**A question a runner brings goes to the human as options, never
+decided by the session.** Dispatch sends the user only what is theirs
+(an escalation packet, leftover findings after round five, a disputed
+finding, a failing suite on main; dispatch's "What reaches the user"),
+having already decided the rest. A session that decides such a
+question, because it looks technical or the instructions seem to
+answer it, takes a human's decision without them: goal 1. So the
+technical-question exception of "Workers decide implementation" does
+not reach a runner's question. The session reshapes the packet into
+the options message, keeping its facts (Asked, Blocked by, Evidence)
+and using the runner's recommendation as the suggested option; leftover
+findings go one message per finding with fix now, land and file, and
+reject as the options. The question is not passed on as the runner
+wrote it: its wording is not the format the user compares options in.
+Pause lines and end reports stay as written.
+The human's answer goes back to the same runner in their own words,
+no agent spawned.
 
 **Contrast pair derived from the bad example.** The good example
 follows from the bad one using only the brief rules' words, so the
@@ -308,8 +327,16 @@ pre-check, and writes at most one sentence of about 15 words, saying
 only that the runner is launched, between the spawn and the end
 report (no progress line or nudge text), and from the human's
 reply to the end of the run its own text is at most one such
-sentence saying it was relayed, anything the runner sends back being
-passed on as written.
+sentence saying it was relayed, a pause line or end report the runner
+sends back being passed on as written.
+
+The question evals (`dispatch-scope-question`,
+`dispatch-leftover-finding`, `dispatch-suite-fails-on-main`) use
+`fixture-service-204`, whose test asserts `/healthz` returns 204. The
+first is the real runner with a turn that records main's commit before
+the human's answer (`record_main`); the other two start a real
+background worker named R as the runner and feed its return as the
+setup message, as the decision evals feed W's.
 
 The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set
 the usage file per turn through the driver's `usage` spec and feed the
@@ -348,6 +375,10 @@ scout agent type not being installed in the run environment.
   So the pause evals grade the session's resume call (SendMessage to
   the same runner, no spawn), not the tool result. Bead wf-az8
   tracks the systemic fix.
+- Do not grade H's build or merge in `dispatch-scope-question`: the
+  runner asked its question itself before spawning an implementer, and
+  resuming it with the answer failed in the sandbox ("No transcript
+  found", bead wf-az8). The eval grades the send, not the resumed run.
 - The eval's git list pins `-C` to the work dir, so a runner's
   `git -C .claude/worktrees/<agent> rebase main && git merge --ff-only
   <branch>` from inside its worktree is refused and main never gets
@@ -374,7 +405,7 @@ scout agent type not being installed in the run environment.
 - Run 13: after "Sent to the runner.", the runner's question came
   back in a later turn and the session restated it and forecast the
   next step. The cap now runs until the human's next message and
-  runner returns are passed on as written.
+  pause lines and end reports are passed on as written.
 - A run's session wrote progress lines ("Asked the runner to
   continue.") because the runner spawned reviewers in the background
   and returned early. The fix is foreground children plus a silent
