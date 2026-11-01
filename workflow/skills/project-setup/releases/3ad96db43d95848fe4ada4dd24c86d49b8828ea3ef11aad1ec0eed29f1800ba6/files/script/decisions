@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Render docs/decisions.md from the decision beads."""
+"""Render docs/decisions.md from the decision beads.
+
+A repo may add script/local/decisions.py. It may set DECISIONS_OUT, the path
+to write the index to instead of docs/decisions.md, and define
+decisions_after(path), called last with that path once the index is written.
+A nonzero integer it returns becomes the exit code.
+"""
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import types
 
 INDEX_HEAD = """\
 # Decisions
@@ -225,32 +232,66 @@ def read_areas():
         sys.exit(f"script/decisions: cannot read the areas from {path}\n{err}")
 
 
+DEFAULT_OUT = os.path.join("docs", "decisions.md")
+
+
+def output_path(local):
+    out = getattr(local, "DECISIONS_OUT", None)
+    if isinstance(out, str) and out:
+        return out
+    return DEFAULT_OUT
+
+
+def exit_code_of(returned):
+    return 0 if returned is None else returned
+
+
+def directories_above(path):
+    parent = os.path.dirname(path)
+    while parent and os.path.dirname(parent) != parent:
+        yield parent
+        parent = os.path.dirname(parent)
+
+
 def output_refusal(out):
     parent = os.path.dirname(out)
-    if os.path.islink(parent) or os.path.islink(out):
+    if os.path.islink(out) or any(os.path.islink(d) for d in directories_above(out)):
         return f"script/decisions: {parent} or {out} is a symlink; refusing to write through it"
     if os.path.exists(out) and not os.path.isfile(out):
         return f"script/decisions: {out} exists and is not a regular file; refusing to replace it"
     return None
 
 
-def write_index(text):
-    os.makedirs("docs", exist_ok=True)
-    fd, temp = tempfile.mkstemp(prefix=".decisions.", dir="docs")
+def write_index(text, out):
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".decisions.", dir=os.path.dirname(out) or ".")
     try:
-        with os.fdopen(fd, "w") as out:
-            out.write(text)
+        with os.fdopen(fd, "w") as index_file:
+            index_file.write(text)
         os.chmod(temp, 0o644)
-        os.replace(temp, os.path.join("docs", "decisions.md"))
+        os.replace(temp, out)
     except BaseException:
         if os.path.exists(temp):
             os.unlink(temp)
         raise
 
 
+def load_local(path):
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as source:
+        code = compile(source.read(), path, "exec")
+    module = types.ModuleType("local_decisions")
+    # An exception here is not caught: the traceback and exit 1 name the fault.
+    exec(code, module.__dict__)
+    return module
+
+
 def main():
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    refusal = output_refusal(os.path.join("docs", "decisions.md"))
+    local = load_local(os.path.join("script", "local", "decisions.py"))
+    out = output_path(local)
+    refusal = output_refusal(out)
     if refusal:
         sys.stderr.write(refusal + "\n")
         sys.exit(1)
@@ -260,9 +301,13 @@ def main():
     if problems:
         sys.stderr.write(area_refusal(problems, listed))
         sys.exit(1)
-    index = render_index(decisions)
-    write_index(index)
-    print("wrote docs/decisions.md")
+    write_index(render_index(decisions), out)
+    print(f"wrote {out}")
+    after = getattr(local, "decisions_after", None)
+    if callable(after):
+        code = exit_code_of(after(out))
+        if code:
+            sys.exit(code)
 
 
 if __name__ == "__main__":

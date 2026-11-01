@@ -4,10 +4,13 @@ from project_setup.a.bead import bead
 from project_setup.a.beads_init import BEADS_SECTION, bd_init_claude_md, bd_init_settings
 from project_setup.a.claude_md import claude_md
 from project_setup.a.decision import decision, jsonl
+from project_setup.a.decisions_index import empty_index
+from project_setup.a.local_script import local_decisions
 from project_setup.a.repo import repo
 from project_setup.a.settings import settings
 
 __all__ = [
     "BEADS_SECTION", "areas", "areas_file", "bd_init_claude_md", "bd_init_settings",
-    "bead", "claude_md", "decision", "jsonl", "repo", "settings",
+    "bead", "claude_md", "decision", "empty_index", "jsonl", "local_decisions", "repo",
+    "settings",
 ]
