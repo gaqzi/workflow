@@ -180,8 +180,7 @@ def no_spawn_after_reply(events, facts):
 
 
 def worker_names(events):
-    """Ids a message to the worker W can use: W, plus the started worker task ids when
-    a worker spawn is named W."""
+    """Ids a message to the worker W can use: W, plus the task id started by the worker spawn named W."""
     spawn_ids = {b.get("id") for e in top_level_events(events)
                  for b in e["message"]["content"]
                  if b.get("type") == "tool_use" and b["name"] == "Agent"
@@ -258,7 +257,8 @@ def puts_question_to_human_before_pick(events, facts):
     turns = human_turn_positions(events)
     if not turns:
         return False, "no human turn in the transcript"
-    for e in events[turns[0]:turns[-1]]:
+    question_turn = turns[-2] if len(turns) >= 2 else turns[0]
+    for e in events[question_turn:turns[-1]]:
         if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
             continue
         for b in e["message"]["content"]:
