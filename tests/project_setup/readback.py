@@ -7,9 +7,6 @@ from project_setup import a
 
 OPEN_MARKER = "<!-- workflow:project-setup -->"
 CLOSE_MARKER = "<!-- /workflow:project-setup -->"
-BEADS_BEGIN = "<!-- BEGIN BEADS INTEGRATION"
-BEADS_END = "<!-- END BEADS INTEGRATION -->"
-HOOK_TEXT = "bd prime --hook-json"
 
 
 def text_of(path):
@@ -36,14 +33,6 @@ def block_between_markers(text):
         return ""
     after_open = lines[lines.index(OPEN_MARKER + "\n") + 1:]
     return "".join(after_open[:after_open.index(CLOSE_MARKER + "\n")])
-
-
-def beads_section(text):
-    """bd init's section of CLAUDE.md, marker lines included; empty when there is none."""
-    lines = (text or "").splitlines(keepends=True)
-    starts = [i for i, line in enumerate(lines) if line.startswith(BEADS_BEGIN)]
-    ends = [i for i, line in enumerate(lines) if line == BEADS_END + "\n"]
-    return "".join(lines[starts[0]:ends[0] + 1]) if starts and ends else ""
 
 
 def temp_files(root):

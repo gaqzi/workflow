@@ -10,11 +10,9 @@ import json
 from dataclasses import dataclass
 
 from project_setup import a
+from project_setup.a.beads_init import HOOK_COMMAND, beads_section
 
 HEADING = "## Beads Issue Tracker"
-BEGIN = "<!-- BEGIN BEADS INTEGRATION"
-END = "<!-- END BEADS INTEGRATION -->"
-HOOK_COMMAND = "bd prime --hook-json"
 
 
 @dataclass(frozen=True)
@@ -23,11 +21,8 @@ class BeadsSection:
     text: str
 
 
-def beads_section(claude_md):
-    lines = claude_md.splitlines(keepends=True)
-    start = next(i for i, line in enumerate(lines) if line.startswith(BEGIN))
-    end = next(i for i, line in enumerate(lines) if line.startswith(END))
-    text = "".join(lines[start:end + 1])
+def read_beads_section(claude_md):
+    text = beads_section(claude_md)
     return BeadsSection(heading_present=HEADING in text.splitlines(), text=text)
 
 
@@ -46,7 +41,7 @@ def session_start(settings_json):
 def test_the_beads_section_bd_init_writes_is_the_one_the_installer_tests_start_from(real_bd_template):
     real = (real_bd_template / "CLAUDE.md").read_text()
 
-    assert beads_section(real) == BeadsSection(heading_present=True, text=a.BEADS_SECTION)
+    assert read_beads_section(real) == BeadsSection(heading_present=True, text=a.BEADS_SECTION)
 
 
 def test_the_session_start_hook_bd_init_writes_is_the_one_the_installer_tests_start_from(real_bd_template):

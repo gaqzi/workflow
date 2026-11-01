@@ -6,6 +6,10 @@ to a real run; when bd changes what it writes, that test fails and these
 literals are updated from it.
 """
 
+BEADS_BEGIN = "<!-- BEGIN BEADS INTEGRATION"
+BEADS_END = "<!-- END BEADS INTEGRATION -->"
+HOOK_COMMAND = "bd prime --hook-json"
+
 CLAUDE_MD_INTRO = """\
 # Project Instructions for AI Agents
 
@@ -110,6 +114,14 @@ SETTINGS_JSON = """\
   }
 }
 """
+
+
+def beads_section(text):
+    """bd init's section of a CLAUDE.md, marker lines included; empty when there is none."""
+    lines = (text or "").splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.startswith(BEADS_BEGIN)]
+    ends = [i for i, line in enumerate(lines) if line.startswith(BEADS_END)]
+    return "".join(lines[starts[0]:ends[0] + 1]) if starts and ends else ""
 
 
 def bd_init_claude_md():

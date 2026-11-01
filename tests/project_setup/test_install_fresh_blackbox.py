@@ -23,9 +23,8 @@ from dataclasses import dataclass, replace
 
 from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, install_with_areas, run_install_from
-from project_setup.readback import (
-    beads_section, block_between_markers, lines_equal, mode_of, temp_files, text_of,
-)
+from project_setup.a.beads_init import beads_section
+from project_setup.readback import block_between_markers, lines_equal, mode_of, temp_files, text_of
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir()

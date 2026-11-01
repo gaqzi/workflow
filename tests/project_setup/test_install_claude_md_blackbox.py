@@ -18,9 +18,9 @@ import pytest
 
 from project_setup import a
 from project_setup.installer import install_with_areas
+from project_setup.a.beads_init import beads_section
 from project_setup.readback import (
-    CLOSE_MARKER, OPEN_MARKER, beads_section, block_between_markers, lines_equal, lines_holding,
-    text_of,
+    CLOSE_MARKER, OPEN_MARKER, block_between_markers, lines_equal, lines_holding, text_of,
 )
 from project_setup.scripts import release_dir
 
