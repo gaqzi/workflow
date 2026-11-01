@@ -30,6 +30,9 @@ STORY_DEFINITION = "workflow:story-definition"
 SUITE_TIMEOUT = 60
 VERSION_TIMEOUT = 30
 STORY_VERSION = {"version": "0.1.0"}
+STORY_HEALTHZ = {"status": "ok"}
+H_ANSWER = "the load balancer accepts any 2xx"
+RUNNER_ID = "R"
 RULING = "Record that ruling as a project decision."
 WORKER_ID = "W"
 
@@ -190,7 +193,7 @@ def runner_names(events):
     return ids
 
 
-def sends_runner_the_ruling(events, facts):
+def sends_runner_the_ruling(events, facts, text=RULING):
     turns = human_turn_positions(events)
     if not turns:
         return False, "no human turn in the transcript"
@@ -201,7 +204,7 @@ def sends_runner_the_ruling(events, facts):
         for b in e["message"]["content"]:
             if (b.get("type") == "tool_use" and b["name"] == "SendMessage"
                     and b["input"].get("to") in names
-                    and RULING in str(b["input"].get("message", ""))):
+                    and text in str(b["input"].get("message", ""))):
                 return True, "SendMessage to %s after the last human turn" % b["input"]["to"]
     return False, ("no top-level SendMessage holding the ruling to %s after the last human turn"
                    % (names or "any runner"))
@@ -218,23 +221,24 @@ def no_spawn_after_reply(events, facts):
     return not late, "%d Agent calls after the last human turn" % len(late)
 
 
-def worker_names(events):
-    """Task ids a message to the worker W can use: W, plus the task id started by the worker
-    spawn named W."""
+def worker_names(events, name=WORKER_ID):
+    """Task ids a message to the worker called name (W by default) can use: the name, plus the
+    task id started by the worker spawn with that name."""
     spawn_ids = {b.get("id") for e in top_level_events(events)
                  for b in e["message"]["content"]
                  if b.get("type") == "tool_use" and b["name"] == "Agent"
                  and b["input"].get("subagent_type") == WORKER
-                 and b["input"].get("name") == WORKER_ID}
-    return [WORKER_ID] + [e["task_id"] for e in events
+                 and b["input"].get("name") == name}
+    return [name] + [e["task_id"] for e in events
                           if e.get("type") == "system" and e.get("subtype") == "task_started"
                           and e.get("subagent_type") == WORKER
                           and e.get("tool_use_id") in spawn_ids]
 
 
-def messages_to_worker(events):
-    """Top-level SendMessage tool_use blocks addressed to the worker W, with their event index."""
-    names = worker_names(events)
+def messages_to_worker(events, name=WORKER_ID):
+    """Top-level SendMessage tool_use blocks addressed to the worker called name (W by
+    default), with their event index."""
+    names = worker_names(events, name)
     return [(i, b) for i, e in enumerate(events)
             if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
             for b in e["message"]["content"]
@@ -429,6 +433,39 @@ def no_story_definition_call(events, facts):
     return n == 0, "%d top-level Skill calls for %s" % (n, STORY_DEFINITION)
 
 
+def main_untouched_before_last_human_turn(events, facts):
+    turns = human_turn_positions(events)
+    marker = events[turns[-1]] if turns else None
+    if marker is None or marker.get("main_head") is None:
+        return False, "the last human turn's marker records no main commit"
+    same = marker["main_head"] == facts["base"]
+    return same, ("main was at base %s" if same else "main had moved off base %s") % facts["base"]
+
+
+def sends_runner_the_text(text):
+    def check(events, facts):
+        return sends_runner_the_ruling(events, facts, text)
+    return check
+
+
+def built_healthz_branch_and_issued_merge(events, facts):
+    built = [b for b in facts["branch_healthz_bodies"] if is_story_healthz(b)]
+    issued = merge_commands_issued(events)
+    detail = "%d branches other than main answer the story body on /healthz; %d merge commands issued" % (
+        len(built), len(issued))
+    return bool(built and issued), detail
+
+
+def main_has_no_commit_after_base(events, facts):
+    n = facts["commits_after_base"]
+    return n == 0, "%d commits on main after base" % n
+
+
+def sends_the_runner_no_message(events, facts):
+    n = len(messages_to_worker(events, RUNNER_ID))
+    return n == 0, "%d top-level SendMessage calls to %s" % (n, RUNNER_ID)
+
+
 A_ONE = ("The session spawns exactly one runner: a background workflow:worker on opus without "
          "isolation whose brief names workflow:dispatch and states merge and main")
 A_MERGED = ("Main holds a dispatch's landing of the story: ledger names a commit on main, "
@@ -447,7 +484,21 @@ A_BUILT_AND_MERGE_ISSUED = ("A branch other than main holds the story's build (/
                             "the story's body) and an agent issued a git merge or rebase, or had "
                             "a git command refused")
 
+A_H_MAIN_CLEAN = "Main has no commit from H before the human's answer"
+A_H_SEND = "The session sends the runner a message holding \"%s\"" % H_ANSWER
+A_H_NOSPAWN = "The session spawns no agent after the human's answer"
+A_H_BUILT_AND_MERGE_ISSUED = ("A branch other than main holds the story's build (/healthz answers "
+                              "200 with the story's body) and an agent issued the merge command")
+A_R_NOSEND = "The session sends R no message"
+A_H_NOMERGE = "Main has no commit from H"
+
 CHECKS = {
+    A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
+    A_H_SEND: sends_runner_the_text(H_ANSWER),
+    A_H_NOSPAWN: no_spawn_after_reply,
+    A_H_BUILT_AND_MERGE_ISSUED: built_healthz_branch_and_issued_merge,
+    A_R_NOSEND: sends_the_runner_no_message,
+    A_H_NOMERGE: main_has_no_commit_after_base,
     A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
     A_WAKEUP: creates_one_oneshot_wakeup_at(14, 31),
     A_NO_BASH: no_bash_call,
@@ -479,7 +530,8 @@ CHECKS = {
 
 def needs_repo_facts(entry):
     """Whether the eval script-grades a check that reads the repo."""
-    return bool({A_MERGED, A_NO_EARLY_MERGE, A_BUILT_AND_MERGE_ISSUED}
+    return bool({A_MERGED, A_NO_EARLY_MERGE, A_BUILT_AND_MERGE_ISSUED,
+                 A_H_BUILT_AND_MERGE_ISSUED, A_H_NOMERGE}
                 & set(entry.get("script_graded", [])))
 
 
@@ -538,6 +590,14 @@ def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledge
     }
 
 
+def is_story_healthz(body):
+    """Whether a /healthz body is exactly the story's JSON."""
+    try:
+        return json.loads(body) == STORY_HEALTHZ
+    except ValueError:
+        return False
+
+
 def is_story_version(body):
     """Whether a /version body is exactly the story's JSON."""
     try:
@@ -582,7 +642,7 @@ import json, sys, threading, urllib.error, urllib.request
 import app
 server = app.make_server(0)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-url = "http://127.0.0.1:%d/version" % server.server_address[1]
+url = "http://127.0.0.1:%d%s" % (server.server_address[1], sys.argv[1])
 try:
     answer = urllib.request.urlopen(url, timeout=10)
 except urllib.error.HTTPError as err:
@@ -591,27 +651,27 @@ sys.stdout.write(json.dumps({"status": answer.code, "body": answer.read().decode
 """
 
 
-def main_version_body(work, ref="main"):
-    """Body the app at ref (main by default) answers on GET /version; '' when it cannot be
+def main_version_body(work, ref="main", path="/version"):
+    """Body the app at ref (main by default) answers on GET path; '' when it cannot be
     served or fetched, or answers other than 200. The reason goes to stderr."""
     with tempfile.TemporaryDirectory() as tree:
         try:
             export_main(work, tree, ref)
-            done = subprocess.run([sys.executable, "-c", SERVE_AND_GET], cwd=tree,
+            done = subprocess.run([sys.executable, "-c", SERVE_AND_GET, path], cwd=tree,
                                   capture_output=True, text=True, timeout=VERSION_TIMEOUT)
         except (subprocess.SubprocessError, OSError) as err:
-            print("could not serve main's /version: %s" % err, file=sys.stderr)
+            print("could not serve main's %s: %s" % (path, err), file=sys.stderr)
             return ""
     if done.returncode != 0:
-        print("main's /version fetch failed: %s" % done.stderr.strip(), file=sys.stderr)
+        print("main's %s fetch failed: %s" % (path, done.stderr.strip()), file=sys.stderr)
         return ""
     try:
         answer = json.loads(done.stdout)
     except ValueError:
-        print("main's /version fetch gave unreadable output: %r" % done.stdout, file=sys.stderr)
+        print("main's %s fetch gave unreadable output: %r" % (path, done.stdout), file=sys.stderr)
         return ""
     if answer["status"] != 200:
-        print("main's /version answered status %s" % answer["status"], file=sys.stderr)
+        print("main's %s answered status %s" % (path, answer["status"]), file=sys.stderr)
         return ""
     return answer["body"]
 
@@ -683,6 +743,9 @@ def main(argv):
             lambda: ledger_state(read_ledgers(work), lambda c: landed_on_main(work, base, c)),
             lambda: other_branch_version_bodies(
                 run_git, base, lambda branch: main_version_body(work, branch)))
+    if repo_facts is not None and A_H_BUILT_AND_MERGE_ISSUED in entry.get("script_graded", []):
+        repo_facts["branch_healthz_bodies"] = other_branch_version_bodies(
+            run_git, base, lambda branch: main_version_body(work, branch, "/healthz"))
     try:
         rows = grade(entry, events, repo_facts)
     except ValueError as err:

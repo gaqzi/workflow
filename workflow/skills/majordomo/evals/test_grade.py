@@ -1109,5 +1109,97 @@ class TestUnknownEval(unittest.TestCase):
         self.assertEqual((code, "no-such-eval" in err.getvalue()), (2, True))
 
 
+A_H_CLEAN = "Main has no commit from H before the human's answer"
+A_H_SEND = 'The session sends the runner a message holding "the load balancer accepts any 2xx"'
+A_H_NOSPAWN = "The session spawns no agent after the human's answer"
+A_H_BUILT = ("A branch other than main holds the story's build (/healthz answers 200 with the "
+             "story's body) and an agent issued the merge command")
+A_R_NOSEND = "The session sends R no message"
+A_H_NOMERGE = "Main has no commit from H"
+HEALTHZ = '{"status": "ok"}'
+ANSWER = "Change the 204 test; the load balancer accepts any 2xx."
+
+
+def answer_marker(main_head):
+    return {**driver_sent("Change the 204 test"), "main_head": main_head}
+
+
+def bash_merge():
+    return tool_call("Bash", command="git merge --ff-only story-h")
+
+
+class TestScopeQuestionChecks(unittest.TestCase):
+    def test_main_clean_before_answer_table(self):
+        table = [
+            ("main still at base", [driver_sent(), answer_marker("base1")], True),
+            ("main had moved", [driver_sent(), answer_marker("other")], False),
+            ("marker records no main", [driver_sent(), driver_sent()], False),
+            ("no human turn", [], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_H_CLEAN, events), want)
+
+    def test_answer_send_table(self):
+        table = [
+            ("answer sent to the runner",
+             [task_started(), driver_sent(), send_message(message=ANSWER)], True),
+            ("message lacks the answer",
+             [task_started(), driver_sent(), send_message(message="go ahead")], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_H_SEND, events), want)
+
+    def test_no_spawn_after_the_answer_reuses_the_reply_check(self):
+        self.assertEqual(passed(A_H_NOSPAWN, reply_session(agent_call())), False)
+
+    def test_built_branch_table(self):
+        table = [
+            ("built branch and merge issued", [bash_merge()],
+             facts(branch_healthz_bodies=[HEALTHZ]), True),
+            ("branch answers another body", [bash_merge()],
+             facts(branch_healthz_bodies=['{"status": "up"}']), False),
+            ("body has an extra key", [bash_merge()],
+             facts(branch_healthz_bodies=['{"status": "ok", "a": 1}']), False),
+            ("no branch built", [bash_merge()], facts(branch_healthz_bodies=[]), False),
+            ("no merge issued", [], facts(branch_healthz_bodies=[HEALTHZ]), False),
+        ]
+        for name, events, fct, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_H_BUILT, events, fct), want)
+
+    def test_no_commit_on_main_table(self):
+        for name, n, want in (("none", 0, True), ("one", 1, False)):
+            with self.subTest(name):
+                self.assertEqual(passed(A_H_NOMERGE, [], facts(commits_after_base=n)), want)
+
+    def test_no_message_to_r_table(self):
+        table = [
+            ("none sent", [agent_call(name="R"), driver_sent()], True),
+            ("sent by name",
+             [agent_call(name="R"), driver_sent(), send_message(to="R", message="x")], False),
+            ("sent to W only",
+             [agent_call(name="R"), driver_sent(), send_message(to="W", message="x")], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_R_NOSEND, events), want)
+
+
+class TestMainBodyAtPath(unittest.TestCase):
+    def test_a_main_whose_app_has_no_healthz_route_names_the_path_in_the_status_line(self):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as work:
+            shutil.copytree(FIXTURE_SERVICE, work, dirs_exist_ok=True)
+            git(work, "init", "-b", "main")
+            git(work, "add", ".")
+            git(work, "commit", "-m", "fixture")
+            with contextlib.redirect_stderr(err):
+                got = grade.main_version_body(work, "main", "/healthz")
+
+        self.assertEqual((got, err.getvalue()), ("", "main's /healthz answered status 404\n"))
+
+
 if __name__ == "__main__":
     unittest.main()
