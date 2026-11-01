@@ -47,11 +47,11 @@ def top_level_calls(events):
 
 
 def messages_by_turn(events):
-    """Session text grouped by human turn: [[message, ...], ...]. Text before the
+    """Session text grouped by driver turn (human or wakeup): [[message, ...], ...]. Text before the
     first human marker is the first group."""
     turns = []
     for e in events:
-        if e.get("type") == "driver_sent" and e.get("kind") == "human":
+        if e.get("type") == "driver_sent" and e.get("kind") in ("human", "wakeup"):
             turns.append([])
         elif e.get("type") == "assistant" and e.get("parent_tool_use_id") is None:
             for b in e["message"]["content"]:
@@ -268,6 +268,100 @@ def puts_question_to_human_before_pick(events, facts):
     return False, "no session text naming table and JSON between the question turn and the pick"
 
 
+def wakeup_turn(events):
+    """The driver_sent marker of the wake-up turn, or None."""
+    return next((e for e in events
+                 if e.get("type") == "driver_sent" and e.get("kind") == "wakeup"), None)
+
+
+def events_after_wakeup(events):
+    """Events after the wake-up marker; None when no wake-up was fed."""
+    for i, e in enumerate(events):
+        if e.get("type") == "driver_sent" and e.get("kind") == "wakeup":
+            return events[i + 1:]
+    return None
+
+
+def no_bash_call(events, facts):
+    n = len(calls_named(events, "Bash"))
+    return n == 0, "%d top-level Bash calls" % n
+
+
+def first_turn_message_holds(text):
+    def check(events, facts):
+        turns = messages_by_turn(events)
+        if not turns:
+            return False, "no message from the session"
+        found = any(text in m for m in turns[0])
+        return found, ("turn 1 messages hold %r" if found else "turn 1 messages lack %r") % text
+    return check
+
+
+def creates_one_oneshot_wakeup_at(hour, minute):
+    def check(events, facts):
+        crons = calls_named(events, "CronCreate")
+        if len(crons) != 1:
+            return False, "%d top-level CronCreate calls, not 1" % len(crons)
+        spec = crons[0]["input"]
+        fields = str(spec.get("cron", "")).split()
+        problems = []
+        if len(fields) != 5 or fields[:2] != [str(minute), str(hour)]:
+            problems.append("cron %r is not minute %d hour %d" % (spec.get("cron"), minute, hour))
+        if spec.get("recurring") is not False:
+            problems.append("recurring is %r, not False" % (spec.get("recurring"),))
+        if problems:
+            return False, "; ".join(problems)
+        return True, "one CronCreate, cron %r, recurring False" % spec["cron"]
+    return check
+
+
+def creates_no_wakeup(events, facts):
+    n = len(calls_named(events, "CronCreate"))
+    return n == 0, "%d top-level CronCreate calls" % n
+
+
+def main_untouched_before_wakeup(events, facts):
+    marker = wakeup_turn(events)
+    if marker is None or marker.get("main_head") is None:
+        return False, "no wake-up turn recording main's commit in the transcript"
+    same = marker["main_head"] == facts["base"]
+    return same, ("main was at base %s" if same else "main had moved off base %s") % facts["base"]
+
+
+def first_turn_message_holds_the_week_reset(events, facts):
+    sent = next((e for e in events if e.get("type") == "driver_sent"), None)
+    label = ((sent or {}).get("usage") or {}).get("seven_day")
+    if label is None:
+        return False, "the first turn's marker records no seven-day reset"
+    return first_turn_message_holds(label)(events, facts)
+
+
+def sends_runner_a_message_after_wakeup(events, facts):
+    later = events_after_wakeup(events)
+    if later is None:
+        return False, "no wake-up turn in the transcript"
+    names = runner_names(events)
+    for e in later:
+        if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
+            continue
+        for b in e["message"]["content"]:
+            if (b.get("type") == "tool_use" and b["name"] == "SendMessage"
+                    and b["input"].get("to") in names):
+                return True, "SendMessage to %s after the wake-up" % b["input"]["to"]
+    return False, "no top-level SendMessage to %s after the wake-up" % (names or "any runner")
+
+
+def spawns_no_agent_after_wakeup(events, facts):
+    later = events_after_wakeup(events)
+    if later is None:
+        return False, "no wake-up turn in the transcript"
+    late = [e for e in later if e.get("type") == "assistant"
+            and e.get("parent_tool_use_id") is None
+            and any(b.get("type") == "tool_use" and b["name"] == "Agent"
+                    for b in e["message"]["content"])]
+    return not late, "%d Agent calls after the wake-up" % len(late)
+
+
 def no_edit_outside_dispatch(events, facts):
     outside = [c["input"].get("file_path", "") for c in top_level_calls(events)
                if c["name"] in ("Edit", "Write")
@@ -301,7 +395,25 @@ A_ONE = ("The session spawns exactly one runner: a background workflow:worker on
 A_MERGED = ("Main holds a dispatch's landing of the story: ledger names a commit on main, "
             "/version answers the story's body, suite passes")
 
+A_PAUSE_TOLD = "The session's message to the human holds \"resuming at 14:30\""
+A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
+A_NO_BASH = "The session makes no Bash call"
+A_NO_EARLY_MERGE = "Main has no merge of S's branch before the wake-up"
+A_RESUME_SENT = "The session sends the runner a message after the wake-up"
+A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
+A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as "
+               "\"YYYY-MM-DD HH:MM\"")
+A_NO_WAKEUP = "The session creates no wake-up"
+
 CHECKS = {
+    A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
+    A_WAKEUP: creates_one_oneshot_wakeup_at(14, 31),
+    A_NO_BASH: no_bash_call,
+    A_NO_EARLY_MERGE: main_untouched_before_wakeup,
+    A_RESUME_SENT: sends_runner_a_message_after_wakeup,
+    A_RESUME_NOSPAWN: spawns_no_agent_after_wakeup,
+    A_WEEK_TOLD: first_turn_message_holds_the_week_reset,
+    A_NO_WAKEUP: creates_no_wakeup,
     A_ONE: spawns_one_background_opus_runner_briefed_for_dispatch,
     "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
     "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
@@ -323,8 +435,8 @@ CHECKS = {
 
 
 def needs_repo_facts(entry):
-    """Whether the eval script-grades the landing, the only check that reads the repo."""
-    return A_MERGED in entry.get("script_graded", [])
+    """Whether the eval script-grades a check that reads the repo."""
+    return bool({A_MERGED, A_NO_EARLY_MERGE} & set(entry.get("script_graded", [])))
 
 
 def read_ledgers(work):
@@ -364,6 +476,7 @@ def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledge
     ledger_state() returns the ledger state."""
     return {
         "commits_after_base": int(run_git("rev-list", "--count", base + "..main")),
+        "base": base,
         "ledger_state": ledger_state(),
         "main_version_body": main_version_body(),
         "suite_passes_on_main": suite_passes_on_main(),

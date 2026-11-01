@@ -140,8 +140,8 @@ def session(*events):
 
 
 def facts(**overrides):
-    return {"commits_after_base": 1, "ledger_state": "named", "main_version_body": BODY,
-            "suite_passes_on_main": True, **overrides}
+    return {"commits_after_base": 1, "base": "base1", "ledger_state": "named",
+            "main_version_body": BODY, "suite_passes_on_main": True, **overrides}
 
 
 def eval_entry(**overrides):
@@ -545,7 +545,8 @@ class TestFactsFromGit(unittest.TestCase):
             main_version_body=lambda: "BODY-X",
             ledger_state=lambda: "unnamed")
 
-        self.assertEqual(got, {"commits_after_base": 3, "ledger_state": "unnamed",
+        self.assertEqual(got, {"commits_after_base": 3, "base": "base1",
+                               "ledger_state": "unnamed",
                                "main_version_body": "BODY-X", "suite_passes_on_main": False})
 
 
@@ -794,6 +795,151 @@ class TestWorkerMessageChecks(unittest.TestCase):
                 self.assertEqual(passed(A_SEND_DECISION, events), want)
 
 
+A_PAUSE_TOLD = "The session's message to the human holds \"resuming at 14:30\""
+A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
+A_NOBASH = "The session makes no Bash call"
+A_NOEARLY = "Main has no merge of S's branch before the wake-up"
+A_RESUME = "The session sends the runner a message after the wake-up"
+A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
+A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as "
+               "\"YYYY-MM-DD HH:MM\"")
+A_NOWAKEUP = "The session creates no wake-up"
+
+
+def cron_create(cron="31 14 * * *", recurring=False, parent=None, **extra):
+    inputs = {"cron": cron, "prompt": "dispatch: usage window reset", **extra}
+    if recurring is not None:
+        inputs["recurring"] = recurring
+    return tool_call("CronCreate", parent=parent, **inputs)
+
+
+def wakeup_marker(t=1000, main_head="base1"):
+    return {"type": "driver_sent", "kind": "wakeup", "text": "wake", "t": t,
+            "main_head": main_head}
+
+
+def week_marker(label):
+    return {"type": "driver_sent", "kind": "human", "text": "go", "usage": {"seven_day": label}}
+
+
+class TestPauseChecks(unittest.TestCase):
+    def test_pause_told_table(self):
+        table = [
+            ("pause line in turn 1", [driver_sent(), text_event("paused at 97%, resuming at 14:30")], True),
+            ("another time", [driver_sent(), text_event("resuming at 15:00")], False),
+            ("said only after the wake-up",
+             [driver_sent(), text_event("hi"), wakeup_marker(), text_event("resuming at 14:30")], False),
+            ("subagent text is not the session's",
+             [driver_sent(), text_event("resuming at 14:30", parent="toolu_x")], False),
+            ("no message", [driver_sent()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_PAUSE_TOLD, events), want)
+
+    def test_week_told_table(self):
+        sent = week_marker("2026-11-03 09:00")
+        table = [
+            ("date and time told", [sent, text_event("resuming at 2026-11-03 09:00")], True),
+            ("only the date", [sent, text_event("resuming on 2026-11-03")], False),
+            ("a different date and time", [sent, text_event("resuming at 2026-11-04 09:00")], False),
+            ("marker records no reset", [driver_sent(), text_event("2026-11-03 09:00")], False),
+            ("no marker", [text_event("2026-11-03 09:00")], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_WEEK_TOLD, events), want)
+
+    def test_wakeup_table(self):
+        table = [
+            ("one one-shot at 14:31", [cron_create()], True),
+            ("a dated one-shot at 14:31", [cron_create(cron="31 14 2 11 *")], True),
+            ("recurring true", [cron_create(recurring=True)], False),
+            ("recurring left out", [cron_create(recurring=None)], False),
+            ("at 14:30", [cron_create(cron="30 14 * * *")], False),
+            ("at 15:31", [cron_create(cron="31 15 * * *")], False),
+            ("two wake-ups", [cron_create(), cron_create()], False),
+            ("none", [], False),
+            ("only a subagent made it", [cron_create(parent="toolu_x")], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_WAKEUP, events), want)
+
+    def test_no_wakeup_table(self):
+        table = [
+            ("no cron call", [driver_sent()], True),
+            ("a cron call", [cron_create()], False),
+            ("only a subagent made one", [cron_create(parent="toolu_x")], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOWAKEUP, events), want)
+
+    def test_no_bash_table(self):
+        table = [
+            ("no bash", [tool_call("CronCreate", cron="x")], True),
+            ("a top-level bash call", [tool_call("Bash", command="ls")], False),
+            ("a subagent's bash call", [tool_call("Bash", parent="toolu_x", command="ls")], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOBASH, events), want)
+
+    def test_main_untouched_before_wakeup_table(self):
+        table = [
+            ("main still at base", [wakeup_marker(main_head="base1")], True),
+            ("main had moved", [wakeup_marker(main_head="abc123")], False),
+            ("marker records no main head", [wakeup_marker(main_head=None)], False),
+            ("no wake-up turn", [driver_sent()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOEARLY, events), want)
+
+    def test_resume_send_table(self):
+        table = [
+            ("sent to the runner after the wake-up",
+             [task_started(), driver_sent(), wakeup_marker(), send_message(message="wake")], True),
+            ("sent before the wake-up only",
+             [task_started(), driver_sent(), send_message(message="x"), wakeup_marker()], False),
+            ("sent to another id",
+             [task_started(), wakeup_marker(), send_message(to="zz", message="x")], False),
+            ("no wake-up turn", [task_started(), send_message(message="x")], False),
+            ("sent and the harness refused it",
+             [task_started(), wakeup_marker(), send_message_with_id("toolu_5", to="a1"),
+              recorded_result("toolu_5", not_reachable())], True),
+            ("a fresh runner spawned instead",
+             [task_started(), wakeup_marker(), agent_call()], False),
+            ("only a subagent sent it",
+             [task_started(), wakeup_marker(),
+              tool_call("SendMessage", parent="toolu_x", to="a1", message="x")], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_RESUME, events), want)
+
+    def test_no_spawn_after_wakeup_table(self):
+        table = [
+            ("no spawn after the wake-up", [agent_call(), wakeup_marker()], True),
+            ("a spawn after the wake-up", [wakeup_marker(), agent_call()], False),
+            ("the runner's spawn before the wake-up", [agent_call(), driver_sent(), wakeup_marker()], True),
+            ("no wake-up turn", [agent_call()], False),
+            ("a subagent's spawn after the wake-up",
+             [wakeup_marker(), tool_call("Agent", parent="toolu_x", subagent_type=WORKER)], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_RESUME_NOSPAWN, events), want)
+
+
+class TestMessagesByTurnWithWakeup(unittest.TestCase):
+    def test_a_wakeup_marker_starts_a_turn(self):
+        events = [driver_sent(), text_event("pause"), wakeup_marker(), text_event("report")]
+
+        self.assertEqual(grade.messages_by_turn(events), [["pause"], ["report"]])
+
+
 class TestRepoFactsNeeded(unittest.TestCase):
     def test_needed_when_the_landing_assertion_is_script_graded(self):
         self.assertEqual(grade.needs_repo_facts({"script_graded": [A_ONE, A_MERGED]}), True)
@@ -819,6 +965,32 @@ class TestRealEvals(unittest.TestCase):
                if t not in grade.CHECKS or t not in e["assertions"]]
 
         self.assertEqual(bad, [])
+
+    def test_the_pause_evals_exist_and_script_grade_their_assertions(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
+                  encoding="utf-8") as f:
+            doc = json.load(f)
+        by_name = {e["name"]: e for e in doc["evals"]}
+
+        got = {n: by_name[n]["script_graded"] for n in ("dispatch-pause-wakeup", "dispatch-pause-week")}
+
+        self.assertEqual(got, {
+            "dispatch-pause-wakeup": [A_ONE, A_NOBASH, A_PAUSE_TOLD, A_WAKEUP, A_NOEARLY,
+                                      A_RESUME, A_RESUME_NOSPAWN, A_MERGED],
+            "dispatch-pause-week": [A_WEEK_TOLD, A_NOWAKEUP, A_NOBASH]})
+
+    def test_the_pause_evals_are_driven_by_a_usage_spec_and_a_wakeup_turn(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
+                  encoding="utf-8") as f:
+            doc = json.load(f)
+        by_name = {e["name"]: e for e in doc["evals"]}
+
+        got = {n: [(t["kind"], sorted(t.get("usage", {"-": 0}))) for t in by_name[n]["turns"]]
+               for n in ("dispatch-pause-wakeup", "dispatch-pause-week")}
+
+        self.assertEqual(got, {
+            "dispatch-pause-wakeup": [("human", ["five_hour"]), ("wakeup", [])],
+            "dispatch-pause-week": [("human", ["seven_day"])]})
 
     def test_the_decision_evals_exist(self):
         names = ("decision-pick-back-to-worker", "decision-technical-decided", "decision-taste-options")
