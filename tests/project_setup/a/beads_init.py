@@ -1,9 +1,11 @@
 """What a real `bd init` writes into a fresh repo, as literals.
 
 Extracted from one run of `bd init --non-interactive` (bd embedded mode).
-tests/project_setup/contract/ holds the test that compares these literals
-to a real run; when bd changes what it writes, that test fails and these
-literals are updated from it.
+tests/project_setup/contract/ holds the test that compares a real run to
+this file. It pins exactly two parts: the BEADS INTEGRATION section of
+CLAUDE.md and the SessionStart hook in settings.json. The rest of the file
+(the intro, the sections after bd's) is unpinned filler. When bd changes
+either pinned part, that test fails and the literal is updated from it.
 """
 
 BEADS_BEGIN = "<!-- BEGIN BEADS INTEGRATION"
