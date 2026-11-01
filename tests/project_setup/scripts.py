@@ -36,6 +36,8 @@ def real_bd_env(directory):
     return {
         **env_without_beads(), **identity,
         "HOME": str(home), "BEADS_DOLT_SHARED_SERVER": "false",
+        # in an empty HOME bd writes a config with metrics on and sends usage events
+        "BD_DISABLE_METRICS": "1",
     }
 
 
