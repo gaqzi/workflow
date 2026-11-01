@@ -264,7 +264,10 @@ def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
 def test_a_decisions_file_that_is_a_link_out_of_the_repo_is_refused_and_nothing_outside_changes(
     repo, fake_bin, tmp_path
 ):
-    got = run_script(repo, fake_bin, tmp_path, index_link_to_outside_file=True)
+    got = run_script(
+        repo, fake_bin, tmp_path, index_link_to_outside_file=True,
+        fail="bd: database is locked", areas_file_present=False,
+    )
 
     assert replace(got, stderr=None) == run(
         exit_code=1, stdout="", index="OUTSIDE", index_is_link=True,
