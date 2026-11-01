@@ -1,4 +1,5 @@
 """What a test reads back from a repo around an installer run."""
+import json
 import os
 import stat
 import subprocess
@@ -38,6 +39,25 @@ def block_between_markers(text):
 
 def temp_files(root):
     return len(list(root.glob(".CLAUDE.md.*")))
+
+
+def area_keys(root):
+    """The area names in the repo's areas file, in file order."""
+    areas = json.loads((root / ".beads" / "workflow-project-areas.json").read_text())
+    return tuple(areas["areas"])
+
+
+def managed_snapshot(root):
+    """(mtime_ns, inode) of every managed file, None where absent, plus the entries of TMPDIR (the repo's parent) other than the repo itself."""
+    from project_setup.a.repo import MANAGED_FILES
+
+    def identity(path):
+        return (path.stat().st_mtime_ns, path.stat().st_ino) if path.exists() else None
+
+    return (
+        tuple((relative, identity(root / relative)) for relative in MANAGED_FILES),
+        tuple(sorted(p.name for p in root.parent.iterdir() if p.name != root.name)),
+    )
 
 
 def git_status(root):

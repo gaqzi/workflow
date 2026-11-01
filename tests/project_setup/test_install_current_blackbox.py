@@ -3,22 +3,27 @@
 Black-box only, with no unit layer beneath it: the installer is a sh script
 with no functions to call, so its one entry point is the command line. Each
 case builds a repo installed at the current release and committed, runs the
-installer a second time as a subprocess, and reads the repo back.
+installer a second time as a subprocess with the arguments the test shows,
+and reads the repo back.
 
-Two cases, so no table: the second install as the maintainer runs it, and
-the same install with an areas argument naming a new area. The expected
-release name is read from releases/current, the independent oracle the
-installer's own output is compared against.
+A table for the two stamps that are not current; the other cases are
+individual tests. The expected release name is read from
+releases/current, the independent oracle the installer's own output is
+compared against. Rows where the first line is not under test compare with
+it blanked, so the message wording stays free.
 """
-import json
 from dataclasses import dataclass, replace
 
+import pytest
+
 from project_setup import a
-from project_setup.installer import install_with_areas, run_install
-from project_setup.readback import git_status, temp_files
+from project_setup.installer import API_AND_WEB_AREAS, run_install
+from project_setup.readback import area_keys, git_status, managed_snapshot, temp_files
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir().name
+ALREADY_CURRENT = f"already at release {RELEASE[:12]}"
+OTHER_RELEASE = RELEASE[:12] + "-other-release"
 
 
 @dataclass(frozen=True)
@@ -28,45 +33,88 @@ class SecondInstall:
     git_status: str
     area_keys: tuple
     temp_files: int
+    snapshot_unchanged: bool
 
 
 def second_install(**overrides):
     return replace(
         SecondInstall(
             exit_code=0,
-            first_output_line=f"already at release {RELEASE[:12]}",
+            first_output_line=ALREADY_CURRENT,
             git_status="",
             area_keys=("api", "web"),
             temp_files=0,
+            snapshot_unchanged=True,
         ),
         **overrides,
     )
 
 
-def observe(root, install):
-    a.repo().with_committed_install().build(root)
+def observe(root, *args):
+    before = managed_snapshot(root)
 
-    ran = install(root)
+    ran = run_install(root, *args)
 
-    areas = json.loads((root / ".beads" / "workflow-project-areas.json").read_text())
     return SecondInstall(
         exit_code=ran.exit_code,
-        first_output_line=ran.output.splitlines()[0],
+        first_output_line=(ran.output.splitlines() or [""])[0],
         git_status=git_status(root),
-        area_keys=tuple(areas["areas"]),
+        area_keys=area_keys(root),
         temp_files=temp_files(root),
+        snapshot_unchanged=managed_snapshot(root) == before,
     )
 
 
+def blank_first_line(state):
+    return replace(state, first_output_line="")
+
+
 def test_a_second_install_changes_nothing_and_names_the_release(tmp_path):
-    got = observe(tmp_path / "repo", install_with_areas)
+    root = a.repo().with_committed_install().build(tmp_path / "repo")
+
+    got = observe(root, "--areas", API_AND_WEB_AREAS)
 
     assert got == second_install()
 
 
 def test_a_second_install_with_a_new_area_ignores_it(tmp_path):
+    root = a.repo().with_committed_install().build(tmp_path / "repo")
     ops = a.areas().with_area("ops", dirs=["src/ops/"]).text()
 
-    got = observe(tmp_path / "repo", lambda root: run_install(root, "--areas", ops))
+    got = observe(root, "--areas", ops)
 
     assert got == second_install()
+
+
+STAMPS_NOT_CURRENT = [
+    ("the stamp names a release differing after character 12",
+     a.repo().with_committed_install().with_stamped_release(OTHER_RELEASE)),
+    ("the stamp is missing", a.repo().with_committed_install().without_stamp()),
+]
+
+
+@pytest.mark.parametrize("name,builder", STAMPS_NOT_CURRENT, ids=[n for n, _ in STAMPS_NOT_CURRENT])
+def test_a_stamp_that_is_not_the_current_release_is_not_already_current(tmp_path, name, builder):
+    root = builder.build(tmp_path / "repo")
+
+    got = observe(root, "--areas", API_AND_WEB_AREAS)
+
+    assert (got.first_output_line == ALREADY_CURRENT) is False
+
+
+def test_a_malformed_areas_argument_is_refused_and_writes_nothing(tmp_path):
+    root = a.repo().with_committed_install().build(tmp_path / "repo")
+
+    got = observe(root, "--areas", "not json")
+
+    assert got == second_install(exit_code=2, first_output_line=got.first_output_line)
+
+
+def test_a_managed_path_symlinked_outside_is_refused_and_the_outside_file_kept(tmp_path):
+    outside = tmp_path / "outside"
+    outside.write_text("untouched\n")
+    root = a.repo().with_committed_install().with_symlink("script/context", outside).build(tmp_path / "repo")
+
+    got = observe(root, "--areas", API_AND_WEB_AREAS)
+
+    assert (got.exit_code, got.first_output_line == ALREADY_CURRENT, outside.read_text()) == (1, False, "untouched\n")

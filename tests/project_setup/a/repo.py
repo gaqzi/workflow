@@ -1,4 +1,5 @@
 """A project repo as an install finds it: what bd init left, plus whatever a test changes."""
+import json
 import os
 import shutil
 import subprocess
@@ -6,6 +7,19 @@ import subprocess
 from project_setup.a.beads_init import bd_init_claude_md, bd_init_settings
 
 TEXT, ABSENT, FIFO, DIRECTORY = "text", "absent", "fifo", "directory"
+
+MANAGED_FILES = (
+    "script/context", "script/decisions", ".beads/PRIME.md", "CLAUDE.md",
+    ".beads/workflow-project-areas.json", ".beads/workflow-project-setup.json",
+)
+LONG_AGO = 1_000_000_000
+
+
+def _age_managed_files(root):
+    """Sets every managed file's mtime to a fixed old time, so a rewrite shows in mtime_ns."""
+    for relative in MANAGED_FILES:
+        if (root / relative).exists():
+            os.utime(root / relative, (LONG_AGO, LONG_AGO))
 
 
 def _replace(path):
@@ -86,7 +100,24 @@ class RepoBuilder:
             }
             for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "install"]):
                 subprocess.run(["git", *argv], cwd=root, env=env, check=True, capture_output=True)
+            _age_managed_files(root)
         self._steps.append(install_and_commit)
+        return self
+
+    def with_stamped_release(self, name):
+        """After the install, the stamp names another release."""
+        def restamp(root):
+            path = root / ".beads" / "workflow-project-setup.json"
+            stamp = json.loads(path.read_text())
+            stamp["release"] = name
+            path.write_text(json.dumps(stamp, indent=2) + "\n")
+            _age_managed_files(root)
+        self._steps.append(restamp)
+        return self
+
+    def without_stamp(self):
+        """After the install, the stamp file is gone."""
+        self._steps.append(lambda root: (root / ".beads" / "workflow-project-setup.json").unlink())
         return self
 
     def with_read_only_root(self):
