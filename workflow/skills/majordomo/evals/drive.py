@@ -123,23 +123,31 @@ def unreturned_resumes(events):
     return unreturned
 
 
+def events_after_last_result(events):
+    """Events after the last result event; all of them when there is no result."""
+    results = [i for i, e in enumerate(events) if e.get("type") == "result"]
+    return events[results[-1] + 1:] if results else events
+
+
 def can_feed(events):
     """True when the last result is the latest word: nothing pending or resumed
-    and unreturned, nothing after it."""
-    results = [i for i, e in enumerate(events) if e.get("type") == "result"]
-    if not results or pending_tasks(events) or unreturned_resumes(events):
+    and unreturned, nothing after it. Any event of those types after the result
+    counts, because it means the result is not the latest word."""
+    if not any(e.get("type") == "result" for e in events):
         return False
-    after = events[results[-1] + 1:]
+    if pending_tasks(events) or unreturned_resumes(events):
+        return False
     return not any(e.get("type") in ("assistant", "user")
-                   or e.get("subtype") == "task_notification" for e in after)
+                   or e.get("subtype") == "task_notification"
+                   for e in events_after_last_result(events))
 
 
 def turn_open_after_last_result(events):
-    """True when a turn began after the last result and has no result yet."""
-    results = [i for i, e in enumerate(events) if e.get("type") == "result"]
-    after = events[results[-1] + 1:] if results else events
+    """True when a turn began after the last result and has no result yet.
+    Only an assistant message, a task notification or an init starts a turn
+    that still owes a result, so user events do not count here."""
     return any(e.get("type") == "assistant" or e.get("subtype") in ("task_notification", "init")
-               for e in after)
+               for e in events_after_last_result(events))
 
 
 def decide(events, turns, sent, quiet_seconds=0):
