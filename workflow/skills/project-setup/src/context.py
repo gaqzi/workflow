@@ -61,7 +61,11 @@ def current_decisions(records, areas):
     return sorted((d for d in in_areas if is_current(d)), key=lambda d: d["id"])
 
 
-def render_decisions(areas, decisions=()):
+def areas_of_argument(argument):
+    return argument.split(",")
+
+
+def render_decisions(areas, decisions):
     rows = "".join(f"{d['id']}  {d['title']}\n" for d in decisions)
     listing = f"{rows}\n" if rows else ""
     return (
@@ -88,7 +92,7 @@ def read_records():
 
 def main(argv):
     records = read_records()
-    areas = argv[2].split(",")
+    areas = areas_of_argument(argv[2])
     sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
 
 

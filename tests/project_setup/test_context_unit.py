@@ -20,11 +20,19 @@ def test_an_empty_bd_answer_holds_no_records():
 
 
 def test_the_decisions_section_of_an_area_with_no_decisions_is_the_heading_and_how_to_read_one():
-    assert context.render_decisions(["api"]) == (
+    assert context.render_decisions(["api"], []) == (
         "━━ Decisions for: api\n"
         "\n"
         "Read a decision in full, with its rationale: bd show <id>\n"
     )
+
+
+def test_an_argument_naming_two_areas_splits_at_the_comma_into_two_areas():
+    assert context.areas_of_argument("api,web") == ["api", "web"]
+
+
+def test_an_argument_naming_one_area_is_that_one_area():
+    assert context.areas_of_argument("api") == ["api"]
 
 
 def amounts():
