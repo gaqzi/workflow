@@ -914,6 +914,22 @@ class TestRunSessionUsage(UtcClock):
 
         self.assertEqual([m.get("main_head") for m in markers], [None, base])
 
+    def test_a_human_turn_marked_record_main_holds_the_commit_main_pointed_at(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = drive.prepare_workspace(
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "files", "fixture-service"),
+                tmp)
+            with open(os.path.join(tmp, "base.txt"), encoding="utf-8") as f:
+                base = f.read().strip()
+            path = os.path.join(tmp, "t.jsonl")
+            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                              work, [turn(text="ask"), turn(text="answer", record_main=True),
+                                     turn(text="thanks")], path, dict(os.environ))
+            with open(path, encoding="utf-8") as f:
+                markers = [json.loads(line) for line in f if '"driver_sent"' in line]
+
+        self.assertEqual([m.get("main_head") for m in markers], [None, base, None])
+
     def test_every_sent_marker_carries_its_text_and_an_epoch_second(self):
         turns = [turn(text="pause"), {"kind": "wakeup"}]
 

@@ -24,6 +24,8 @@ A turn of kind "wakeup" has no text: it is fed the prompt of the session's
 last CronCreate call, as the harness would fire it, not after waiting for the
 clock. Every driver_sent marker carries "t", the epoch second it was sent, and
 the wakeup marker "main_head", the commit main pointed at when it was sent.
+A turn of any kind with "record_main": true gets "main_head" in its marker too,
+so the grader can tell whether main had moved before that turn.
 
 Exit status: 0 when the session finished, 2 on a usage error, 3 when the
 overall timeout killed it, 4 when claude exited non-zero, 5 when claude
@@ -479,7 +481,7 @@ def run_session(command, cwd, turns, transcript_path, env, usage_path=None):
                         with open(usage_path, "w", encoding="utf-8") as f:
                             json.dump(usage_state(turn["usage"], marker["t"]), f)
                         marker["usage"] = reset_labels(turn["usage"], marker["t"])
-                    if turn["kind"] == "wakeup":
+                    if turn["kind"] == "wakeup" or turn.get("record_main"):
                         marker["main_head"] = main_head(cwd)
                     proc.stdin.write(json.dumps(user_message(marker["text"])) + "\n")
                     proc.stdin.flush()
