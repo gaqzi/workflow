@@ -3,6 +3,13 @@
 The run is bounded: 20 s, then the whole process group is killed and the
 result has exit code 124, so a hang (a FIFO read, a jq waiting on input)
 fails the case with a clear result instead of hanging the suite.
+
+`env` on run_install and run_install_from is a dict merged over the base
+environment (for example PROJECT_SETUP_RELEASES).
+
+A new install behaviour gets its own test_install_<behaviour>_blackbox.py
+(a dataclass for the observed state, a factory, a table of rows); start
+states go on a.repo() (RepoBuilder), not into the test file.
 """
 import os
 import signal
@@ -30,10 +37,11 @@ class Ran:
     output: str
 
 
-def _run(argv, cwd, tmpdir):
-    """Runs argv in cwd with TMPDIR set, both inside the test's tmp dir."""
+def _run(argv, cwd, tmpdir, env):
+    """Runs argv in cwd with TMPDIR set, both inside the test's tmp dir; env is merged over the base."""
+    base = {**env_without_beads(), "TMPDIR": str(tmpdir), **(env or {})}
     process = subprocess.Popen(
-        argv, cwd=cwd, env={**env_without_beads(), "TMPDIR": str(tmpdir)}, stdin=subprocess.DEVNULL,
+        argv, cwd=cwd, env=base, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, errors="replace", start_new_session=True,
     )
@@ -46,15 +54,15 @@ def _run(argv, cwd, tmpdir):
     return Ran(process.returncode, output)
 
 
-def run_install(repo, *args):
+def run_install(repo, *args, env=None):
     """script/install --to <repo> <args>, started in the repo's parent (the test's tmp dir)."""
     tmp = repo.parent
-    return _run([str(INSTALL), "--to", str(repo), *args], cwd=str(tmp), tmpdir=tmp)
+    return _run([str(INSTALL), "--to", str(repo), *args], cwd=str(tmp), tmpdir=tmp, env=env)
 
 
-def run_install_from(cwd, *args):
+def run_install_from(cwd, *args, env=None):
     """script/install <args> with no --to, started in cwd; TMPDIR is cwd's parent."""
-    return _run([str(INSTALL), *args], cwd=str(cwd), tmpdir=cwd.parent)
+    return _run([str(INSTALL), *args], cwd=str(cwd), tmpdir=cwd.parent, env=env)
 
 
 def install_with_areas(repo):
