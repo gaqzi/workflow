@@ -14,9 +14,7 @@ def release_dir():
 
 
 def script_path(name):
-    if name == "decisions":
-        return release_dir() / "files" / "script" / name
-    return SKILL_DIR / "src" / f"{name}.py"
+    return release_dir() / "files" / "script" / name
 
 
 def env_without_beads():
