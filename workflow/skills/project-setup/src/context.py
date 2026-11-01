@@ -156,16 +156,24 @@ def listed_areas_of(record, listed):
     return sorted(set(area_labels(record)) & set(listed))
 
 
-def dependency_targets(record, is_parent):
+def parent_ids(record):
     return [
         d["depends_on_id"]
         for d in record.get("dependencies") or []
-        if (d.get("type") == "parent-child") == is_parent
+        if d.get("type") == "parent-child"
+    ]
+
+
+def dependency_ids(record):
+    return [
+        d["depends_on_id"]
+        for d in record.get("dependencies") or []
+        if d.get("type") != "parent-child"
     ]
 
 
 def render_epic_section(record, records):
-    parents = dependency_targets(record, True)
+    parents = parent_ids(record)
     if not parents:
         return ""
     epic = bead_by_id(records, parents[0])
@@ -184,7 +192,7 @@ def render_dependency_line(target):
 
 
 def render_dependencies_section(record, records):
-    targets = [bead_by_id(records, i) for i in dependency_targets(record, False)]
+    targets = [bead_by_id(records, i) for i in dependency_ids(record)]
     lines = "".join(render_dependency_line(t) for t in targets if t is not None)
     return f"\n━━ Dependencies\n\n{lines or '(none)' + chr(10)}"
 
