@@ -24,7 +24,7 @@ def claude_text():
 
 def claude_lines(text):
     """The non-empty lines after the heading line."""
-    return [line for line in text.split("\n")[1:] if line.strip()]
+    return [line for line in text.split("\n")[1:] if line]
 
 
 @dataclass(frozen=True)
