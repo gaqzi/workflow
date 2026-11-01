@@ -41,7 +41,7 @@ def real_bd_env(directory):
 
 def load_script(name):
     path = script_path(name)
-    loader = importlib.machinery.SourceFileLoader(f"project_setup_src_{name}", str(path))
+    loader = importlib.machinery.SourceFileLoader(f"project_setup_script_{name}", str(path))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
