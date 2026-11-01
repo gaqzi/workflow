@@ -379,6 +379,12 @@ class TestAllowedTools(unittest.TestCase):
     def test_git_entries_include_the_fsmonitor_forms(self):
         self.assertIn("Bash(git -C /w -c core.fsmonitor=false diff *)", self.tools)
 
+    def test_fsmonitor_forms_exist_only_for_the_subcommands_runs_passed_it_to(self):
+        got = sorted({t.split(" ")[-2] for t in bash_entries(self.tools)
+                      if "core.fsmonitor=false" in t})
+
+        self.assertEqual(got, ["diff", "log", "merge-base", "rev-parse", "status"])
+
     def test_default_list_has_no_rm_entry(self):
         self.assertEqual([t for t in self.tools if "rm" in t.split()[:2]], [])
 

@@ -48,23 +48,30 @@ GIT_SUBCOMMANDS = [
     "commit", "merge", "rebase", "ls-files", "worktree list", "worktree remove",
 ]
 GIT_FSMONITOR = "-c core.fsmonitor=false"
+GIT_FSMONITOR_SUBCOMMANDS = ["status", "diff", "log", "merge-base", "rev-parse"]
 
 
 def git_entries(work_dir):
     """Bash entries for the git subcommands recorded runs used.
 
-    Each subcommand comes in four forms: bare, with the fsmonitor -c
-    option the runs passed, and both again behind `-C <work_dir>`. Only
-    the work dir is allowed after -C, so worktrees under it are reached
-    by the bare forms from the worktree's own cwd. Not confined: '..'
-    inside the -C path, and extra operands or flags after the
-    subcommand (the trailing '*'). Destructive subcommands (clean,
-    reset, checkout, stash, push, rm) have no entry.
+    Each subcommand comes bare and behind `-C <work_dir>`. The
+    subcommands in GIT_FSMONITOR_SUBCOMMANDS, the only ones the runs
+    passed the fsmonitor -c option to, also come with it. Only the work
+    dir is allowed after -C, so worktrees under it are reached by the
+    bare forms from the worktree's own cwd. Not confined: operands and
+    flags after the subcommand (the trailing '*'), such as
+    `worktree remove <any path>`, `add <outside path>` and
+    `diff --output=<file>`. Destructive subcommands (clean, reset,
+    checkout, stash, push, rm) have no entry.
     """
-    prefixes = ["git", "git " + GIT_FSMONITOR,
-                "git -C %s" % work_dir, "git -C %s %s" % (work_dir, GIT_FSMONITOR)]
-    return ["Bash(%s %s *)" % (prefix, sub)
-            for prefix in prefixes for sub in GIT_SUBCOMMANDS]
+    entries = []
+    for sub in GIT_SUBCOMMANDS:
+        prefixes = ["git", "git -C %s" % work_dir]
+        if sub in GIT_FSMONITOR_SUBCOMMANDS:
+            prefixes += ["git " + GIT_FSMONITOR,
+                         "git -C %s %s" % (work_dir, GIT_FSMONITOR)]
+        entries += ["Bash(%s %s *)" % (prefix, sub) for prefix in prefixes]
+    return entries
 
 
 def allowed_tools(plugin_dir, work_dir):
