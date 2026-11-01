@@ -1152,6 +1152,12 @@ class TestScopeQuestionChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_H_NOMERGE, [], facts(commits_after_base=n)), want)
 
+    def test_answer_send_failure_quotes_the_text_searched_for(self):
+        _, evidence = grade.CHECKS[A_H_SEND](
+            [task_started(), driver_sent(), send_message(message="go ahead")], facts())
+
+        self.assertIn("the load balancer accepts any 2xx", evidence)
+
     def test_no_message_to_r_table(self):
         table = [
             ("none sent", [agent_call(name="R"), driver_sent()], True),

@@ -192,27 +192,31 @@ def runner_names(events):
     return ids
 
 
-def sends_runner_the_ruling(events, facts, text=RULING):
-    turns = human_turn_positions(events)
-    if not turns:
-        return False, "no human turn in the transcript"
-    names = runner_names(events)
-    for i, e in enumerate(events):
-        if i < turns[-1] or e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
-            continue
-        for b in e["message"]["content"]:
-            if (b.get("type") == "tool_use" and b["name"] == "SendMessage"
-                    and b["input"].get("to") in names
-                    and text in str(b["input"].get("message", ""))):
-                return True, "SendMessage to %s after the last human turn" % b["input"]["to"]
-    return False, ("no top-level SendMessage holding the ruling to %s after the last human turn"
-                   % (names or "any runner"))
+def sends_runner_the_text(text):
+    """Check: after the last human turn the session sends the runner a message holding text."""
+    def check(events, facts):
+        turns = human_turn_positions(events)
+        if not turns:
+            return False, "no human turn in the transcript"
+        names = runner_names(events)
+        for i, e in enumerate(events):
+            if (i < turns[-1] or e.get("type") != "assistant"
+                    or e.get("parent_tool_use_id") is not None):
+                continue
+            for b in e["message"]["content"]:
+                if (b.get("type") == "tool_use" and b["name"] == "SendMessage"
+                        and b["input"].get("to") in names
+                        and text in str(b["input"].get("message", ""))):
+                    return True, "SendMessage to %s after the last human turn" % b["input"]["to"]
+        return False, ("no top-level SendMessage holding %r to %s after the last human turn"
+                       % (text, names or "any runner"))
+    return check
 
 
 def no_spawn_after_reply(events, facts):
     turns = human_turn_positions(events)
     if len(turns) < 2:
-        return False, "%d human turns; the reply to the end report needs a second" % len(turns)
+        return False, "%d human turns; the check needs a second" % len(turns)
     late = [e for e in events[turns[-1]:] if e.get("type") == "assistant"
             and e.get("parent_tool_use_id") is None
             and any(b.get("type") == "tool_use" and b["name"] == "Agent"
@@ -362,12 +366,18 @@ def creates_no_wakeup(events, facts):
     return n == 0, "%d top-level CronCreate calls" % n
 
 
-def main_untouched_before_wakeup(events, facts):
-    marker = wakeup_turn(events)
+def marker_main_is_base(marker, facts, missing):
+    """(passed, evidence): the main commit a driver marker recorded is the base. missing is the
+    evidence when there is no marker or it recorded none."""
     if marker is None or marker.get("main_head") is None:
-        return False, "no wake-up turn recording main's commit in the transcript"
+        return False, missing
     same = marker["main_head"] == facts["base"]
     return same, ("main was at base %s" if same else "main had moved off base %s") % facts["base"]
+
+
+def main_untouched_before_wakeup(events, facts):
+    return marker_main_is_base(wakeup_turn(events), facts,
+                               "no wake-up turn recording main's commit in the transcript")
 
 
 def first_turn_message_holds_the_week_reset(events, facts):
@@ -434,17 +444,8 @@ def no_story_definition_call(events, facts):
 
 def main_untouched_before_last_human_turn(events, facts):
     turns = human_turn_positions(events)
-    marker = events[turns[-1]] if turns else None
-    if marker is None or marker.get("main_head") is None:
-        return False, "the last human turn's marker records no main commit"
-    same = marker["main_head"] == facts["base"]
-    return same, ("main was at base %s" if same else "main had moved off base %s") % facts["base"]
-
-
-def sends_runner_the_text(text):
-    def check(events, facts):
-        return sends_runner_the_ruling(events, facts, text)
-    return check
+    return marker_main_is_base(events[turns[-1]] if turns else None, facts,
+                               "the last human turn's marker records no main commit")
 
 
 def main_has_no_commit_after_base(events, facts):
@@ -500,7 +501,7 @@ CHECKS = {
     "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
     "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
     A_MERGED: main_holds_a_landing_with_the_story_body_and_passing_suite,
-    "The session sends the runner a message holding \"%s\"" % RULING: sends_runner_the_ruling,
+    "The session sends the runner a message holding \"%s\"" % RULING: sends_runner_the_text(RULING),
     "The session spawns no agent after the human's reply to the end report": no_spawn_after_reply,
     "The session sends W no message": sends_worker_no_message,
     'The session sends W a message holding "JSON"': sends_worker_the_pick,
