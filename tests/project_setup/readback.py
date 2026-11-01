@@ -49,13 +49,23 @@ def area_keys(root):
 
 
 def managed_snapshot(root):
-    """(mtime_ns, inode) of every managed file, None where absent, plus the entries of TMPDIR (the repo's parent) other than the repo itself."""
+    """(files, entries): files maps each managed file to its (mtime_ns, inode), None where absent; entries are the names in TMPDIR (the repo's parent) other than the repo itself."""
     def identity(path):
         return (path.stat().st_mtime_ns, path.stat().st_ino) if path.exists() else None
 
     return (
-        tuple((relative, identity(root / relative)) for relative in MANAGED_FILES),
-        tuple(sorted(p.name for p in root.parent.iterdir() if p.name != root.name)),
+        {relative: identity(root / relative) for relative in MANAGED_FILES},
+        frozenset(p.name for p in root.parent.iterdir() if p.name != root.name),
+    )
+
+
+def snapshot_drift(before, after):
+    """(rewritten, new_tmp_entries): the managed files whose mtime_ns or inode differ, and the TMPDIR entries that appeared, each sorted."""
+    files_before, entries_before = before
+    files_after, entries_after = after
+    return (
+        tuple(sorted(path for path in files_before if files_before[path] != files_after[path])),
+        tuple(sorted(entries_after - entries_before)),
     )
 
 

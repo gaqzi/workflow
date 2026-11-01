@@ -18,7 +18,7 @@ import pytest
 
 from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, run_install
-from project_setup.readback import area_keys, git_status, managed_snapshot, temp_files
+from project_setup.readback import area_keys, git_status, managed_snapshot, snapshot_drift, temp_files
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir().name
@@ -33,7 +33,8 @@ class SecondInstall:
     git_status: str
     area_keys: tuple
     temp_files: int
-    snapshot_unchanged: bool
+    rewritten: tuple
+    new_tmp_entries: tuple
 
 
 def second_install(**overrides):
@@ -44,7 +45,8 @@ def second_install(**overrides):
             git_status="",
             area_keys=("api", "web"),
             temp_files=0,
-            snapshot_unchanged=True,
+            rewritten=(),
+            new_tmp_entries=(),
         ),
         **overrides,
     )
@@ -55,13 +57,15 @@ def observe(root, *args):
 
     ran = run_install(root, *args)
 
+    rewritten, new_tmp_entries = snapshot_drift(before, managed_snapshot(root))
     return SecondInstall(
         exit_code=ran.exit_code,
         first_output_line=(ran.output.splitlines() or [""])[0],
         git_status=git_status(root),
         area_keys=area_keys(root),
         temp_files=temp_files(root),
-        snapshot_unchanged=managed_snapshot(root) == before,
+        rewritten=rewritten,
+        new_tmp_entries=new_tmp_entries,
     )
 
 
