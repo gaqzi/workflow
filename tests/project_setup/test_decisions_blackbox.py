@@ -143,4 +143,5 @@ def test_an_answer_that_is_not_bead_records_names_the_line_and_not_the_records_b
         stale="Stale content", answer=a.jsonl(first) + '"x"\n',
     )
 
-    assert ('line 2: "x"' in got.stderr, "Use a distinctive queue" in got.stderr) == (True, False)
+    assert 'line 2: "x"' in got.stderr
+    assert "Use a distinctive queue" not in got.stderr
