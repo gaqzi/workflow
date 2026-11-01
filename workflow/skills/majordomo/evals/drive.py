@@ -159,11 +159,20 @@ def events_after_last_result(events):
     return events[results[-1] + 1:] if results else events
 
 
+def result_follows_last_turn_sent(events):
+    """True when a result came after the last driver_sent marker (or there is no marker)."""
+    last_marker = max((i for i, e in enumerate(events) if e.get("type") == "driver_sent"),
+                      default=-1)
+    return any(e.get("type") == "result" for e in events[last_marker + 1:])
+
+
 def can_feed(events):
     """True when the last result is the latest word: nothing pending or resumed
     and unreturned, nothing after it. Any event of those types after the result
     counts, because it means the result is not the latest word."""
     if not any(e.get("type") == "result" for e in events):
+        return False
+    if not result_follows_last_turn_sent(events):
         return False
     if pending_tasks(events) or unreturned_resumes(events):
         return False
@@ -192,6 +201,7 @@ def decide(events, turns, sent, quiet_seconds=0):
         return ("send", turns[0])
     grace = (quiet_seconds >= GRACE_SECONDS and not pending_tasks(events)
              and any(e.get("type") == "result" for e in events)
+             and result_follows_last_turn_sent(events)
              and not turn_open_after_last_result(events))
     if not (can_feed(events) or grace):
         return ("wait",)
@@ -294,8 +304,9 @@ def run_session(command, cwd, turns, transcript_path, env):
                     turn = step[1]
                     proc.stdin.write(json.dumps(user_message(turn["text"])) + "\n")
                     proc.stdin.flush()
-                    record(json.dumps({"type": "driver_sent", "kind": turn["kind"],
-                                       "text": turn["text"]}))
+                    marker = {"type": "driver_sent", "kind": turn["kind"], "text": turn["text"]}
+                    record(json.dumps(marker))
+                    events.append(marker)
                     sent += 1
                     last_event = time.monotonic()
                     continue

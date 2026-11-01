@@ -5,6 +5,7 @@ Layer: pure functions only, no mocks. State factories are module-local
 """
 import json
 import os
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -47,6 +48,11 @@ def init_event():
 
 def user_event(text="hi"):
     return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def driver_sent(text="build it", kind="human"):
+    """The marker run_session keeps in events for each turn the driver sent."""
+    return {"type": "driver_sent", "kind": kind, "text": text}
 
 
 def session(*tail):
@@ -108,6 +114,11 @@ class TestCanFeed(unittest.TestCase):
              [send_message("a1"), notification(task_id="a1"), result()], True),
             ("a different task reported back",
              [send_message("a1"), notification(task_id="b2"), result()], False),
+            ("a turn sent after the last result",
+             [driver_sent("setup"), result(), driver_sent("question")], False),
+            ("a result after the last turn sent",
+             [driver_sent("setup"), result(), driver_sent("question"), result()], True),
+            ("a turn sent before the only result", [driver_sent("setup"), result()], True),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -201,6 +212,33 @@ class TestDecide(unittest.TestCase):
 
         self.assertEqual(got, ("finish",))
 
+    def test_waits_for_a_result_after_the_last_turn_sent(self):
+        events = [driver_sent("setup"), result(), driver_sent("question")]
+
+        got = drive.decide(**decision_inputs(
+            events=events, turns=[turn(text="setup"), turn(text="question"), turn(text="JSON")],
+            sent=2))
+
+        self.assertEqual(got, ("wait",))
+
+    def test_quiet_does_not_feed_while_the_last_turn_sent_has_no_result(self):
+        events = [driver_sent("setup"), result(), driver_sent("question")]
+
+        got = drive.decide(**decision_inputs(
+            events=events, turns=[turn(text="setup"), turn(text="question"), turn(text="JSON")],
+            sent=2, quiet_seconds=drive.GRACE_SECONDS))
+
+        self.assertEqual(got, ("wait",))
+
+    def test_feeds_the_next_turn_once_a_result_follows_the_last_turn_sent(self):
+        events = [driver_sent("setup"), result(), driver_sent("question"), result()]
+        third = turn(text="JSON")
+
+        got = drive.decide(**decision_inputs(
+            events=events, turns=[turn(text="setup"), turn(text="question"), third], sent=2))
+
+        self.assertEqual(got, ("send", third))
+
     def test_quiet_does_not_finish_while_a_resumed_turn_has_no_result(self):
         events = session(assistant_text("go on"), notification(), init_event())
 
@@ -229,6 +267,29 @@ class TestRunSession(unittest.TestCase):
                                       os.path.join(tmp, "t.jsonl"), dict(os.environ))
 
         self.assertIsNotNone(started[0].poll())
+
+
+ANSWERS_EACH_LINE_WITH_A_RESULT = """
+import json, sys, time
+for line in sys.stdin:
+    time.sleep(1)
+    print(json.dumps({"type": "result", "subtype": "success"}), flush=True)
+"""
+
+
+class TestRunSessionFeeding(unittest.TestCase):
+    def test_no_turn_is_sent_before_a_result_follows_the_one_before(self):
+        turns = [turn(text="setup"), turn(text="question"), turn(text="JSON")]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.jsonl")
+            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT],
+                              tmp, turns, path, dict(os.environ))
+            with open(path, encoding="utf-8") as f:
+                logged = [json.loads(line) for line in f]
+
+        self.assertEqual([e.get("text", e["type"]) for e in logged],
+                         ["setup", "result", "question", "result", "JSON", "result"])
 
 
 class TestExitStatus(unittest.TestCase):
