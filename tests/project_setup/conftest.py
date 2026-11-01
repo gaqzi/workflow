@@ -28,7 +28,10 @@ def repo(tmp_path):
     (root / "script").mkdir(parents=True)
     (root / ".beads").mkdir()
     (root / ".beads" / "workflow-project-areas.json").write_text(
-        json.dumps({"api": ["api"], "web": ["web"]}) + "\n"
+        json.dumps({"areas": {
+            "api": {"loads": ["repo"], "rules": [], "dirs": ["api/"]},
+            "web": {"loads": ["repo"], "rules": [], "dirs": ["web/"]},
+        }}) + "\n"
     )
     return root
 

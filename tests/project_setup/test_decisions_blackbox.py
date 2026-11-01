@@ -4,8 +4,11 @@ The file is small by design: the rules live in unit tests of the script's
 pure functions. Here only the wiring is proved: what the maintainer sees
 and what is left in docs/ for an empty repo, a failing bd, and answers
 that are not bead records, plus one superseded decision as the happy path
-of a non-empty index. Rows, states, ordering, areas and escaping are
-proved one layer down.
+of a non-empty index, and the first refusal that reads the areas file (a
+decision with no area label). Rows, states, ordering, the other area
+refusals (unknown label, malformed areas-file key) and escaping are
+proved in unit tests of the pure functions: each is a literal in and a
+literal out, and a subprocess per row would only re-prove them slowly.
 """
 import shutil
 import subprocess
@@ -197,3 +200,21 @@ def test_an_answer_that_is_not_bead_records_names_the_line_and_not_the_records_b
 
     assert 'line 2: "x"' in got.stderr
     assert "Use a distinctive queue" not in got.stderr
+
+
+def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which_decision(
+    repo, fake_bin, tmp_path
+):
+    d5 = a.decision().with_id("rb-d5").with_title("Retry exports twice").with_labels()
+
+    got = run_script(
+        repo, fake_bin, tmp_path,
+        stale="Stale content", answer=a.jsonl(d5.build()),
+    )
+
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert "rb-d5: no valid area label" in got.stderr.splitlines()
+    assert (
+        "fix the area labels (areas: api, web), then rerun script/decisions"
+        in got.stderr.splitlines()
+    )

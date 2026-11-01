@@ -2,8 +2,10 @@
 
 Literals in, literals out, no mocks. The wiring (bd, docs/, exit codes) is
 proved in test_decisions_blackbox.py; here only what the functions decide.
-Area refusals and escaping belong to later stories and are not tested yet.
+Escaping belongs to a later story and is not tested yet.
 """
+import json
+
 import pytest
 
 from project_setup import a
@@ -318,3 +320,99 @@ def test_rows_and_entries_are_in_order_of_creation_then_id():
             entry(id="rb-a", title="Created last"),
         ],
     )
+
+
+def areas_file(*keys):
+    return json.dumps({"areas": {key: {"dirs": []} for key in keys}})
+
+
+@pytest.mark.parametrize(
+    "keys, want",
+    [
+        pytest.param(["web", "api"], ["api", "web"], id="well_formed_names_are_listed_in_sorted_key_order"),
+        pytest.param(["api", "Bad Name", "UPPER"], ["api"], id="a_name_with_a_space_or_capitals_is_not_listed"),
+        pytest.param(["-x", "_x", "api"], ["api"], id="a_name_starting_with_a_hyphen_or_underscore_is_not_listed"),
+        pytest.param(
+            ["a1", "a_b", "a-b", "9z"], ["9z", "a-b", "a1", "a_b"],
+            id="digits_underscores_and_hyphens_after_the_first_character_are_listed",
+        ),
+        pytest.param([], [], id="no_keys_lists_no_areas"),
+    ],
+)
+def test_listed_areas(keys, want):
+    got = decisions.listed_areas(areas_file(*keys))
+
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "decision_list, listed, want",
+    [
+        pytest.param(
+            [a.decision().with_id("rb-d5").with_labels().build()], ["api"],
+            ["rb-d5: no valid area label"],
+            id="a_decision_with_no_labels_has_no_valid_area_label",
+        ),
+        pytest.param(
+            [a.decision().with_labels("kind:x").build()], ["api"],
+            ["rb-d1: no valid area label"],
+            id="a_non_area_label_does_not_count_as_an_area_label",
+        ),
+        pytest.param(
+            [a.decision().with_labels("area:billing").build()], ["api"],
+            ["rb-d1: unknown area label area:billing"],
+            id="an_area_label_not_listed_is_unknown",
+        ),
+        pytest.param(
+            [a.decision().with_labels("area:api", "area:billing").build()], ["api"],
+            ["rb-d1: unknown area label area:billing"],
+            id="only_the_unlisted_one_of_two_area_labels_is_flagged",
+        ),
+        pytest.param(
+            [a.decision().with_labels("area:api").build()], ["api"],
+            [],
+            id="a_listed_area_has_no_problem",
+        ),
+        pytest.param(
+            [a.decision().with_labels("kind:x", "area:api").build()], ["api"],
+            [],
+            id="a_non_area_label_beside_a_listed_area_has_no_problem",
+        ),
+        pytest.param(
+            [
+                a.decision().with_id("rb-d2").with_labels("area:web").build(),
+                a.decision().with_id("rb-d1").with_labels().build(),
+            ],
+            ["api"],
+            ["rb-d2: unknown area label area:web", "rb-d1: no valid area label"],
+            id="problems_are_in_decision_order",
+        ),
+    ],
+)
+def test_area_problems(decision_list, listed, want):
+    got = decisions.area_problems(decision_list, listed)
+
+    assert got == want
+
+
+def test_the_area_refusal_lists_each_problem_then_how_to_fix_it():
+    got = decisions.area_refusal(
+        ["rb-d1: no valid area label", "rb-d2: unknown area label area:web"],
+        ["api", "web"],
+    )
+
+    assert got == (
+        "rb-d1: no valid area label\n"
+        "rb-d2: unknown area label area:web\n"
+        "fix the area labels (areas: api, web), then rerun script/decisions\n"
+    )
+
+
+def test_an_area_label_naming_a_badly_formed_areas_file_key_is_unknown():
+    listed = decisions.listed_areas(areas_file("api", "Bad Name", "UPPER"))
+
+    got = decisions.area_problems(
+        [a.decision().with_id("rb-d5").with_labels("area:UPPER").build()], listed
+    )
+
+    assert got == ["rb-d5: unknown area label area:UPPER"]

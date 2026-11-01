@@ -2,6 +2,7 @@
 """Render docs/decisions.md from the decision beads."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -106,6 +107,35 @@ def render_index(decisions):
     )
 
 
+AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
+def listed_areas(areas_text):
+    return sorted(k for k in json.loads(areas_text)["areas"] if AREA_NAME.fullmatch(k))
+
+
+def area_problems(decisions, listed):
+    problems = []
+    for decision in decisions:
+        labels = [
+            l[len("area:"):] for l in decision.get("labels") or [] if l.startswith("area:")
+        ]
+        if not labels:
+            problems.append(f"{decision['id']}: no valid area label")
+        problems += [
+            f"{decision['id']}: unknown area label area:{label}"
+            for label in labels
+            if label not in listed
+        ]
+    return problems
+
+
+def area_refusal(problems, listed):
+    return "".join(f"{p}\n" for p in problems) + (
+        f"fix the area labels (areas: {', '.join(listed)}), then rerun script/decisions\n"
+    )
+
+
 def read_records():
     try:
         done = subprocess.run(["bd", "export"], capture_output=True, text=True)
@@ -136,7 +166,14 @@ def write_index(text):
 
 def main():
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    index = render_index(decisions_of(read_records()))
+    with open(os.path.join(".beads", "workflow-project-areas.json")) as areas_file:
+        listed = listed_areas(areas_file.read())
+    decisions = decisions_of(read_records())
+    problems = area_problems(decisions, listed)
+    if problems:
+        sys.stderr.write(area_refusal(problems, listed))
+        sys.exit(1)
+    index = render_index(decisions)
     write_index(index)
     print("wrote docs/decisions.md")
 
