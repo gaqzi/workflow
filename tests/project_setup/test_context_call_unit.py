@@ -44,6 +44,9 @@ def test_a_call_that_can_be_read_is_parsed(name, args, parsed):
 REFUSALS = [
     ("an unknown flag before an id", ["--claim", "--watch", "B"], ["script/context: unknown flag: --watch"]),
     ("two ids", ["B", "C", "--claim"], ["script/context: more than one id: B C"]),
+    ("an id then an empty argument", ["B", ""], ["script/context: more than one id: B "]),
+    ("an id, --claim, then an empty argument", ["B", "--claim", ""], ["script/context: more than one id: B "]),
+    ("two empty arguments", ["", ""], USAGE_ONLY),
     ("--claim alone", ["--claim"], USAGE_ONLY),
     ("no arguments", [], USAGE_ONLY),
     ("--area without an area", ["--area"], USAGE_ONLY),

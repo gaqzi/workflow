@@ -420,7 +420,7 @@ def parse_call(args):
             area = rest.pop(0)
         elif arg.startswith("-"):
             raise NotACall([f"script/context: unknown flag: {flat(arg)}"])
-        elif arg:
+        else:
             if bead_id:
                 raise NotACall([f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"])
             bead_id = arg
