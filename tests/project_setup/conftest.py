@@ -33,11 +33,20 @@ def repo(tmp_path):
     return root
 
 
-@pytest.fixture(scope="session")
-def real_bd_initialised(tmp_path_factory):
+def pytest_collection_modifyitems(items):
+    # every case that uses a real bd database is marked, so the suite can split on it
+    for item in items:
+        if "real_bd_dir" in item.fixturenames:
+            item.add_marker(pytest.mark.real_bd)
+
+
+@pytest.fixture
+def real_bd_dir(tmp_path):
+    """A database of its own per case, so cases share nothing and may run in parallel."""
     if shutil.which("bd") is None:
         pytest.fail("a real bd is required on PATH for the contract suite")
-    directory = tmp_path_factory.mktemp("real-bd")
+    directory = tmp_path / "real-bd"
+    directory.mkdir()
     subprocess.run(
         ["bd", "init", "--non-interactive"],
         cwd=directory, env=env_without_beads(), check=True, capture_output=True, text=True,
@@ -47,16 +56,10 @@ def real_bd_initialised(tmp_path_factory):
     return directory
 
 
-@pytest.fixture(scope="session")
-def real_bd_empty_export(real_bd_initialised):
+@pytest.fixture
+def real_bd_empty_export(real_bd_dir):
     done = subprocess.run(
         ["bd", "export"],
-        cwd=real_bd_initialised, env=env_without_beads(), check=True, capture_output=True, text=True,
+        cwd=real_bd_dir, env=env_without_beads(), check=True, capture_output=True, text=True,
     )
     return done.stdout
-
-
-@pytest.fixture(scope="session")
-def real_bd_dir(real_bd_initialised, real_bd_empty_export):
-    # depends on the empty export so it is captured before any case creates a bead
-    return real_bd_initialised

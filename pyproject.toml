@@ -10,9 +10,11 @@ dev = [
     "markdown-it-py>=3.0.0",
     "mdit-py-plugins>=0.4.2",
     "pytest",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = "-ra"
+markers = ["real_bd: runs against a real bd database (own temp dir and bd init per case)"]
