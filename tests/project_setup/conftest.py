@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from project_setup import a, fake_bd
-from project_setup.scripts import env_without_beads
+from project_setup.scripts import real_bd_env
 
 
 @pytest.fixture(scope="session")
@@ -48,10 +48,11 @@ def real_bd_template(tmp_path_factory):
     directory = tmp_path_factory.mktemp("real-bd-template")
     subprocess.run(
         ["bd", "init", "--non-interactive"],
-        cwd=directory, env=env_without_beads(), check=True, capture_output=True, text=True,
+        cwd=directory, env=real_bd_env(directory), check=True, capture_output=True, text=True,
     )
     metadata = json.loads((directory / ".beads" / "metadata.json").read_text())
     assert metadata["dolt_mode"] == "embedded"
+    assert (directory / ".beads" / "embeddeddolt" / metadata["dolt_database"]).is_dir()
     return directory
 
 
@@ -67,6 +68,6 @@ def real_bd_dir(real_bd_template, tmp_path):
 def real_bd_empty_export(real_bd_dir):
     done = subprocess.run(
         ["bd", "export"],
-        cwd=real_bd_dir, env=env_without_beads(), check=True, capture_output=True, text=True,
+        cwd=real_bd_dir, env=real_bd_env(real_bd_dir), check=True, capture_output=True, text=True,
     )
     return done.stdout

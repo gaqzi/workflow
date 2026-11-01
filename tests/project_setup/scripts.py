@@ -23,6 +23,22 @@ def env_without_beads():
     return {k: v for k, v in os.environ.items() if not k.startswith("BEADS_")}
 
 
+def real_bd_env(directory):
+    """Env for a real bd run in `directory`: its own HOME beside it, no shared server, no BEADS_* leaks."""
+    home = directory.parent / f"{directory.name}-home"
+    home.mkdir(exist_ok=True)
+    # an empty HOME has no ~/.gitconfig, and bd takes a bead's owner from the user.email of git
+    identity = {
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "Test Author",
+        "GIT_CONFIG_KEY_1": "user.email", "GIT_CONFIG_VALUE_1": "author@example.com",
+    }
+    return {
+        **env_without_beads(), **identity,
+        "HOME": str(home), "BEADS_DOLT_SHARED_SERVER": "false",
+    }
+
+
 def load_script(name):
     path = script_path(name)
     loader = importlib.machinery.SourceFileLoader(f"project_setup_src_{name}", str(path))
