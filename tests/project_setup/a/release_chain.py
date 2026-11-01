@@ -5,6 +5,7 @@ names its release, so a test can tell which release wrote a file. A
 migration is a `migrate` sh file in the release dir; it appends the
 release's name to .beads/migrated, or exits 1 when it is the failing one.
 """
+import hashlib
 import json
 
 NAMES = ("R1", "R2", "R3")
@@ -34,12 +35,16 @@ def note_of(name):
     return f"note {name}"
 
 
+def sha256_of(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def files_of(name):
     return {
-        "script/context": f"sha-context-{name}",
-        "script/decisions": f"sha-decisions-{name}",
-        ".beads/PRIME.md#block": f"sha-prime-{name}",
-        "CLAUDE.md#block": f"sha-claude-{name}",
+        "script/context": sha256_of(context_of(name)),
+        "script/decisions": sha256_of(decisions_of(name)),
+        ".beads/PRIME.md#block": sha256_of(prime_block_of(name)),
+        "CLAUDE.md#block": sha256_of(claude_block_of(name)),
     }
 
 
