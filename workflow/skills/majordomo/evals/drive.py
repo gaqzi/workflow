@@ -43,7 +43,31 @@ EXIT_REASONS = {
 }
 
 
-def allowed_tools(plugin_dir):
+GIT_SUBCOMMANDS = [
+    "status", "log", "diff", "merge-base", "rev-parse", "branch", "add",
+    "commit", "merge", "rebase", "ls-files", "worktree list", "worktree remove",
+]
+GIT_FSMONITOR = "-c core.fsmonitor=false"
+
+
+def git_entries(work_dir):
+    """Bash entries for the git subcommands recorded runs used.
+
+    Each subcommand comes in four forms: bare, with the fsmonitor -c
+    option the runs passed, and both again behind `-C <work_dir>`. Only
+    the work dir is allowed after -C, so worktrees under it are reached
+    by the bare forms from the worktree's own cwd. Not confined: '..'
+    inside the -C path, and extra operands or flags after the
+    subcommand (the trailing '*'). Destructive subcommands (clean,
+    reset, checkout, stash, push, rm) have no entry.
+    """
+    prefixes = ["git", "git " + GIT_FSMONITOR,
+                "git -C %s" % work_dir, "git -C %s %s" % (work_dir, GIT_FSMONITOR)]
+    return ["Bash(%s %s *)" % (prefix, sub)
+            for prefix in prefixes for sub in GIT_SUBCOMMANDS]
+
+
+def allowed_tools(plugin_dir, work_dir):
     """Tools the eval session may use, passed to claude as --allowedTools.
 
     The list holds what recorded runs needed, scoped to the commands seen.
@@ -58,7 +82,8 @@ def allowed_tools(plugin_dir):
     return [
         "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
         "Read", "Write", "Edit", "Glob",
-        "Bash(git *)", "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
+        *git_entries(work_dir),
+        "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
         "Bash(bash %s *)" % pace,
     ]
 
@@ -322,7 +347,7 @@ def main(argv):
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
     command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text,
-                            allowed_tools(PLUGIN_DIR))
+                            allowed_tools(PLUGIN_DIR, work))
     usage_path = os.path.join(out_dir, USAGE_FILE_NAME)
     with open(usage_path, "w", encoding="utf-8") as f:
         json.dump(fake_usage(int(time.time())), f)

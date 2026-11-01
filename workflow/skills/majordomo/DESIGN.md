@@ -207,8 +207,20 @@ the brief fields in order.
 
 **The eval's allowed tools are what recorded runs needed.** The list in
 evals/drive.py holds what recorded runs needed, scoped to the commands
-seen: pace.sh invoked from the plugin dir, python3 -m unittest, git, ls,
-mkdir. There is no rm entry: the eval refuses dispatch's close-out
+seen: pace.sh invoked from the plugin dir, python3 -m unittest, ls,
+mkdir, and these git subcommands: status, log, diff, merge-base,
+rev-parse, branch, add, commit, merge, rebase, ls-files, worktree
+list, worktree remove. Each git subcommand has four entries: bare,
+with `-c core.fsmonitor=false`, and both again behind
+`git -C <work dir>`, built from the work path as the pace.sh entry is
+built from the plugin dir. Worktrees under the work dir
+(`.claude/worktrees/agent-*`) cannot be pinned without a mid-pattern
+wildcard, which would admit `git -C <work>/x clean -fdx status`; the
+exact work-dir forms are enough because an agent inside a worktree
+uses the bare forms from its own cwd. Clean, reset, checkout, stash,
+push and rm have no entry. The patterns do not confine `..` in the
+-C path or extra operands and flags after the subcommand (`branch -D`
+passes). There is no rm entry: the eval refuses dispatch's close-out
 delete of .dispatch/<slug>, and the grader accepts the ledger left
 behind. rm patterns could not keep rm inside the work dir ('*' admits
 '..' and extra operands), and the user ruled out a shared write area.

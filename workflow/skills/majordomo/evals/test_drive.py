@@ -309,7 +309,7 @@ class TestBuildCommand(unittest.TestCase):
         self.assertEqual(argv[argv.index("--allowedTools") + 1], "Bash(git *),Agent")
 
     def test_command_never_bypasses_permissions(self):
-        argv = drive.build_command(**command_inputs(allowed_tools=drive.allowed_tools("/p/workflow")))
+        argv = drive.build_command(**command_inputs(allowed_tools=drive.allowed_tools("/p/workflow", "/w")))
 
         self.assertEqual(
             [a for a in argv if "--dangerously-skip-permissions" in a or "bypassPermissions" in a],
@@ -322,7 +322,7 @@ def bash_entries(tools):
 
 class TestAllowedTools(unittest.TestCase):
     def setUp(self):
-        self.tools = drive.allowed_tools("/p/workflow")
+        self.tools = drive.allowed_tools("/p/workflow", "/w")
 
     def test_default_list_is_a_list_of_strings(self):
         self.assertEqual([isinstance(t, str) for t in self.tools], [True] * len(self.tools))
@@ -334,14 +334,15 @@ class TestAllowedTools(unittest.TestCase):
         needed = [
             "CronCreate", "CronDelete", "Agent", "SendMessage", "Skill",
             "Read", "Write", "Edit", "Glob",
-            "Bash(git *)", "Bash(ls *)", "Bash(mkdir *)", "Bash(python3 -m unittest*)",
+            "Bash(git status *)", "Bash(git -C /w status *)",
+            "Bash(ls *)", "Bash(mkdir *)", "Bash(python3 -m unittest*)",
             "Bash(bash /p/workflow/skills/dispatch/script/pace.sh *)",
         ]
 
         self.assertEqual([t for t in needed if t in self.tools], needed)
 
     def test_pace_entry_follows_the_plugin_dir_it_is_given(self):
-        got = drive.allowed_tools("/other/plugin")
+        got = drive.allowed_tools("/other/plugin", "/w")
 
         self.assertIn("Bash(bash /other/plugin/skills/dispatch/script/pace.sh *)", got)
 
@@ -350,6 +351,36 @@ class TestAllowedTools(unittest.TestCase):
                  if t.startswith("Bash(rm") or t in ("Bash(bash *)", "Bash(python3 *)")]
 
         self.assertEqual(broad, [])
+
+    def test_default_list_has_no_bare_git_grant(self):
+        got = [t for t in self.tools if t in ("Bash(git *)", "Bash(git*)")]
+
+        self.assertEqual(got, [])
+
+    def test_default_list_has_no_destructive_git_subcommand(self):
+        destructive = ("clean", "reset", "checkout", "stash", "push", "rm")
+        got = [t for t in bash_entries(self.tools)
+               if t.startswith("Bash(git ")
+               and any((" %s " % d) in t for d in destructive)]
+
+        self.assertEqual(got, [])
+
+    def test_every_git_dash_C_entry_starts_with_the_work_dir(self):
+        got = [t for t in bash_entries(self.tools)
+               if t.startswith("Bash(git -C ") and not t.startswith("Bash(git -C /w ")]
+
+        self.assertEqual(got, [])
+
+    def test_git_dash_C_entries_follow_the_work_dir_they_are_given(self):
+        got = drive.allowed_tools("/p/workflow", "/other/work")
+
+        self.assertIn("Bash(git -C /other/work log *)", got)
+
+    def test_git_entries_include_the_fsmonitor_forms(self):
+        self.assertIn("Bash(git -C /w -c core.fsmonitor=false diff *)", self.tools)
+
+    def test_default_list_has_no_rm_entry(self):
+        self.assertEqual([t for t in self.tools if "rm" in t.split()[:2]], [])
 
     def test_default_list_has_no_bare_bash(self):
         self.assertEqual([t for t in self.tools if t == "Bash"], [])
