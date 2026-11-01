@@ -5,6 +5,7 @@ tmp_path (the current directory for the test) and passes the output path as
 an argument: the same path a configurable output will pass later.
 """
 import os
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -34,20 +35,66 @@ def regular_index(root):
     (root / "docs" / "decisions.md").write_text("# Decisions\n")
 
 
-def docs_linked_to_a_directory(root):
+def outside_directory(root):
     (root / "outside").mkdir()
+    (root / "outside" / "file").write_text("OUTSIDE")
+
+
+def docs_linked_to_a_directory(root):
+    outside_directory(root)
     (root / "docs").symlink_to(root / "outside")
 
 
 def index_linked_to_a_file(root):
     real_docs_without_index(root)
-    (root / "outside").write_text("OUTSIDE")
-    (root / "docs" / "decisions.md").symlink_to(root / "outside")
+    outside_directory(root)
+    (root / "docs" / "decisions.md").symlink_to(root / "outside" / "file")
 
 
 def index_that_is_a_directory(root):
     real_docs_without_index(root)
+    outside_directory(root)
     (root / "docs" / "decisions.md").mkdir()
+    (root / "docs" / "decisions.md" / "keep").write_text("kept")
+
+
+LINK_REFUSAL = "script/decisions: docs or docs/decisions.md is a symlink; refusing to write through it"
+NOT_REGULAR_REFUSAL = "script/decisions: docs/decisions.md exists and is not a regular file; refusing to replace it"
+
+
+@dataclass(frozen=True)
+class Refused:
+    """What output_refusal said and what the tree looks like after it returned."""
+
+    refusal: str
+    docs_is_link: bool
+    index_is_link: bool
+    index_entries: tuple  # names inside docs/decisions.md when it is a directory, else ()
+    outside: tuple  # (name, text) pairs held by the outside directory
+
+
+def refused(overrides=None):
+    """The outside directory untouched, nothing linked, the link refusal given."""
+    default = Refused(
+        refusal=LINK_REFUSAL,
+        docs_is_link=False,
+        index_is_link=False,
+        index_entries=(),
+        outside=(("file", "OUTSIDE"),),
+    )
+    return replace(default, **(overrides or {}))
+
+
+def refused_after(layout, monkeypatch, tmp_path):
+    refusal = refusal_for(layout, monkeypatch, tmp_path)
+    index = tmp_path / "docs" / "decisions.md"
+    return Refused(
+        refusal=refusal,
+        docs_is_link=(tmp_path / "docs").is_symlink(),
+        index_is_link=index.is_symlink(),
+        index_entries=tuple(sorted(p.name for p in index.iterdir())) if index.is_dir() else (),
+        outside=tuple(sorted((p.name, p.read_text()) for p in (tmp_path / "outside").iterdir())),
+    )
 
 
 def test_an_output_with_no_docs_directory_yet_is_not_refused(monkeypatch, tmp_path):
@@ -72,22 +119,22 @@ def test_an_output_that_is_absent_or_a_regular_file_under_a_real_directory_is_no
     [
         pytest.param(
             docs_linked_to_a_directory,
-            "script/decisions: docs or docs/decisions.md is a symlink; refusing to write through it",
+            refused({"docs_is_link": True}),
             id="docs is a link to a directory",
         ),
         pytest.param(
             index_linked_to_a_file,
-            "script/decisions: docs or docs/decisions.md is a symlink; refusing to write through it",
+            refused({"index_is_link": True}),
             id="the index is a link to a file",
         ),
         pytest.param(
             index_that_is_a_directory,
-            "script/decisions: docs/decisions.md exists and is not a regular file; refusing to replace it",
+            refused({"refusal": NOT_REGULAR_REFUSAL, "index_entries": ("keep",)}),
             id="the index is a directory",
         ),
     ],
 )
-def test_an_output_that_is_a_link_or_not_a_regular_file_is_refused_with_the_reason(
+def test_an_output_that_is_a_link_or_not_a_regular_file_is_refused_and_the_tree_is_left_as_it_was(
     layout, want, monkeypatch, tmp_path
 ):
-    assert refusal_for(layout, monkeypatch, tmp_path) == want
+    assert refused_after(layout, monkeypatch, tmp_path) == want
