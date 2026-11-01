@@ -1,14 +1,22 @@
 """Where the project-setup scripts live, and how tests reach them."""
+import importlib.machinery
 import importlib.util
 import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SRC_DIR = REPO_ROOT / "workflow" / "skills" / "project-setup" / "src"
+SKILL_DIR = REPO_ROOT / "workflow" / "skills" / "project-setup"
+
+
+def release_dir():
+    current = (SKILL_DIR / "releases" / "current").read_text().strip()
+    return SKILL_DIR / "releases" / current
 
 
 def script_path(name):
-    return SRC_DIR / f"{name}.py"
+    if name == "decisions":
+        return release_dir() / "files" / "script" / name
+    return SKILL_DIR / "src" / f"{name}.py"
 
 
 def env_without_beads():
@@ -17,7 +25,8 @@ def env_without_beads():
 
 def load_script(name):
     path = script_path(name)
-    spec = importlib.util.spec_from_file_location(f"project_setup_src_{name}", path)
+    loader = importlib.machinery.SourceFileLoader(f"project_setup_src_{name}", str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
