@@ -168,7 +168,8 @@ def result_follows_last_turn_sent(events):
 
 def results_owed(events):
     """Results still to come: each turn the driver sent and each task notification
-    starts a turn that ends in one result."""
+    starts a turn that ends in one result. A notification absorbed into an earlier
+    turn leaves one result owed, resolved only by the grace period."""
     started = sum(1 for e in events
                   if e.get("type") == "driver_sent" or e.get("subtype") == "task_notification")
     return started - sum(1 for e in events if e.get("type") == "result")

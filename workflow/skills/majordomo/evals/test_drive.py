@@ -270,6 +270,8 @@ class TestDecideWithBackgroundNotification(unittest.TestCase):
         self.assertEqual(got, ("send", turn(text="JSON")))
 
     def test_feeds_after_the_grace_when_the_owed_result_never_comes(self):
+        """The runs9 shape: a notification absorbed into an earlier turn leaves one
+        result owed forever, so only the grace period releases the next turn."""
         got = drive.decide(events=background_notification_session(), turns=self.turns, sent=2,
                            quiet_seconds=drive.GRACE_SECONDS)
 
