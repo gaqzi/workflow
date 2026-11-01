@@ -12,6 +12,7 @@ releases/current, the independent oracle the installer's own output is
 compared against. Rows where the first line is not under test compare with
 it blanked, so the message wording stays free.
 """
+import os
 from dataclasses import dataclass, replace
 
 import pytest
@@ -139,3 +140,15 @@ def test_a_managed_path_symlinked_outside_is_refused_and_the_outside_file_kept(t
         blank_first_line(second_install(exit_code=1, git_status=" T script/context\n")),
         "untouched\n",
     )
+
+
+def test_a_read_only_repo_root_is_refused_even_when_the_stamp_is_current(tmp_path):
+    root = tmp_path / "repo"
+    try:
+        a.repo().with_committed_install().with_read_only_root().build(root)
+
+        got = observe(root, "--areas", API_AND_WEB_AREAS)
+    finally:
+        os.chmod(root, 0o755)
+
+    assert blank_first_line(got) == blank_first_line(second_install(exit_code=1))
