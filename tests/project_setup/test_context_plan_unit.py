@@ -161,3 +161,73 @@ def test_each_blocker_prints_one_line_with_its_status_and_a_closed_one_adds_its_
         + want_lines
         + NO_DECISIONS
     )
+
+
+@pytest.mark.parametrize(
+    "type",
+    [
+        pytest.param("related", id="a_related_target"),
+        pytest.param("discovered-from", id="a_discovered_from_target"),
+    ],
+)
+def test_a_dependency_of_a_type_other_than_blocks_prints_like_a_blocker(type):
+    target = blocker("rb-x1", "Define the order schema").build()
+    bead = export_order().with_dependency("rb-x1", type).build()
+
+    assert context.bead_context([bead, target], "rb-b1", LISTED) == (
+        "rb-b1 [OPEN] Export one order\n"
+        "Labels: area:api\n"
+        "\n"
+        "DESCRIPTION\n"
+        "  Write one order as JSON.\n"
+        "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "rb-x1 [open] Define the order schema\n"
+        + NO_DECISIONS
+    )
+
+
+def test_a_blocker_missing_from_the_records_prints_that_it_was_not_found_in_place_of_its_line():
+    bead = export_order().blocked_by("rb-x1").build()
+
+    assert context.bead_context([bead], "rb-b1", LISTED) == (
+        "rb-b1 [OPEN] Export one order\n"
+        "Labels: area:api\n"
+        "\n"
+        "DESCRIPTION\n"
+        "  Write one order as JSON.\n"
+        "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "rb-x1 (not found among records)\n"
+        + NO_DECISIONS
+    )
+
+
+def test_a_missing_dependency_keeps_its_position_among_the_dependencies_that_are_found():
+    first = blocker("rb-x1", "Define the order schema").build()
+    last = blocker("rb-z1", "Pick the export format").closed_as("JSON chosen").build()
+    bead = (
+        export_order()
+        .blocked_by("rb-x1")
+        .with_dependency("rb-y1", "related")
+        .blocked_by("rb-z1")
+        .build()
+    )
+
+    assert context.bead_context([bead, first, last], "rb-b1", LISTED) == (
+        "rb-b1 [OPEN] Export one order\n"
+        "Labels: area:api\n"
+        "\n"
+        "DESCRIPTION\n"
+        "  Write one order as JSON.\n"
+        "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "rb-x1 [open] Define the order schema\n"
+        "rb-y1 (not found among records)\n"
+        "rb-z1 [closed] Pick the export format\n"
+        "  closed: JSON chosen\n"
+        + NO_DECISIONS
+    )

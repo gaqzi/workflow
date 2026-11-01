@@ -193,9 +193,15 @@ def render_dependency_line(target):
     return f"{target['id']} [{target['status']}] {target['title']}\n{closed}"
 
 
+def render_dependency_entry(dependency_id, records):
+    target = bead_by_id(records, dependency_id)
+    if target is None:
+        return f"{dependency_id} (not found among records)\n"
+    return render_dependency_line(target)
+
+
 def render_dependencies_section(record, records):
-    targets = [bead_by_id(records, i) for i in dependency_ids(record)]
-    lines = "".join(render_dependency_line(t) for t in targets if t is not None)
+    lines = "".join(render_dependency_entry(i, records) for i in dependency_ids(record))
     listing = lines or "(none)\n"
     return f"\n━━ Dependencies\n\n{listing}"
 

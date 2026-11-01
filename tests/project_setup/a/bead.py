@@ -87,9 +87,12 @@ class BeadBuilder:
         self._dependencies.append((epic_id, "parent-child"))
         return self
 
-    def blocked_by(self, blocker_id):
-        self._dependencies.append((blocker_id, "blocks"))
+    def with_dependency(self, target_id, type):
+        self._dependencies.append((target_id, type))
         return self
+
+    def blocked_by(self, blocker_id):
+        return self.with_dependency(blocker_id, "blocks")
 
     def closed_as(self, reason):
         self._record["closed_at"] = "2026-11-01T09:30:00Z"
