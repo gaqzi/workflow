@@ -5,7 +5,9 @@ pure functions. Here only the wiring is proved: what the maintainer sees
 and what is left in docs/ for an empty repo, a failing bd, and answers
 that are not bead records, plus one superseded decision as the happy path
 of a non-empty index, and the first refusal that reads the areas file (a
-decision with no area label). Rows, states, ordering, the other area
+decision with no area label), and an absent areas file (the OSError path is
+reachable only through the real filesystem; the other unreadable shapes are
+unit-tested as NotAreasFile). Rows, states, ordering, the other area
 refusals (unknown label, malformed areas-file key) and escaping are
 proved in unit tests of the pure functions: each is a literal in and a
 literal out, and a subprocess per row would only re-prove them slowly.
@@ -68,9 +70,14 @@ def index_left_as_it_was(**overrides):
     )
 
 
-def run_script(repo, fake_bin, tmp_path, stale=None, answer=None, fail=None):
+def run_script(
+    repo, fake_bin, tmp_path, stale=None, answer=None, fail=None,
+    areas_file_present=True,
+):
     shutil.copy(script_path("decisions"), repo / "script" / "decisions")
     (repo / "script" / "decisions").chmod(0o755)
+    if not areas_file_present:
+        (repo / ".beads" / "workflow-project-areas.json").unlink()
     if stale is not None:
         (repo / "docs").mkdir()
         (repo / "docs" / "decisions.md").write_text(stale)
@@ -216,5 +223,20 @@ def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which
     assert "rb-d5: no valid area label" in got.stderr.splitlines()
     assert (
         "fix the area labels (areas: api, web), then rerun script/decisions"
+        in got.stderr.splitlines()
+    )
+
+
+def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo, fake_bin, tmp_path,
+        stale="Stale content", areas_file_present=False,
+    )
+
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert (
+        "script/decisions: cannot read the areas from .beads/workflow-project-areas.json"
         in got.stderr.splitlines()
     )

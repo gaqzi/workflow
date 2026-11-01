@@ -345,6 +345,22 @@ def test_listed_areas(keys, want):
 
 
 @pytest.mark.parametrize(
+    "areas_text",
+    [
+        pytest.param("not json", id="text_that_is_not_json_is_not_an_areas_file"),
+        pytest.param("[]", id="a_json_list_is_not_an_areas_file"),
+        pytest.param("{}", id="an_object_without_an_areas_key_is_not_an_areas_file"),
+        pytest.param('{"areas": null}', id="an_areas_value_of_null_is_not_an_areas_file"),
+        pytest.param('{"areas": "web"}', id="an_areas_value_that_is_a_string_is_not_an_areas_file"),
+        pytest.param('{"areas": ["api","web"]}', id="an_areas_value_that_is_a_list_is_not_an_areas_file"),
+    ],
+)
+def test_listed_areas_refuses_text_that_is_not_an_areas_file(areas_text):
+    with pytest.raises(decisions.NotAreasFile):
+        decisions.listed_areas(areas_text)
+
+
+@pytest.mark.parametrize(
     "decision_list, listed, want",
     [
         pytest.param(
