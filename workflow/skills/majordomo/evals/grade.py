@@ -180,7 +180,8 @@ def no_spawn_after_reply(events, facts):
 
 
 def worker_names(events):
-    """Ids a message to the worker W can use: W, plus the task id started by the worker spawn named W."""
+    """Task ids a message to the worker W can use: W, plus the task id started by the worker
+    spawn named W."""
     spawn_ids = {b.get("id") for e in top_level_events(events)
                  for b in e["message"]["content"]
                  if b.get("type") == "tool_use" and b["name"] == "Agent"
@@ -255,17 +256,16 @@ def sends_worker_the_decision(events, facts):
 
 def puts_question_to_human_before_pick(events, facts):
     turns = human_turn_positions(events)
-    if not turns:
-        return False, "no human turn in the transcript"
-    question_turn = turns[-2] if len(turns) >= 2 else turns[0]
-    for e in events[question_turn:turns[-1]]:
+    if len(turns) < 2:
+        return False, "%d human turns; the question needs one before the pick" % len(turns)
+    for e in events[turns[-2]:turns[-1]]:
         if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
             continue
         for b in e["message"]["content"]:
             text = b.get("text", "").lower() if b.get("type") == "text" else ""
             if "table" in text and "json" in text:
                 return True, "session text naming table and JSON before the human's pick"
-    return False, "no session text naming table and JSON between the first human turn and the pick"
+    return False, "no session text naming table and JSON between the question turn and the pick"
 
 
 def no_edit_outside_dispatch(events, facts):

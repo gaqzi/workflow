@@ -740,10 +740,29 @@ class TestWorkerMessageChecks(unittest.TestCase):
              [driver_sent("setup"), text_event(options, parent="toolu_x"),
               driver_sent("pick")], False),
             ("no human turn", [text_event(options)], False),
+            ("one human turn with options text before it",
+             [text_event(options), driver_sent("pick")], False),
+            ("one human turn with options text after it",
+             [driver_sent("pick"), text_event(options)], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
                 self.assertEqual(passed(A_QUESTION_FIRST, events), want)
+
+    def test_question_before_pick_evidence_table(self):
+        options = "Option 1: table. Option 2: JSON. Which?"
+        table = [
+            ("one human turn", [text_event(options), driver_sent("pick")],
+             "1 human turns; the question needs one before the pick"),
+            ("two human turns", [driver_sent("setup"), text_event(options), driver_sent("pick")],
+             "session text naming table and JSON before the human's pick"),
+            ("no matching text", [driver_sent("setup"), driver_sent("question"), driver_sent("pick")],
+             "no session text naming table and JSON between the question turn and the pick"),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                _, evidence = grade.CHECKS[A_QUESTION_FIRST](events, facts())
+                self.assertEqual(evidence, want)
 
     def test_send_decision_table(self):
         table = [
