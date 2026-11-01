@@ -341,7 +341,7 @@ scout agent type not being installed in the run environment.
   sentence does.
 - Resuming a stopped agent can fail inside the sandbox when its
   transcript under `~/.claude/projects`, on Claude Code's built-in
-  sandbox deny list, cannot be written: "No transcript found" in the
+  sandbox deny list, cannot be found: "No transcript found" in the
   wf-u1v decision eval, while the wf-07w.2 wake-up run resumed fine.
   So the pause evals grade the session's resume call (SendMessage to
   the same runner, no spawn), not the tool result. Bead wf-az8

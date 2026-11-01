@@ -106,8 +106,8 @@ one-off questions skip the flow and go to a scout or a worker.
   nothing. The runner re-reads its ledger and the usage file and
   carries on. Its question, pause line or end report is passed to the
   human whole and as written, after the wake-up as before it: no
-  rewording, no section dropped or added, and your own text stays
-  within the one-sentence cap.
+  rewording, no section dropped or added, and nothing of yours added,
+  as above.
 
 ## Context budget
 

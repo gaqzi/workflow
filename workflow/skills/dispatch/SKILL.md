@@ -112,12 +112,11 @@ pacing off. The script prints one line:
   what is running, land what is clean, write the pause line, report to
   the user, and schedule nothing.
 
-A coordinator running under another session, after the `PAUSE` or
-`PAUSE_WEEK` steps above (running agents finished, clean stories
-landed) and the ledger line, returns the pause line
-and ends, for `PAUSE` and `PAUSE_WEEK` alike (the `PAUSE_WEEK` line
-giving the reset as the date and time pace.sh printed), instead of
-scheduling the wake-up.
+A coordinator running under another session, after running agents
+have finished and clean stories have landed, and after writing the
+ledger line, returns the pause line and ends, for `PAUSE` and
+`PAUSE_WEEK` alike (the `PAUSE_WEEK` line giving the reset as the date
+and time pace.sh printed), instead of scheduling the wake-up.
 
 The reading is as fresh as the last status line redraw, which happens
 on every message in this session; a check made right after an agent
