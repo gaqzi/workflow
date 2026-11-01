@@ -3,7 +3,9 @@
 #
 # Installs the current release, or the release <name> when --release is
 # given, into <repo> (default: the working directory) and stamps it. On a
-# stamped repo it walks the chain to that release. <json> is the whole
+# stamped repo it first refuses unless the four files it manages (script/context,
+# script/decisions and the marked blocks of .beads/PRIME.md and CLAUDE.md) still
+# hash to the stamp's values, then walks the chain to that release. <json> is the whole
 # areas-file document.
 set -eu
 
@@ -70,8 +72,13 @@ if [ -e "$stamp" ] && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp
   exit 1
 fi
 
-# A missing or unparseable stamp counts as not current; the install proceeds.
+# An absent stamp is a fresh install; a stamp that exists but yields no valid
+# release is refused before anything is written.
 stamped=$(jq -r '.release // empty' "$stamp" 2>/dev/null || true)
+if [ -e "$stamp" ] && [ -z "$stamped" ]; then
+  echo "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written" >&2
+  exit 1
+fi
 stamped_label=$(printf '%s' "$stamped" | cut -c 1-12)
 if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
   stamped_label="an unrecognised release"
@@ -81,26 +88,76 @@ if [ "$stamped" = "$release" ]; then
   exit 0
 fi
 
-# The upgrade path replaces by markers, so each file that has an opening
-# marker must hold exactly one opening then exactly one closing marker line.
-require_one_marked_block() {
-  [ -f "$1" ] && grep -qxF '<!-- workflow:project-setup -->' "$1" || return 0
+# Hex sha256 of stdin.
+sha256_hex() {
+  if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi | cut -d ' ' -f 1
+}
+
+# True when the file holds no NUL byte.
+has_no_nul() {
+  [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$(wc -c < "$1" | tr -d ' ')" ]
+}
+
+# Hash of a regular readable file's bytes; empty (a mismatch) otherwise.
+script_hash() {
+  [ -f "$1" ] && [ -r "$1" ] || return 0
+  sha256_hex < "$1"
+}
+
+# Hash of the lines between the one opening and the one closing marker line,
+# opening first; empty (a mismatch) when the file does not hold exactly that.
+block_hash() {
+  [ -f "$1" ] && [ -r "$1" ] || return 0
+  has_no_nul "$1" || return 0
   awk '
     $0 == "<!-- workflow:project-setup -->" { opens++; if (closes) bad = 1 }
     $0 == "<!-- /workflow:project-setup -->" { closes++; if (!opens) bad = 1 }
     END { exit !(opens == 1 && closes == 1 && !bad) }
-  ' "$1" || { echo "install: $1 must hold one opening and one closing workflow:project-setup marker line, opening first; nothing was written" >&2; exit 1; }
+  ' "$1" || return 0
+  awk '
+    $0 == "<!-- /workflow:project-setup -->" { inside = 0 }
+    inside { print }
+    $0 == "<!-- workflow:project-setup -->" { inside = 1 }
+  ' "$1" | sha256_hex
 }
-if [ -n "$stamped" ]; then
-  require_one_marked_block "$to/.beads/PRIME.md"
-  require_one_marked_block "$claude"
-fi
+
+# The keys, in order, whose installed content differs from the stamp's hash
+# for the stamped release; one per line.
+differing_keys() {
+  for key in script/context script/decisions .beads/PRIME.md#block CLAUDE.md#block; do
+    case "$key" in
+      script/*) actual=$(script_hash "$to/$key") ;;
+      *) actual=$(block_hash "$to/${key%#block}") ;;
+    esac
+    expected=$(jq -r --arg k "$key" 'if (.files | type) == "object" and (.files[$k] | type) == "string" then .files[$k] else empty end' "$stamp" 2>/dev/null || true)
+    if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+      echo "$key"
+    fi
+  done
+}
+
+# Refuses, before anything is written, when a managed file that exists cannot
+# be written by this user.
+require_managed_files_writable() {
+  for key in .beads/PRIME.md script/context script/decisions; do
+    if [ -e "$to/$key" ] && [ ! -w "$to/$key" ]; then
+      echo "install: $(printf '%s' "$to/$key" | tr -d '\n\r') must be writable by this user; nothing was written" >&2
+      exit 1
+    fi
+  done
+}
 
 # Releases after the stamped one, oldest first; empty on a fresh install.
 chain=
 migration_output=
 if [ -n "$stamped" ]; then
-  # TODO(wf-5gs.8): verify the four hashes of the stamped release here, before the walk.
+  differing=$(differing_keys)
+  if [ -n "$differing" ]; then
+    echo "refusing: these differ from release $stamped_label:" >&2
+    printf '%s\n' "$differing" >&2
+    exit 1
+  fi
+  require_managed_files_writable
   at=$release
   steps=0
   while [ "$at" != "$stamped" ]; do

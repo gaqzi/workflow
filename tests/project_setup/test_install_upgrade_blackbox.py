@@ -117,7 +117,7 @@ def test_a_stamp_off_the_chain_is_refused_and_nothing_is_written(tmp_path):
     assert replace(got, notes=()) == upgrade(
         exit_code=1, starts_with_update=False, holds=(OFF_CHAIN,), notes=(), migrated=None,
         stamp_release="X", script_context=FOREIGN_CONTEXT,
-        prime_blocks=0, prime_body="", claude_blocks=0, claude_body="", areas_file=None,
+        prime_body=prime_block_of("X"), claude_body=claude_block_of("X"),
     )
 
 

@@ -330,6 +330,8 @@ def test_an_install_that_cannot_write_claude_md_is_refused_before_its_first_writ
 class StampRefusal:
     exit_code: int
     output_lines_naming_stamp: int
+    no_valid_release_line_printed: bool
+    keys_listed: bool
     output_ends_nothing_was_written: bool
     temp_files: int
     written: object
@@ -340,12 +342,22 @@ def stamp_refusal(**overrides):
         StampRefusal(
             exit_code=1,
             output_lines_naming_stamp=1,
+            no_valid_release_line_printed=False,
+            keys_listed=False,
             output_ends_nothing_was_written=True,
             temp_files=0,
             written=nothing_written(stamp_file=True),
         ),
         **overrides,
     )
+
+
+NO_VALID_RELEASE = "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written"
+
+
+def no_valid_release(**overrides):
+    """A stamp that exists but names no release: refused with its own line, no key listing, nothing written."""
+    return stamp_refusal(no_valid_release_line_printed=True, **overrides)
 
 
 def install_over_stamp(root, start):
@@ -356,6 +368,8 @@ def install_over_stamp(root, start):
     return StampRefusal(
         exit_code=ran.exit_code,
         output_lines_naming_stamp=lines_holding(ran.output, STAMP[1]),
+        no_valid_release_line_printed=NO_VALID_RELEASE in ran.output.splitlines(),
+        keys_listed="these differ" in ran.output,
         output_ends_nothing_was_written=ran.output.rstrip().endswith("nothing was written"),
         temp_files=temp_files(root),
         written=written_state(root),
@@ -389,3 +403,17 @@ def test_an_install_over_a_stamp_that_is_not_a_usable_file_is_refused_before_its
     got = install_over_stamp(repo_root, start)
 
     assert got == want
+
+
+NO_RELEASE_STAMPS = [
+    pytest.param(a.repo().with_stamp_text("{bad\n"), id="a stamp that is not JSON"),
+    pytest.param(a.repo().with_stamp_text('{"files": {}}\n'), id="a stamp with no release"),
+    pytest.param(a.repo().with_stamp_text('{"release": "", "files": {}}\n'), id="a stamp with an empty release"),
+]
+
+
+@pytest.mark.parametrize("start", NO_RELEASE_STAMPS)
+def test_a_stamp_that_exists_but_names_no_release_is_refused_and_is_not_a_fresh_install(repo_root, start):
+    got = install_over_stamp(repo_root, start)
+
+    assert got == no_valid_release()

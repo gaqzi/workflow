@@ -5,7 +5,7 @@ import shutil
 import subprocess
 
 from project_setup.a.release_chain import (
-    CLOSE_MARKER, OPEN_MARKER, claude_block_of, context_of, decisions_of, prime_block_of,
+    CLOSE_MARKER, OPEN_MARKER, claude_block_of, context_of, decisions_of, prime_block_of, sha256_of,
 )
 from project_setup.a.areas import areas_file
 from project_setup.a.beads_init import bd_init_claude_md, bd_init_settings
@@ -155,11 +155,20 @@ class RepoBuilder:
         return self
 
     def with_foreign_release_installed(self, name):
-        """Stamped at a release no chain knows, with a script/context of its own."""
+        """Stamped at a release no chain knows, and consistent with that stamp: its own script/context,
+        a decisions script, both marked blocks and the areas file, hashed into the stamp's files."""
         def place(root):
             (root / "script").mkdir(exist_ok=True)
             (root / "script" / "context").write_text(FOREIGN_CONTEXT)
-            self._write_stamp(root, name, {})
+            (root / "script" / "decisions").write_text(decisions_of(name))
+            self._place_blocks(root, prime_block_of(name), claude_block_of(name))
+            (root / ".beads" / "workflow-project-areas.json").write_text(INSTALLED_AREAS)
+            self._write_stamp(root, name, {
+                "script/context": sha256_of(FOREIGN_CONTEXT),
+                "script/decisions": sha256_of(decisions_of(name)),
+                ".beads/PRIME.md#block": sha256_of(prime_block_of(name)),
+                "CLAUDE.md#block": sha256_of(claude_block_of(name)),
+            })
         self._steps.append(place)
         return self
 
@@ -188,6 +197,10 @@ class RepoBuilder:
             make(path)
         self._steps.append(place)
         return self
+
+    def with_stamp_text(self, text):
+        """The stamp is a regular file holding exactly this text."""
+        return self._with_stamp(lambda path: path.write_text(text))
 
     def with_fifo_stamp(self):
         """The stamp is a FIFO, so reading it blocks."""

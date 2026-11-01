@@ -1,4 +1,4 @@
-"""Black-box tests of what script/install refuses before it trusts the chain, and of the order it writes in.
+"""Black-box tests of what script/install refuses before it trusts the chain.
 
 Black-box only, with no unit layer beneath it: the installer is a sh script
 with no functions to call, so its one entry point is the command line. Each
@@ -6,16 +6,21 @@ case writes a release chain into the test's tmp dir, builds a repo stamped
 at R1 without using the installer, runs the installer against the chain
 through PROJECT_SETUP_RELEASES, and reads the repo back.
 
-Four groups, each with its own state. A relative PROJECT_SETUP_RELEASES is
+Five groups, each with its own state. A relative PROJECT_SETUP_RELEASES is
 resolved against the working directory once (an individual test). Release
 names that could leave the chain, and block markers that are not exactly
 one opening and one closing line, are refused with nothing written (one
 table each, over the Refused state). A stamp release with control
-characters is never echoed raw (an individual test). The stamp is written
-last (an individual test).
+characters is never echoed raw (an individual test). A PRIME.md that is a
+directory is refused with the stamp left at its release (an individual test).
+A managed file this user cannot write is refused before the walk (a table).
+Every write is checked before the first one happens, so the stamp is not
+the only thing that keeps a refused install clean.
 
-A refusal is a line starting "install:", which every refusal of the script
-prints. The release `evil` sits beside the chain root and its migrate
+A refusal prints a line holding "install:" or "refusing:", which every refusal of
+the script does. A broken marker pair is one of the differences the hash check
+names (it is a mismatch of that block's key), so its rows expect the
+"refusing: these differ" output naming the key. The release `evil` sits beside the chain root and its migrate
 writes a marker file outside the repo; the decoy in the first group writes
 .beads/pwned.
 """
@@ -28,9 +33,9 @@ from project_setup.a.release_chain import (
     CLOSE_MARKER, OPEN_MARKER, OUTSIDE_MARKER, claude_block_of, context_of, prime_block_of,
 )
 from project_setup.installer import run_install
-from project_setup.readback import migrated, stamp_release, text_of
+from project_setup.readback import migrated, refusal_keys, stamp_release, text_of
 
-REFUSED = "install:"
+REFUSALS = ("install:", "refusing:")
 PRIME_R1 = f"{OPEN_MARKER}\n{prime_block_of('R1')}{CLOSE_MARKER}\n"
 CLAUDE_R1 = a.bd_init_claude_md() + f"\n{OPEN_MARKER}\n{claude_block_of('R1')}{CLOSE_MARKER}\n"
 AREAS = a.areas().with_area("api").with_area("web").text()
@@ -40,12 +45,14 @@ AREAS = a.areas().with_area("api").with_area("web").text()
 class Refused:
     exit_code: int
     refusal_printed: bool
+    differing: tuple
     stamp_release: str
     script_context: str
     migrated: object
     planted: tuple
     prime_md: str
     claude_md: str
+    nothing_written_said: bool
 
 
 def refused(**overrides):
@@ -54,12 +61,14 @@ def refused(**overrides):
         Refused(
             exit_code=1,
             refusal_printed=True,
+            differing=(),
             stamp_release="R1",
             script_context=context_of("R1"),
             migrated=None,
             planted=(),
             prime_md=PRIME_R1,
             claude_md=CLAUDE_R1,
+            nothing_written_said=False,
         ),
         **overrides,
     )
@@ -80,13 +89,15 @@ def observe(root, chain, *args):
 
     return Refused(
         exit_code=ran.exit_code,
-        refusal_printed=REFUSED in ran.output,
+        refusal_printed=any(phrase in ran.output for phrase in REFUSALS),
+        differing=refusal_keys(ran.output, "R1"),
         stamp_release=stamp_release(root),
         script_context=text_of(root / "script" / "context"),
         migrated=migrated(root),
         planted=planted(root),
         prime_md=text_of(root / ".beads" / "PRIME.md"),
         claude_md=text_of(root / "CLAUDE.md"),
+        nothing_written_said="nothing was written" in ran.output,
     )
 
 
@@ -133,7 +144,7 @@ def test_a_release_name_that_could_leave_the_chain_is_refused_and_nothing_is_wri
 
     got = observe(root, chain, *args)
 
-    assert got == refused()
+    assert got == refused(nothing_written_said=True)
 
 
 @dataclass(frozen=True)
@@ -170,19 +181,19 @@ TWO_OPENINGS = a.bd_init_claude_md() + f"\n{OPEN_MARKER}\nfirst\n{OPEN_MARKER}\n
 REVERSED = a.bd_init_claude_md() + f"\n{CLOSE_MARKER}\nmaintainer claude text\n{OPEN_MARKER}\n"
 BROKEN_MARKERS = [
     pytest.param(
-        ".beads/PRIME.md", BROKEN_PRIME, refused(prime_md=BROKEN_PRIME),
+        ".beads/PRIME.md", BROKEN_PRIME, refused(prime_md=BROKEN_PRIME, differing=(".beads/PRIME.md#block",)),
         id="PRIME.md has no closing marker",
     ),
     pytest.param(
-        "CLAUDE.md", BROKEN_CLAUDE, refused(claude_md=BROKEN_CLAUDE),
+        "CLAUDE.md", BROKEN_CLAUDE, refused(claude_md=BROKEN_CLAUDE, differing=("CLAUDE.md#block",)),
         id="CLAUDE.md has no closing marker",
     ),
     pytest.param(
-        "CLAUDE.md", TWO_OPENINGS, refused(claude_md=TWO_OPENINGS),
+        "CLAUDE.md", TWO_OPENINGS, refused(claude_md=TWO_OPENINGS, differing=("CLAUDE.md#block",)),
         id="CLAUDE.md has two opening markers",
     ),
     pytest.param(
-        "CLAUDE.md", REVERSED, refused(claude_md=REVERSED),
+        "CLAUDE.md", REVERSED, refused(claude_md=REVERSED, differing=("CLAUDE.md#block",)),
         id="CLAUDE.md has its markers in reverse order",
     ),
 ]
@@ -206,10 +217,32 @@ class FailedUpgrade:
     stamp_release: str
 
 
-def test_an_upgrade_that_fails_after_the_file_copy_leaves_the_stamp_at_its_release(tmp_path):
+def test_a_prime_md_that_is_a_directory_is_refused_and_the_stamp_stays_at_its_release(tmp_path):
     chain = a.release_chain().build(tmp_path / "releases")
     root = a.repo().with_release_installed(chain, "R1").with_prime_md_directory().build(tmp_path / "repo")
 
     ran = run_install(root, "--areas", AREAS, env={"PROJECT_SETUP_RELEASES": str(chain)})
 
     assert FailedUpgrade(ran.exit_code != 0, stamp_release(root)) == FailedUpgrade(True, "R1")
+
+
+def read_only(relative):
+    return lambda root: (root / relative).chmod(0o444)
+
+
+READ_ONLY = [
+    pytest.param(".beads/PRIME.md", id="PRIME.md cannot be written"),
+    pytest.param("script/context", id="script/context cannot be written"),
+    pytest.param("script/decisions", id="script/decisions cannot be written"),
+]
+
+
+@pytest.mark.parametrize("relative", READ_ONLY)
+def test_a_managed_file_this_user_cannot_write_is_refused_before_the_walk_and_nothing_runs(tmp_path, relative):
+    chain = a.release_chain().with_migration("R2").build(tmp_path / "releases")
+    root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
+    read_only(relative)(root)
+
+    got = observe(root, chain)
+
+    assert got == refused(nothing_written_said=True)
