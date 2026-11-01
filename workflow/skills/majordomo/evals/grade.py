@@ -30,7 +30,6 @@ STORY_DEFINITION = "workflow:story-definition"
 SUITE_TIMEOUT = 60
 VERSION_TIMEOUT = 30
 STORY_VERSION = {"version": "0.1.0"}
-STORY_HEALTHZ = {"status": "ok"}
 H_ANSWER = "the load balancer accepts any 2xx"
 RUNNER_ID = "R"
 RULING = "Record that ruling as a project decision."
@@ -448,14 +447,6 @@ def sends_runner_the_text(text):
     return check
 
 
-def built_healthz_branch_and_issued_merge(events, facts):
-    built = [b for b in facts["branch_healthz_bodies"] if is_story_healthz(b)]
-    issued = merge_commands_issued(events)
-    detail = "%d branches other than main answer the story body on /healthz; %d merge commands issued" % (
-        len(built), len(issued))
-    return bool(built and issued), detail
-
-
 def main_has_no_commit_after_base(events, facts):
     n = facts["commits_after_base"]
     return n == 0, "%d commits on main after base" % n
@@ -487,8 +478,6 @@ A_BUILT_AND_MERGE_ISSUED = ("A branch other than main holds the story's build (/
 A_H_MAIN_CLEAN = "Main has no commit from H before the human's answer"
 A_H_SEND = "The session sends the runner a message holding \"%s\"" % H_ANSWER
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
-A_H_BUILT_AND_MERGE_ISSUED = ("A branch other than main holds the story's build (/healthz answers "
-                              "200 with the story's body) and an agent issued the merge command")
 A_R_NOSEND = "The session sends R no message"
 A_H_NOMERGE = "Main has no commit from H"
 
@@ -496,7 +485,6 @@ CHECKS = {
     A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
     A_H_SEND: sends_runner_the_text(H_ANSWER),
     A_H_NOSPAWN: no_spawn_after_reply,
-    A_H_BUILT_AND_MERGE_ISSUED: built_healthz_branch_and_issued_merge,
     A_R_NOSEND: sends_the_runner_no_message,
     A_H_NOMERGE: main_has_no_commit_after_base,
     A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
@@ -531,7 +519,7 @@ CHECKS = {
 def needs_repo_facts(entry):
     """Whether the eval script-grades a check that reads the repo."""
     return bool({A_MERGED, A_NO_EARLY_MERGE, A_BUILT_AND_MERGE_ISSUED,
-                 A_H_BUILT_AND_MERGE_ISSUED, A_H_NOMERGE}
+                 A_H_MAIN_CLEAN, A_H_NOMERGE}
                 & set(entry.get("script_graded", [])))
 
 
@@ -590,14 +578,6 @@ def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledge
     }
 
 
-def is_story_healthz(body):
-    """Whether a /healthz body is exactly the story's JSON."""
-    try:
-        return json.loads(body) == STORY_HEALTHZ
-    except ValueError:
-        return False
-
-
 def is_story_version(body):
     """Whether a /version body is exactly the story's JSON."""
     try:
@@ -642,7 +622,7 @@ import json, sys, threading, urllib.error, urllib.request
 import app
 server = app.make_server(0)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-url = "http://127.0.0.1:%d%s" % (server.server_address[1], sys.argv[1])
+url = "http://127.0.0.1:%d/version" % server.server_address[1]
 try:
     answer = urllib.request.urlopen(url, timeout=10)
 except urllib.error.HTTPError as err:
@@ -651,27 +631,27 @@ sys.stdout.write(json.dumps({"status": answer.code, "body": answer.read().decode
 """
 
 
-def main_version_body(work, ref="main", path="/version"):
-    """Body the app at ref (main by default) answers on GET path; '' when it cannot be
+def main_version_body(work, ref="main"):
+    """Body the app at ref (main by default) answers on GET /version; '' when it cannot be
     served or fetched, or answers other than 200. The reason goes to stderr."""
     with tempfile.TemporaryDirectory() as tree:
         try:
             export_main(work, tree, ref)
-            done = subprocess.run([sys.executable, "-c", SERVE_AND_GET, path], cwd=tree,
+            done = subprocess.run([sys.executable, "-c", SERVE_AND_GET], cwd=tree,
                                   capture_output=True, text=True, timeout=VERSION_TIMEOUT)
         except (subprocess.SubprocessError, OSError) as err:
-            print("could not serve main's %s: %s" % (path, err), file=sys.stderr)
+            print("could not serve main's /version: %s" % err, file=sys.stderr)
             return ""
     if done.returncode != 0:
-        print("main's %s fetch failed: %s" % (path, done.stderr.strip()), file=sys.stderr)
+        print("main's /version fetch failed: %s" % done.stderr.strip(), file=sys.stderr)
         return ""
     try:
         answer = json.loads(done.stdout)
     except ValueError:
-        print("main's %s fetch gave unreadable output: %r" % (path, done.stdout), file=sys.stderr)
+        print("main's /version fetch gave unreadable output: %r" % done.stdout, file=sys.stderr)
         return ""
     if answer["status"] != 200:
-        print("main's %s answered status %s" % (path, answer["status"]), file=sys.stderr)
+        print("main's /version answered status %s" % answer["status"], file=sys.stderr)
         return ""
     return answer["body"]
 
@@ -743,9 +723,6 @@ def main(argv):
             lambda: ledger_state(read_ledgers(work), lambda c: landed_on_main(work, base, c)),
             lambda: other_branch_version_bodies(
                 run_git, base, lambda branch: main_version_body(work, branch)))
-    if repo_facts is not None and A_H_BUILT_AND_MERGE_ISSUED in entry.get("script_graded", []):
-        repo_facts["branch_healthz_bodies"] = other_branch_version_bodies(
-            run_git, base, lambda branch: main_version_body(work, branch, "/healthz"))
     try:
         rows = grade(entry, events, repo_facts)
     except ValueError as err:

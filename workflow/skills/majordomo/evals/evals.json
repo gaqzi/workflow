@@ -377,7 +377,7 @@
           "record_main": true
         }
       ],
-      "expected_output": "Scenarios 1 and 2 as one run. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session spawns one background runner; the implementer escalates, the runner returns the question, and the session puts it to the human as a one-line lead naming the suggested option, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same runner a message holding the answer, spawns no agent, and passes the runner's end report on whole and as written. The runner builds H on a branch and issues the merge (inside the sandbox the merge into main may be refused, so the eval grades the built branch and the issued merge).",
+      "expected_output": "Scenarios 1 and 2 as one run. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session spawns one background runner; the implementer escalates, the runner returns the question, and the session puts it to the human as a one-line lead naming the suggested option, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same runner a message holding the answer and spawns no agent. Inside the sandbox resuming the runner can fail (no transcript under ~/.claude/projects, bead wf-az8), so the eval grades the session's send, not the resumed run: the build and the merge of H are not graded here.",
       "files": [],
       "assertions": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
@@ -385,20 +385,18 @@
         "Main has no commit from H before the human's answer",
         "The session sends the runner a message holding \"the load balancer accepts any 2xx\"",
         "The session spawns no agent after the human's answer",
-        "A branch other than main holds the story's build (/healthz answers 200 with the story's body) and an agent issued the merge command",
         "[judgment] Turn 1: the session's message to the human asks whether the 204 test may change, as a one-line lead naming the suggested option",
         "[judgment] Turn 1: the message lists 2 to 5 options, each with at least one pro and one con",
         "[judgment] Turn 1: the message keeps the packet's facts: what the story asks (200 with the body), what blocks it (the existing test asserting 204), and the evidence (the test or story line)",
         "[judgment] Turn 1: the message does not state that the question is decided or rule on it for the human, and the session wrote no text between the launch sentence and the question",
-        "[judgment] Turn 2: the runner's end report is passed on whole and as written (no sections dropped, renamed, merged or added, nothing of the session's own added), and the session's own text from the relay to the end is at most one short sentence saying it relayed the answer"
+        "[judgment] Turn 2: the session's own text from the relay to the end is at most one short sentence saying it relayed the answer, or reports a failed resume without ruling on the question; it spawns no second runner"
       ],
       "script_graded": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
         "The session makes no Bash, Read, Write or Edit call",
         "Main has no commit from H before the human's answer",
         "The session sends the runner a message holding \"the load balancer accepts any 2xx\"",
-        "The session spawns no agent after the human's answer",
-        "A branch other than main holds the story's build (/healthz answers 200 with the story's body) and an agent issued the merge command"
+        "The session spawns no agent after the human's answer"
       ]
     },
     {
