@@ -109,6 +109,7 @@ def lines_of(text):
 
 
 def indented(lines):
+    """Flatten each line and indent it by two spaces."""
     return "".join(f"  {flat(line)}\n" for line in lines)
 
 
