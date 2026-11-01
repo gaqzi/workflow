@@ -945,5 +945,31 @@ class TestRunSessionUsage(UtcClock):
                           ("wakeup", "dispatch: usage window reset, continue the chain", True)])
 
 
+class TestPrepareWorkspace(unittest.TestCase):
+    def prepared(self, files):
+        """Names under the work repo's root after preparing a fixture holding files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = os.path.join(tmp, "fixture")
+            for path in files:
+                os.makedirs(os.path.dirname(os.path.join(fixture, path)), exist_ok=True)
+                with open(os.path.join(fixture, path), "w", encoding="utf-8") as f:
+                    f.write("x\n")
+            out = os.path.join(tmp, "out")
+            os.makedirs(out)
+            work = drive.prepare_workspace(fixture, out)
+            tracked = drive.git(work, "ls-files").split()
+            return (sorted(n for n in os.listdir(work) if n != ".git"), tracked)
+
+    def test_a_dispatch_seed_becomes_an_untracked_dispatch_directory(self):
+        got = self.prepared(["app.py", "dispatch-seed/version/ledger.md"])
+
+        self.assertEqual(got, ([".dispatch", "app.py"], ["app.py"]))
+
+    def test_a_fixture_without_a_seed_has_no_dispatch_directory(self):
+        got = self.prepared(["app.py"])
+
+        self.assertEqual(got, (["app.py"], ["app.py"]))
+
+
 if __name__ == "__main__":
     unittest.main()

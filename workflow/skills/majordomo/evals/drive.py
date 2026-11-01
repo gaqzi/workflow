@@ -7,6 +7,9 @@ OUT_DIR/base.txt), runs the session there with the majordomo skill loaded,
 feeds the eval's turns, and writes every stream event, plus the turns the
 driver sent, to OUT_DIR/transcript.jsonl for grade.py.
 
+A fixture holding a dispatch-seed/ directory gets it as .dispatch/ in the work repo, so an
+eval can start with a dispatch's ledger already there (.dispatch/ is excluded from git).
+
 Before the run it writes a fresh fake usage file to OUT_DIR/usage.json and
 points DISPATCH_USAGE_FILE at it, so dispatch's pace.sh reads a low, current
 usage instead of the real account's. A turn may carry a "usage" spec that
@@ -49,6 +52,7 @@ OVERALL_TIMEOUT = 3600
 GRACE_SECONDS = 60
 EXIT_WAIT = 15
 USAGE_FILE_NAME = "usage.json"
+DISPATCH_SEED = "dispatch-seed"
 WAKEUP_FALLBACK = "dispatch: usage window reset, continue the chain"
 
 EXIT_REASONS = {
@@ -415,9 +419,15 @@ def git(cwd, *args):
 
 
 def prepare_workspace(fixture_dir, out_dir):
-    """Copy the fixture to out_dir/work as a committed repo; write the base hash."""
+    """Copy the fixture to out_dir/work as a committed repo; write the base hash.
+    A fixture's DISPATCH_SEED directory becomes work/.dispatch, a dispatch's record
+    prepared in advance (the repo's own exclude list keeps .dispatch/ out of the fixture's
+    committed files, so the seed lives under another name)."""
     work = os.path.join(out_dir, "work")
     shutil.copytree(fixture_dir, work)
+    seed = os.path.join(work, DISPATCH_SEED)
+    if os.path.isdir(seed):
+        os.rename(seed, os.path.join(work, ".dispatch"))
     git(work, "init", "-b", "main")
     git(work, "config", "user.name", "Eval Driver")
     git(work, "config", "user.email", "eval@example.invalid")
