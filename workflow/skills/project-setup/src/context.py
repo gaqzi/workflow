@@ -136,6 +136,7 @@ def read_records():
 
 
 def main(argv):
+    os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     areas = areas_of_argument(argv[2])
     listed = read_areas()
     refusal = unlisted_refusal(areas, listed)

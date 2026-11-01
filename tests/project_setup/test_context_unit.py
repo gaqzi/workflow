@@ -228,3 +228,25 @@ def test_an_unreadable_areas_file_exits_2_naming_the_file_and_printing_no_decisi
         "",
         "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n",
     )
+
+
+def test_main_reads_the_areas_file_of_the_repo_the_script_lives_in_when_run_from_a_subdirectory(
+    tmp_path, monkeypatch, capsys
+):
+    repo = tmp_path / "repo"
+    (repo / "script").mkdir(parents=True)
+    (repo / "sub").mkdir()
+    (repo / ".beads").mkdir()
+    (repo / ".beads" / "workflow-project-areas.json").write_text(a.areas_file("api", "web"))
+    monkeypatch.setattr(context, "__file__", str(repo / "script" / "context.py"))
+    monkeypatch.chdir(repo / "sub")
+
+    with pytest.raises(SystemExit) as exited:
+        context.main(["script/context", "--area", "billing"])
+
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (
+        2,
+        "",
+        "billing is not listed; valid areas: api, web\n",
+    )
