@@ -46,13 +46,13 @@ if [ ! -w "$to" ]; then
 fi
 
 stamp=$to/.beads/workflow-project-setup.json
-if { [ -e "$stamp" ] || [ -L "$stamp" ] || [ -p "$stamp" ]; } && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp" ]; }; then
+if [ -e "$stamp" ] && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp" ]; }; then
   echo "install: $stamp must be a regular file this user can read and write; nothing was written" >&2
   exit 1
 fi
 
 # A missing or unparseable stamp counts as not current; the install proceeds.
-stamped=$(jq -r '.release // empty' "$to/.beads/workflow-project-setup.json" 2>/dev/null || true)
+stamped=$(jq -r '.release // empty' "$stamp" 2>/dev/null || true)
 if [ "$stamped" = "$release" ]; then
   echo "already at release $(printf '%s' "$release" | cut -c 1-12)"
   exit 0
