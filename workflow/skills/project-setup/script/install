@@ -45,6 +45,12 @@ if [ ! -w "$to" ]; then
   exit 1
 fi
 
+stamped=$(jq -r '.release // empty' "$to/.beads/workflow-project-setup.json" 2>/dev/null || true)
+if [ "$stamped" = "$release" ]; then
+  echo "already at release $(printf '%s' "$release" | cut -c 1-12)"
+  exit 0
+fi
+
 mkdir -p "$to/script" "$to/.beads"
 cp "$files/script/context" "$to/script/context"
 chmod +x "$to/script/context"

@@ -1,6 +1,7 @@
 """A project repo as an install finds it: what bd init left, plus whatever a test changes."""
 import os
 import shutil
+import subprocess
 
 from project_setup.a.beads_init import bd_init_claude_md, bd_init_settings
 
@@ -65,6 +66,21 @@ class RepoBuilder:
             _replace(path)
             path.symlink_to(target)
         self._steps.append(link)
+        return self
+
+    def with_committed_install(self):
+        """Installed at the current release with areas api and web, then git init and one commit."""
+        def install_and_commit(root):
+            from project_setup.installer import install_with_areas  # installer imports this package
+            install_with_areas(root)
+            for argv in (
+                ["init", "-q"],
+                ["add", "-A"],
+                ["-c", "user.name=Test Author", "-c", "user.email=author@example.com",
+                 "-c", "commit.gpgsign=false", "commit", "-q", "-m", "install"],
+            ):
+                subprocess.run(["git", *argv], cwd=root, check=True, capture_output=True)
+        self._steps.append(install_and_commit)
         return self
 
     def with_read_only_root(self):

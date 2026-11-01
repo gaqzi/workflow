@@ -1,6 +1,7 @@
 """What a test reads back from a repo around an installer run."""
 import os
 import stat
+import subprocess
 from dataclasses import dataclass, replace
 
 from project_setup import a
@@ -37,6 +38,13 @@ def block_between_markers(text):
 
 def temp_files(root):
     return len(list(root.glob(".CLAUDE.md.*")))
+
+
+def git_status(root):
+    """`git status --porcelain` of the repo: the empty string when the tree is clean."""
+    return subprocess.run(
+        ["git", "status", "--porcelain"], cwd=root, check=True, capture_output=True, text=True,
+    ).stdout
 
 
 @dataclass(frozen=True)
