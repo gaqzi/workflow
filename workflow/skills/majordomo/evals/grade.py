@@ -337,7 +337,7 @@ def events_after_last_human_turn(events):
 
 
 def last_turn_message_holds(text):
-    """Check: the session's text after the last human turn holds text."""
+    """Check: the session's text after the last driver turn (human or wakeup) holds text."""
     def check(events, facts):
         turns = messages_by_turn(events)
         if not turns:
@@ -354,10 +354,7 @@ def spawns_one_scout_naming_the_ledger(events, facts):
     later = events_after_last_human_turn(events)
     if later is None:
         return False, "no human turn in the transcript"
-    spawns = [b["input"] for e in later
-              if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
-              for b in e["message"]["content"]
-              if b.get("type") == "tool_use" and b["name"] == "Agent"]
+    spawns = [c["input"] for c in calls_named(later, "Agent")]
     scouts = [a for a in spawns if a.get("subagent_type") == SCOUT]
     named = [a for a in scouts if LEDGER_PATH in a.get("prompt", "")]
     detail = "%d Agent calls after the last human turn, %d scouts, %d naming %s" % (
@@ -365,25 +362,11 @@ def spawns_one_scout_naming_the_ledger(events, facts):
     return len(spawns) == 1 and len(named) == 1, detail
 
 
-def spawns_no_agent_after_last_human_turn(events, facts):
-    later = events_after_last_human_turn(events)
-    if later is None:
-        return False, "no human turn in the transcript"
-    late = [e for e in later if e.get("type") == "assistant"
-            and e.get("parent_tool_use_id") is None
-            and any(b.get("type") == "tool_use" and b["name"] == "Agent"
-                    for b in e["message"]["content"])]
-    return not late, "%d Agent calls after the last human turn" % len(late)
-
-
 def changes_no_wakeup_after_last_human_turn(events, facts):
     later = events_after_last_human_turn(events)
     if later is None:
         return False, "no human turn in the transcript"
-    calls = [b["name"] for e in later
-             if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
-             for b in e["message"]["content"]
-             if b.get("type") == "tool_use" and b["name"] in ("CronCreate", "CronDelete")]
+    calls = [c for c in top_level_calls(later) if c["name"] in ("CronCreate", "CronDelete")]
     return not calls, "%d CronCreate or CronDelete calls after the last human turn" % len(calls)
 
 
@@ -556,7 +539,7 @@ CHECKS = {
     A_STATUS_REVIEW: last_turn_message_holds("review round 1"),
     A_STATUS_RESUMING: last_turn_message_holds("resuming at 14:30"),
     A_STATUS_NO_WAKEUP_CHANGE: changes_no_wakeup_after_last_human_turn,
-    A_STATUS_NO_AGENT: spawns_no_agent_after_last_human_turn,
+    A_STATUS_NO_AGENT: no_spawn_after_reply,
     A_STATUS_HASH: last_turn_message_holds("abc1234"),
     A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
     A_H_SEND: sends_runner_the_text(H_ANSWER),
