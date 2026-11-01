@@ -107,9 +107,11 @@ nothing: the reset is too far to wait for. When the wake-up's prompt
 arrives it goes to the same runner with SendMessage, no agent spawned
 and nothing written: the one-thread-one-worker rule, and the runner's
 ledger records where to continue. What the runner sends back after it
-is relayed whole and as written, as before the wake-up: a runner's
-words are the human's to read, and a session that retells them drops
-sections and adds its own rulings.
+is relayed whole and as written, as before the wake-up, with no
+lead-in or framing line: a runner's words are the human's to read,
+and a session that retells or introduces them drops sections and adds
+its own rulings. The brief says the runner runs under the session,
+which schedules any wake-up.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews

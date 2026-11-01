@@ -51,8 +51,8 @@ one-off questions skip the flow and go to a scout or a worker.
   that covers the work; any carte blanche or unattended grant; and
   that the human's dispatch request covers dispatch's merges, which
   the worker definition otherwise forbids; and that it runs under
-  you, so on a usage pause it returns the pause line and ends instead
-  of scheduling a wake-up.
+  this session, which schedules any wake-up, so on a usage pause it
+  returns the pause line and ends instead of scheduling one.
 - The briefing rules apply, except "what not to touch: commits" and
   the return-line cap: commits and merges are dispatch's, covered by
   the grant, and the runner's return is its end report.
@@ -106,8 +106,8 @@ one-off questions skip the flow and go to a scout or a worker.
   nothing. The runner re-reads its ledger and the usage file and
   carries on. Its question, pause line or end report is passed to the
   human whole and as written, after the wake-up as before it: no
-  rewording, no section dropped or added, and nothing of yours added,
-  as above.
+  rewording, no section dropped or added, no lead-in or framing line,
+  and nothing else of yours added, as above.
 
 ## Context budget
 
