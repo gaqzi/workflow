@@ -34,7 +34,7 @@ def repo(tmp_path):
 
 
 @pytest.fixture(scope="session")
-def real_bd_dir(tmp_path_factory):
+def real_bd_initialised(tmp_path_factory):
     if shutil.which("bd") is None:
         pytest.fail("a real bd is required on PATH for the contract suite")
     directory = tmp_path_factory.mktemp("real-bd")
@@ -45,3 +45,18 @@ def real_bd_dir(tmp_path_factory):
     metadata = json.loads((directory / ".beads" / "metadata.json").read_text())
     assert metadata["dolt_mode"] == "embedded"
     return directory
+
+
+@pytest.fixture(scope="session")
+def real_bd_empty_export(real_bd_initialised):
+    done = subprocess.run(
+        ["bd", "export"],
+        cwd=real_bd_initialised, env=env_without_beads(), check=True, capture_output=True, text=True,
+    )
+    return done.stdout
+
+
+@pytest.fixture(scope="session")
+def real_bd_dir(real_bd_initialised, real_bd_empty_export):
+    # depends on the empty export so it is captured before any case creates a bead
+    return real_bd_initialised
