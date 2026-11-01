@@ -79,6 +79,16 @@ def test_the_decisions_section_lists_each_decision_as_its_id_and_title_in_the_or
             id="an_in_progress_decision_is_not_current",
         ),
         pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").with_issue_type("task").accepted().build()],
+            ["api"], [amounts().build()],
+            id="an_accepted_task_of_the_area_is_not_current",
+        ),
+        pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").closed_as("accepted").with_status("open").build()],
+            ["api"], [amounts().build()],
+            id="a_decision_with_an_accepted_reason_that_is_not_closed_is_not_current",
+        ),
+        pytest.param(
             [amounts().build(), a.decision().with_id("rb-d2").with_labels("area:web").accepted().build()],
             ["api"], [amounts().build()],
             id="an_accepted_decision_of_another_area_is_not_current",

@@ -49,6 +49,14 @@ class DecisionBuilder:
         self._record["created_at"] = created_at
         return self
 
+    def with_issue_type(self, issue_type):
+        self._record["issue_type"] = issue_type
+        return self
+
+    def with_status(self, status):
+        self._record["status"] = status
+        return self
+
     def in_progress(self):
         self._record["status"] = "in_progress"
         return self
