@@ -39,8 +39,8 @@ Non-goals:
   `script/install` and relay its output; it never edits shipped files,
   blocks, the stamp, or `.claude/settings.json`. Evidence: the
   installer is sh and checked deterministically by
-  `script/check/project-setup.sh`; a model editing those files could
-  not be.
+  the pytest suite `tests/project_setup/test_install_*_blackbox.py`; a
+  model editing those files could not be.
 - Shipped versus repo-owned. Shipped text is identical in every repo:
   `script/context`, `script/decisions`, and the bodies of two marked
   blocks (`.beads/PRIME.md`, `CLAUDE.md`). They are copied into the
@@ -150,8 +150,11 @@ Non-goals:
   available yet. Evidence: pointing to a command that cannot run
   leaves the maintainer stuck without the reason.
 - Where the proof lives. The installer's behaviour (refusals, stamp,
-  blocks, release chain) is proven by the shell check
-  `script/check/project-setup.sh`, which is deterministic. What only a
+  blocks, release chain) is proven by the pytest suite in
+  `tests/project_setup/` (`test_install_*_blackbox.py` for the
+  installer, `test_release_unit.py`, `test_blocks_unit.py` and
+  `test_skill_shape_unit.py` for the shipped files), which is
+  deterministic. What only a
   model can do, holding the conversation instead of installing, is the
   eval; its one script-graded assertion (no stamp written) is checked
   by `evals/grade.py`, whose own self-test is
