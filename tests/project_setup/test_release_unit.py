@@ -1,0 +1,135 @@
+"""Static unit tests of the current release: its name and its release.json.
+
+Static: these read the shipped release from the skill directory and start no
+process. They carry cases 18 and 19 of script/check/project-setup.sh.
+
+Case 18 has one oracle read from disk, on purpose: the name in
+releases/current is what the release must hash to, so it is the thing the
+shipped-files test compares against. Everything else is a literal. The rule
+(a "#block" key names files/<basename>.block, the keys and files are counted
+before the hash so an empty current or a missing file fails) is a pure
+function tested over small inline literals where it has a branch.
+"""
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+import pytest
+
+from project_setup.scripts import SKILL_DIR, release_dir
+
+EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
+ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+
+
+@dataclass(frozen=True)
+class Shipped:
+    keys_read: int
+    files_found: int
+    name: str
+
+
+def shipped_path(key):
+    stem = key.removesuffix("#block")
+    if stem != key:
+        return f"files/{PurePosixPath(stem).name}.block"
+    return f"files/{key}"
+
+
+def shipped(keys, read):
+    """read(path) returns the file's bytes, or None when it is missing."""
+    contents = [read(shipped_path(key)) for key in keys]
+    present = [c for c in contents if c is not None]
+    return Shipped(len(keys), len(present), hashlib.sha256(b"".join(present)).hexdigest())
+
+
+def release_manifest():
+    return json.loads((release_dir() / "release.json").read_text())
+
+
+def read_from_release(path):
+    file = release_dir() / path
+    return file.read_bytes() if file.is_file() else None
+
+
+@dataclass(frozen=True)
+class Manifest:
+    from_present_and_null: bool
+    note_is_nonempty_string: bool
+    has_migrate_file: bool
+    note_with_possessive: int
+    note_without_possessive: int
+
+
+def manifest_state(manifest, migrate_exists):
+    note = manifest.get("note")
+    has_note = isinstance(note, str) and len(note) > 0
+    text = note if has_note else ""
+    return Manifest(
+        from_present_and_null="from" in manifest and manifest["from"] is None,
+        note_is_nonempty_string=has_note,
+        has_migrate_file=migrate_exists,
+        note_with_possessive=text.count("areas' current decisions"),
+        note_without_possessive=text.count("areas current decisions"),
+    )
+
+
+@pytest.mark.parametrize(
+    "key, want",
+    [
+        pytest.param("script/context", "files/script/context", id="a plain key is the file under files"),
+        pytest.param(".beads/PRIME.md#block", "files/PRIME.md.block", id="a block key is the basename with .block"),
+    ],
+)
+def test_shipped_path_maps_a_key_to_its_file(key, want):
+    assert shipped_path(key) == want
+
+
+def test_shipped_hashes_the_files_in_key_order():
+    files = {"files/b": b"one", "files/a": b"two"}
+
+    got = shipped(["b", "a"], files.get)
+
+    assert got == Shipped(2, 2, ONE_TWO_SHA)
+
+
+def test_shipped_counts_a_missing_file_as_not_found():
+    got = shipped(["a", "b"], {"files/a": b"one"}.get)
+
+    assert got == Shipped(2, 1, ONE_SHA)
+
+
+def test_shipped_of_no_keys_reads_zero_keys():
+    got = shipped([], {}.get)
+
+    assert got == Shipped(0, 0, EMPTY_SHA)
+
+
+def test_the_release_name_is_the_sha256_of_its_shipped_files_in_key_order():
+    current = (SKILL_DIR / "releases" / "current").read_text().strip()
+
+    got = shipped(list(release_manifest()["files"]), read_from_release)
+
+    assert got == Shipped(4, 4, current)
+
+
+def test_the_manifest_state_of_a_first_release_with_a_note():
+    manifest = {"from": None, "note": "its areas' current decisions"}
+
+    got = manifest_state(manifest, migrate_exists=False)
+
+    assert got == Manifest(True, True, False, 1, 0)
+
+
+def test_the_manifest_state_without_from_is_not_null_from():
+    got = manifest_state({"note": "x"}, migrate_exists=False)
+
+    assert got == Manifest(False, True, False, 0, 0)
+
+
+def test_the_current_release_has_no_predecessor_a_possessive_note_and_no_migrate_file():
+    got = manifest_state(release_manifest(), (release_dir() / "migrate").exists())
+
+    assert got == Manifest(True, True, False, 1, 0)
