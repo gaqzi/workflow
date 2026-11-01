@@ -4,8 +4,10 @@ import subprocess
 
 from project_setup.scripts import real_bd_env
 
-TIME_KEYS = ("created_at", "updated_at", "closed_at")
-PEOPLE = {"owner": "OWNER", "created_by": "AUTHOR"}
+TIME_KEYS = (
+    "created_at", "updated_at", "closed_at", "started_at", "heartbeat_at", "lease_expires_at",
+)
+PEOPLE = {"owner": "OWNER", "created_by": "AUTHOR", "assignee": "AUTHOR"}
 
 
 def normalised(record, ids):

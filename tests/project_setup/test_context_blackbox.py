@@ -10,6 +10,7 @@ rules are proved in unit tests of the script's pure functions
 superseded by another proves the script reads `bd export`: the line it
 prints comes only from the exported records.
 """
+import json
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
@@ -147,3 +148,17 @@ def test_a_bead_id_that_bd_does_not_export_is_refused_with_exit_1_and_prints_not
     )
 
     assert got == run(exit_code=1, stdout="", stderr="script/context: no bead wf-zzz\n")
+
+
+def test_a_bead_id_with_claim_claims_the_bead_before_printing_it_in_progress(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo, fake_bin, tmp_path, "rb-b1", "--claim",
+        answer=a.jsonl(a.bead().build()),
+    )
+
+    claimed = [json.loads(line)["status"] for line in (tmp_path / "answer").read_text().splitlines()]
+    assert (claimed, got.stdout.splitlines()[0]) == (
+        ["in_progress"], "rb-b1 [IN_PROGRESS] Export one order",
+    )

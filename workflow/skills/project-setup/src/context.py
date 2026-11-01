@@ -5,6 +5,9 @@
 `<id>` prints the bead, then the design of its parent epic and a Dependencies
 section listing the beads it depends on, then the current decisions of its
 area labels.
+`<id> --claim` or `--claim <id>` first claims the bead (`bd update --claim`),
+so the printed bead is already in progress; a claim bd refuses ends the run
+with bd's own message and exit code.
 """
 import json
 import os
@@ -248,8 +251,30 @@ def bead_context(records, bead_id, listed):
     return render_context(record, records, areas, current_decisions(records, areas))
 
 
-def print_bead_context(bead_id):
+def bead_arguments(argv_tail):
+    claim = "--claim" in argv_tail
+    bead_id = next(a for a in argv_tail if a != "--claim")
+    return bead_id, claim
+
+
+def claim_command(bead_id):
+    return ["bd", "update", "--claim", "--", bead_id]
+
+
+def claim_bead(bead_id):
+    try:
+        done = subprocess.run(claim_command(bead_id), capture_output=True, text=True)
+    except OSError as err:
+        sys.exit(f"script/context: cannot run bd: {err}")
+    if done.returncode != 0:
+        sys.stderr.write(done.stderr)
+        sys.exit(done.returncode)
+
+
+def print_bead_context(bead_id, claim):
     listed = read_areas()
+    if claim:
+        claim_bead(bead_id)
     records = read_records()
     text = bead_context(records, bead_id, listed)
     if text is None:
@@ -263,7 +288,7 @@ def main(argv):
     if argv[1] == "--area":
         print_area_decisions(argv[2])
     else:
-        print_bead_context(argv[1])
+        print_bead_context(*bead_arguments(argv[1:]))
 
 
 if __name__ == "__main__":
