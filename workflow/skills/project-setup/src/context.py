@@ -13,7 +13,8 @@ entries that the areas file lists, one level deep) and prints its rules files
 (`.claude/rules/<name>.md` for each name in its `rules`, frontmatter removed)
 after the decisions. The Decisions heading names only the areas asked for;
 loaded areas add decisions, not rules. A loads entry naming no listed area is
-dropped, and a rules file that is missing or a link is skipped, both silently.
+dropped, and a rules file that is missing, a link, unreadable, or not UTF-8 is
+skipped, all silently.
 An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
 file is a warning on stderr and no notices, not a refusal; `--area` still
@@ -115,6 +116,7 @@ def read_rules_file(name):
         with open(path, encoding="utf-8") as rules_file:
             return rules_file.read()
     except (OSError, UnicodeDecodeError):
+        # Skipped silently, as the bash script skips an unreadable rules file.
         return None
 
 
