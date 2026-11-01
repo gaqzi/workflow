@@ -18,18 +18,14 @@
 #
 # Each group is a job (job_install, job_static) that runs in a subshell
 # with its own work dir and log, so groups share no repo and no temp
-# file. At most four jobs run at once; four keeps a small machine from
-# running several CPU-bound bd databases at once, and the two jobs here
-# never reach it. When the cap is reached the scheduler waits for the
-# oldest started job, not for the first to end. The order of $start at
-# the end of the file is the launch order; install is first because it
-# is the slow one. Each job is its own process group, so an interrupt
-# stops the jobs' children too. A job passing prints nothing. When all
-# have ended, the log of every failed job is printed whole, in case
-# order; a job that dies (a failed bd init exits 2) fails the run and is
-# named. The cases of a job run in the order below, and the exit status
-# is 0 only when every job exited 0. The scheduler is at the end of the
-# file.
+# file. The order of $start at the end of the file is the launch order;
+# install is first because it is the slow one. Each job is its own
+# process group, so an interrupt stops the jobs' children too. A job
+# passing prints nothing. When all have ended, the log of every failed
+# job is printed whole, in case order; a job that dies (a failed bd
+# init exits 2) fails the run and is named. The cases of a job run in
+# the order below, and the exit status is 0 only when every job exited
+# 0. The scheduler is at the end of the file.
 #
 # Cases:
 #   1. a fresh install (CLAUDE.md at mode 640) is stamped with the release
@@ -685,7 +681,6 @@ verify "case 21: the skill's shape" "$expected" "$actual"
 # a case failed and 2 when it died. $start is the launch order, $order
 # the order logs are printed in; both must name the same jobs, or a job
 # could run and its failure never be read.
-cap=4
 start="install static"
 order="install static"
 
@@ -722,15 +717,7 @@ reap() {
 }
 
 started=
-running=0
 for name in $start; do
-	if [ "$running" -ge "$cap" ]; then
-		set -- $started
-		reap "$1"
-		shift
-		started=$*
-		running=$((running - 1))
-	fi
 	mkdir "$jobs_dir/$name" "$jobs_dir/$name/work" || exit 2
 	(
 		trap - EXIT INT TERM
@@ -740,7 +727,6 @@ for name in $start; do
 	) >"$jobs_dir/$name/log" 2>&1 &
 	echo $! >"$jobs_dir/$name/pid"
 	started="$started $name"
-	running=$((running + 1))
 done
 for name in $started; do
 	reap "$name"
