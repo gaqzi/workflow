@@ -3,8 +3,8 @@
 Literals in, literals out, no mocks. render_bead turns a bead record into
 its heading line, labels and the text fields; bead_by_id and
 listed_areas_of choose the bead and which of its labels may select
-decisions; unlisted_notices(labels, area_keys) words one line per area
-label the areas file does not list (area_keys is every key of the file,
+decisions; unlisted_notices(area_names, area_keys) words one line per area
+name (the part after "area:") the areas file does not list (area_keys is every key of the file,
 sorted, or None when the file could not be read); bead_context joins the
 bead to the current decisions of its listed areas and those notices, or is
 None for an id the export does not hold;
@@ -312,40 +312,39 @@ def test_the_decisions_section_of_a_bead_opens_with_a_notice_for_each_unlisted_a
 
 
 @pytest.mark.parametrize(
-    "labels, keys, want",
+    "names, keys, want",
     [
         pytest.param(
-            ["area:billing"], LISTED,
+            ["billing"], LISTED,
             "area:billing is not listed; valid areas: api, web\n",
-            id="one_unlisted_area_label_is_one_line",
+            id="one_unlisted_area_name_is_one_line",
         ),
         pytest.param(
-            ["area:zeta", "area:billing"], LISTED,
+            ["zeta", "billing"], LISTED,
             "area:zeta is not listed; valid areas: api, web\n"
             "area:billing is not listed; valid areas: api, web\n",
-            id="several_unlisted_labels_keep_the_order_of_the_labels",
+            id="several_unlisted_names_keep_the_order_of_the_names",
         ),
-        pytest.param(["area:api", "urgent"], LISTED, "", id="a_listed_label_and_a_non_area_label_give_nothing"),
-        pytest.param(["area:Web"], ["Web", "api"], "", id="a_badly_formed_key_still_counts_as_listed"),
+        pytest.param(["Web"], ["Web", "api"], "", id="a_badly_formed_key_still_counts_as_listed"),
         pytest.param(
-            ["area:web "], LISTED, "area:web  is not listed; valid areas: api, web\n",
-            id="a_label_must_equal_a_key_exactly",
+            ["web "], LISTED, "area:web  is not listed; valid areas: api, web\n",
+            id="a_name_must_equal_a_key_exactly",
         ),
         pytest.param(
-            ["area:bill\ning\u2028x"], LISTED,
+            ["bill\ning\u2028x"], LISTED,
             "area:bill ing x is not listed; valid areas: api, web\n",
-            id="a_line_break_in_a_label_becomes_a_space",
+            id="a_line_break_in_a_name_becomes_a_space",
         ),
         pytest.param(
-            ["area:billing"], ["api", "o\u2029ps", "we\x1bb"],
+            ["billing"], ["api", "o\u2029ps", "we\x1bb"],
             "area:billing is not listed; valid areas: api, o ps, we b\n",
             id="a_control_character_in_a_key_becomes_a_space",
         ),
-        pytest.param(["area:billing"], None, "", id="an_unreadable_areas_file_gives_nothing"),
+        pytest.param(["billing"], None, "", id="an_unreadable_areas_file_gives_nothing"),
     ],
 )
-def test_unlisted_notices_word_one_line_per_area_label_the_file_does_not_list(labels, keys, want):
-    assert context.unlisted_notices(labels, keys) == want
+def test_unlisted_notices_word_one_line_per_area_name_the_file_does_not_list(names, keys, want):
+    assert context.unlisted_notices(names, keys) == want
 
 
 def test_the_context_of_an_id_the_export_does_not_hold_is_none():

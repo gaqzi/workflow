@@ -85,13 +85,13 @@ def unlisted_refusal(names, listed):
     )
 
 
-def unlisted_notices(labels, keys):
+def unlisted_notices(area_names, keys):
     if keys is None:
         return ""
     return "".join(
         f"{ONE_LINE_CONTROLS.sub(' ', 'area:' + name)} is not listed; "
         f"valid areas: {ONE_LINE_CONTROLS.sub(' ', ', '.join(keys))}\n"
-        for name in area_labels({"labels": labels})
+        for name in area_names
         if name not in keys
     )
 
@@ -279,7 +279,7 @@ def bead_context(records, bead_id, keys):
         return None
     listed = well_formed(keys or [])
     areas = listed_areas_of(record, listed)
-    notices = unlisted_notices(record.get("labels") or [], keys)
+    notices = unlisted_notices(area_labels(record), keys)
     return render_context(record, records, areas, current_decisions(records, areas), notices)
 
 
