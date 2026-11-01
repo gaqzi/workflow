@@ -29,19 +29,36 @@ def parse_bulk_read(answer):
     return records
 
 
-def is_current_in(record, areas):
-    wanted = {f"area:{a}" for a in areas}
+def decisions_of(records):
+    return [r for r in records if r.get("issue_type") == "decision"]
+
+
+def area_labels(decision):
+    labels = decision.get("labels") or []
+    return [l[len("area:"):] for l in labels if l.startswith("area:")]
+
+
+def superseded_by(decision):
+    return [
+        d["depends_on_id"]
+        for d in decision.get("dependencies") or []
+        if d.get("type") == "supersedes"
+    ]
+
+
+def is_current(decision):
     return (
-        record.get("issue_type") == "decision"
-        and record.get("status") == "closed"
-        and record.get("close_reason") == "accepted"
-        and not any(d.get("type") == "supersedes" for d in record.get("dependencies") or [])
-        and bool(wanted & set(record.get("labels") or []))
+        decision.get("status") == "closed"
+        and decision.get("close_reason") == "accepted"
+        and not superseded_by(decision)
     )
 
 
 def current_decisions(records, areas):
-    return sorted((r for r in records if is_current_in(r, areas)), key=lambda r: r["id"])
+    in_areas = [
+        d for d in decisions_of(records) if set(areas) & set(area_labels(d))
+    ]
+    return sorted((d for d in in_areas if is_current(d)), key=lambda d: d["id"])
 
 
 def render_decisions(areas, decisions=()):
