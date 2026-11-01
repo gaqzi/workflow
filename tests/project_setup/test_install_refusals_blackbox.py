@@ -252,8 +252,8 @@ def repo_root(tmp_path):
         os.chmod(root / "CLAUDE.md", 0o644)
 
 
-def install_unwritable(root, repo):
-    repo.with_script_dir().build(root)
+def install_unwritable(root, start):
+    start.with_script_dir().build(root)
     kind = claude_md_kind(root)
     root_writable = os.access(root, os.W_OK)
     script_dir_writable = os.access(root / "script", os.W_OK)
@@ -293,10 +293,10 @@ UNWRITABLE = [
 ]
 
 
-@pytest.mark.parametrize("repo, want", UNWRITABLE)
+@pytest.mark.parametrize("start, want", UNWRITABLE)
 def test_an_install_that_cannot_write_claude_md_is_refused_before_its_first_write(
-    repo_root, repo, want,
+    repo_root, start, want,
 ):
-    got = install_unwritable(repo_root, repo)
+    got = install_unwritable(repo_root, start)
 
     assert got == want

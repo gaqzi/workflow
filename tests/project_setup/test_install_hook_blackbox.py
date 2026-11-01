@@ -57,8 +57,8 @@ def kind_of(state):
     return {SETTINGS_FIFO: "fifo", SETTINGS_ABSENT: "absent"}.get(state, "file")
 
 
-def install_and_observe(root, repo):
-    repo.build(root)
+def install_and_observe(root, start):
+    start.build(root)
     before = settings_state(root)
 
     ran = install_with_areas(root)
@@ -115,8 +115,8 @@ MISSING_HOOK = [
 ]
 
 
-@pytest.mark.parametrize("repo, want", MISSING_HOOK)
-def test_an_install_reports_a_missing_hook_and_leaves_the_settings_alone(tmp_path, repo, want):
-    got = install_and_observe(tmp_path / "repo", repo)
+@pytest.mark.parametrize("start, want", MISSING_HOOK)
+def test_an_install_reports_a_missing_hook_and_leaves_the_settings_alone(tmp_path, start, want):
+    got = install_and_observe(tmp_path / "repo", start)
 
     assert got == want

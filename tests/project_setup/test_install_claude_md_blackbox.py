@@ -68,8 +68,8 @@ def merged(**overrides):
     )
 
 
-def install_and_observe(root, repo):
-    repo.build(root)
+def install_and_observe(root, start):
+    start.build(root)
     before = text_of(root / "CLAUDE.md")
 
     ran = install_with_areas(root)
@@ -94,9 +94,9 @@ def install_and_observe(root, repo):
 
 
 def test_a_section_with_another_section_after_it_is_replaced_and_the_other_kept(tmp_path):
-    repo = a.repo().with_claude_md(a.claude_md().old_section_in_middle().build())
+    start = a.repo().with_claude_md(a.claude_md().old_section_in_middle().build())
 
-    got = install_and_observe(tmp_path / "repo", repo)
+    got = install_and_observe(tmp_path / "repo", start)
 
     assert got == merged()
 
@@ -133,8 +133,8 @@ ROWS = [
 ]
 
 
-@pytest.mark.parametrize("repo, want", ROWS)
-def test_the_install_merges_the_block_into_the_claude_md_it_finds(tmp_path, repo, want):
-    got = install_and_observe(tmp_path / "repo", repo)
+@pytest.mark.parametrize("start, want", ROWS)
+def test_the_install_merges_the_block_into_the_claude_md_it_finds(tmp_path, start, want):
+    got = install_and_observe(tmp_path / "repo", start)
 
     assert got == want

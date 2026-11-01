@@ -105,8 +105,8 @@ def same_bytes(installed_path, shipped_path):
     return installed_path.read_bytes() == shipped_path.read_bytes()
 
 
-def install_and_observe(root, repo):
-    repo.build(root)
+def install_and_observe(root, start):
+    start.build(root)
     claude_before = text_of(root / "CLAUDE.md")
     mode_before = mode_of(root / "CLAUDE.md")
 
