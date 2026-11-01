@@ -391,12 +391,6 @@ def bead_context(records, bead_id, areas_map):
     return render_context(record, records, areas, current_decisions(records, deciding), notices)
 
 
-def bead_arguments(argv_tail):
-    claim = "--claim" in argv_tail
-    bead_id = next(a for a in argv_tail if a != "--claim")
-    return bead_id, claim
-
-
 def parse_call(args):
     """Read what follows script/context: a bead, an area, or the lines of a refusal."""
     claim = False
