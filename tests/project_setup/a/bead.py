@@ -28,6 +28,13 @@ class BeadBuilder:
         self._record[field] = value
         return self
 
+    def _set_text(self, field, text):
+        # bd export omits an empty text field and a bead with no labels.
+        if text == "":
+            self._record.pop(field, None)
+            return self
+        return self._set(field, text)
+
     def with_id(self, id):
         return self._set("id", id)
 
@@ -35,21 +42,24 @@ class BeadBuilder:
         return self._set("title", title)
 
     def with_description(self, description):
-        return self._set("description", description)
+        return self._set_text("description", description)
 
     def with_design(self, design):
-        return self._set("design", design)
+        return self._set_text("design", design)
 
     def with_acceptance_criteria(self, acceptance_criteria):
-        return self._set("acceptance_criteria", acceptance_criteria)
+        return self._set_text("acceptance_criteria", acceptance_criteria)
 
     def with_notes(self, notes):
-        return self._set("notes", notes)
+        return self._set_text("notes", notes)
 
     def with_status(self, status):
         return self._set("status", status)
 
     def with_labels(self, *labels):
+        if not labels:
+            self._record.pop("labels", None)
+            return self
         return self._set("labels", list(labels))
 
     def build(self):

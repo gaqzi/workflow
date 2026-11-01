@@ -63,6 +63,10 @@ def unlisted_refusal(names, listed):
     )
 
 
+def no_bead_message(bead_id):
+    return f"script/context: no bead {ONE_LINE_CONTROLS.sub(' ', bead_id)}\n"
+
+
 def parse_bulk_read(answer):
     records = []
     for line_number, line in enumerate(answer.splitlines(), start=1):
@@ -194,7 +198,7 @@ def print_bead_context(bead_id):
     records = read_records()
     text = bead_context(records, bead_id, listed)
     if text is None:
-        sys.stderr.write(f"script/context: no bead {bead_id}\n")
+        sys.stderr.write(no_bead_message(bead_id))
         sys.exit(1)
     sys.stdout.write(text)
 
