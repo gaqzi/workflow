@@ -100,24 +100,3 @@ def test_a_refused_call_prints_only_the_usage_when_the_areas_file_is_missing(
     refused(["--claim"])
 
     assert capsys.readouterr().err == USAGE
-
-
-def test_an_area_call_naming_two_areas_heads_the_decisions_with_both(tmp_path, monkeypatch, capsys, fake_bin):
-    two_beads_in_a_repo(tmp_path, monkeypatch, fake_bin)
-
-    context.main(["script/context", "--area", "api,web"])
-
-    assert capsys.readouterr().out.splitlines()[0] == "━━ Decisions for: api web"
-
-
-def test_an_areas_file_that_is_not_json_refuses_an_area_call_with_nothing_printed(
-    tmp_path, monkeypatch, capsys, fake_bin
-):
-    two_beads_in_a_repo(tmp_path, monkeypatch, fake_bin, areas_text="not json\n")
-
-    code = refused(["--area", "api"])
-
-    captured = capsys.readouterr()
-    assert (code, captured.err, captured.out) == (
-        2, "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n", "",
-    )

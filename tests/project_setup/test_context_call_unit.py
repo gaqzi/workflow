@@ -51,7 +51,7 @@ def test_a_call_that_cannot_be_read_is_refused(name, args, parsed):
 
 FLAT_FLAGS = [
     ("a space", "--wa tch"),
-    ("a line separator", "--wa tch"),
+    ("a line separator", "--wa\u2028tch"),
     ("an escape", "--wa\x1btch"),
     ("a next-line character", "--wa\x85tch"),
 ]

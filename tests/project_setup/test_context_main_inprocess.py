@@ -1,8 +1,10 @@
-"""Sociable tests of the bead path of script/context, run in-process.
+"""Sociable tests of the bead path and the --area path of script/context,
+run in-process.
 
-context.main runs in this process against the fake bd, so the bead
-path's wiring (areas file, bd, claim, stderr warning) is covered without
-growing the black-box budget, which is limited to the epic's cases. The
+context.main runs in this process against the fake bd, so the wiring of
+both paths (areas file, bd, claim, stderr warning, area heading) is
+covered without growing the black-box budget, which is limited to the
+epic's cases. The
 pure rules beneath it are pinned in test_context_unit.py and
 test_context_bead_unit.py; the real entry point is proved in
 test_context_blackbox.py.
@@ -66,7 +68,7 @@ def test_an_unreadable_areas_file_warns_and_leaves_the_bead_printed_unchecked(
 def test_the_bead_path_passes_every_areas_file_key_unfiltered_to_the_notice(
     tmp_path, monkeypatch, capsys, fake_bin
 ):
-    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api", "o ps", "web"))
+    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api", "o\u2028ps", "web"))
 
     context.main(["script/context", "rb-b1"])
 
@@ -144,3 +146,25 @@ def test_a_bd_answer_that_is_not_records_is_refused_with_its_excerpt_on_one_line
         context.main(["script/context", "rb-b1"])
 
     assert exited.value.code == "script/context: bd did not return bead records: line 1: not json  [2J"
+
+
+def test_an_area_call_naming_two_areas_heads_the_decisions_with_both(tmp_path, monkeypatch, capsys, fake_bin):
+    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api", "web"))
+
+    context.main(["script/context", "--area", "api,web"])
+
+    assert capsys.readouterr().out.splitlines()[0] == "━━ Decisions for: api web"
+
+
+def test_an_areas_file_that_is_not_json_refuses_an_area_call_with_nothing_printed(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, "not json\n")
+
+    with pytest.raises(SystemExit) as exited:
+        context.main(["script/context", "--area", "api"])
+
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.err, captured.out) == (
+        2, "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n", "",
+    )
