@@ -346,6 +346,13 @@ scout agent type not being installed in the run environment.
   So the pause evals grade the session's resume call (SendMessage to
   the same runner, no spawn), not the tool result. Bead wf-az8
   tracks the systemic fix.
+- The eval's git list pins `-C` to the work dir, so a runner's
+  `git -C .claude/worktrees/<agent> rebase main && git merge --ff-only
+  <branch>` from inside its worktree is refused and main never gets
+  the merge. In-sandbox evals therefore grade the built branch (a
+  branch other than main whose `/version` answers the story's body)
+  and the issued merge command, not main's landing; the list is not
+  widened. Bead wf-az8 tracks the systemic fix.
 - After a wake-up the session rewrote the runner's end report
   (reworded, sections renamed, merged or dropped, "To finish:",
   "Ruling for you to confirm:" and "Learnings" added) because "handled
