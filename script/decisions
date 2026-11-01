@@ -4,7 +4,7 @@
 A repo may add script/local/decisions.py. It may set DECISIONS_OUT, the path
 to write the index to instead of docs/decisions.md, and define
 decisions_after(path), called last with that path once the index is written.
-A nonzero integer it returns becomes the exit code.
+Its return value is the exit code; None exits 0.
 """
 import json
 import os
@@ -233,6 +233,7 @@ def read_areas():
 
 
 DEFAULT_OUT = os.path.join("docs", "decisions.md")
+LOCAL_PATH = os.path.join("script", "local", "decisions.py")
 
 
 def output_path(local):
@@ -263,8 +264,9 @@ def output_refusal(out):
 
 
 def write_index(text, out):
-    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    fd, temp = tempfile.mkstemp(prefix=".decisions.", dir=os.path.dirname(out) or ".")
+    directory = os.path.dirname(out) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".decisions.", dir=directory)
     try:
         with os.fdopen(fd, "w") as index_file:
             index_file.write(text)
@@ -276,20 +278,21 @@ def write_index(text, out):
         raise
 
 
-def load_local(path):
-    if not os.path.isfile(path):
+def load_local_module():
+    if not os.path.isfile(LOCAL_PATH):
         return None
-    with open(path, encoding="utf-8") as source:
-        code = compile(source.read(), path, "exec")
-    module = types.ModuleType("local_decisions")
-    # An exception here is not caught: the traceback and exit 1 name the fault.
-    exec(code, module.__dict__)
+    with open(LOCAL_PATH, encoding="utf-8") as local_file:
+        source = local_file.read()
+    module = types.ModuleType("decisions_local")
+    module.__file__ = LOCAL_PATH
+    # A module that fails to import is not handled: its exception ends the run with a traceback.
+    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)
     return module
 
 
 def main():
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    local = load_local(os.path.join("script", "local", "decisions.py"))
+    local = load_local_module()
     out = output_path(local)
     refusal = output_refusal(out)
     if refusal:

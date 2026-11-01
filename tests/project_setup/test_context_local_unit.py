@@ -2,7 +2,7 @@
 
 The local module is stood in for by a types.SimpleNamespace (or None for no
 module): knobs_of reads its attributes and touches nothing else. knobs_of
-turns a module into the three settings, as a dict of booleans and a path;
+turns a module into the three settings, as a Knobs of booleans and a path;
 current_decisions, render_epic_section and render_rules_sections take the
 setting as an argument that defaults to today's behaviour; exit_code_of turns
 what context_after returned into the exit code. The reading of the file and
@@ -21,12 +21,14 @@ context = load_script("context")
 
 
 def knobs(**overrides):
-    return {
-        "all_decisions": False,
-        "rules_dir": os.path.join(".claude", "rules"),
-        "epic_design": True,
-        **overrides,
-    }
+    return context.Knobs(
+        **{
+            "all_decisions": False,
+            "rules_dir": os.path.join(".claude", "rules"),
+            "epic_design": True,
+            **overrides,
+        }
+    )
 
 
 def test_no_local_module_leaves_every_knob_at_its_default():

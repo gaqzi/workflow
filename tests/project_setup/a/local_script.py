@@ -26,7 +26,9 @@ class LocalDecisionsBuilder:
         return self
 
     def build(self):
-        lines = [COMMENT_ONLY, "import os\n"]
+        lines = [COMMENT_ONLY]
+        if any("os." in expression for expression in self._printed):
+            lines.append("import os\n")
         if self._out is not None:
             lines.append(f"DECISIONS_OUT = {self._out!r}\n")
         if self._has_hook:

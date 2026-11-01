@@ -78,6 +78,12 @@ class Call(NamedTuple):
     area: Optional[str]
 
 
+class Knobs(NamedTuple):
+    all_decisions: bool = False
+    rules_dir: str = RULES_DIR
+    epic_design: bool = True
+
+
 def parse_areas(areas_text):
     try:
         parsed = json.loads(areas_text)
@@ -394,11 +400,11 @@ def print_area_decisions(argument, knobs):
         sys.exit(2)
     records = read_records()
     deciding = with_loaded(areas_map, areas)
-    decisions = current_decisions(records, deciding, knobs["all_decisions"])
+    decisions = current_decisions(records, deciding, knobs.all_decisions)
     rules = field_names(areas_map, areas, "rules")
     sys.stdout.write(
         render_decisions(areas, decisions)
-        + render_rules_sections(rules, knobs["rules_dir"])
+        + render_rules_sections(rules, knobs.rules_dir)
     )
     return deciding
 
@@ -409,9 +415,8 @@ def bead_areas(record, areas_map):
     return listed_areas_of(record, well_formed(sorted(areas_map)))
 
 
-def bead_context(records, bead_id, areas_map, knobs=None):
+def bead_context(records, bead_id, areas_map, knobs=Knobs()):
     # areas_map=None: the areas file could not be read (no decisions, no notices); {}: it lists nothing.
-    knobs = knobs or knobs_of(None)
     record = bead_by_id(records, bead_id)
     if record is None:
         return None
@@ -419,8 +424,8 @@ def bead_context(records, bead_id, areas_map, knobs=None):
     areas = bead_areas(record, areas_map)
     notices = unlisted_notices(area_labels(record), keys)
     deciding = with_loaded(areas_map, areas) if areas_map else areas
-    decisions = current_decisions(records, deciding, knobs["all_decisions"])
-    return render_context(record, records, areas, decisions, notices, knobs["epic_design"])
+    decisions = current_decisions(records, deciding, knobs.all_decisions)
+    return render_context(record, records, areas, decisions, notices, knobs.epic_design)
 
 
 def parse_call(args):
@@ -488,18 +493,18 @@ def print_bead_context(bead_id, claim, knobs):
     record = bead_by_id(records, bead_id)
     names = bead_areas(record, areas_map)
     rules = field_names(areas_map, names, "rules")
-    sys.stdout.write(text + render_rules_sections(rules, knobs["rules_dir"]))
+    sys.stdout.write(text + render_rules_sections(rules, knobs.rules_dir))
     if areas_map is None:
         return sorted(set(area_labels(record)))
     return with_loaded(areas_map, names)
 
 
 def knobs_of(local):
-    return {
-        "all_decisions": bool(getattr(local, "CONTEXT_ALL_DECISIONS", False)),
-        "rules_dir": getattr(local, "CONTEXT_RULES_DIR", RULES_DIR),
-        "epic_design": bool(getattr(local, "CONTEXT_EPIC_DESIGN", True)),
-    }
+    return Knobs(
+        all_decisions=bool(getattr(local, "CONTEXT_ALL_DECISIONS", False)),
+        rules_dir=getattr(local, "CONTEXT_RULES_DIR", RULES_DIR),
+        epic_design=bool(getattr(local, "CONTEXT_EPIC_DESIGN", True)),
+    )
 
 
 def exit_code_of(returned):
