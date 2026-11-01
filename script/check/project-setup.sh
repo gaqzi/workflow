@@ -28,12 +28,12 @@
 # Each group is a job (job_install, job_decisions, job_loads, job_plan,
 # job_claims, job_notices, job_static) that runs in a subshell with its
 # own work dir and log, so groups share no repo and no temp file. At most
-# four jobs run at once; four keeps a small machine from running
+# four jobs run at once; four keeps a small machine from running six
 # CPU-bound bd databases at once. When the cap is reached the scheduler
-# waits for the oldest started job, not for the first to end. The first
-# four launched are plan, loads, decisions and claims; the next starts
-# when plan ends, because plan goes first and ends first.
-# ends. Each job is its own process group, so an interrupt stops
+# waits for the oldest started job, not for the first to end. The order
+# of $start at the end of the file is the launch order; plan is first
+# because it ends first, so the fifth job starts early. Each job is its
+# own process group, so an interrupt stops
 # the jobs' children too. A job passing prints nothing. When all have
 # ended, the log of every failed job is printed whole, in case order;
 # a job that dies (a failed bd init exits 2) fails the run and is
@@ -284,18 +284,13 @@ install_with_areas() {
 
 # Runs a command and kills it after 30s, so a hang fails the case
 # instead of blocking the check.
-bounded() { bounded_for 30 "$@"; }
-
-# Like bounded, with the limit in seconds as $1.
-bounded_for() {
-	limit=$1
-	shift
+bounded() {
 	if command -v timeout >/dev/null 2>&1; then
-		timeout "$limit" "$@"
+		timeout 30 "$@"
 	elif command -v gtimeout >/dev/null 2>&1; then
-		gtimeout "$limit" "$@"
+		gtimeout 30 "$@"
 	else
-		perl -e 'alarm shift; exec @ARGV' -- "$limit" "$@"
+		perl -e 'alarm shift; exec @ARGV' -- 30 "$@"
 	fi
 }
 
