@@ -1,9 +1,20 @@
 #!/bin/sh
-# Run every check in script/check/ from the repo root, in name order.
-# Report each, keep going after a failure, and fail if any failed.
+# Run the pytest suite, then every check in script/check/ from the repo root,
+# in name order. Report each, keep going after a failure, and fail if any failed.
 cd "$(dirname "$0")/.." || exit 2
 
 failed=0
+
+start=$(date +%s)
+if uv run --frozen pytest; then
+	pytest_ok=1
+else
+	pytest_ok=0
+	failed=1
+fi
+echo "pytest: $(($(date +%s) - start))s"
+[ "$pytest_ok" = 1 ] || echo "FAIL pytest"
+
 for check in script/check/*.sh; do
 	[ -f "$check" ] || continue
 	name=$(basename "$check" .sh)
