@@ -66,8 +66,8 @@ one-off questions skip the flow and go to a scout or a worker.
   pause lines, and you relay the end report as returned.
 - The runner's brief tells it to spawn its children (implementer,
   reviewers) in the foreground and to stay until it has a question,
-  a pause line or the end report. When it returns with none of
-  those, or an agent notification wakes you, resume it with
+  a pause line or the end report. When it returns, or an agent
+  notification wakes you, with none of those, resume it with
   SendMessage and write nothing; a nudge needs no text.
 - The end report ends the runner's turn, not its life. SendMessage
   continues it by the agent id the spawn returned, so keep that id.

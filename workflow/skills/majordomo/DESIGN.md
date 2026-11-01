@@ -81,8 +81,8 @@ reaches the human; no second runner, no agent for the reply.
 runner to spawn its implementer and reviewers in the foreground and
 to stay until it has a question, a pause line or the end report. A
 runner whose children are in the background returns early, and the
-session would have to narrate the wait. When a runner returns with
-none of those, or a notification wakes the session, the session
+session would have to narrate the wait. When a runner returns, or a
+notification wakes the session, with none of those, the session
 resumes it with SendMessage and writes nothing.
 
 **Intent to build goes through story-definition, beads, dispatch.**
