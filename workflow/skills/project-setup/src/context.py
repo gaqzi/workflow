@@ -2,7 +2,9 @@
 """Print decisions for script/context.
 
 `--area <area>[,<area>...]` prints the current decisions of the named areas;
-`<id>` prints the bead and the current decisions of its area labels.
+`<id>` prints the bead, then the design of its parent epic and a Dependencies
+section listing the beads it depends on, then the current decisions of its
+area labels.
 """
 import json
 import os
