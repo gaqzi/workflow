@@ -201,16 +201,16 @@ follows from the bad one using only the brief rules' words, so the
 example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
-**The eval's allowed tools are what recorded runs needed.** The list
-in evals/drive.py holds what recorded runs needed, scoped to the
-commands seen: pace.sh invoked from the plugin dir, python3 -m
-unittest, git, ls, mkdir. rm is allowed only inside the eval's
-unique work dir (`Bash(rm -r .dispatch/*)`, and `Bash(rm -rf
-<work>/*)` when drive.py passes the work dir), because the session
-chooses the chain slug and no exact rm can be written. The sandbox
-is the outer limit. The list grows only by a need the user approves,
-because a wider list lets an eval session run commands
-nobody checked.
+**The eval's allowed tools are what recorded runs needed.** The list in
+evals/drive.py holds what recorded runs needed, scoped to the commands
+seen: pace.sh invoked from the plugin dir, python3 -m unittest, git, ls,
+mkdir. There is no rm entry: the eval refuses dispatch's close-out
+delete of .dispatch/<slug>, and the grader accepts the ledger left
+behind. rm patterns could not keep rm inside the work dir ('*' admits
+'..' and extra operands), and the user ruled out a shared write area.
+The sandbox is the outer limit. The list grows only by a need the user
+approves, because a wider list lets an eval session run commands nobody
+checked.
 
 ### Alternatives considered
 

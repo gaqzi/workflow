@@ -43,26 +43,24 @@ EXIT_REASONS = {
 }
 
 
-def allowed_tools(plugin_dir, work=None):
+def allowed_tools(plugin_dir):
     """Tools the eval session may use, passed to claude as --allowedTools.
 
     The list holds what recorded runs needed, scoped to the commands seen.
     The sandbox is the outer limit. The list grows only by a need the user
-    approves. rm is allowed only inside the run's work dir, which is a fresh
-    copy unique to the run (the user's ruling): dispatch's close-out removes
-    .dispatch/<slug>, and the slug is chosen by the session. SendMessage
-    stays because later turns continue the runner.
+    approves. There is no rm entry: the eval refuses dispatch's close-out
+    delete of .dispatch/<slug>, and the grader accepts the ledger left
+    behind. rm patterns could not keep rm inside the work dir ('*' admits
+    '..' and extra operands), and the user ruled out a shared write area.
+    SendMessage stays because later turns continue the runner.
     """
     pace = os.path.join(plugin_dir, "skills", "dispatch", "script", "pace.sh")
-    tools = [
+    return [
         "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
         "Read", "Write", "Edit", "Glob",
         "Bash(git *)", "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
         "Bash(bash %s *)" % pace,
     ]
-    if work:
-        tools += ["Bash(rm -r .dispatch/*)", "Bash(rm -rf %s/*)" % work]
-    return tools
 
 
 def fake_usage(now):
@@ -324,7 +322,7 @@ def main(argv):
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
     command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text,
-                            allowed_tools(PLUGIN_DIR, work))
+                            allowed_tools(PLUGIN_DIR))
     usage_path = os.path.join(out_dir, USAGE_FILE_NAME)
     with open(usage_path, "w", encoding="utf-8") as f:
         json.dump(fake_usage(int(time.time())), f)
