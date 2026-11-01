@@ -208,3 +208,36 @@ SECTION_ID = "━━ Decisions for: web"
 )
 def test_a_row_that_starts_with_an_id_cannot_start_with_a_section_mark(render, want):
     assert render() == want
+
+
+@pytest.mark.parametrize(
+    "render, want",
+    [
+        pytest.param(
+            lambda: context.render_decisions(
+                ["api"], [a.decision().with_id("rb-d1").with_title(None).build()]
+            ).split("\n")[2],
+            "rb-d1  None",
+            id="a_decision_title_that_is_null",
+        ),
+        pytest.param(
+            lambda: context.render_dependency_line(
+                a.bead().with_id(5).with_status("closed").with_title("Define").build()
+            ),
+            "5 [closed] Define\n",
+            id="a_dependency_id_that_is_a_number",
+        ),
+        pytest.param(
+            lambda: context.render_dependency_line(a.bead().closed_as(7).build()),
+            "rb-b1 [closed] Export one order\n  closed: 7\n",
+            id="a_dependency_close_reason_that_is_a_number",
+        ),
+        pytest.param(
+            lambda: context.render_bead(a.bead().with_title(5).build()).split("\n")[0],
+            "rb-b1 [OPEN] 5",
+            id="a_bead_title_that_is_a_number",
+        ),
+    ],
+)
+def test_a_single_line_field_that_is_not_a_string_prints_as_its_string_form(render, want):
+    assert render() == want
