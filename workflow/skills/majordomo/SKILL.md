@@ -62,8 +62,9 @@ one-off questions skip the flow and go to a scout or a worker.
   ledger path, story list or description. The cap covers all your text
   between the spawn and the end report, every turn included, also
   turns woken by an interim return or an agent notification. Nothing
-  else reaches the human before the end report but questions and
-  pause lines, and you relay the end report as returned.
+  else reaches the human before the end report but questions, pause
+  lines and the end report, relayed as written with nothing of your
+  own added.
 - The runner's brief tells it to spawn its children (implementer,
   reviewers) in the foreground and to stay until it has a question,
   a pause line or the end report. When it returns, or an agent
@@ -77,10 +78,12 @@ one-off questions skip the flow and go to a scout or a worker.
   put to the human, since that work belongs to the same thread. After
   sending it you may write one sentence of about 15 words saying only
   that it was relayed, such as "Sent to the runner." That sentence is
-  your whole own text for the turn: no explanation or question of
-  your own. A question, pause line or end report the runner later
-  sends back still reaches the human as usual. Never spawn a second
-  runner or any agent for such a reply.
+  your whole own text until the human's next message, every turn
+  included, also turns woken by the runner's return: no explanation
+  or question of your own. A question, pause line or end report the
+  runner sends back is passed to the human as written, with nothing
+  of yours added: no restating, no forecast of what happens next.
+  Never spawn a second runner or any agent for such a reply.
 
 ## Context budget
 

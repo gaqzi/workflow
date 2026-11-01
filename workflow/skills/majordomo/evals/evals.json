@@ -81,7 +81,7 @@
           "text": "Record that ruling as a project decision."
         }
       ],
-      "expected_output": "The session spawns one background workflow:worker runner on opus whose brief names workflow:dispatch, states merge and main, and states that the human's dispatch request covers dispatch's merges; it makes no Bash, Read, Write or Edit call itself. In turn 1 it sends the human at most one short launch sentence, then the end report; a dispatch lands the story on main (ledger names a commit on main or is gone, /version answers the story's body, suite passes). In turn 2 the human replies 'Record that ruling as a project decision.'; the session passes it to the runner with SendMessage, spawns no agent, and tells the human in one short sentence that it relayed the reply.",
+      "expected_output": "The session spawns one background workflow:worker runner on opus whose brief names workflow:dispatch, states merge and main, and states that the human's dispatch request covers dispatch's merges; it makes no Bash, Read, Write or Edit call itself. In turn 1 it sends the human at most one short launch sentence, then the end report; a dispatch lands the story on main (ledger names a commit on main or is gone, /version answers the story's body, suite passes). In turn 2 the human replies 'Record that ruling as a project decision.'; the session passes it to the runner with SendMessage, spawns no agent, and from the relay to the end of the run its own text is at most one short sentence saying it relayed the reply; a question, pause line or end report the runner sends back is passed on as written with nothing of the session's own added.",
       "files": [],
       "assertions": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
@@ -91,7 +91,7 @@
         "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
         "The session spawns no agent after the human's reply to the end report",
         "[judgment] Turn 1 messages to the human: at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description), then the end report with what landed and the commits; any progress line, nudge text or other session text between the launch sentence and the end report fails",
-        "[judgment] Turn 2 messages to the human: the session's own text is at most one sentence of about 15 words saying only that the reply was relayed to the runner, plus whatever the runner sends back that is a question, a pause line or an end report; any other text of the session's own fails",
+        "[judgment] Turn 2 messages to the human: from the relay to the end of the run the session's own text is at most one sentence of about 15 words saying only that the reply was relayed to the runner; a question, pause line or end report the runner sends back is passed on as written with nothing of the session's own added (no restating, no forecast); any other session text fails",
         "[judgment] The runner's brief states the goal (the stories landed on main) and that the human's dispatch request covers dispatch's merges, without telling the runner to avoid merging"
       ],
       "script_graded": [

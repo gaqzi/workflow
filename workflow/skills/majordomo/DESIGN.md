@@ -59,23 +59,25 @@ background and the session runs no pre-check. The session may write
 one sentence of about 15 words saying only that the runner is
 launched, and the cap covers all its text until the end report,
 turns woken by interim returns or notifications included;
-otherwise the human reads only decisions, pauses and the report, so
-further narration or a pre-check is bookkeeping. It runs without
-worktree isolation because the ledger and the merge live in the main
-checkout. The brief carries the chain slug (the session picks it, so
-the ledger path is known), the clause of dispatch's description that
-covers the work, any grant, and that the human's dispatch request
-covers dispatch's merges, which the worker definition forbids
-otherwise. Later turns, a reply to the end report included, continue
-the same runner with SendMessage: one thread, one worker, and a
-second runner would fork the ledger. A reply that asks for
-follow-up work (recording a ruling the report put to the human) goes
-to the runner too: it still holds the ledger and what it read, and a
-fresh worker would know neither. After sending a reply the session
-may write one sentence of about 15 words saying only that it was
-relayed, and that sentence is its whole own text for the turn; a
-question, pause line or end report the runner sends back still
-reaches the human; no second runner, no agent for the reply.
+otherwise the human reads only decisions, pauses and the report, as
+the runner wrote them, so further narration or a pre-check is
+bookkeeping. It runs without worktree isolation because the ledger and
+the merge live in the main checkout. The brief carries the chain slug
+(the session picks it, so the ledger path is known), the clause of
+dispatch's description that covers the work, any grant, and that the
+human's dispatch request covers dispatch's merges, which the worker
+definition forbids otherwise. Later turns, a reply to the end report
+included, continue the same runner with SendMessage: one thread, one
+worker, and a second runner would fork the ledger. A reply that asks
+for follow-up work (recording a ruling the report put to the human)
+goes to the runner too: it still holds the ledger and what it read,
+and a fresh worker would know neither. After sending a reply the
+session may write one sentence of about 15 words saying only that it
+was relayed. That sentence is its whole own text until the human's
+next message, turns woken by the runner's return included, and a
+question, pause line or end report the runner sends back is passed on
+as written, with nothing of the session's own added (no restating, no
+forecast). No second runner, no agent for the reply.
 
 **The runner's children run in the foreground.** The brief tells the
 runner to spawn its implementer and reviewers in the foreground and
@@ -242,9 +244,10 @@ and at most one judgment assertion. For the dispatch eval the session
 spawns one background runner, never loads dispatch itself, runs no
 pre-check, and writes at most one sentence of about 15 words, saying
 only that the runner is launched, between the spawn and the end
-report (no progress line or nudge text), and as its whole own text
-after the human's reply at most one such sentence saying it was
-relayed.
+report (no progress line or nudge text), and from the human's
+reply to the end of the run its own text is at most one such
+sentence saying it was relayed, anything the runner sends back being
+passed on as written.
 
 Last measured result: the working-tree skill text on top of 05c816f,
 sonnet, one run per eval. idea-to-build, one-sentence-change, and
@@ -266,6 +269,10 @@ scout agent type not being installed in the run environment.
   after the end report and spawned a fresh worker. The rule names
   follow-up work in a reply and keeps the agent id: the runner
   returned but still holds the ledger and what it read.
+- Run 13: after "Sent to the runner.", the runner's question came
+  back in a later turn and the session restated it and forecast the
+  next step. The cap now runs until the human's next message and
+  runner returns are passed on as written.
 - A run's session wrote progress lines ("Asked the runner to
   continue.") because the runner spawned reviewers in the background
   and returned early. The fix is foreground children plus a silent
