@@ -37,7 +37,7 @@ class Installed:
     beads_headings_before: int
     claude_mode_before: str
     exit_code: int
-    output_starts_with: str
+    output_starts_with_installed_release: bool
     stamp_release: str
     stamp_files: dict
     stamp_file_keys: tuple
@@ -66,7 +66,7 @@ def installed(**overrides):
             beads_headings_before=1,
             claude_mode_before="-rw-r--r--",
             exit_code=0,
-            output_starts_with="installed release",
+            output_starts_with_installed_release=True,
             stamp_release=RELEASE.name,
             stamp_files=MANIFEST,
             stamp_file_keys=(
@@ -120,7 +120,7 @@ def install_and_observe(root, start):
         beads_headings_before=lines_equal(beads_section(claude_before), "## Beads Issue Tracker"),
         claude_mode_before=mode_before,
         exit_code=ran.exit_code,
-        output_starts_with=ran.output.splitlines()[0][:17],
+        output_starts_with_installed_release=ran.output.startswith("installed release"),
         stamp_release=stamp["release"],
         stamp_files=stamp["files"],
         stamp_file_keys=tuple(stamp["files"]),
