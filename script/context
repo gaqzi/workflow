@@ -23,12 +23,22 @@ refuses.
 A call that cannot be read (no id, an unknown flag, a second id, `--area` with
 an id or `--claim`) prints the usage on stderr, after a line naming an unknown
 flag or a second id, and exits 2 before anything is read or claimed.
+A repo may add script/local/context.py, read when it is a regular file after
+the call is read and not at all for a refused call. It is executed into a fresh
+module, so nothing is cached or written to the repo. It may set
+CONTEXT_ALL_DECISIONS (true: print the current decisions of every area),
+CONTEXT_EPIC_DESIGN (false: leave out the epic's design) and CONTEXT_RULES_DIR
+(the directory the rules files are read from), and may define
+context_after(bead_id, areas), called last after the output is written. It gets
+None as bead_id under --area, and the labelled or asked-for areas with the
+areas they load. Its return value is the exit code; None exits 0.
 """
 import json
 import os
 import re
 import subprocess
 import sys
+import types
 from typing import NamedTuple, Optional
 
 EXCERPT_LIMIT = 200
@@ -38,6 +48,7 @@ AREAS_UNCHECKED = f"script/context: cannot read {AREAS_PATH}; area labels not ch
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 RULES_DIR = os.path.join(".claude", "rules")
+LOCAL_PATH = os.path.join("script", "local", "context.py")
 USAGE = (
     "usage: script/context <id> [--claim]",
     "       script/context --area <area>[,<area>...]",
@@ -152,9 +163,9 @@ def render_rules(name, text):
     return f"\n━━ Rules: {name}\n\n{rules_body(text)}"
 
 
-def read_rules_file(name):
-    path = os.path.join(RULES_DIR, name + ".md")
-    if any(os.path.islink(p) for p in (".claude", RULES_DIR, path)):
+def read_rules_file(name, rules_dir=RULES_DIR):
+    path = os.path.join(rules_dir, name + ".md")
+    if any(os.path.islink(p) for p in (".claude", rules_dir, path)):
         return None
     if not os.path.isfile(path):
         return None
@@ -166,8 +177,8 @@ def read_rules_file(name):
         return None
 
 
-def render_rules_sections(names):
-    texts = [(name, read_rules_file(name)) for name in names]
+def render_rules_sections(names, rules_dir=RULES_DIR):
+    texts = [(name, read_rules_file(name, rules_dir)) for name in names]
     return "".join(render_rules(name, text) for name, text in texts if text is not None)
 
 
@@ -235,9 +246,10 @@ def is_current(decision):
     )
 
 
-def current_decisions(records, areas):
+def current_decisions(records, areas, every_area=False):
     in_areas = [
-        d for d in decisions_of(records) if set(areas) & set(area_labels(d))
+        d for d in decisions_of(records)
+        if every_area or set(areas) & set(area_labels(d))
     ]
     return sorted((d for d in in_areas if is_current(d)), key=lambda d: d["id"])
 
@@ -304,9 +316,9 @@ def dependency_ids(record):
     ]
 
 
-def render_epic_section(record, records):
+def render_epic_section(record, records, with_design=True):
     parents = parent_ids(record)
-    if not parents:
+    if not parents or not with_design:
         return ""
     epic = bead_by_id(records, parents[0])
     if epic is None:
@@ -338,10 +350,10 @@ def render_dependencies_section(record, records):
     return f"\n━━ Dependencies\n\n{listing}"
 
 
-def render_context(record, records, areas, decisions, notices=""):
+def render_context(record, records, areas, decisions, notices="", with_design=True):
     return (
         f"{render_bead(record)}"
-        f"{render_epic_section(record, records)}"
+        f"{render_epic_section(record, records, with_design)}"
         f"{render_dependencies_section(record, records)}"
         f"\n{render_decisions(areas, decisions, notices)}"
     )
@@ -372,7 +384,7 @@ def read_areas():
         sys.exit(2)
 
 
-def print_area_decisions(argument):
+def print_area_decisions(argument, knobs):
     areas = areas_of_argument(argument)
     areas_map = read_areas()
     listed = well_formed(sorted(areas_map))
@@ -381,11 +393,14 @@ def print_area_decisions(argument):
         sys.stderr.write(refusal)
         sys.exit(2)
     records = read_records()
-    decisions = current_decisions(records, with_loaded(areas_map, areas))
+    deciding = with_loaded(areas_map, areas)
+    decisions = current_decisions(records, deciding, knobs["all_decisions"])
+    rules = field_names(areas_map, areas, "rules")
     sys.stdout.write(
         render_decisions(areas, decisions)
-        + render_rules_sections(field_names(areas_map, areas, "rules"))
+        + render_rules_sections(rules, knobs["rules_dir"])
     )
+    return deciding
 
 
 def bead_areas(record, areas_map):
@@ -394,8 +409,9 @@ def bead_areas(record, areas_map):
     return listed_areas_of(record, well_formed(sorted(areas_map)))
 
 
-def bead_context(records, bead_id, areas_map):
+def bead_context(records, bead_id, areas_map, knobs=None):
     # areas_map=None: the areas file could not be read (no decisions, no notices); {}: it lists nothing.
+    knobs = knobs or knobs_of(None)
     record = bead_by_id(records, bead_id)
     if record is None:
         return None
@@ -403,7 +419,8 @@ def bead_context(records, bead_id, areas_map):
     areas = bead_areas(record, areas_map)
     notices = unlisted_notices(area_labels(record), keys)
     deciding = with_loaded(areas_map, areas) if areas_map else areas
-    return render_context(record, records, areas, current_decisions(records, deciding), notices)
+    decisions = current_decisions(records, deciding, knobs["all_decisions"])
+    return render_context(record, records, areas, decisions, notices, knobs["epic_design"])
 
 
 def parse_call(args):
@@ -459,17 +476,46 @@ def read_areas_for_bead():
     return areas_map
 
 
-def print_bead_context(bead_id, claim):
+def print_bead_context(bead_id, claim, knobs):
     areas_map = read_areas_for_bead()
     if claim:
         claim_bead(bead_id)
     records = read_records()
-    text = bead_context(records, bead_id, areas_map)
+    text = bead_context(records, bead_id, areas_map, knobs)
     if text is None:
         sys.stderr.write(no_bead_message(bead_id))
         sys.exit(1)
-    names = bead_areas(bead_by_id(records, bead_id), areas_map)
-    sys.stdout.write(text + render_rules_sections(field_names(areas_map, names, "rules")))
+    record = bead_by_id(records, bead_id)
+    names = bead_areas(record, areas_map)
+    rules = field_names(areas_map, names, "rules")
+    sys.stdout.write(text + render_rules_sections(rules, knobs["rules_dir"]))
+    if areas_map is None:
+        return sorted(set(area_labels(record)))
+    return with_loaded(areas_map, names)
+
+
+def knobs_of(local):
+    return {
+        "all_decisions": bool(getattr(local, "CONTEXT_ALL_DECISIONS", False)),
+        "rules_dir": getattr(local, "CONTEXT_RULES_DIR", RULES_DIR),
+        "epic_design": bool(getattr(local, "CONTEXT_EPIC_DESIGN", True)),
+    }
+
+
+def exit_code_of(returned):
+    return 0 if returned is None else returned
+
+
+def load_local_module():
+    if not os.path.isfile(LOCAL_PATH):
+        return None
+    with open(LOCAL_PATH, encoding="utf-8") as local_file:
+        source = local_file.read()
+    module = types.ModuleType("context_local")
+    module.__file__ = LOCAL_PATH
+    # A module that fails to import is not handled: its exception ends the run with a traceback.
+    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)
+    return module
 
 
 def main(argv):
@@ -479,10 +525,17 @@ def main(argv):
     except NotACall as err:
         sys.stderr.write("".join(line + "\n" for line in (*err.lines, *USAGE)))
         sys.exit(2)
+    local = load_local_module()
+    knobs = knobs_of(local)
     if call.area is not None:
-        print_area_decisions(call.area)
+        areas = print_area_decisions(call.area, knobs)
     else:
-        print_bead_context(call.bead_id, call.claim)
+        areas = print_bead_context(call.bead_id, call.claim, knobs)
+    hook = getattr(local, "context_after", None)
+    if callable(hook):
+        code = exit_code_of(hook(call.bead_id, areas))
+        if code:
+            sys.exit(code)
 
 
 if __name__ == "__main__":
