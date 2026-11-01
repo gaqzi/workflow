@@ -71,3 +71,42 @@ def test_the_bead_path_passes_every_areas_file_key_unfiltered_to_the_notice(
     context.main(["script/context", "rb-b1"])
 
     assert "area:billing is not listed; valid areas: api, o ps, web" in capsys.readouterr().out.splitlines()
+
+
+def test_the_bead_path_prints_the_decisions_of_loaded_areas_and_the_rules_files_of_its_areas(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    records = bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas().layered().text())
+    rules = tmp_path / "repo" / ".claude" / "rules"
+    rules.mkdir(parents=True)
+    (rules / "testing.md").write_text("---\npaths: src/api/**\n---\nKeep fixtures small.\n")
+    (rules / "style.md").write_text("Name handlers after the verb.\n")
+    flags = (
+        a.decision().with_id("rb-d1").with_title("Every change ships behind a flag")
+        .with_labels("area:core").accepted()
+    )
+    errors = (
+        a.decision().with_id("rb-d2").with_title("Handlers return typed errors")
+        .with_labels("area:api").accepted()
+    )
+    records.write_text(a.jsonl(a.bead().build(), flags.build(), errors.build()))
+
+    context.main(["script/context", "rb-b1"])
+
+    out = capsys.readouterr().out
+    assert out[out.index("━━ Decisions for"):] == (
+        "━━ Decisions for: api\n"
+        "\n"
+        "rb-d1  Every change ships behind a flag\n"
+        "rb-d2  Handlers return typed errors\n"
+        "\n"
+        "Read a decision in full, with its rationale: bd show <id>\n"
+        "\n"
+        "━━ Rules: style\n"
+        "\n"
+        "  Name handlers after the verb.\n"
+        "\n"
+        "━━ Rules: testing\n"
+        "\n"
+        "  Keep fixtures small.\n"
+    )

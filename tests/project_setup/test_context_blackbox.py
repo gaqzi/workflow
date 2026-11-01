@@ -162,3 +162,48 @@ def test_a_bead_id_with_claim_claims_the_bead_before_printing_it_in_progress(
     assert (statuses, got.stdout.splitlines()[0]) == (
         ["in_progress", "open"], "rb-b1 [IN_PROGRESS] Export one order",
     )
+
+
+def test_an_area_prints_the_decisions_of_the_areas_it_loads_and_its_rules_files_without_frontmatter(
+    repo, fake_bin, tmp_path
+):
+    (repo / ".beads" / "workflow-project-areas.json").write_text(a.areas().layered().text())
+    (repo / ".claude" / "rules").mkdir(parents=True)
+    (repo / ".claude" / "rules" / "testing.md").write_text(
+        "---\npaths: src/api/**\n---\nTests drive the public entry point.\n---\nKeep fixtures small."
+    )
+    (repo / ".claude" / "rules" / "style.md").write_text("Name handlers after the verb.\n")
+    flags = (
+        a.decision().with_id("rb-d1").with_title("Every change ships behind a flag")
+        .with_labels("area:core").accepted()
+    )
+    errors = (
+        a.decision().with_id("rb-d2").with_title("Handlers return typed errors")
+        .with_labels("area:api").accepted()
+    )
+
+    got = run_script(
+        repo, fake_bin, tmp_path, "--area", "api",
+        answer=a.jsonl(flags.build(), errors.build()),
+    )
+
+    assert got == run(
+        stdout=(
+            "━━ Decisions for: api\n"
+            "\n"
+            "rb-d1  Every change ships behind a flag\n"
+            "rb-d2  Handlers return typed errors\n"
+            "\n"
+            "Read a decision in full, with its rationale: bd show <id>\n"
+            "\n"
+            "━━ Rules: style\n"
+            "\n"
+            "  Name handlers after the verb.\n"
+            "\n"
+            "━━ Rules: testing\n"
+            "\n"
+            "  Tests drive the public entry point.\n"
+            "  ---\n"
+            "  Keep fixtures small.\n"
+        ),
+    )

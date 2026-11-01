@@ -8,6 +8,12 @@ area labels.
 `<id> --claim` or `--claim <id>` first claims the bead (`bd update --claim`),
 so the printed bead is already in progress; a claim bd refuses ends the run
 with bd's own message and exit code.
+An area's context also lists the decisions of the areas it loads (its `loads`
+entries that the areas file lists, one level deep) and prints its rules files
+(`.claude/rules/<name>.md` for each name in its `rules`, frontmatter removed)
+after the decisions. The Decisions heading names only the areas asked for;
+loaded areas add decisions, not rules. A loads entry naming no listed area is
+dropped, and a rules file that is missing or a link is skipped, both silently.
 An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
 file is a warning on stderr and no notices, not a refusal; `--area` still
@@ -25,6 +31,7 @@ AREAS_UNREADABLE = f"script/context: cannot read {AREAS_PATH}; no decisions prin
 AREAS_UNCHECKED = f"script/context: cannot read {AREAS_PATH}; area labels not checked"
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+RULES_DIR = os.path.join(".claude", "rules")
 
 
 class NotBeadRecords(Exception):
@@ -38,14 +45,18 @@ class NotAreasFile(Exception):
     pass
 
 
-def area_keys(areas_text):
+def parse_areas(areas_text):
     try:
         parsed = json.loads(areas_text)
     except (ValueError, RecursionError) as err:
         raise NotAreasFile(f"not JSON: {err}") from err
     if not isinstance(parsed, dict) or not isinstance(parsed.get("areas"), dict):
         raise NotAreasFile(f"expected an object with an \"areas\" object, got {areas_text[:80]!r}")
-    return sorted(parsed["areas"])
+    return parsed["areas"]
+
+
+def area_keys(areas_text):
+    return sorted(parse_areas(areas_text))
 
 
 def well_formed(keys):
@@ -66,6 +77,54 @@ def read_areas_text(path):
 
 def read_area_keys():
     return area_keys(read_areas_text(AREAS_PATH))
+
+
+def read_parsed_areas():
+    return parse_areas(read_areas_text(AREAS_PATH))
+
+
+def field_names(areas, names, field):
+    found = set()
+    for name in names:
+        area = areas.get(name)
+        entries = area.get(field) if isinstance(area, dict) else None
+        if isinstance(entries, list):
+            found.update(e for e in entries if isinstance(e, str) and AREA_NAME.fullmatch(e))
+    return sorted(found)
+
+
+def with_loaded(areas, names):
+    loaded = [n for n in field_names(areas, names, "loads") if n in areas]
+    return sorted(set(names) | set(loaded))
+
+
+def rules_body(text):
+    lines = text.splitlines()
+    if lines and lines[0] == "---" and "---" in lines[1:]:
+        lines = lines[lines.index("---", 1) + 1:]
+    return "".join(f"  {line}\n" for line in lines)
+
+
+def render_rules(name, text):
+    return f"\n━━ Rules: {name}\n\n{rules_body(text)}"
+
+
+def read_rules_file(name):
+    path = os.path.join(RULES_DIR, name + ".md")
+    if any(os.path.islink(p) for p in (".claude", RULES_DIR, path)):
+        return None
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as rules_file:
+            return rules_file.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def render_rules_sections(names):
+    texts = [(name, read_rules_file(name)) for name in names]
+    return "".join(render_rules(name, text) for name, text in texts if text is not None)
 
 
 def read_areas():
@@ -261,18 +320,32 @@ def read_records():
         sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {err.excerpt}")
 
 
+def read_parsed_areas_or_exit():
+    try:
+        return read_parsed_areas()
+    except NotAreasFile:
+        # The story fixes the message to one line, which is why the cause is not printed.
+        sys.stderr.write(AREAS_UNREADABLE + "\n")
+        sys.exit(2)
+
+
 def print_area_decisions(argument):
     areas = areas_of_argument(argument)
-    listed = read_areas()
+    parsed = read_parsed_areas_or_exit()
+    listed = well_formed(sorted(parsed))
     refusal = unlisted_refusal(areas, listed)
     if refusal:
         sys.stderr.write(refusal)
         sys.exit(2)
     records = read_records()
-    sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
+    decisions = current_decisions(records, with_loaded(parsed, areas))
+    sys.stdout.write(
+        render_decisions(areas, decisions)
+        + render_rules_sections(field_names(parsed, areas, "rules"))
+    )
 
 
-def bead_context(records, bead_id, keys):
+def bead_context(records, bead_id, keys, areas_map=None):
     # keys=None: the areas file could not be read (no decisions, no notices); []: it lists nothing.
     record = bead_by_id(records, bead_id)
     if record is None:
@@ -280,7 +353,16 @@ def bead_context(records, bead_id, keys):
     listed = well_formed(keys or [])
     areas = listed_areas_of(record, listed)
     notices = unlisted_notices(area_labels(record), keys)
-    return render_context(record, records, areas, current_decisions(records, areas), notices)
+    deciding = with_loaded(areas_map, areas) if areas_map else areas
+    return render_context(record, records, areas, current_decisions(records, deciding), notices)
+
+
+def bead_rules(records, bead_id, keys, areas_map):
+    record = bead_by_id(records, bead_id)
+    if record is None or areas_map is None:
+        return ""
+    areas = listed_areas_of(record, well_formed(keys or []))
+    return render_rules_sections(field_names(areas_map, areas, "rules"))
 
 
 def bead_arguments(argv_tail):
@@ -303,24 +385,25 @@ def claim_bead(bead_id):
         sys.exit(done.returncode)
 
 
-def read_keys_for_bead():
+def read_areas_for_bead():
     try:
-        return read_area_keys()
+        parsed = read_parsed_areas()
     except NotAreasFile:
         sys.stderr.write(AREAS_UNCHECKED + "\n")
-        return None
+        return None, None
+    return sorted(parsed), parsed
 
 
 def print_bead_context(bead_id, claim):
-    keys = read_keys_for_bead()
+    keys, areas_map = read_areas_for_bead()
     if claim:
         claim_bead(bead_id)
     records = read_records()
-    text = bead_context(records, bead_id, keys)
+    text = bead_context(records, bead_id, keys, areas_map)
     if text is None:
         sys.stderr.write(no_bead_message(bead_id))
         sys.exit(1)
-    sys.stdout.write(text)
+    sys.stdout.write(text + bead_rules(records, bead_id, keys, areas_map))
 
 
 def main(argv):
