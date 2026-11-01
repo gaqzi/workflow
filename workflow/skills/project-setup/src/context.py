@@ -79,18 +79,18 @@ def read_parsed_areas():
     return parse_areas(read_areas_text(AREAS_PATH))
 
 
-def field_names(areas, names, field):
+def field_names(areas_map, names, field):
     found = set()
     for name in names:
-        area = areas.get(name)
+        area = areas_map.get(name)
         entries = area.get(field) if isinstance(area, dict) else None
         if isinstance(entries, list):
             found.update(e for e in entries if isinstance(e, str) and AREA_NAME.fullmatch(e))
     return sorted(found)
 
 
-def with_loaded(areas, names):
-    loaded = [n for n in field_names(areas, names, "loads") if n in areas]
+def with_loaded(areas_map, names):
+    loaded = [n for n in field_names(areas_map, names, "loads") if n in areas_map]
     return sorted(set(names) | set(loaded))
 
 
@@ -318,17 +318,17 @@ def read_areas():
 
 def print_area_decisions(argument):
     areas = areas_of_argument(argument)
-    parsed = read_areas()
-    listed = well_formed(sorted(parsed))
+    areas_map = read_areas()
+    listed = well_formed(sorted(areas_map))
     refusal = unlisted_refusal(areas, listed)
     if refusal:
         sys.stderr.write(refusal)
         sys.exit(2)
     records = read_records()
-    decisions = current_decisions(records, with_loaded(parsed, areas))
+    decisions = current_decisions(records, with_loaded(areas_map, areas))
     sys.stdout.write(
         render_decisions(areas, decisions)
-        + render_rules_sections(field_names(parsed, areas, "rules"))
+        + render_rules_sections(field_names(areas_map, areas, "rules"))
     )
 
 
@@ -372,11 +372,11 @@ def claim_bead(bead_id):
 
 def read_areas_for_bead():
     try:
-        parsed = read_parsed_areas()
+        areas_map = read_parsed_areas()
     except NotAreasFile:
         sys.stderr.write(AREAS_UNCHECKED + "\n")
         return None
-    return parsed
+    return areas_map
 
 
 def print_bead_context(bead_id, claim):
