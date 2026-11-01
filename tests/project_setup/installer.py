@@ -1,0 +1,59 @@
+"""Running script/install as a subprocess, the way the skill runs it.
+
+The run is bounded: 20 s, then the whole process group is killed and the
+result has exit code 124, so a hang (a FIFO read, a jq waiting on input)
+fails the case with a clear result instead of hanging the suite.
+"""
+import os
+import signal
+import subprocess
+from dataclasses import dataclass
+
+from project_setup import a
+from project_setup.scripts import SKILL_DIR, env_without_beads
+
+INSTALL = SKILL_DIR / "script" / "install"
+TIMED_OUT = 124
+LIMIT_SECONDS = 20
+
+API_AND_WEB_AREAS = (
+    a.areas()
+    .with_area("api", dirs=["src/api/"])
+    .with_area("web", dirs=["src/web/"])
+    .text()
+)
+
+
+@dataclass(frozen=True)
+class Ran:
+    exit_code: int
+    output: str
+
+
+def _run(argv, cwd):
+    process = subprocess.Popen(
+        argv, cwd=cwd, env=env_without_beads(), stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, errors="replace", start_new_session=True,
+    )
+    try:
+        output, _ = process.communicate(timeout=LIMIT_SECONDS)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        output, _ = process.communicate()
+        return Ran(TIMED_OUT, output)
+    return Ran(process.returncode, output)
+
+
+def run_install(repo, *args):
+    """script/install --to <repo> <args>, from the directory the test runs in."""
+    return _run([str(INSTALL), "--to", str(repo), *args], cwd=None)
+
+
+def run_install_from(cwd, *args):
+    """script/install <args> with no --to, started in cwd."""
+    return _run([str(INSTALL), *args], cwd=str(cwd))
+
+
+def install_with_areas(repo):
+    return run_install(repo, "--areas", API_AND_WEB_AREAS)
