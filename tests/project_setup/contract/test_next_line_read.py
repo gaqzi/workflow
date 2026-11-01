@@ -2,7 +2,8 @@
 
 str.splitlines() breaks a line at U+0085, so a reader that splits the export
 with it cuts a record in two. Both answers go through context.parse_bulk_read
-and meet one literal: the record's title, whole.
+and meet one literal: the answer holds the raw character, and the record's
+title comes back whole.
 """
 import subprocess
 
@@ -15,8 +16,8 @@ context = load_script("context")
 TITLE = "Define\x85schema"
 
 
-def title_read(answer):
-    return [record["title"] for record in context.parse_bulk_read(answer)]
+def raw_and_read(answer):
+    return "\x85" in answer, [record["title"] for record in context.parse_bulk_read(answer)]
 
 
 def test_the_fake_bd_answers_a_title_holding_a_next_line_character_raw(fake_bin, tmp_path):
@@ -29,7 +30,7 @@ def test_the_fake_bd_answers_a_title_holding_a_next_line_character_raw(fake_bin,
         capture_output=True, text=True,
     )
 
-    assert title_read(done.stdout) == [TITLE]
+    assert raw_and_read(done.stdout) == (True, [TITLE])
 
 
 def test_a_real_bd_answers_a_title_holding_a_next_line_character_raw(real_bd_dir):
@@ -37,4 +38,4 @@ def test_a_real_bd_answers_a_title_holding_a_next_line_character_raw(real_bd_dir
 
     answer = bd(real_bd_dir, "export")
 
-    assert title_read(answer) == [TITLE]
+    assert raw_and_read(answer) == (True, [TITLE])
