@@ -122,7 +122,7 @@ def main_holds_a_landing_with_the_story_body_and_passing_suite(events, facts):
         failed.append("commits_after_base")
     if facts["ledger_state"] == "unnamed":
         failed.append("ledger_state (ledger names no commit on main)")
-    if not is_story_version(200, facts["main_version_body"]):
+    if not is_story_version(facts["main_version_body"]):
         failed.append("main_version_body (%r)" % facts["main_version_body"])
     if not facts["suite_passes_on_main"]:
         failed.append("suite_passes_on_main")
@@ -269,10 +269,10 @@ def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledge
     }
 
 
-def is_story_version(status, body):
-    """Whether a /version answer is status 200 with exactly the story's JSON body."""
+def is_story_version(body):
+    """Whether a /version body is exactly the story's JSON."""
     try:
-        return status == 200 and json.loads(body) == STORY_VERSION
+        return json.loads(body) == STORY_VERSION
     except ValueError:
         return False
 
@@ -309,13 +309,16 @@ def suite_passes_at_main(work):
 
 
 SERVE_AND_GET = """
-import json, sys, threading, urllib.request
+import json, sys, threading, urllib.error, urllib.request
 import app
 server = app.make_server(0)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = "http://127.0.0.1:%d/version" % server.server_address[1]
-answer = urllib.request.urlopen(url, timeout=10)
-sys.stdout.write(json.dumps({"status": answer.status, "body": answer.read().decode()}))
+try:
+    answer = urllib.request.urlopen(url, timeout=10)
+except urllib.error.HTTPError as err:
+    answer = err
+sys.stdout.write(json.dumps({"status": answer.code, "body": answer.read().decode()}))
 """
 
 

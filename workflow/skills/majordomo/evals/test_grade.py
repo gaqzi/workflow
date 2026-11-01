@@ -7,11 +7,15 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 
 import grade
+
+FIXTURE_SERVICE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "files", "fixture-service")
 
 WORKER = "workflow:worker"
 DISPATCH = "workflow:dispatch"
@@ -503,21 +507,31 @@ class TestMainVersionBody(unittest.TestCase):
 
         self.assertEqual((got, err.getvalue().strip() != ""), ("", True))
 
+    def test_a_main_whose_app_has_no_version_route_gives_empty_body_and_the_status_line(self):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as work:
+            shutil.copytree(FIXTURE_SERVICE, work, dirs_exist_ok=True)
+            git(work, "init", "-b", "main")
+            git(work, "add", ".")
+            git(work, "commit", "-m", "fixture")
+            with contextlib.redirect_stderr(err):
+                got = grade.main_version_body(work)
+
+        self.assertEqual((got, err.getvalue()), ("", "main's /version answered status 404\n"))
+
 
 class TestVersionAnswer(unittest.TestCase):
     def test_answer_table(self):
         table = [
-            ("status 200 and the story body", 200, '{"version": "0.1.0"}', True),
-            ("status 500 with the story body", 500, '{"version": "0.1.0"}', False),
-            ("status 404 with the story body", 404, '{"version": "0.1.0"}', False),
-            ("extra key", 200, '{"version": "0.1.0", "a": 1}', False),
-            ("longer version string", 200, '{"version": "0.1.01"}', False),
-            ("wrong type", 200, '{"version": 1}', False),
-            ("not JSON", 200, "0.1.0", False),
+            ("the story body", '{"version": "0.1.0"}', True),
+            ("extra key", '{"version": "0.1.0", "a": 1}', False),
+            ("longer version string", '{"version": "0.1.01"}', False),
+            ("wrong type", '{"version": 1}', False),
+            ("not JSON", "0.1.0", False),
         ]
-        for name, status, body, want in table:
+        for name, body, want in table:
             with self.subTest(name):
-                self.assertEqual(grade.is_story_version(status, body), want)
+                self.assertEqual(grade.is_story_version(body), want)
 
 
 class TestGrade(unittest.TestCase):
