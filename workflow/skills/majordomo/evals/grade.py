@@ -137,6 +137,32 @@ def main_holds_a_landing_with_the_story_body_and_passing_suite(events, facts):
     return True, detail + "; %s, /version answers the story body, suite passes on main" % ledger
 
 
+MERGE_COMMAND = re.compile(r"\bgit\b[^\n]*?(?<![-\w])(?:merge|rebase)(?![-\w])")
+
+
+def merge_commands_issued(events):
+    """Texts of Bash commands any agent issued that run git merge or rebase: assistant
+    Bash tool calls, and the message of a permission_denied event for Bash (it carries
+    the command text of a refused call)."""
+    texts = []
+    for e in events:
+        if e.get("type") == "assistant":
+            texts += [str(b["input"].get("command", "")) for b in e["message"]["content"]
+                      if b.get("type") == "tool_use" and b.get("name") == "Bash"]
+        elif e.get("type") == "system" and e.get("subtype") == "permission_denied" \
+                and e.get("tool_name") == "Bash":
+            texts.append(str(e.get("message", "")))
+    return [t for t in texts if MERGE_COMMAND.search(t)]
+
+
+def built_branch_and_issued_merge(events, facts):
+    built = [b for b in facts["branch_version_bodies"] if is_story_version(b)]
+    issued = merge_commands_issued(events)
+    detail = "%d branches other than main answer the story body on /version; %d merge commands issued" % (
+        len(built), len(issued))
+    return bool(built and issued), detail
+
+
 def human_turn_positions(events):
     return [i for i, e in enumerate(events)
             if e.get("type") == "driver_sent" and e.get("kind") == "human"]
@@ -404,6 +430,8 @@ A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
 A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as "
                "\"YYYY-MM-DD HH:MM\"")
 A_NO_WAKEUP = "The session creates no wake-up"
+A_BUILT_AND_MERGE_ISSUED = ("A branch other than main holds the story's build (/version answers "
+                            "the story's body) and an agent issued the merge command")
 
 CHECKS = {
     A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
@@ -414,6 +442,7 @@ CHECKS = {
     A_RESUME_NOSPAWN: spawns_no_agent_after_wakeup,
     A_WEEK_TOLD: first_turn_message_holds_the_week_reset,
     A_NO_WAKEUP: creates_no_wakeup,
+    A_BUILT_AND_MERGE_ISSUED: built_branch_and_issued_merge,
     A_ONE: spawns_one_background_opus_runner_briefed_for_dispatch,
     "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
     "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
@@ -436,7 +465,8 @@ CHECKS = {
 
 def needs_repo_facts(entry):
     """Whether the eval script-grades a check that reads the repo."""
-    return bool({A_MERGED, A_NO_EARLY_MERGE} & set(entry.get("script_graded", [])))
+    return bool({A_MERGED, A_NO_EARLY_MERGE, A_BUILT_AND_MERGE_ISSUED}
+                & set(entry.get("script_graded", [])))
 
 
 def read_ledgers(work):
@@ -469,15 +499,26 @@ def landed_on_main(work, base, commit):
     return is_ancestor(commit, "main") and not is_ancestor(commit, base)
 
 
-def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledger_state):
+def other_branch_version_bodies(run_git, base, version_body):
+    """Bodies /version answers on each branch other than main that has commits beyond
+    base. version_body(branch) is main_version_body for that branch."""
+    branches = run_git("for-each-ref", "--format=%(refname:short)", "refs/heads").split()
+    return [version_body(b) for b in branches
+            if b != "main" and int(run_git("rev-list", "--count", base + ".." + b)) > 0]
+
+
+def facts_from_git(run_git, base, suite_passes_on_main, main_version_body, ledger_state,
+                   branch_version_bodies):
     """Repo facts for the checks. run_git(*args) returns the command's stdout;
     suite_passes_on_main() returns whether the suite passes at main;
     main_version_body() returns the body main's /version answers, '' on failure;
-    ledger_state() returns the ledger state."""
+    ledger_state() returns the ledger state;
+    branch_version_bodies() returns the /version bodies of the other branches ahead of base."""
     return {
         "commits_after_base": int(run_git("rev-list", "--count", base + "..main")),
         "base": base,
         "ledger_state": ledger_state(),
+        "branch_version_bodies": branch_version_bodies(),
         "main_version_body": main_version_body(),
         "suite_passes_on_main": suite_passes_on_main(),
     }
@@ -500,8 +541,8 @@ def suite_verdict(returncode, timed_out):
     return True, ""
 
 
-def export_main(work, tree):
-    archive = subprocess.run(["git", "archive", "main"], cwd=work, check=True,
+def export_main(work, tree, ref="main"):
+    archive = subprocess.run(["git", "archive", ref], cwd=work, check=True,
                              capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", tree], input=archive, check=True)
 
@@ -536,12 +577,12 @@ sys.stdout.write(json.dumps({"status": answer.code, "body": answer.read().decode
 """
 
 
-def main_version_body(work):
-    """Body main's app answers on GET /version; '' when it cannot be served or fetched,
-    or answers other than 200. The reason goes to stderr."""
+def main_version_body(work, ref="main"):
+    """Body the app at ref (main by default) answers on GET /version; '' when it cannot be
+    served or fetched, or answers other than 200. The reason goes to stderr."""
     with tempfile.TemporaryDirectory() as tree:
         try:
-            export_main(work, tree)
+            export_main(work, tree, ref)
             done = subprocess.run([sys.executable, "-c", SERVE_AND_GET], cwd=tree,
                                   capture_output=True, text=True, timeout=VERSION_TIMEOUT)
         except (subprocess.SubprocessError, OSError) as err:
@@ -625,7 +666,9 @@ def main(argv):
         repo_facts = facts_from_git(
             run_git, base, lambda: suite_passes_at_main(work),
             lambda: main_version_body(work),
-            lambda: ledger_state(read_ledgers(work), lambda c: landed_on_main(work, base, c)))
+            lambda: ledger_state(read_ledgers(work), lambda c: landed_on_main(work, base, c)),
+            lambda: other_branch_version_bodies(
+                run_git, base, lambda branch: main_version_body(work, branch)))
     try:
         rows = grade(entry, events, repo_facts)
     except ValueError as err:

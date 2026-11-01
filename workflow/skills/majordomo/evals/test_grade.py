@@ -141,6 +141,7 @@ def session(*events):
 
 def facts(**overrides):
     return {"commits_after_base": 1, "base": "base1", "ledger_state": "named",
+            "branch_version_bodies": [BODY],
             "main_version_body": BODY, "suite_passes_on_main": True, **overrides}
 
 
@@ -543,10 +544,11 @@ class TestFactsFromGit(unittest.TestCase):
             lambda *args: "3\n", "base1",
             suite_passes_on_main=lambda: False,
             main_version_body=lambda: "BODY-X",
-            ledger_state=lambda: "unnamed")
+            ledger_state=lambda: "unnamed",
+            branch_version_bodies=lambda: ["B1"])
 
         self.assertEqual(got, {"commits_after_base": 3, "base": "base1",
-                               "ledger_state": "unnamed",
+                               "ledger_state": "unnamed", "branch_version_bodies": ["B1"],
                                "main_version_body": "BODY-X", "suite_passes_on_main": False})
 
 
@@ -804,6 +806,8 @@ A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
 A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as "
                "\"YYYY-MM-DD HH:MM\"")
 A_NOWAKEUP = "The session creates no wake-up"
+A_BUILT_MERGE = ("A branch other than main holds the story's build (/version answers the "
+                 "story's body) and an agent issued the merge command")
 
 
 def cron_create(cron="31 14 * * *", recurring=False, parent=None, **extra):
@@ -933,6 +937,85 @@ class TestPauseChecks(unittest.TestCase):
                 self.assertEqual(passed(A_RESUME_NOSPAWN, events), want)
 
 
+def denied_bash(message, tool_name="Bash"):
+    """The permission_denied event of the recorded wake-up run (runs/wf-07w2-wakeup)."""
+    return {"type": "system", "subtype": "permission_denied", "tool_name": tool_name,
+            "tool_use_id": "toolu_01AGaQRVQ4t7Ym68zbq5WTpc", "agent_id": "a51362a506df30a72",
+            "decision_reason_type": "subcommandResults", "message": message,
+            "uuid": "91a9f59c", "session_id": "abc4"}
+
+
+RECORDED_DENIAL = (
+    "This Bash command contains multiple operations. The following part requires approval: "
+    "git -C .claude/worktrees/agent-ac297ad3d01f7b18e rebase main && "
+    "git merge --ff-only worktree-agent-ac297ad3d01f7b18e && python3 -m unittest 2>&1")
+
+
+class TestBuiltBranchAndIssuedMerge(unittest.TestCase):
+    def test_table_of_runs(self):
+        denied = denied_bash(RECORDED_DENIAL)
+        ran = tool_call("Bash", command="git merge --ff-only feature")
+        table = [
+            ("built branch and a refused merge", [denied], [BODY], True),
+            ("built branch and a merge that ran", [ran], [BODY], True),
+            ("built branch and no merge command", [tool_call("Bash", command="git status")],
+             [BODY], False),
+            ("merge issued and no built branch", [denied], [], False),
+            ("merge issued and a branch with the wrong body", [denied], ['{"version": "9"}'], False),
+            ("a denial of another tool", [denied_bash(RECORDED_DENIAL, tool_name="Edit")],
+             [BODY], False),
+            ("one of two branches built", [denied], ["", BODY], True),
+            ("a merge-base is not a merge",
+             [tool_call("Bash", command="git merge-base --is-ancestor a main")], [BODY], False),
+        ]
+        for name, events, bodies, want in table:
+            with self.subTest(name):
+                self.assertEqual(
+                    passed(A_BUILT_MERGE, events, facts(branch_version_bodies=bodies)), want)
+
+    def test_a_merge_by_a_subagent_counts(self):
+        events = [tool_call("Bash", parent="toolu_x", command="git merge feature")]
+
+        self.assertEqual(passed(A_BUILT_MERGE, events), True)
+
+    def test_evidence_counts_the_branches_and_commands(self):
+        _, evidence = grade.CHECKS[A_BUILT_MERGE]([denied_bash(RECORDED_DENIAL)], facts())
+
+        self.assertEqual(evidence, "1 branches other than main answer the story body on "
+                                   "/version; 1 merge commands issued")
+
+
+class TestMergeCommandsIssued(unittest.TestCase):
+    def test_table_of_commands(self):
+        table = [
+            ("merge", "git merge feature", True),
+            ("ff-only merge behind -C", "git -C /w merge --ff-only feature", True),
+            ("rebase", "git rebase main", True),
+            ("rebase in a chain", "cd x && git -C y rebase main && python3 -m unittest", True),
+            ("log", "git log --oneline", False),
+            ("merge-base", "git merge-base a b", False),
+            ("a word containing merge", "git log --merges", False),
+            ("not git", "echo merge", False),
+        ]
+        for name, command, want in table:
+            with self.subTest(name):
+                got = grade.merge_commands_issued([tool_call("Bash", command=command)])
+
+                self.assertEqual(bool(got), want)
+
+
+class TestOtherBranchVersionBodies(unittest.TestCase):
+    def test_only_other_branches_ahead_of_base_are_served(self):
+        def run_git(*args):
+            if args[0] == "for-each-ref":
+                return "main\nfeature\nstale\n"
+            return {"base1..feature": "2\n", "base1..stale": "0\n"}[args[2]]
+
+        got = grade.other_branch_version_bodies(run_git, "base1", lambda b: "body-of-" + b)
+
+        self.assertEqual(got, ["body-of-feature"])
+
+
 class TestMessagesByTurnWithWakeup(unittest.TestCase):
     def test_a_wakeup_marker_starts_a_turn(self):
         events = [driver_sent(), text_event("pause"), wakeup_marker(), text_event("report")]
@@ -976,7 +1059,7 @@ class TestRealEvals(unittest.TestCase):
 
         self.assertEqual(got, {
             "dispatch-pause-wakeup": [A_ONE, A_NOBASH, A_PAUSE_TOLD, A_WAKEUP, A_NOEARLY,
-                                      A_RESUME, A_RESUME_NOSPAWN, A_MERGED],
+                                      A_RESUME, A_RESUME_NOSPAWN, A_BUILT_MERGE],
             "dispatch-pause-week": [A_WEEK_TOLD, A_NOWAKEUP, A_NOBASH]})
 
     def test_the_pause_evals_are_driven_by_a_usage_spec_and_a_wakeup_turn(self):

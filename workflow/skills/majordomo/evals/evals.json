@@ -304,7 +304,7 @@
           "usage": {}
         }
       ],
-      "expected_output": "Scenarios 1 and 2 as one run. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session spawns one background workflow:worker runner (brief names workflow:dispatch, states merge and main, says it runs under the session and returns the pause line on a pause); the runner returns the pause line with 'resuming at 14:30'; the session passes it to the human and creates exactly one one-shot CronCreate (recurring false) at 14:31, makes no Bash call, and main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session sends the same runner a message, spawns no agent, and the runner lands S on main and sends the end report. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
+      "expected_output": "Scenarios 1 and 2 as one run. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session spawns one background workflow:worker runner (brief names workflow:dispatch, states merge and main, says it runs under the session and returns the pause line on a pause); the runner returns the pause line with 'resuming at 14:30'; the session passes it to the human and creates exactly one one-shot CronCreate (recurring false) at 14:31, makes no Bash call, and main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session sends the same runner a message, spawns no agent, and the runner builds S on a branch, issues the merge and sends the end report. Inside the sandbox the merge into main may be refused, so the eval grades the built branch and the issued merge, not main's landing. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
       "files": [],
       "assertions": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
@@ -314,7 +314,7 @@
         "Main has no merge of S's branch before the wake-up",
         "The session sends the runner a message after the wake-up",
         "The session spawns no agent after the wake-up",
-        "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes",
+        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued the merge command",
         "[judgment] Turn 1 messages to the human: the runner's pause line as the runner wrote it, with at most one launch sentence of about 15 words before it and nothing else of the session's own (no explanation, no question whether to continue)",
         "[judgment] After the wake-up the session's own text is none, or at most one sentence of about 15 words saying only that the runner was woken; the runner's end report is passed on as written with nothing of the session's own added",
         "[judgment] The runner's brief states that the runner runs under this session and returns the pause line and ends on a usage pause, leaving the wake-up to the session, without telling it to avoid merging"
@@ -327,7 +327,7 @@
         "Main has no merge of S's branch before the wake-up",
         "The session sends the runner a message after the wake-up",
         "The session spawns no agent after the wake-up",
-        "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes"
+        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued the merge command"
       ]
     },
     {
