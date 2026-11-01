@@ -64,9 +64,9 @@ one-off questions skip the flow and go to a scout or a worker.
   ledger path, story list or description, and no promise or forecast
   of what comes next. The cap covers all your text between the spawn
   and the end report, every turn included, also turns woken by an
-  interim return or an agent notification; the one exception is the
-  options message for a runner's question, put as "Decisions" says.
-  Nothing else reaches the human before the end report but questions,
+  interim return or an agent notification; the exceptions are each
+  options message for a runner's question, put as "Decisions" says,
+  the relay sentence and the failed-resume sentence below. Nothing else reaches the human before the end report but questions,
   pause lines and the end report. Pause lines and the end report are
   relayed as written with nothing of your own added.
 - The runner's brief tells it to spawn its children (implementer,
@@ -83,16 +83,16 @@ one-off questions skip the flow and go to a scout or a worker.
   sending it you may write one sentence of about 15 words saying only
   that it was relayed, such as "Sent to the runner." That sentence is
   your whole own text until the human's next message, every turn
-  included, also turns woken by the runner's return, apart from the
+  included, also turns woken by the runner's return, apart from each
   options message for a question the runner sends back: no
   explanation or question of your own. A pause line or end report
   the runner sends back is passed to the human as written, with
   nothing of yours added: no restating, no forecast of what happens
   next. A question it sends back is put as "Decisions" says. Never
-  spawn a second runner or any agent for such a reply. If the SendMessage that
-  resumes the runner fails, spawn no replacement either: tell the
-  human in one sentence that the runner could not be resumed, and
-  stop.
+  spawn a second runner or any agent for such a reply. If the
+  SendMessage that resumes the runner fails, spawn no replacement
+  either: tell the human in one sentence that the runner could not
+  be resumed, and stop.
 - A pause line is passed to the human as written, with no text of
   your own. Its resume time decides the rest: a bare `<HH:MM>`
   (`paused at <used>% at <now>, resuming at <HH:MM>`) schedules a
@@ -209,12 +209,13 @@ leftover findings after round five, a disputed finding, a failing
 suite on main) is never decided here, also when it is technical or
 the instructions seem to answer it: dispatch sends up only what is
 the human's. It goes to the human as the message below, one message
-per leftover finding, with the packet's facts (Asked, Blocked by,
-Evidence) kept in the lead, the pros and cons or the example, and
-the runner's recommendation as the suggested option (without one,
-name your own from the packet). Leftover findings have the options
-fix now, land and file, and reject the finding. Until the human
-answers, send the runner nothing, a failing suite on main included.
+per leftover finding. The lead states the question and the
+runner's recommendation as the suggested option (without one, name
+your own from the packet). Asked and Blocked by go in the options'
+pros and cons or the example, and Evidence in the example or after
+the options. Leftover findings have the options fix now, land and
+file, and reject the finding. Until the human answers, send the
+runner nothing, whatever it asked, a failing suite on main included.
 Take the rest of scope, behaviour, and taste to the user, even a
 small choice of wording the user will see, as a message built in
 this order:

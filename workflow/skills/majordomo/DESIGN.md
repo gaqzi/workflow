@@ -59,11 +59,12 @@ background and the session runs no pre-check. The session may write
 one sentence of about 15 words saying only that the runner is
 launched (no plan, no promise or forecast of what comes next), and
 the cap covers all its text until the end report, turns woken by
-interim returns or notifications included, except the options message
-for a runner's question; otherwise the human reads only decisions,
-pauses and the report, as the runner wrote them, so further narration
-or a pre-check is bookkeeping. It runs without worktree isolation because the ledger and
-the merge live in the main checkout. The brief carries the chain slug
+interim returns or notifications included, except each options message
+for a runner's question, the relay sentence and the failed-resume
+sentence; otherwise the human reads only decisions, pauses and the
+report, as the runner wrote them, so further narration or a pre-check
+is bookkeeping. It runs without worktree isolation because the ledger
+and the merge live in the main checkout. The brief carries the chain slug
 (the session picks it, so the ledger path is known), the clause of
 dispatch's description that covers the work, any grant, and that the
 human's dispatch request covers dispatch's merges, which the worker
@@ -76,7 +77,7 @@ and a fresh worker would know neither. After sending a reply the
 session may write one sentence of about 15 words saying only that it
 was relayed. That sentence is its whole own text until the human's
 next message, turns woken by the runner's return included, apart
-from the options message for a question the runner sends back (below);
+from each options message for a question the runner sends back (below);
 a pause line or end report it sends back is passed on as written, with
 nothing of the session's own added (no restating, no forecast). No
 second runner, no agent for the reply. When the SendMessage that
@@ -262,16 +263,17 @@ answer it, takes a human's decision without them, against the first
 goal (nothing that is the user's decision is decided by an agent). So
 the technical-question exception of "Workers decide implementation"
 does not reach a runner's question. The session reshapes the packet
-into the options message, keeping its facts (Asked, Blocked by,
-Evidence) in the lead, the pros and cons or the example, and using
-the runner's recommendation as the suggested option; leftover findings
-go one message per finding with fix now, land and file, and reject as
-the options. Until the human answers the runner is sent nothing. The
+into the options message. The lead states the question and the
+runner's recommendation as the suggested option; Asked and Blocked by
+go in the options' pros and cons or the example, and Evidence in the
+example or after the options. Leftover findings go one message per
+finding with fix now, land and file, and reject as the options. Until
+the human answers the runner is sent nothing, whatever it asked. The
 question is not passed on as the runner wrote it: its wording is not
 the format the user compares options in. Pause lines and end reports
 stay as written. The human's answer goes back to the same runner in
-their own words, no agent spawned; other workers get the pick as
-before.
+their own words, no agent spawned; other workers get the pick by
+SendMessage, no agent spawned.
 
 **Contrast pair derived from the bad example.** The good example
 follows from the bad one using only the brief rules' words, so the
