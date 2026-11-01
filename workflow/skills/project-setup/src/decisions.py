@@ -134,7 +134,7 @@ def render_entry(decision):
     if decision.get("notes"):
         how_decided = f"\n\n#### How it was decided\n\n{prose(decision['notes'])}"
     return (
-        f"### {flat(decision['id'])}: {flat(decision['title'])}\n\nAreas: {areas_of(decision)}"
+        f"### {flat(decision['id'])}: {flat(decision['title'])}\n\nAreas: {flat(areas_of(decision))}"
         f"{closed}\n\n{prose(decision.get('description') or '')}{how_decided}\n"
     )
 

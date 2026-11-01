@@ -207,6 +207,17 @@ def test_markup_in_a_description_shows_as_written(text):
     assert text in got
 
 
+def test_an_area_label_with_a_newline_and_a_pipe_forges_neither_a_heading_nor_a_cell():
+    index = index_of(d2().with_labels("area:api", "area:x\n## y|z"))
+
+    got = {"headings": headings_of(index), "d2_cells": cells_of_row(index, "rb-d2")}
+
+    assert got == {
+        "headings": expected_headings(),
+        "d2_cells": ["rb-d2", "Amounts are stored as text", "api, x ## y|z"],
+    }
+
+
 @pytest.mark.parametrize(
     "text, want",
     [
