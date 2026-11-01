@@ -263,19 +263,48 @@ def pending_tasks(events):
     return changes[-1]["tasks"] if changes else []
 
 
+def result_is_failure(block):
+    """True when a tool_result block is an error or its text holds JSON with "success" false."""
+    if block.get("is_error"):
+        return True
+    content = block.get("content")
+    if not isinstance(content, list):
+        return False
+    for part in content:
+        if part.get("type") != "text":
+            continue
+        try:
+            body = json.loads(part.get("text", ""))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(body, dict) and body.get("success") is False:
+            return True
+    return False
+
+
 def unreturned_resumes(events):
-    """Task ids the session resumed with SendMessage that sent no notification since."""
+    """Task ids the session resumed with SendMessage that sent no notification since.
+    A SendMessage whose tool result is a failure (no transcript to resume, say)
+    starts nothing, so it counts as returned at once (bead wf-pzq)."""
     unreturned = []
+    sent_by_call = {}
     for e in events:
         if e.get("type") == "system" and e.get("subtype") == "task_notification":
             if e.get("task_id") in unreturned:
                 unreturned = [t for t in unreturned if t != e["task_id"]]
+        elif e.get("type") == "user" and isinstance(e["message"].get("content"), list):
+            for block in e["message"]["content"]:
+                to = sent_by_call.get(block.get("tool_use_id"))
+                if block.get("type") == "tool_result" and to and result_is_failure(block):
+                    unreturned = [t for t in unreturned if t != to]
         elif e.get("type") == "assistant" and not e.get("parent_tool_use_id"):
             for block in e["message"]["content"]:
                 if block.get("type") == "tool_use" and block.get("name") == "SendMessage":
                     to = block["input"].get("to")
                     if to and to not in unreturned:
                         unreturned.append(to)
+                    if to and block.get("id"):
+                        sent_by_call[block["id"]] = to
     return unreturned
 
 

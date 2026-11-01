@@ -162,6 +162,49 @@ class TestUnreturnedResumes(unittest.TestCase):
         self.assertEqual(drive.unreturned_resumes([no_to, result()]), [])
 
 
+def send_message_with_id(call_id, to="a1"):
+    event = send_message(to)
+    event["message"]["content"][0]["id"] = call_id
+    return event
+
+
+def tool_result_event(call_id, **block):
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": call_id, **block}]}}
+
+
+class TestFailedResume(unittest.TestCase):
+    def test_table_of_tool_results_for_a_send_message(self):
+        no_transcript = [{"type": "text", "text": '{"success":false,"message":"No transcript found"}'}]
+        resumed = [{"type": "text", "text": '{"success":true,"message":"Resuming agent a1"}'}]
+        table = [
+            ("an error result", dict(is_error=True, content="No transcript found"), []),
+            ("a result body with success false", dict(content=no_transcript), []),
+            ("a delivered result", dict(content=resumed), ["a1"]),
+            ("a plain-text result", dict(content="sent"), ["a1"]),
+        ]
+        for name, block, want in table:
+            with self.subTest(name):
+                events = [send_message_with_id("toolu_7"), tool_result_event("toolu_7", **block),
+                          result()]
+
+                self.assertEqual(drive.unreturned_resumes(events), want)
+
+    def test_a_failure_for_another_call_leaves_the_resume_unreturned(self):
+        events = [send_message_with_id("toolu_7"),
+                  tool_result_event("toolu_8", is_error=True, content="boom"), result()]
+
+        self.assertEqual(drive.unreturned_resumes(events), ["a1"])
+
+    def test_a_failed_resume_lets_the_driver_feed_the_next_turn(self):
+        events = [assistant_text(), result(), driver_sent(),
+                  send_message_with_id("toolu_7"),
+                  tool_result_event("toolu_7", is_error=True, content="No transcript found"),
+                  result()]
+
+        self.assertEqual(drive.decide(events, [turn(), turn(text="next")], 1), ("send", turn(text="next")))
+
+
 class TestPendingTasks(unittest.TestCase):
     def test_default_session_has_no_pending_tasks(self):
         self.assertEqual(drive.pending_tasks(session()), [])
