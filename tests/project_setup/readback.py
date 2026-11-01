@@ -6,6 +6,7 @@ import subprocess
 from dataclasses import dataclass, replace
 
 from project_setup import a
+from project_setup.a.repo import MANAGED_FILES
 
 OPEN_MARKER = "<!-- workflow:project-setup -->"
 CLOSE_MARKER = "<!-- /workflow:project-setup -->"
@@ -49,8 +50,6 @@ def area_keys(root):
 
 def managed_snapshot(root):
     """(mtime_ns, inode) of every managed file, None where absent, plus the entries of TMPDIR (the repo's parent) other than the repo itself."""
-    from project_setup.a.repo import MANAGED_FILES
-
     def identity(path):
         return (path.stat().st_mtime_ns, path.stat().st_ino) if path.exists() else None
 
