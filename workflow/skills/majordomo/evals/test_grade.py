@@ -114,11 +114,10 @@ def facts(**overrides):
             "suite_passes_on_main": True, **overrides}
 
 
-def evals_doc(**overrides):
-    entry = {"name": "dispatch-to-runner",
-             "assertions": [A_ONE, A_NOTOOLS, "Judged one"],
-             "script_graded": [A_ONE, A_NOTOOLS], **overrides}
-    return {"evals": [entry]}
+def eval_entry(**overrides):
+    return {"name": "dispatch-to-runner",
+            "assertions": [A_ONE, A_NOTOOLS, "Judged one"],
+            "script_graded": [A_ONE, A_NOTOOLS], **overrides}
 
 
 def passed(assertion, events, fct=None):
@@ -557,7 +556,7 @@ class TestVersionAnswer(unittest.TestCase):
 
 class TestGrade(unittest.TestCase):
     def test_default_eval_gives_script_rows_then_judgment_rows(self):
-        got = grade.grade("dispatch-to-runner", session(), facts(), evals_doc())
+        got = grade.grade(eval_entry(), session(), facts())
 
         self.assertEqual(
             [(r["text"], r["passed"], r["graded"]) for r in got],
@@ -565,32 +564,32 @@ class TestGrade(unittest.TestCase):
              ("Judged one", None, "judgment")])
 
     def test_judgment_row_has_empty_evidence(self):
-        got = grade.grade("dispatch-to-runner", session(), facts(), evals_doc())
+        got = grade.grade(eval_entry(), session(), facts())
 
         self.assertEqual(got[2], {"text": "Judged one", "passed": None,
                                   "evidence": "", "graded": "judgment"})
 
     def test_script_row_carries_the_checks_evidence(self):
-        got = grade.grade("dispatch-to-runner", session(), facts(), evals_doc())
+        got = grade.grade(eval_entry(), session(), facts())
 
         self.assertEqual(got[0]["evidence"], grade.CHECKS[A_ONE](session(), facts())[1])
 
     def test_failing_check_row_is_not_passed(self):
-        got = grade.grade("dispatch-to-runner", [], facts(), evals_doc())
+        got = grade.grade(eval_entry(), [], facts())
 
         self.assertEqual(got[0]["passed"], False)
 
     def test_script_graded_without_a_check_raises(self):
-        doc = evals_doc(assertions=["No such check"], script_graded=["No such check"])
+        entry = eval_entry(assertions=["No such check"], script_graded=["No such check"])
 
         with self.assertRaises(ValueError):
-            grade.grade("dispatch-to-runner", session(), facts(), doc)
+            grade.grade(entry, session(), facts())
 
     def test_script_graded_not_in_assertions_raises(self):
-        doc = evals_doc(assertions=["Judged one"], script_graded=[A_ONE])
+        entry = eval_entry(assertions=["Judged one"], script_graded=[A_ONE])
 
         with self.assertRaises(ValueError):
-            grade.grade("dispatch-to-runner", session(), facts(), doc)
+            grade.grade(entry, session(), facts())
 
 
 class TestWorkerMessageChecks(unittest.TestCase):
@@ -725,16 +724,13 @@ class TestRealEvals(unittest.TestCase):
 
         self.assertEqual(bad, [])
 
-    def test_the_decision_evals_script_grade_only_assertions_that_have_checks(self):
+    def test_the_decision_evals_exist(self):
         names = ("decision-pick-back-to-worker", "decision-technical-decided", "decision-taste-options")
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
                   encoding="utf-8") as f:
             doc = json.load(f)
 
-        got = {e["name"]: [t for t in e.get("script_graded", []) if t not in grade.CHECKS]
-               for e in doc["evals"] if e["name"] in names}
-
-        self.assertEqual(got, {n: [] for n in names})
+        self.assertEqual(set(names) - {e["name"] for e in doc["evals"]}, set())
 
 
 class TestUnknownEval(unittest.TestCase):
@@ -745,10 +741,6 @@ class TestUnknownEval(unittest.TestCase):
             code = grade.main(["grade.py", "no-such-eval", "/nonexistent"])
 
         self.assertEqual((code, "no-such-eval" in err.getvalue()), (2, True))
-
-    def test_grade_raises_value_error_for_an_unknown_eval(self):
-        with self.assertRaises(ValueError):
-            grade.grade("no-such-eval", session(), facts(), evals_doc())
 
 
 if __name__ == "__main__":

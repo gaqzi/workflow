@@ -411,11 +411,8 @@ def main_version_body(work):
     return answer["body"]
 
 
-def grade(name, events, facts, evals_doc):
+def grade(entry, events, facts):
     """Rows (text, passed, evidence, graded): script rows first, then judgment rows."""
-    entry = next((e for e in evals_doc["evals"] if e["name"] == name), None)
-    if entry is None:
-        raise ValueError("unknown eval %r" % name)
     scripted = entry.get("script_graded", [])
     bad = [a for a in scripted if a not in CHECKS or a not in entry["assertions"]]
     if bad:
@@ -459,8 +456,9 @@ def main(argv):
     name, out_dir = args
     with open(os.path.join(HERE, "evals.json"), encoding="utf-8") as f:
         evals_doc = json.load(f)
-    known = [e["name"] for e in evals_doc["evals"]]
-    if name not in known:
+    entry = next((e for e in evals_doc["evals"] if e["name"] == name), None)
+    if entry is None:
+        known = [e["name"] for e in evals_doc["evals"]]
         print("unknown eval %r; known: %s" % (name, ", ".join(known)), file=sys.stderr)
         return 2
     events = read_transcript(os.path.join(out_dir, "transcript.jsonl"))
@@ -473,13 +471,13 @@ def main(argv):
                               capture_output=True, text=True).stdout
 
     repo_facts = None
-    if needs_repo_facts(next(e for e in evals_doc["evals"] if e["name"] == name)):
+    if needs_repo_facts(entry):
         repo_facts = facts_from_git(
             run_git, base, lambda: suite_passes_at_main(work),
             lambda: main_version_body(work),
             lambda: ledger_state(read_ledgers(work), lambda c: landed_on_main(work, base, c)))
     try:
-        rows = grade(name, events, repo_facts, evals_doc)
+        rows = grade(entry, events, repo_facts)
     except ValueError as err:
         print(err, file=sys.stderr)
         return 2
