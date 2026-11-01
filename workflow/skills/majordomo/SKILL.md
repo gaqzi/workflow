@@ -59,7 +59,8 @@ one-off questions skip the flow and go to a scout or a worker.
   No scout check precedes the spawn.
 - You may write one sentence of about 15 words when you launch the
   runner, saying only that it is launched: no plan, chain slug,
-  ledger path, story list or description. The cap covers all your text
+  ledger path, story list or description, and no promise or forecast
+  of what comes next. The cap covers all your text
   between the spawn and the end report, every turn included, also
   turns woken by an interim return or an agent notification. Nothing
   else reaches the human before the end report but questions, pause

@@ -57,7 +57,7 @@ ask to follow. One `workflow:worker` (opus, the definition's default)
 loads dispatch and does the coordinator steps. It is spawned in the
 background and the session runs no pre-check. The session may write
 one sentence of about 15 words saying only that the runner is
-launched, and the cap covers all its text until the end report,
+launched (no plan, no promise or forecast of what comes next), and the cap covers all its text until the end report,
 turns woken by interim returns or notifications included;
 otherwise the human reads only decisions, pauses and the report, as
 the runner wrote them, so further narration or a pre-check is
