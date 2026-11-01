@@ -1,0 +1,14 @@
+[project]
+name = "skills-private"
+version = "0.0.0"
+description = "Test tooling for the project-setup skill's Python scripts"
+requires-python = "==3.9.*"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-ra"

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Install the toolchain this repo's checks need: the pinned python and uv
+# (asdf), the formulae in Brewfile (jq, bd), and the python dev
+# dependencies (uv). Run it from anywhere; it works from the repo root.
+set -e
+cd "$(dirname "$0")/.."
+
+asdf install
+brew bundle
+uv sync
