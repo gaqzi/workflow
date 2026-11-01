@@ -7,9 +7,6 @@ one row. The direct tests pin the escaping functions flat (one-line text),
 cell (table cells) and prose (free text) on literals, including what the
 rows miss: leading spaces before a marker, longer fences, a lone "-", the
 C1 controls, U+2029, a backslash in a cell, trimmed newlines.
-
-Unlike the bash script, prose does not demote a heading to "####": it
-backslash-escapes the marker, so "## Forged" is shown as written.
 """
 
 import pytest

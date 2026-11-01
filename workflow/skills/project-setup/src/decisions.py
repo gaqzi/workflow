@@ -78,9 +78,16 @@ def state_of(decision):
 
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 PROSE_CONTROLS = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]")
+# What can open a block at the start of a line (after up to 3 spaces): an ATX
+# heading, a setext underline (= or -), a ``` or ~~~ fence, a quote, a link
+# reference or footnote definition ("["), or a - * + bullet.
+# Unlike the bash script, which demotes a heading to "####", the marker is
+# backslash-escaped, so "## Forged" in a description shows as written.
 BLOCK_OPENER = re.compile(
     r"^ {0,3}(#{1,6}([ \t]|$)|(=+|-+)[ \t]*$|[`~]{3,}|>|\[|[-*+]([ \t]|$))"
 )
+# A numbered item ("1." or "1)"). It takes its own path because the backslash
+# goes after the digits ("1\."), where a leading one ("\1.") would show.
 LIST_NUMBER = re.compile(r"^ {0,3}([0-9]+)([.)])")
 
 
@@ -95,6 +102,7 @@ def cell(text):
 
 
 def escape_line(line):
+    """Backslash-escape the block opener a line starts with; "<" becomes an entity."""
     if BLOCK_OPENER.match(line):
         line = "\\" + line.lstrip(" ")
     else:
