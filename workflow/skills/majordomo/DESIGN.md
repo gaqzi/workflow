@@ -80,12 +80,14 @@ as written, with nothing of the session's own added (no restating, no
 forecast). No second runner, no agent for the reply.
 
 **The runner's children run in the foreground.** The brief tells the
-runner to spawn its implementer and reviewers in the foreground and
-to stay until it has a question, a pause line or the end report. A
-runner whose children are in the background returns early, and the
-session would have to narrate the wait. When a runner returns, or a
+runner to spawn its implementer and reviewers in the foreground and to
+stay until it has a question, a pause line or the end report. A runner
+whose children are in the background returns early, and the session
+would have to narrate the wait. When a runner returns, or a
 notification wakes the session, with none of those, the session
-resumes it with SendMessage and writes nothing.
+resumes it with SendMessage and writes nothing. The silent resume
+after an early return is untested: no recorded run has exercised an
+early return since the foreground rule.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
