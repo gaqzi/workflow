@@ -76,23 +76,58 @@ def state_of(decision):
     return "Superseded or withdrawn"
 
 
+ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f  ]")
+PROSE_CONTROLS = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f  ]")
+BLOCK_OPENER = re.compile(
+    r"^ {0,3}(#{1,6}([ \t]|$)|(=+|-+)[ \t]*$|[`~]{3,}|>|\[|[-*+]([ \t]|$))"
+)
+LIST_NUMBER = re.compile(r"^ {0,3}([0-9]+)([.)])")
+
+
+def flat(text):
+    """One line of text that opens no tag: controls become spaces, "<" an entity."""
+    return ONE_LINE_CONTROLS.sub(" ", str(text)).replace("<", "&lt;")
+
+
+def cell(text):
+    """One line of text that stays inside a table cell."""
+    return flat(text).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def escape_line(line):
+    if BLOCK_OPENER.match(line):
+        line = "\\" + line.lstrip(" ")
+    else:
+        line = LIST_NUMBER.sub(r"\1\\\2", line)
+    return line.replace("<", "&lt;")
+
+
+def prose(text):
+    """Free text that keeps its newlines but opens no block that outlives it."""
+    lines = PROSE_CONTROLS.sub("", str(text)).split("\n")
+    return "\n".join(escape_line(line) for line in lines).strip("\n")
+
+
 def render_row(decision):
-    return f"| {decision['id']} | {decision['title']} | {areas_of(decision)} |\n"
+    return (
+        f"| {cell(decision['id'])} | {cell(decision['title'])}"
+        f" | {cell(areas_of(decision))} |\n"
+    )
 
 
 def render_entry(decision):
     closed = ""
     if state_of(decision) == "Superseded or withdrawn":
-        closed = f"  \nClosed: {decision.get('close_reason') or ''}"
+        closed = f"  \nClosed: {flat(decision.get('close_reason') or '')}"
         replaced_by = superseded_by(decision)
         if replaced_by:
-            closed += f"  \nSuperseded by: {', '.join(replaced_by)}"
+            closed += f"  \nSuperseded by: {', '.join(flat(i) for i in replaced_by)}"
     how_decided = ""
     if decision.get("notes"):
-        how_decided = f"\n\n#### How it was decided\n\n{decision['notes']}"
+        how_decided = f"\n\n#### How it was decided\n\n{prose(decision['notes'])}"
     return (
-        f"### {decision['id']}: {decision['title']}\n\nAreas: {areas_of(decision)}"
-        f"{closed}\n\n{decision.get('description') or ''}{how_decided}\n"
+        f"### {flat(decision['id'])}: {flat(decision['title'])}\n\nAreas: {areas_of(decision)}"
+        f"{closed}\n\n{prose(decision.get('description') or '')}{how_decided}\n"
     )
 
 

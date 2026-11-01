@@ -2,7 +2,7 @@
 
 Literals in, literals out, no mocks. The wiring (bd, docs/, exit codes) is
 proved in test_decisions_blackbox.py; here only what the functions decide.
-Escaping belongs to a later story and is not tested yet.
+Escaping of bead text is tested in test_decisions_escaping_unit.py.
 """
 
 import pytest
