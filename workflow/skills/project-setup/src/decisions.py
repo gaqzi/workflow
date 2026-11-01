@@ -76,8 +76,8 @@ def state_of(decision):
     return "Superseded or withdrawn"
 
 
-ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f  ]")
-PROSE_CONTROLS = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f  ]")
+ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+PROSE_CONTROLS = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]")
 BLOCK_OPENER = re.compile(
     r"^ {0,3}(#{1,6}([ \t]|$)|(=+|-+)[ \t]*$|[`~]{3,}|>|\[|[-*+]([ \t]|$))"
 )

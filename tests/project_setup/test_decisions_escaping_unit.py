@@ -78,7 +78,7 @@ def control_characters_in(text):
     """The code points of every control or line separator in text, newline aside."""
     return [
         f"U+{ord(c):04X}" for c in text
-        if c != "\n" and (ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F or c in "  ")
+        if c != "\n" and (ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F or c in "\u2028\u2029")
     ]
 
 
@@ -185,13 +185,13 @@ def test_a_pipe_in_a_title_stays_in_its_cell():
 
 
 def test_control_characters_in_a_title_become_spaces_in_its_cell():
-    got = cells_of_row(index_of(d2().with_title("Amounts\x1bin whole\u0085cents")), "rb-d2")
+    got = cells_of_row(index_of(d2().with_title("Amounts\x1bin\u2028whole\u0085cents")), "rb-d2")
 
     assert got == ["rb-d2", "Amounts in whole cents", "api"]
 
 
 def test_the_index_holds_no_control_character_when_a_title_does():
-    got = control_characters_in(index_of(d2().with_title("Amounts\x1bin whole\u0085cents")))
+    got = control_characters_in(index_of(d2().with_title("Amounts\x1bin\u2028whole\u0085cents")))
 
     assert got == []
 
@@ -213,14 +213,14 @@ def test_markup_in_a_description_shows_as_written(text):
 @pytest.mark.parametrize(
     "text, want",
     [
-        pytest.param("Amounts\x1bin whole\u0085cents", "Amounts in whole cents", id="c0_line_separator_and_next_line_become_spaces"),
+        pytest.param("Amounts\x1bin\u2028whole\u0085cents", "Amounts in whole cents", id="c0_line_separator_and_next_line_become_spaces"),
         pytest.param("a\nb", "a b", id="a_newline_becomes_a_space"),
         pytest.param("a\tb", "a b", id="a_tab_becomes_a_space"),
         pytest.param("a\x00b", "a b", id="nul_becomes_a_space"),
         pytest.param("a\x7fb", "a b", id="del_becomes_a_space"),
         pytest.param("a\x9bb", "a b", id="a_c1_control_becomes_a_space"),
-        pytest.param("a b", "a b", id="the_paragraph_separator_becomes_a_space"),
-        pytest.param("a b", "a b", id="a_no_break_space_just_past_c1_stays"),
+        pytest.param("a\u2029b", "a b", id="the_paragraph_separator_becomes_a_space"),
+        pytest.param("a\xa0b", "a\xa0b", id="a_no_break_space_just_past_c1_stays"),
         pytest.param("Pay <plaintext> later", "Pay &lt;plaintext> later", id="a_less_than_becomes_an_entity"),
         pytest.param("<!-- x", "&lt;!-- x", id="a_comment_opener_inside_a_title_is_defused"),
         pytest.param("a | b", "a | b", id="a_pipe_stays"),
@@ -242,7 +242,7 @@ def test_flat(text, want):
         pytest.param("a\\b", "a\\\\b", id="a_backslash_is_doubled"),
         pytest.param("a\\|b", "a\\\\\\|b", id="a_backslash_before_a_pipe_is_doubled_and_the_pipe_escaped"),
         pytest.param("a<b|c", "a&lt;b\\|c", id="a_less_than_becomes_an_entity_beside_a_pipe"),
-        pytest.param("a\x1bb c", "a b c", id="controls_become_spaces"),
+        pytest.param("a\x1bb\u2028c", "a b c", id="controls_become_spaces"),
         pytest.param("api, web", "api, web", id="plain_text_stays"),
     ],
 )
@@ -303,10 +303,10 @@ def test_cell(text, want):
         pytest.param("a\x7fb", "ab", id="del_is_removed"),
         pytest.param("a\x9bb", "ab", id="a_c1_control_is_removed"),
         pytest.param("a\u0085b", "ab", id="next_line_is_removed"),
-        pytest.param("a b", "ab", id="the_line_separator_is_removed"),
-        pytest.param("a b", "ab", id="the_paragraph_separator_is_removed"),
+        pytest.param("a\u2028b", "ab", id="the_line_separator_is_removed"),
+        pytest.param("a\u2029b", "ab", id="the_paragraph_separator_is_removed"),
         pytest.param("\x1b## x", "\\## x", id="a_control_before_a_marker_is_removed_before_the_marker_is_seen"),
-        pytest.param(" - x", "\\- x", id="a_separator_before_a_bullet_is_removed_before_the_bullet_is_seen"),
+        pytest.param("\u2028- x", "\\- x", id="a_separator_before_a_bullet_is_removed_before_the_bullet_is_seen"),
         pytest.param("\n\nabc\n\n", "abc", id="newlines_around_the_text_are_trimmed"),
         pytest.param("\n\n", "", id="only_newlines_trim_to_nothing"),
         pytest.param("abc\n\n\nd", "abc\n\n\nd", id="newlines_inside_the_text_stay"),
@@ -328,7 +328,7 @@ def test_a_row_escapes_the_id_and_the_title_for_a_cell():
 
 def test_an_entry_flattens_the_id_the_title_the_close_reason_and_the_replacing_id():
     got = decisions.render_entry(
-        a.decision().with_id("rb-d2\n## x").with_title("T <i>")
+        a.decision().with_id("rb-d2\n## x").with_title("T\u2028<i>")
         .closed_as("a\x1b<b>").superseded_by("rb-d1\n# y").build()
     )
 
