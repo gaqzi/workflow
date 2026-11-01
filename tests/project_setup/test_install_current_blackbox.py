@@ -24,6 +24,10 @@ from project_setup.scripts import release_dir
 RELEASE = release_dir().name
 ALREADY_CURRENT = f"already at release {RELEASE[:12]}"
 OTHER_RELEASE = RELEASE[:12] + "-other-release"
+REWRITTEN = (
+    ".beads/PRIME.md", ".beads/workflow-project-areas.json", ".beads/workflow-project-setup.json",
+    "CLAUDE.md", "script/context", "script/decisions",
+)
 
 
 @dataclass(frozen=True)
@@ -97,13 +101,23 @@ STAMPS_NOT_CURRENT = [
 ]
 
 
+def reinstalled(**overrides):
+    """What a second install leaves when the stamp is not current: it installs, so the first line is not under test."""
+    return blank_first_line(replace(
+        second_install(),
+        git_status=" M .beads/PRIME.md\n M CLAUDE.md\n",
+        rewritten=REWRITTEN,
+        **overrides,
+    ))
+
+
 @pytest.mark.parametrize("name,builder", STAMPS_NOT_CURRENT, ids=[n for n, _ in STAMPS_NOT_CURRENT])
-def test_a_stamp_that_is_not_the_current_release_is_not_already_current(tmp_path, name, builder):
+def test_a_stamp_that_is_not_the_current_release_is_installed_over(tmp_path, name, builder):
     root = builder.build(tmp_path / "repo")
 
     got = observe(root, "--areas", API_AND_WEB_AREAS)
 
-    assert (got.first_output_line == ALREADY_CURRENT) is False
+    assert blank_first_line(got) == reinstalled()
 
 
 def test_a_malformed_areas_argument_is_refused_and_writes_nothing(tmp_path):
@@ -111,7 +125,7 @@ def test_a_malformed_areas_argument_is_refused_and_writes_nothing(tmp_path):
 
     got = observe(root, "--areas", "not json")
 
-    assert got == second_install(exit_code=2, first_output_line=got.first_output_line)
+    assert blank_first_line(got) == blank_first_line(second_install(exit_code=2))
 
 
 def test_a_managed_path_symlinked_outside_is_refused_and_the_outside_file_kept(tmp_path):
@@ -121,4 +135,7 @@ def test_a_managed_path_symlinked_outside_is_refused_and_the_outside_file_kept(t
 
     got = observe(root, "--areas", API_AND_WEB_AREAS)
 
-    assert (got.exit_code, got.first_output_line == ALREADY_CURRENT, outside.read_text()) == (1, False, "untouched\n")
+    assert (blank_first_line(got), outside.read_text()) == (
+        blank_first_line(second_install(exit_code=1, git_status=" T script/context\n")),
+        "untouched\n",
+    )
