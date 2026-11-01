@@ -1,9 +1,8 @@
 """The bulk read (`bd export`) answers the same record from the fake and from real bd."""
-import json
-import os
 import subprocess
 
 from project_setup import a
+from project_setup.contract.real_bd import bd, normalised, read_by_id
 from project_setup.scripts import env_with_first_on_path
 
 D2_AS_READ = {
@@ -36,40 +35,6 @@ D2_AS_READ = {
     "comment_count": 0,
 }
 
-TIME_KEYS = ("created_at", "updated_at", "closed_at")
-PEOPLE = {"owner": "OWNER", "created_by": "AUTHOR"}
-
-
-def normalised(record, ids):
-    def walk(value):
-        if isinstance(value, dict):
-            return {k: scrub(k, walk(v)) for k, v in value.items()}
-        if isinstance(value, list):
-            return [walk(v) for v in value]
-        return ids.get(value, value) if isinstance(value, str) else value
-
-    def scrub(key, value):
-        if key in TIME_KEYS:
-            return "TIME"
-        return PEOPLE.get(key, value)
-
-    return walk(record)
-
-
-def read_by_id(answer, id):
-    records = [json.loads(line) for line in answer.splitlines() if line.strip()]
-    return next(r for r in records if r["id"] == id)
-
-
-def bd(real_bd_dir, *args):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("BEADS_")}
-    done = subprocess.run(
-        ["bd", *args], cwd=real_bd_dir, env=env,
-        capture_output=True, text=True, check=True,
-    )
-    return done.stdout
-
-
 def test_the_fake_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(fake_bin, tmp_path):
     d1 = a.decision().with_id("rb-d1").with_title("New decision")
     d2 = (
@@ -85,6 +50,7 @@ def test_the_fake_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(fa
         capture_output=True, text=True,
     )
 
+    assert done.returncode == 0
     assert normalised(read_by_id(done.stdout, "rb-d2"), {"rb-d1": "D1", "rb-d2": "D2"}) == D2_AS_READ
 
 

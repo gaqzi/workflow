@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.scripts import SCRIPT_PATH, env_with_first_on_path
+from project_setup.scripts import script_path, env_with_first_on_path
 
 EMPTY_INDEX = """\
 # Decisions
@@ -37,7 +37,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 class Run:
     exit_code: int
     stdout: str
-    error_output_holds_needle: bool
+    stderr: object
     index: object
     docs: tuple
 
@@ -47,7 +47,7 @@ def run(**overrides):
         Run(
             exit_code=0,
             stdout="wrote docs/decisions.md\n",
-            error_output_holds_needle=False,
+            stderr=None,
             index=EMPTY_INDEX,
             docs=("decisions.md",),
         ),
@@ -59,14 +59,13 @@ def index_left_as_it_was(**overrides):
     return run(
         exit_code=1,
         stdout="",
-        error_output_holds_needle=True,
         index="Stale content",
         **overrides,
     )
 
 
-def run_script(repo, fake_bin, tmp_path, needle=None, stale=None, answer=None, fail=None):
-    shutil.copy(SCRIPT_PATH, repo / "script" / "decisions")
+def run_script(repo, fake_bin, tmp_path, stale=None, answer=None, fail=None):
+    shutil.copy(script_path("decisions"), repo / "script" / "decisions")
     (repo / "script" / "decisions").chmod(0o755)
     if stale is not None:
         (repo / "docs").mkdir()
@@ -88,7 +87,7 @@ def run_script(repo, fake_bin, tmp_path, needle=None, stale=None, answer=None, f
     return Run(
         exit_code=done.returncode,
         stdout=done.stdout,
-        error_output_holds_needle=needle is not None and needle in done.stderr,
+        stderr=done.stderr,
         index=index.read_text() if index.exists() else None,
         docs=tuple(sorted(p.name for p in docs.iterdir())) if docs.exists() else (),
     )
@@ -97,17 +96,17 @@ def run_script(repo, fake_bin, tmp_path, needle=None, stale=None, answer=None, f
 def test_a_repo_with_no_decisions_gets_the_empty_index(repo, fake_bin, tmp_path):
     got = run_script(repo, fake_bin, tmp_path)
 
-    assert got == run()
+    assert replace(got, stderr=None) == run()
 
 
 def test_a_bd_that_fails_leaves_the_index_as_it_was(repo, fake_bin, tmp_path):
     got = run_script(
         repo, fake_bin, tmp_path,
-        needle="bd: database is locked", stale="Stale content",
-        fail="bd: database is locked",
+        stale="Stale content", fail="bd: database is locked",
     )
 
-    assert got == index_left_as_it_was()
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert "bd: database is locked" in got.stderr
 
 
 @pytest.mark.parametrize(
@@ -127,7 +126,8 @@ def test_an_answer_that_is_not_bead_records_leaves_the_index_as_it_was(
 ):
     got = run_script(
         repo, fake_bin, tmp_path,
-        needle="bd did not return bead records", stale="Stale content", answer=answer,
+        stale="Stale content", answer=answer,
     )
 
-    assert got == index_left_as_it_was()
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert "bd did not return bead records" in got.stderr
