@@ -46,7 +46,7 @@ T1_AS_READ = {
     "created_by": "AUTHOR",
     "updated_at": "TIME",
     "labels": ["area:api"],
-    "dependencies": [dependency("T1", "E1", "parent-child"), dependency("T1", "Y1", "blocks")],
+    "dependencies": [dependency("T1", "Y1", "blocks"), dependency("T1", "E1", "parent-child")],
     "dependency_count": 1,
     "dependent_count": 0,
     "comment_count": 0,
@@ -73,7 +73,12 @@ Y1_AS_READ = {
 def read_all(answer, ids):
     """The records named by ids (real id -> stable name), in that order, normalised."""
     records = {r["id"]: r for r in map(json.loads, filter(str.strip, answer.splitlines()))}
-    return [normalised(records[id], ids) for id in ids]
+    read = [normalised(records[id], ids) for id in ids]
+    for record in read:
+        if "dependencies" in record:
+            # bd orders a bead's dependencies by its random ids, so compare them sorted
+            record["dependencies"].sort(key=lambda d: (d["type"], d["depends_on_id"]))
+    return read
 
 
 def test_the_fake_bd_answers_a_task_under_an_epic_blocked_by_a_closed_bead(fake_bin, tmp_path):

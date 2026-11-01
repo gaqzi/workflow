@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.." || exit 2
 
 failed=0
 
-# The real-bd contract cases have their own budget (20 s, run in parallel);
+# The real-bd contract cases have their own budget (20 s, two workers: more
+# only slow them, the embedded Dolt writes contend);
 # the rest keep the 15 s target.
 start=$(date +%s)
 if uv run --frozen pytest -m "not real_bd"; then
@@ -18,7 +19,7 @@ echo "pytest: $(($(date +%s) - start))s"
 [ "$pytest_ok" = 1 ] || echo "FAIL pytest"
 
 start=$(date +%s)
-if uv run --frozen pytest -m real_bd -n auto; then
+if uv run --frozen pytest -m real_bd -n 2; then
 	real_ok=1
 else
 	real_ok=0

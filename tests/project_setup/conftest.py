@@ -40,19 +40,26 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.real_bd)
 
 
-@pytest.fixture
-def real_bd_dir(tmp_path):
-    """A database of its own per case, so cases share nothing and may run in parallel."""
+@pytest.fixture(scope="session")
+def real_bd_template(tmp_path_factory):
+    """One embedded `bd init` per session (so per xdist worker), copied for every case."""
     if shutil.which("bd") is None:
         pytest.fail("a real bd is required on PATH for the contract suite")
-    directory = tmp_path / "real-bd"
-    directory.mkdir()
+    directory = tmp_path_factory.mktemp("real-bd-template")
     subprocess.run(
         ["bd", "init", "--non-interactive"],
         cwd=directory, env=env_without_beads(), check=True, capture_output=True, text=True,
     )
     metadata = json.loads((directory / ".beads" / "metadata.json").read_text())
     assert metadata["dolt_mode"] == "embedded"
+    return directory
+
+
+@pytest.fixture
+def real_bd_dir(real_bd_template, tmp_path):
+    """A copy of the initialised database for the case alone: cases share nothing and may run in parallel."""
+    directory = tmp_path / "real-bd"
+    shutil.copytree(real_bd_template, directory)
     return directory
 
 
