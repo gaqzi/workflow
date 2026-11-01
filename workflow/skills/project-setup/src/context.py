@@ -48,8 +48,12 @@ def area_keys(areas_text):
     return sorted(parsed["areas"])
 
 
+def well_formed(keys):
+    return [k for k in keys if AREA_NAME.fullmatch(k)]
+
+
 def listed_areas(areas_text):
-    return [k for k in area_keys(areas_text) if AREA_NAME.fullmatch(k)]
+    return well_formed(area_keys(areas_text))
 
 
 def read_areas_text(path):
@@ -66,7 +70,7 @@ def read_area_keys():
 
 def read_areas():
     try:
-        return [k for k in read_area_keys() if AREA_NAME.fullmatch(k)]
+        return well_formed(read_area_keys())
     except NotAreasFile:
         # The story fixes the message to one line, which is why the cause is not printed.
         sys.stderr.write(AREAS_UNREADABLE + "\n")
@@ -269,10 +273,11 @@ def print_area_decisions(argument):
 
 
 def bead_context(records, bead_id, keys):
+    # keys=None: the areas file could not be read (no decisions, no notices); []: it lists nothing.
     record = bead_by_id(records, bead_id)
     if record is None:
         return None
-    listed = [k for k in keys or [] if AREA_NAME.fullmatch(k)]
+    listed = well_formed(keys or [])
     areas = listed_areas_of(record, listed)
     notices = unlisted_notices(record.get("labels") or [], keys)
     return render_context(record, records, areas, current_decisions(records, areas), notices)
