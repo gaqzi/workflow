@@ -175,6 +175,7 @@ def no_bead_message(bead_id):
 
 def parse_bulk_read(answer):
     records = []
+    # Split on "\n" only: bd export writes U+0085 raw inside JSON strings.
     for line_number, line in enumerate(answer.split("\n"), start=1):
         if not line.strip():
             continue
