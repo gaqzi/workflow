@@ -154,11 +154,10 @@ Non-goals:
   `tests/project_setup/` (`test_install_*_blackbox.py` for the
   installer, `test_release_unit.py`, `test_blocks_unit.py` and
   `test_skill_shape_unit.py` for the shipped files), which is
-  deterministic. What only a
-  model can do, holding the conversation instead of installing, is the
-  eval; its one script-graded assertion (no stamp written) is checked
-  by `evals/grade.py`, whose own self-test is
-  `script/check/project-setup-grader.sh`.
+  deterministic. What only a model can do, holding the conversation
+  instead of installing, is the eval; its one script-graded assertion
+  (no stamp written) is checked by `evals/grade.py`, whose own self-test
+  is `script/check/project-setup-grader.sh`.
 
 ## Acceptance (how we judge it)
 
