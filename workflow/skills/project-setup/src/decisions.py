@@ -51,9 +51,13 @@ def decisions_of(records):
 STATES = ("Accepted", "To decide", "Superseded or withdrawn")
 
 
-def areas_of(decision):
+def area_labels(decision):
     labels = decision.get("labels") or []
-    return ", ".join(sorted(l[len("area:"):] for l in labels if l.startswith("area:")))
+    return [l[len("area:"):] for l in labels if l.startswith("area:")]
+
+
+def areas_of(decision):
+    return ", ".join(sorted(area_labels(decision)))
 
 
 def superseded_by(decision):
@@ -117,9 +121,7 @@ def listed_areas(areas_text):
 def area_problems(decisions, listed):
     problems = []
     for decision in decisions:
-        labels = [
-            l[len("area:"):] for l in decision.get("labels") or [] if l.startswith("area:")
-        ]
+        labels = area_labels(decision)
         if not labels:
             problems.append(f"{decision['id']}: no valid area label")
         problems += [
