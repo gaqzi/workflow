@@ -16,7 +16,7 @@ from project_setup.scripts import load_script
 
 context = load_script("context")
 
-LISTED = ["api", "web"]
+LISTED = a.areas().with_area("api").with_area("web").build()
 NO_DECISIONS = (
     "\n"
     "━━ Decisions for: api\n"

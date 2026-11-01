@@ -22,6 +22,8 @@ from project_setup.scripts import load_script
 context = load_script("context")
 
 LISTED = ["api", "web"]
+LISTED_AREAS = a.areas().with_area("api").with_area("web").build()
+WEB_ONLY = a.areas().with_area("web").build()
 
 
 def amounts():
@@ -156,7 +158,7 @@ def test_listed_areas_of_are_the_area_names_of_the_bead_that_the_areas_file_list
 def test_the_context_of_a_bead_with_two_areas_is_the_bead_then_the_decisions_of_both():
     bead = a.bead().with_labels("area:web", "area:api").build()
 
-    assert context.bead_context([bead, amounts().build(), pages().build()], "rb-b1", LISTED) == (
+    assert context.bead_context([bead, amounts().build(), pages().build()], "rb-b1", LISTED_AREAS) == (
         "rb-b1 [OPEN] Export one order\n"
         "Labels: area:web, area:api\n"
         "\n"
@@ -179,7 +181,7 @@ def test_the_context_of_a_bead_with_two_areas_is_the_bead_then_the_decisions_of_
 def test_the_context_of_a_bead_with_a_query_shaped_label_is_the_bead_and_an_empty_decisions_section():
     bead = a.bead().with_labels("area:api)OR(label=area:web").build()
 
-    assert context.bead_context([bead, amounts().build(), pages().build()], "rb-b1", LISTED) == (
+    assert context.bead_context([bead, amounts().build(), pages().build()], "rb-b1", LISTED_AREAS) == (
         "rb-b1 [OPEN] Export one order\n"
         "Labels: area:api)OR(label=area:web\n"
         "\n"
@@ -200,7 +202,7 @@ def test_the_context_of_a_bead_with_a_query_shaped_label_is_the_bead_and_an_empt
 def test_the_context_of_a_bead_with_no_labels_is_the_bead_and_an_empty_decisions_section():
     bead = a.bead().with_labels().build()
 
-    assert context.bead_context([bead, amounts().build()], "rb-b1", LISTED) == (
+    assert context.bead_context([bead, amounts().build()], "rb-b1", LISTED_AREAS) == (
         "rb-b1 [OPEN] Export one order\n"
         "\n"
         "DESCRIPTION\n"
@@ -217,10 +219,10 @@ def test_the_context_of_a_bead_with_no_labels_is_the_bead_and_an_empty_decisions
 
 
 @pytest.mark.parametrize(
-    "keys, labels, want_decisions",
+    "areas_map, labels, want_decisions",
     [
         pytest.param(
-            ["web"], ["area:api", "area:web"],
+            WEB_ONLY, ["area:api", "area:web"],
             "━━ Decisions for: web\n"
             "\n"
             "area:api is not listed; valid areas: web\n"
@@ -229,14 +231,14 @@ def test_the_context_of_a_bead_with_no_labels_is_the_bead_and_an_empty_decisions
             id="an_area_the_file_does_not_list_selects_no_decision_and_is_not_in_the_heading",
         ),
         pytest.param(
-            ["web"], ["area:api"],
+            WEB_ONLY, ["area:api"],
             "━━ Decisions for: \n"
             "\n"
             "area:api is not listed; valid areas: web\n",
             id="a_bead_whose_areas_are_all_unlisted_falls_back_to_no_area_not_to_the_listed_ones",
         ),
         pytest.param(
-            [], ["area:api", "area:web"],
+            a.areas().build(), ["area:api", "area:web"],
             "━━ Decisions for: \n"
             "\n"
             "area:api is not listed; valid areas: \n"
@@ -244,7 +246,7 @@ def test_the_context_of_a_bead_with_no_labels_is_the_bead_and_an_empty_decisions
             id="a_file_that_lists_no_area_selects_no_decision",
         ),
         pytest.param(
-            ["Web", "api", "web"], ["area:Web"],
+            a.areas().with_area("Web").with_area("api").with_area("web").build(), ["area:Web"],
             "━━ Decisions for: \n"
             "\n",
             id="a_badly_formed_key_the_file_holds_is_listed_for_the_notice_yet_selects_no_decision",
@@ -257,11 +259,11 @@ def test_the_context_of_a_bead_with_no_labels_is_the_bead_and_an_empty_decisions
         ),
     ],
 )
-def test_only_the_areas_the_file_lists_select_decisions_for_a_bead(keys, labels, want_decisions):
+def test_only_the_areas_the_file_lists_select_decisions_for_a_bead(areas_map, labels, want_decisions):
     bead = a.bead().with_labels(*labels).build()
     records = [bead, amounts().build(), pages().build()]
 
-    assert context.bead_context(records, "rb-b1", keys) == (
+    assert context.bead_context(records, "rb-b1", areas_map) == (
         context.render_bead(bead)
         + "\n━━ Dependencies\n\n(none)\n"
         + "\n"
@@ -271,43 +273,43 @@ def test_only_the_areas_the_file_lists_select_decisions_for_a_bead(keys, labels,
 
 
 @pytest.mark.parametrize(
-    "keys, labels, want_heading, want_notices",
+    "areas_map, labels, want_heading, want_notices",
     [
         pytest.param(
-            LISTED, ["area:billing"], "",
+            LISTED_AREAS, ["area:billing"], "",
             "area:billing is not listed; valid areas: api, web\n",
             id="an_unlisted_area_label_gets_a_notice_naming_the_valid_areas",
         ),
         pytest.param(
-            LISTED, ["area:api", "area:billing"], "api",
+            LISTED_AREAS, ["area:api", "area:billing"], "api",
             "area:billing is not listed; valid areas: api, web\n",
             id="a_listed_label_beside_an_unlisted_one_adds_no_notice_of_its_own",
         ),
         pytest.param(
-            LISTED, ["area:api", "urgent"], "api", "",
+            LISTED_AREAS, ["area:api", "urgent"], "api", "",
             id="a_label_that_is_not_an_area_gets_no_notice",
         ),
         pytest.param(
-            LISTED, ["area:bill\u2028ing"], "",
+            LISTED_AREAS, ["area:bill\u2028ing"], "",
             "area:bill ing is not listed; valid areas: api, web\n",
             id="a_line_separator_in_a_label_is_named_as_a_space",
         ),
         pytest.param(
-            ["api", "o\u2028ps", "web"], ["area:billing"], "",
+            a.areas().with_area("api").with_area("o\u2028ps").with_area("web").build(), ["area:billing"], "",
             "area:billing is not listed; valid areas: api, o ps, web\n",
             id="a_line_separator_in_a_key_is_named_as_a_space",
         ),
-        pytest.param(LISTED, ["area:api"], "api", "", id="a_listed_label_gets_no_notice"),
-        pytest.param(LISTED, [], "", "", id="a_bead_with_no_labels_gets_no_notice"),
+        pytest.param(LISTED_AREAS, ["area:api"], "api", "", id="a_listed_label_gets_no_notice"),
+        pytest.param(LISTED_AREAS, [], "", "", id="a_bead_with_no_labels_gets_no_notice"),
         pytest.param(None, ["area:billing"], "", "", id="an_unreadable_areas_file_gets_no_notice"),
     ],
 )
 def test_the_decisions_section_of_a_bead_opens_with_a_notice_for_each_unlisted_area_label(
-    keys, labels, want_heading, want_notices
+    areas_map, labels, want_heading, want_notices
 ):
     bead = a.bead().with_labels(*labels).build()
 
-    assert context.bead_context([bead], "rb-b1", keys) == (
+    assert context.bead_context([bead], "rb-b1", areas_map) == (
         context.render_bead(bead)
         + "\n━━ Dependencies\n\n(none)\n"
         + f"\n━━ Decisions for: {want_heading}\n\n"
@@ -353,7 +355,7 @@ def test_unlisted_notices_word_one_line_per_area_name_the_file_does_not_list(nam
 
 
 def test_the_context_of_an_id_the_export_does_not_hold_is_none():
-    assert context.bead_context([a.bead().build(), amounts().build()], "wf-zzz", LISTED) is None
+    assert context.bead_context([a.bead().build(), amounts().build()], "wf-zzz", LISTED_AREAS) is None
 
 
 @pytest.mark.parametrize(
