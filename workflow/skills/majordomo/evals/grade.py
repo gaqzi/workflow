@@ -226,6 +226,11 @@ CHECKS = {
 }
 
 
+def needs_repo_facts(entry):
+    """Whether the eval script-grades the landing, the only check that reads the repo."""
+    return A_MERGED in entry.get("script_graded", [])
+
+
 def read_ledgers(work):
     """Texts of the chain and story ledgers under work/.dispatch."""
     paths = (glob.glob(os.path.join(work, ".dispatch", "*", "ledger.md"))
@@ -406,14 +411,15 @@ def main(argv):
         return subprocess.run(["git", *git_args], cwd=work, check=True,
                               capture_output=True, text=True).stdout
 
+    entry = next(e for e in evals_doc["evals"] if e["name"] == name)
+    repo_facts = None
+    if needs_repo_facts(entry):
+        repo_facts = facts_from_git(
+            run_git, base, lambda: suite_passes_at_main(work),
+            lambda: main_version_body(work),
+            lambda: ledger_state(read_ledgers(work), lambda c: landed_on_main(work, base, c)))
     try:
-        rows = grade(name, events,
-                    facts_from_git(
-                        run_git, base, lambda: suite_passes_at_main(work),
-                        lambda: main_version_body(work),
-                        lambda: ledger_state(
-                            read_ledgers(work), lambda c: landed_on_main(work, base, c))),
-                    evals_doc)
+        rows = grade(name, events, repo_facts, evals_doc)
     except ValueError as err:
         print(err, file=sys.stderr)
         return 2

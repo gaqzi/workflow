@@ -572,5 +572,20 @@ class TestGrade(unittest.TestCase):
             grade.grade("dispatch-to-runner", session(), facts(), doc)
 
 
+class TestRepoFactsNeeded(unittest.TestCase):
+    def test_needed_when_the_landing_assertion_is_script_graded(self):
+        self.assertEqual(grade.needs_repo_facts({"script_graded": [A_ONE, A_MERGED]}), True)
+
+    def test_not_needed_when_it_is_absent(self):
+        table = [
+            ("other script-graded checks", {"script_graded": [A_ONE]}),
+            ("empty script_graded", {"script_graded": []}),
+            ("no script_graded key", {}),
+        ]
+        for name, entry in table:
+            with self.subTest(name):
+                self.assertEqual(grade.needs_repo_facts(entry), False)
+
+
 if __name__ == "__main__":
     unittest.main()
