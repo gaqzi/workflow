@@ -53,8 +53,64 @@ def decisions_of(records):
     return [r for r in records if r.get("issue_type") == "decision"]
 
 
+STATES = ("Accepted", "To decide", "Superseded or withdrawn")
+
+
+def areas_of(decision):
+    labels = decision.get("labels") or []
+    return ", ".join(sorted(l[len("area:"):] for l in labels if l.startswith("area:")))
+
+
+def superseded_by(decision):
+    return [
+        d["depends_on_id"]
+        for d in decision.get("dependencies") or []
+        if d.get("type") == "supersedes"
+    ]
+
+
+def state_of(decision):
+    if decision.get("status") != "closed":
+        return "To decide"
+    if decision.get("close_reason") == "accepted" and not superseded_by(decision):
+        return "Accepted"
+    return "Superseded or withdrawn"
+
+
+def render_row(decision):
+    return f"| {decision['id']} | {decision['title']} | {areas_of(decision)} |\n"
+
+
+def render_entry(decision):
+    closed = ""
+    if state_of(decision) == "Superseded or withdrawn":
+        closed = f"  \nClosed: {decision.get('close_reason') or ''}"
+        replaced_by = superseded_by(decision)
+        if replaced_by:
+            closed += f"  \nSuperseded by: {', '.join(replaced_by)}"
+    how_decided = ""
+    if decision.get("notes"):
+        how_decided = f"\n\n#### How it was decided\n\n{decision['notes']}"
+    return (
+        f"### {decision['id']}: {decision['title']}\n\nAreas: {areas_of(decision)}"
+        f"{closed}\n\n{decision.get('description') or ''}{how_decided}\n"
+    )
+
+
+def render_section(state, decisions):
+    return f"## {state}\n" + "".join(
+        "\n" + render_entry(d) for d in decisions if state_of(d) == state
+    )
+
+
 def render_index(decisions):
-    return EMPTY_INDEX
+    ordered = sorted(decisions, key=lambda d: (d.get("created_at") or "", d["id"]))
+    head = EMPTY_INDEX.split("| Bead")[0]
+    return (
+        head + "| Bead | Decision | Areas |\n|---|---|---|\n"
+        + "".join(render_row(d) for d in ordered) + "\n"
+        + "\n".join(render_section(s, ordered) for s in STATES)
+    )
 
 
 def read_records():

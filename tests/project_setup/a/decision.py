@@ -41,13 +41,28 @@ class DecisionBuilder:
         self._record["labels"] = list(labels)
         return self
 
-    def accepted(self):
+    def with_notes(self, notes):
+        self._record["notes"] = notes
+        return self
+
+    def with_created_at(self, created_at):
+        self._record["created_at"] = created_at
+        return self
+
+    def in_progress(self):
+        self._record["status"] = "in_progress"
+        return self
+
+    def closed_as(self, reason):
         self._record.update(
             status="closed",
             closed_at="2026-11-01T09:05:00Z",
-            close_reason="accepted",
+            close_reason=reason,
         )
         return self
+
+    def accepted(self):
+        return self.closed_as("accepted")
 
     def superseded_by(self, id):
         self._record["dependencies"] = [
