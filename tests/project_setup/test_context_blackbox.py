@@ -3,9 +3,9 @@
 The entry point `script/context --area <area>` is run as a subprocess; it
 prints the decisions section for listed areas and refuses an unlisted one
 with exit 2. `script/context <id>` prints the bead and the decisions of its
-listed area labels, and refuses an id bd does not export with exit 1. `script/context <id> --claim`
-claims the bead before printing it. Only wiring gets a row here;
-rules are proved in unit tests of the script's pure functions
+listed area labels, and refuses an id bd does not export with exit 1.
+`script/context <id> --claim` claims the bead before printing it. Only
+wiring gets a row here; rules are proved in unit tests of the script's pure functions
 (test_context_unit.py), which is why this file is small. One decision
 superseded by another proves the script reads `bd export`: the line it
 prints comes only from the exported records.

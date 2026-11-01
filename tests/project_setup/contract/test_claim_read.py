@@ -39,9 +39,10 @@ def test_the_fake_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_leas
     done = subprocess.run(["bd", "export"], env=env, capture_output=True, text=True)
 
     assert claim.returncode == 0
-    assert [
-        read_by_id(done.stdout, "rb-b1")["status"], read_by_id(done.stdout, "rb-b2")["status"],
-    ] == ["in_progress", "open"]
+    assert (
+        normalised(read_by_id(done.stdout, "rb-b1"), {"rb-b1": "B1"}),
+        read_by_id(done.stdout, "rb-b2")["status"],
+    ) == (B1_AS_CLAIMED, "open")
 
 
 def test_a_real_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(real_bd_dir):
