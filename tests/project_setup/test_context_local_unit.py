@@ -10,6 +10,7 @@ the calling of the hook are proved in test_context_local_inprocess.py and
 test_context_local_blackbox.py.
 """
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -54,6 +55,13 @@ def test_a_local_module_setting_nothing_leaves_every_knob_at_its_default():
             "CONTEXT_RULES_DIR", ".claude/agent-rules", {"rules_dir": ".claude/agent-rules"},
             id="rules_dir_set_to_another_directory",
         ),
+        pytest.param(
+            "CONTEXT_RULES_DIR", Path(".claude/agent-rules"), {"rules_dir": ".claude/agent-rules"},
+            id="rules_dir_set_to_a_pathlib_path_works_like_its_string",
+        ),
+        pytest.param("CONTEXT_RULES_DIR", 0, {}, id="rules_dir_set_to_0_stays_default"),
+        pytest.param("CONTEXT_RULES_DIR", "", {}, id="rules_dir_set_to_an_empty_string_stays_default"),
+        pytest.param("CONTEXT_RULES_DIR", None, {}, id="rules_dir_set_to_none_stays_default"),
     ],
 )
 def test_a_local_module_setting_one_knob_changes_that_knob_alone(attribute, value, want):
@@ -141,6 +149,57 @@ def test_a_rules_file_that_is_a_link_in_the_given_directory_is_skipped(tmp_path,
     (tmp_path / ".claude" / "agent-rules" / "api.md").symlink_to("real.md")
 
     assert context.render_rules_sections(["api"], rules_dir=AGENT_RULES) == ""
+
+
+def a_real_directory_of_rules_outside_the_repo(tmp_path, monkeypatch):
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "api.md").write_text("Outside text.\n")
+    monkeypatch.chdir(tmp_path / "repo")
+    return str(tmp_path / "outside")
+
+
+def a_directory_of_rules_reached_by_leaving_the_repo(tmp_path, monkeypatch):
+    a_real_directory_of_rules_outside_the_repo(tmp_path, monkeypatch)
+    return os.path.join("..", "outside")
+
+
+def a_directory_of_rules_below_a_linked_ancestor(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "real" / "rules").mkdir(parents=True)
+    (tmp_path / "real" / "rules" / "api.md").write_text("Linked text.\n")
+    (tmp_path / "agent").symlink_to(tmp_path / "real")
+    return os.path.join("agent", "rules")
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        pytest.param(a_real_directory_of_rules_outside_the_repo, id="an absolute directory"),
+        pytest.param(a_directory_of_rules_reached_by_leaving_the_repo, id="a directory with a parent component"),
+        pytest.param(a_directory_of_rules_below_a_linked_ancestor, id="a directory below a linked ancestor"),
+    ],
+)
+def test_the_rules_are_skipped_for_a_directory_outside_the_repo_or_below_a_link(layout, tmp_path, monkeypatch):
+    rules_dir = layout(tmp_path, monkeypatch)
+
+    assert context.render_rules_sections(["api"], rules_dir=rules_dir) == ""
+
+
+RECORD = a.bead().with_labels("area:api", "area:web", "area:billing").build()
+AREAS_MAP = a.areas().with_area("api", loads=["core", "nowhere"]).with_area("core").with_area("web").build()
+
+
+@pytest.mark.parametrize(
+    "areas_map, want",
+    [
+        pytest.param(None, [], id="an unreadable areas file decides on no area"),
+        pytest.param({}, [], id="an areas file listing nothing"),
+        pytest.param(AREAS_MAP, ["api", "core", "web"], id="listed labels with their loads, sorted and unique"),
+    ],
+)
+def test_deciding_areas(areas_map, want):
+    assert context.deciding_areas(RECORD, areas_map) == want
 
 
 @pytest.mark.parametrize(

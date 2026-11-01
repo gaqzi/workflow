@@ -8,7 +8,7 @@ scenario (test_decisions_local_blackbox.py). The pure rules beneath it
 the path) are pinned in test_decisions_local_unit.py.
 """
 import os
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import pytest
 
@@ -26,6 +26,7 @@ class Ran:
     stdout: str
     index: object  # text of the file at the output path (links followed), None when there is none
     outside: tuple  # (name, text) pairs held by the outside directory
+    stderr: str = field(default="", compare=False)  # read by the cases that check a message, not part of the state
 
 
 def ran(overrides=None):
@@ -50,13 +51,15 @@ def main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out="docs/decisio
 
     exit_code = exit_code_of_main()
 
+    captured = capsys.readouterr()
     return Ran(
         exit_code=exit_code,
-        stdout=capsys.readouterr().out,
+        stdout=captured.out,
         index=(repo / out).read_text() if (repo / out).exists() else None,
         outside=tuple(sorted(
             (p.name, p.read_text()) for p in (tmp_path / "outside").iterdir()
         )) if (tmp_path / "outside").exists() else (),
+        stderr=captured.err,
     )
 
 
@@ -159,3 +162,63 @@ def test_a_refused_render_does_not_run_the_hook(
     got = main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out="docs/adr/decisions.md", fail=fail)
 
     assert got == want
+
+
+def absolute_outside(tmp_path):
+    return str(tmp_path / "outside" / "decisions.md")
+
+
+def leaving_the_repo(tmp_path):
+    return "../outside/decisions.md"
+
+
+def a_number(tmp_path):
+    return 5
+
+
+def a_list(tmp_path):
+    return ["x"]
+
+
+def index_read_for(value):
+    return value if isinstance(value, str) else "docs/decisions.md"
+
+
+@pytest.mark.parametrize(
+    "out",
+    [
+        pytest.param(absolute_outside, id="an absolute path"),
+        pytest.param(leaving_the_repo, id="a path with a parent-directory component"),
+        pytest.param(a_number, id="a number"),
+        pytest.param(a_list, id="a list"),
+    ],
+)
+def test_an_output_outside_the_repo_or_not_a_path_writes_nothing_and_does_not_run_the_hook(
+    out, repo, monkeypatch, fake_bin, tmp_path, capsys
+):
+    value = out(tmp_path)
+    a.local_decisions().with_out(value).with_hook_printing("'hook ran'").write(repo)
+
+    got = main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out=index_read_for(value))
+
+    assert got == refused({"index": None})
+
+
+@pytest.mark.parametrize(
+    "out, shown",
+    [
+        pytest.param(absolute_outside, absolute_outside, id="an absolute path"),
+        pytest.param(leaving_the_repo, leaving_the_repo, id="a path with a parent-directory component"),
+        pytest.param(a_number, lambda tmp_path: "5", id="a number"),
+        pytest.param(a_list, lambda tmp_path: "['x']", id="a list"),
+    ],
+)
+def test_the_refusal_of_an_output_outside_the_repo_or_not_a_path_names_the_value_on_stderr(
+    out, shown, repo, monkeypatch, fake_bin, tmp_path, capsys
+):
+    value = out(tmp_path)
+    a.local_decisions().with_out(value).write(repo)
+
+    got = main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out=index_read_for(value))
+
+    assert shown(tmp_path) in got.stderr

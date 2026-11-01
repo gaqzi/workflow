@@ -14,7 +14,8 @@ entries that the areas file lists, one level deep) and prints its rules files
 after the decisions. The Decisions heading names only the areas asked for;
 loaded areas add decisions, not rules. A loads entry naming no listed area is
 dropped, and a rules file that is missing, a link, or unreadable is skipped, all
-silently. A rules file that is not UTF-8 is printed with each invalid byte
+silently, as is every rules file when the rules directory is absolute, has a
+".." component, or has a link anywhere from the repo root down to it. A rules file that is not UTF-8 is printed with each invalid byte
 replaced by U+FFFD.
 An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
@@ -28,7 +29,8 @@ the call is read and not at all for a refused call. It is executed into a fresh
 module, so nothing is cached or written to the repo. It may set
 CONTEXT_ALL_DECISIONS (true: print the current decisions of every area),
 CONTEXT_EPIC_DESIGN (false: leave out the epic's design) and CONTEXT_RULES_DIR
-(the directory the rules files are read from), and may define
+(the directory the rules files are read from; a string or a path, anything
+else truthy ends the call with exit 2), and may define
 context_after(bead_id, areas), called last after the output is written. It gets
 None as bead_id under --area, and the labelled or asked-for areas with the
 areas they load. Its return value is the exit code; None exits 0.
@@ -63,6 +65,10 @@ class NotBeadRecords(Exception):
 
 
 class NotAreasFile(Exception):
+    pass
+
+
+class NotAPath(Exception):
     pass
 
 
@@ -169,9 +175,17 @@ def render_rules(name, text):
     return f"\n━━ Rules: {name}\n\n{rules_body(text)}"
 
 
+def unsafe_rules_dir(rules_dir):
+    """True for a directory that leaves the repo or has a link from the repo root down to it."""
+    parts = [p for p in rules_dir.split(os.sep) if p]
+    if os.path.isabs(rules_dir) or ".." in parts:
+        return True
+    return any(os.path.islink(os.path.join(*parts[:i])) for i in range(1, len(parts) + 1))
+
+
 def read_rules_file(name, rules_dir=RULES_DIR):
     path = os.path.join(rules_dir, name + ".md")
-    if any(os.path.islink(p) for p in (".claude", rules_dir, path)):
+    if unsafe_rules_dir(rules_dir) or os.path.islink(path):
         return None
     if not os.path.isfile(path):
         return None
@@ -406,13 +420,19 @@ def print_area_decisions(argument, knobs):
         render_decisions(areas, decisions)
         + render_rules_sections(rules, knobs.rules_dir)
     )
-    return deciding
+    return areas_map
 
 
 def bead_areas(record, areas_map):
     if areas_map is None:
         return []
     return listed_areas_of(record, well_formed(sorted(areas_map)))
+
+
+def deciding_areas(record, areas_map):
+    """The listed areas of a bead's labels with the areas they load; none when the areas file is unreadable."""
+    areas = bead_areas(record, areas_map)
+    return with_loaded(areas_map, areas) if areas_map else areas
 
 
 def bead_context(records, bead_id, areas_map, knobs=Knobs()):
@@ -423,7 +443,7 @@ def bead_context(records, bead_id, areas_map, knobs=Knobs()):
     keys = None if areas_map is None else sorted(areas_map)
     areas = bead_areas(record, areas_map)
     notices = unlisted_notices(area_labels(record), keys)
-    deciding = with_loaded(areas_map, areas) if areas_map else areas
+    deciding = deciding_areas(record, areas_map)
     decisions = current_decisions(records, deciding, knobs.all_decisions)
     return render_context(record, records, areas, decisions, notices, knobs.epic_design)
 
@@ -494,15 +514,22 @@ def print_bead_context(bead_id, claim, knobs):
     names = bead_areas(record, areas_map)
     rules = field_names(areas_map, names, "rules")
     sys.stdout.write(text + render_rules_sections(rules, knobs.rules_dir))
-    if areas_map is None:
-        return sorted(set(area_labels(record)))
-    return with_loaded(areas_map, names)
+    return record, areas_map
+
+
+def rules_dir_of(value):
+    """The rules directory a knob value names: a string or path, the default for a falsy value."""
+    if not value:
+        return RULES_DIR
+    if isinstance(value, (str, os.PathLike)):
+        return os.fspath(value)
+    raise NotAPath(f"script/context: CONTEXT_RULES_DIR is not a path: {flat(repr(value))}")
 
 
 def knobs_of(local):
     return Knobs(
         all_decisions=bool(getattr(local, "CONTEXT_ALL_DECISIONS", False)),
-        rules_dir=getattr(local, "CONTEXT_RULES_DIR", RULES_DIR),
+        rules_dir=rules_dir_of(getattr(local, "CONTEXT_RULES_DIR", None)),
         epic_design=bool(getattr(local, "CONTEXT_EPIC_DESIGN", True)),
     )
 
@@ -531,11 +558,17 @@ def main(argv):
         sys.stderr.write("".join(line + "\n" for line in (*err.lines, *USAGE)))
         sys.exit(2)
     local = load_local_module()
-    knobs = knobs_of(local)
+    try:
+        knobs = knobs_of(local)
+    except NotAPath as err:
+        sys.stderr.write(f"{err}\n")
+        sys.exit(2)
     if call.area is not None:
-        areas = print_area_decisions(call.area, knobs)
+        areas_map = print_area_decisions(call.area, knobs)
+        areas = with_loaded(areas_map, areas_of_argument(call.area))
     else:
-        areas = print_bead_context(call.bead_id, call.claim, knobs)
+        record, areas_map = print_bead_context(call.bead_id, call.claim, knobs)
+        areas = deciding_areas(record, areas_map)
     hook = getattr(local, "context_after", None)
     if callable(hook):
         code = exit_code_of(hook(call.bead_id, areas))

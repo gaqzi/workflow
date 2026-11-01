@@ -2,7 +2,9 @@
 """Render docs/decisions.md from the decision beads.
 
 A repo may add script/local/decisions.py. It may set DECISIONS_OUT, the path
-to write the index to instead of docs/decisions.md, and define
+to write the index to instead of docs/decisions.md (a string or a path; an
+absolute path, one with a ".." component, or anything else truthy is refused),
+and define
 decisions_after(path), called last with that path once the index is written.
 Its return value is the exit code; None exits 0.
 """
@@ -238,9 +240,11 @@ LOCAL_PATH = os.path.join("script", "local", "decisions.py")
 
 def output_path(local):
     out = getattr(local, "DECISIONS_OUT", None)
-    if isinstance(out, str) and out:
-        return out
-    return DEFAULT_OUT
+    if not out:
+        return DEFAULT_OUT
+    if isinstance(out, os.PathLike):
+        return os.fspath(out)
+    return out
 
 
 def exit_code_of(returned):
@@ -255,9 +259,16 @@ def directories_above(path):
 
 
 def output_refusal(out):
+    if not isinstance(out, str):
+        return f"script/decisions: DECISIONS_OUT is not a path: {one_line(repr(out))}"
+    if os.path.isabs(out) or ".." in out.split(os.sep):
+        return f"script/decisions: {one_line(out)} is outside the repo; refusing to write there"
     parent = os.path.dirname(out)
-    if os.path.islink(out) or any(os.path.islink(d) for d in directories_above(out)):
+    if os.path.islink(out) or os.path.islink(parent):
         return f"script/decisions: {parent} or {out} is a symlink; refusing to write through it"
+    for directory in directories_above(out):
+        if os.path.islink(directory):
+            return f"script/decisions: {directory} is a symlink; refusing to write through it"
     if os.path.exists(out) and not os.path.isfile(out):
         return f"script/decisions: {out} exists and is not a regular file; refusing to replace it"
     return None
