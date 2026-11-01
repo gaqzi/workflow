@@ -421,6 +421,7 @@ def parse_call(args):
         elif arg.startswith("-"):
             raise NotACall([f"script/context: unknown flag: {flat(arg)}"])
         else:
+            # An empty argument counts as no id until an id is held, then as a second id, as the bash does.
             if bead_id:
                 raise NotACall([f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"])
             bead_id = arg

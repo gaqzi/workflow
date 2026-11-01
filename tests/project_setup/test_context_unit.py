@@ -207,11 +207,11 @@ def test_an_areas_file_that_exists_is_read_as_its_text(tmp_path):
             id="a_badly_formed_name_is_unlisted_and_named_as_given",
         ),
         pytest.param(
-            ["bill ing"], "bill ing is not listed; valid areas: api, web\n",
+            ["bill\u2028ing"], "bill ing is not listed; valid areas: api, web\n",
             id="a_line_separator_in_a_name_is_printed_as_a_space",
         ),
         pytest.param(
-            ["a\x07b\x85c d"], "a b c d is not listed; valid areas: api, web\n",
+            ["a\x07b\x85c\u2029d"], "a b c d is not listed; valid areas: api, web\n",
             id="control_characters_in_a_name_are_printed_as_spaces",
         ),
         pytest.param(

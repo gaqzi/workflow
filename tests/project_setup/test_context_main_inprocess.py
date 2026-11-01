@@ -4,10 +4,9 @@ run in-process.
 context.main runs in this process against the fake bd, so the wiring of
 both paths (areas file, bd, claim, stderr warning, area heading) is
 covered without growing the black-box budget, which is limited to the
-epic's cases. The
-pure rules beneath it are pinned in test_context_unit.py and
-test_context_bead_unit.py; the real entry point is proved in
-test_context_blackbox.py.
+epic's cases. The pure rules beneath it are pinned in
+test_context_unit.py and test_context_bead_unit.py; the real entry point
+is proved in test_context_blackbox.py.
 """
 import json
 
