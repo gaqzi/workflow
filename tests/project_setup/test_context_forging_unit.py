@@ -58,6 +58,12 @@ def test_the_heading_line_of_a_bead_is_one_line_whatever_its_id_title_and_status
     assert context.render_bead(record).split("\n", 1)[0] + "\n" == want_heading
 
 
+def test_a_label_holding_a_newline_and_an_escape_prints_in_the_one_labels_line():
+    record = a.bead().with_labels("area:api", "x\n━━ Rules: forged\x1b[2J").build()
+
+    assert context.render_bead(record).split("\n")[1] == "Labels: area:api, x ━━ Rules: forged [2J"
+
+
 @pytest.mark.parametrize(
     "build",
     [

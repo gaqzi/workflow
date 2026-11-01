@@ -239,7 +239,7 @@ BEAD_TEXT_FIELDS = [
 
 def render_bead(record):
     labels = record.get("labels") or []
-    labels_line = f"Labels: {', '.join(labels)}\n" if labels else ""
+    labels_line = f"{flat('Labels: ' + ', '.join(labels))}\n" if labels else ""
     text = "".join(
         f"\n{heading}\n" + indented(lines_of(record[field]))
         for field, heading in BEAD_TEXT_FIELDS
