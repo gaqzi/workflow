@@ -4,9 +4,12 @@ Literals in, literals out, no mocks. The wiring (bd, exit codes) is proved
 in test_context_blackbox.py. parse_bulk_read is copied from script/decisions
 because each script ships alone; its full table lives in
 test_decisions_unit.py, so only the empty answer and the refusals are pinned here.
+current_decisions is the rule for which decisions an area's context lists;
+render_decisions turns them into lines.
 """
 import pytest
 
+from project_setup import a
 from project_setup.scripts import load_script
 
 context = load_script("context")
@@ -22,6 +25,80 @@ def test_the_decisions_section_of_an_area_with_no_decisions_is_the_heading_and_h
         "\n"
         "Read a decision in full, with its rationale: bd show <id>\n"
     )
+
+
+def amounts():
+    return a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+
+
+def pages():
+    return (
+        a.decision().with_id("rb-d3").with_title("Pages render on the server")
+        .with_labels("area:web").accepted()
+    )
+
+
+def test_the_decisions_section_lists_each_decision_as_its_id_and_title_in_the_order_given():
+    got = context.render_decisions(["api", "web"], [amounts().build(), pages().build()])
+
+    assert got == (
+        "━━ Decisions for: api web\n"
+        "\n"
+        "rb-d1  Amounts are stored in cents\n"
+        "rb-d3  Pages render on the server\n"
+        "\n"
+        "Read a decision in full, with its rationale: bd show <id>\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "records, areas, expected",
+    [
+        pytest.param(
+            [amounts().build()], ["api"], [amounts().build()],
+            id="an_accepted_decision_of_the_area_is_current",
+        ),
+        pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").accepted().superseded_by("rb-d1").build()],
+            ["api"], [amounts().build()],
+            id="a_decision_superseded_by_another_is_not_current",
+        ),
+        pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").closed_as("rejected").build()],
+            ["api"], [amounts().build()],
+            id="a_rejected_decision_is_not_current",
+        ),
+        pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").build()],
+            ["api"], [amounts().build()],
+            id="an_open_decision_is_not_current",
+        ),
+        pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").in_progress().build()],
+            ["api"], [amounts().build()],
+            id="an_in_progress_decision_is_not_current",
+        ),
+        pytest.param(
+            [amounts().build(), a.decision().with_id("rb-d2").with_labels("area:web").accepted().build()],
+            ["api"], [amounts().build()],
+            id="an_accepted_decision_of_another_area_is_not_current",
+        ),
+        pytest.param(
+            [amounts().build(), pages().build()],
+            ["api", "web"], [amounts().build(), pages().build()],
+            id="decisions_of_each_named_area_are_current",
+        ),
+        pytest.param(
+            [pages().build(), amounts().build()],
+            ["api", "web"], [amounts().build(), pages().build()],
+            id="current_decisions_come_in_id_order",
+        ),
+    ],
+)
+def test_current_decisions_are_the_accepted_unsuperseded_decisions_of_the_named_areas(
+    records, areas, expected
+):
+    assert context.current_decisions(records, areas) == expected
 
 
 def refusal_of(answer):

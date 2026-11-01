@@ -29,10 +29,28 @@ def parse_bulk_read(answer):
     return records
 
 
-def render_decisions(areas):
+def is_current_in(record, areas):
+    wanted = {f"area:{a}" for a in areas}
+    return (
+        record.get("issue_type") == "decision"
+        and record.get("status") == "closed"
+        and record.get("close_reason") == "accepted"
+        and not any(d.get("type") == "supersedes" for d in record.get("dependencies") or [])
+        and bool(wanted & set(record.get("labels") or []))
+    )
+
+
+def current_decisions(records, areas):
+    return sorted((r for r in records if is_current_in(r, areas)), key=lambda r: r["id"])
+
+
+def render_decisions(areas, decisions=()):
+    rows = "".join(f"{d['id']}  {d['title']}\n" for d in decisions)
+    listing = f"{rows}\n" if rows else ""
     return (
         f"━━ Decisions for: {' '.join(areas)}\n"
         "\n"
+        f"{listing}"
         "Read a decision in full, with its rationale: bd show <id>\n"
     )
 
@@ -52,8 +70,9 @@ def read_records():
 
 
 def main(argv):
-    read_records()
-    sys.stdout.write(render_decisions([argv[2]]))
+    records = read_records()
+    areas = argv[2].split(",")
+    sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
 
 
 if __name__ == "__main__":

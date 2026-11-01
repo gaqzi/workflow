@@ -3,12 +3,15 @@
 The entry point `script/context --area <area>` is run as a subprocess and
 must print the decisions section and exit 0. Only wiring gets a row here;
 rules are proved in unit tests of the script's pure functions
-(test_context_unit.py), which is why this file is small.
+(test_context_unit.py), which is why this file is small. One decision
+superseded by another proves the script reads `bd export`: the line it
+prints comes only from the exported records.
 """
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
 
+from project_setup import a
 from project_setup.scripts import script_path, env_with_first_on_path
 
 
@@ -34,20 +37,47 @@ def run(**overrides):
     )
 
 
-def run_script(repo, fake_bin, *args):
+def run_script(repo, fake_bin, tmp_path, *args, answer=""):
+    records = tmp_path / "answer"
+    records.write_text(answer)
     shutil.copy(script_path("context"), repo / "script" / "context")
     (repo / "script" / "context").chmod(0o755)
     done = subprocess.run(
         ["script/context", *args],
-        cwd=repo, env=env_with_first_on_path(fake_bin),
+        cwd=repo, env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
         capture_output=True, text=True,
     )
     return Run(exit_code=done.returncode, stdout=done.stdout, stderr=done.stderr)
 
 
 def test_an_area_with_no_decisions_prints_the_decisions_heading_and_how_to_read_one(
-    repo, fake_bin
+    repo, fake_bin, tmp_path
 ):
-    got = run_script(repo, fake_bin, "--area", "api")
+    got = run_script(repo, fake_bin, tmp_path, "--area", "api")
 
     assert got == run()
+
+
+def test_a_decision_superseded_by_another_is_left_out_of_the_areas_decisions(
+    repo, fake_bin, tmp_path
+):
+    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+    d2 = (
+        a.decision().with_id("rb-d2").with_title("Amounts are stored as floats")
+        .accepted().superseded_by("rb-d1")
+    )
+
+    got = run_script(
+        repo, fake_bin, tmp_path, "--area", "api",
+        answer=a.jsonl(d1.build(), d2.build()),
+    )
+
+    assert got == run(
+        stdout=(
+            "━━ Decisions for: api\n"
+            "\n"
+            "rb-d1  Amounts are stored in cents\n"
+            "\n"
+            "Read a decision in full, with its rationale: bd show <id>\n"
+        ),
+    )
