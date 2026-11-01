@@ -166,11 +166,22 @@ def result_follows_last_turn_sent(events):
     return any(e.get("type") == "result" for e in events[last_marker + 1:])
 
 
+def results_owed(events):
+    """Results still to come: each turn the driver sent and each task notification
+    starts a turn that ends in one result."""
+    started = sum(1 for e in events
+                  if e.get("type") == "driver_sent" or e.get("subtype") == "task_notification")
+    return started - sum(1 for e in events if e.get("type") == "result")
+
+
 def can_feed(events):
-    """True when the last result is the latest word: nothing pending or resumed
-    and unreturned, nothing after it. Any event of those types after the result
-    counts, because it means the result is not the latest word."""
+    """True when the last result is the latest word: no result owed, nothing
+    pending or resumed and unreturned, nothing after it. Any event of those
+    types after the result counts, because it means the result is not the
+    latest word."""
     if not any(e.get("type") == "result" for e in events):
+        return False
+    if results_owed(events) > 0:
         return False
     if not result_follows_last_turn_sent(events):
         return False

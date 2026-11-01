@@ -247,6 +247,42 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(got, ("wait",))
 
 
+def background_notification_session(*tail):
+    """The recorded order of the pick run: setup sent, a background worker's
+    notification arrives mid-turn, the first result, then the question sent."""
+    return [driver_sent("setup"), tasks_changed(task()), notification(), tasks_changed(),
+            result(), driver_sent("question"), init_event(), assistant_text('W replied "started".'),
+            result()] + list(tail)
+
+
+class TestDecideWithBackgroundNotification(unittest.TestCase):
+    turns = [turn(text="setup"), turn(text="question"), turn(text="JSON")]
+
+    def test_waits_after_the_second_result_while_the_notification_turn_owes_one(self):
+        got = drive.decide(events=background_notification_session(), turns=self.turns, sent=2)
+
+        self.assertEqual(got, ("wait",))
+
+    def test_sends_the_next_turn_after_the_third_result(self):
+        got = drive.decide(events=background_notification_session(result()),
+                           turns=self.turns, sent=2)
+
+        self.assertEqual(got, ("send", turn(text="JSON")))
+
+    def test_feeds_after_the_grace_when_the_owed_result_never_comes(self):
+        got = drive.decide(events=background_notification_session(), turns=self.turns, sent=2,
+                           quiet_seconds=drive.GRACE_SECONDS)
+
+        self.assertEqual(got, ("send", turn(text="JSON")))
+
+    def test_a_session_without_notifications_feeds_after_one_result_per_turn(self):
+        events = [driver_sent("setup"), result(), driver_sent("question"), result()]
+
+        got = drive.decide(events=events, turns=self.turns, sent=2)
+
+        self.assertEqual(got, ("send", turn(text="JSON")))
+
+
 class TestRunSession(unittest.TestCase):
     def test_kills_the_process_when_the_loop_raises(self):
         started = []
