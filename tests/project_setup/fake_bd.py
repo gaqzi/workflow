@@ -6,7 +6,10 @@ BD_FAKE_RECORDS names a file whose bytes are the answer of `bd export`.
 and gets an assignee, started_at, heartbeat_at and lease_expires_at, and its
 updated_at moves, as a real bd claim does.
 BD_FAKE_FAIL, when set, makes a covered call print that text on stderr and
-exit 1. Any call not in COVERED exits 97 and names itself on stderr.
+exit 1. COVERED lists every covered call as an argv pattern, where the token
+ID matches any one argument and hands it to the call. Any other call, and a
+claim of an id the records file lacks, exits 97 and names itself on stderr
+without touching the records file.
 """
 import json
 import os
@@ -24,49 +27,62 @@ def export():
     return 0
 
 
+class NotCovered(Exception):
+    pass
+
+
 def claimed(record):
-    # the keys come in the order bd writes them
-    out = {}
-    for key, value in record.items():
-        out[key] = value
-        if key == "issue_type":
-            out["assignee"] = "Author"
-    out.update(
-        status="in_progress", updated_at=CLAIMED_AT, started_at=CLAIMED_AT,
-        lease_expires_at=LEASE_ENDS_AT, heartbeat_at=CLAIMED_AT,
-    )
-    return out
+    return {
+        **record,
+        "assignee": "Author", "status": "in_progress", "updated_at": CLAIMED_AT,
+        "started_at": CLAIMED_AT, "lease_expires_at": LEASE_ENDS_AT,
+        "heartbeat_at": CLAIMED_AT,
+    }
 
 
 def claim(bead_id):
     path = os.environ["BD_FAKE_RECORDS"]
     with open(path) as answer:
         records = [json.loads(line) for line in answer.read().splitlines() if line.strip()]
+    if bead_id not in [r["id"] for r in records]:
+        raise NotCovered
     rewritten = [claimed(r) if r["id"] == bead_id else r for r in records]
     with open(path, "w") as answer:
         answer.write("".join(json.dumps(r) + "\n" for r in rewritten))
     return 0
 
 
-COVERED = {("export",): export}
+COVERED = {
+    ("export",): export,
+    ("update", "--claim", "--", "ID"): claim,
+}
 
 
 def covered_call(argv):
-    if len(argv) == 4 and argv[:3] == ["update", "--claim", "--"]:
-        return lambda: claim(argv[3])
-    return COVERED.get(tuple(argv))
+    for pattern, call in COVERED.items():
+        if len(pattern) == len(argv) and all(p in ("ID", x) for p, x in zip(pattern, argv)):
+            ids = [x for p, x in zip(pattern, argv) if p == "ID"]
+            return lambda: call(*ids)
+    return None
+
+
+def refuse(argv):
+    sys.stderr.write("fake bd: call not covered by the contract: " + " ".join(argv) + "\n")
+    return 97
 
 
 def main(argv):
     call = covered_call(argv)
     if call is None:
-        sys.stderr.write("fake bd: call not covered by the contract: " + " ".join(argv) + "\n")
-        return 97
+        return refuse(argv)
     failure = os.environ.get("BD_FAKE_FAIL")
     if failure is not None:
         sys.stderr.write(failure + "\n")
         return 1
-    return call()
+    try:
+        return call()
+    except NotCovered:
+        return refuse(argv)
 
 
 if __name__ == "__main__":

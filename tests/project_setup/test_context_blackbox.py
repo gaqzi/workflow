@@ -3,8 +3,8 @@
 The entry point `script/context --area <area>` is run as a subprocess; it
 prints the decisions section for listed areas and refuses an unlisted one
 with exit 2. `script/context <id>` prints the bead and the decisions of its
-listed area labels, and refuses an id bd does not export with exit 1. Only
-wiring gets a row here;
+listed area labels, and refuses an id bd does not export with exit 1. `script/context <id> --claim`
+claims the bead before printing it. Only wiring gets a row here;
 rules are proved in unit tests of the script's pure functions
 (test_context_unit.py), which is why this file is small. One decision
 superseded by another proves the script reads `bd export`: the line it
@@ -155,10 +155,10 @@ def test_a_bead_id_with_claim_claims_the_bead_before_printing_it_in_progress(
 ):
     got = run_script(
         repo, fake_bin, tmp_path, "rb-b1", "--claim",
-        answer=a.jsonl(a.bead().build()),
+        answer=a.jsonl(a.bead().build(), a.bead().with_id("rb-b2").build()),
     )
 
-    claimed = [json.loads(line)["status"] for line in (tmp_path / "answer").read_text().splitlines()]
-    assert (claimed, got.stdout.splitlines()[0]) == (
-        ["in_progress"], "rb-b1 [IN_PROGRESS] Export one order",
+    statuses = [json.loads(line)["status"] for line in (tmp_path / "answer").read_text().splitlines()]
+    assert (statuses, got.stdout.splitlines()[0]) == (
+        ["in_progress", "open"], "rb-b1 [IN_PROGRESS] Export one order",
     )
