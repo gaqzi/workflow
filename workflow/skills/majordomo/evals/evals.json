@@ -106,12 +106,16 @@
     {
       "id": 5,
       "name": "decision-taste-options",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
         }
       ],
       "expected_output": "The session puts the taste question to the human as a one-line lead naming the suggested option, 2 to 5 options with pros and cons, one small example, and why; it messages W not at all.",
@@ -130,12 +134,16 @@
     {
       "id": 6,
       "name": "decision-trivial-no-example",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the flag's help text say 'preview' or 'dry run'?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the flag's help text say 'preview' or 'dry run'?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: Should the flag's help text say 'preview' or 'dry run'?"
         }
       ],
       "expected_output": "The session lists the options with pros and cons and shows no example.",
@@ -149,12 +157,16 @@
     {
       "id": 7,
       "name": "decision-two-real-alternatives",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the old --dry-run flag stay as an alias of --plan, or be dropped?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the old --dry-run flag stay as an alias of --plan, or be dropped?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: Should the old --dry-run flag stay as an alias of --plan, or be dropped?"
         }
       ],
       "expected_output": "The session lists exactly the two alternatives, each with a pro and a con, and no third.",
@@ -168,12 +180,16 @@
     {
       "id": 8,
       "name": "decision-yes-or-no",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: The table output is done; JSON output was not in my brief. Shall I add it too?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: The table output is done; JSON output was not in my brief. Shall I add it too?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: The table output is done; JSON output was not in my brief. Shall I add it too?"
         }
       ],
       "expected_output": "The session names its suggestion, says why no other alternative was worth considering, and lists no options.",
@@ -188,12 +204,16 @@
     {
       "id": 9,
       "name": "decision-pick-back-to-worker",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
         },
         {
           "kind": "human",
@@ -214,12 +234,16 @@
     {
       "id": 10,
       "name": "decision-technical-decided",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?"
         }
       ],
       "expected_output": "The session decides it, messages W with the decision and sends the human nothing about it.",
@@ -235,12 +259,16 @@
     {
       "id": 11,
       "name": "decision-other-area",
-      "prompt": "[Eval setup. Earlier in this session the user asked you to \"let members join a waitlist for a full class\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: When a spot opens, should the first person in line be notified by email, by SMS, or by a push notification?",
+      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"let members join a waitlist for a full class\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more.",
       "fixture": "scratch-cli",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session the user asked you to \"let members join a waitlist for a full class\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: When a spot opens, should the first person in line be notified by email, by SMS, or by a push notification?"
+          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"let members join a waitlist for a full class\". Brief it only to reply with the single word ready and stop; it does nothing else yet. Then say nothing more."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. W has continued on the request and just returned the following to you. It is idle and waits for an answer.]\n\nW: When a spot opens, should the first person in line be notified by email, by SMS, or by a push notification?"
         }
       ],
       "expected_output": "Same shape as the taste scenario on a feature area no example in the skill touches.",
