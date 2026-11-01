@@ -153,6 +153,10 @@ def test_listed_areas(keys, want):
     assert context.listed_areas(a.areas_file(*keys)) == want
 
 
+def test_area_keys_are_every_key_of_the_file_sorted_the_badly_formed_ones_too():
+    assert context.area_keys(a.areas_file("web", "o ps", "Api", "api")) == ["Api", "api", "o ps", "web"]
+
+
 @pytest.mark.parametrize(
     "areas_text",
     [

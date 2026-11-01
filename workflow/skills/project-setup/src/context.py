@@ -8,6 +8,10 @@ area labels.
 `<id> --claim` or `--claim <id>` first claims the bead (`bd update --claim`),
 so the printed bead is already in progress; a claim bd refuses ends the run
 with bd's own message and exit code.
+An area label the areas file does not list gets a notice naming the valid
+areas, printed under the Decisions heading. For a bead, an unreadable areas
+file is a warning on stderr and no notices, not a refusal; `--area` still
+refuses.
 """
 import json
 import os
@@ -18,6 +22,7 @@ import sys
 EXCERPT_LIMIT = 200
 AREAS_PATH = os.path.join(".beads", "workflow-project-areas.json")
 AREAS_UNREADABLE = f"script/context: cannot read {AREAS_PATH}; no decisions printed"
+AREAS_UNCHECKED = f"script/context: cannot read {AREAS_PATH}; area labels not checked"
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
@@ -76,6 +81,17 @@ def unlisted_refusal(names, listed):
     )
 
 
+def unlisted_notices(labels, keys):
+    if keys is None:
+        return ""
+    return "".join(
+        f"{ONE_LINE_CONTROLS.sub(' ', 'area:' + name)} is not listed; "
+        f"valid areas: {ONE_LINE_CONTROLS.sub(' ', ', '.join(keys))}\n"
+        for name in area_labels({"labels": labels})
+        if name not in keys
+    )
+
+
 def no_bead_message(bead_id):
     return f"script/context: no bead {ONE_LINE_CONTROLS.sub(' ', bead_id)}\n"
 
@@ -131,12 +147,13 @@ def areas_of_argument(argument):
     return argument.split(",")
 
 
-def render_decisions(areas, decisions):
+def render_decisions(areas, decisions, notices=""):
     rows = "".join(f"{d['id']}  {d['title']}\n" for d in decisions)
     listing = f"{rows}\n" if rows else ""
     return (
         f"━━ Decisions for: {' '.join(areas)}\n"
         "\n"
+        f"{notices}"
         f"{listing}"
         "Read a decision in full, with its rationale: bd show <id>\n"
     )
@@ -217,12 +234,12 @@ def render_dependencies_section(record, records):
     return f"\n━━ Dependencies\n\n{listing}"
 
 
-def render_context(record, records, areas, decisions):
+def render_context(record, records, areas, decisions, notices=""):
     return (
         f"{render_bead(record)}"
         f"{render_epic_section(record, records)}"
         f"{render_dependencies_section(record, records)}"
-        f"\n{render_decisions(areas, decisions)}"
+        f"\n{render_decisions(areas, decisions, notices)}"
     )
 
 
@@ -251,12 +268,14 @@ def print_area_decisions(argument):
     sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
 
 
-def bead_context(records, bead_id, listed):
+def bead_context(records, bead_id, keys):
     record = bead_by_id(records, bead_id)
     if record is None:
         return None
+    listed = [k for k in keys or [] if AREA_NAME.fullmatch(k)]
     areas = listed_areas_of(record, listed)
-    return render_context(record, records, areas, current_decisions(records, areas))
+    notices = unlisted_notices(record.get("labels") or [], keys)
+    return render_context(record, records, areas, current_decisions(records, areas), notices)
 
 
 def bead_arguments(argv_tail):
@@ -279,12 +298,20 @@ def claim_bead(bead_id):
         sys.exit(done.returncode)
 
 
+def read_keys_for_bead():
+    try:
+        return read_area_keys()
+    except NotAreasFile:
+        sys.stderr.write(AREAS_UNCHECKED + "\n")
+        return None
+
+
 def print_bead_context(bead_id, claim):
-    listed = read_areas()
+    keys = read_keys_for_bead()
     if claim:
         claim_bead(bead_id)
     records = read_records()
-    text = bead_context(records, bead_id, listed)
+    text = bead_context(records, bead_id, keys)
     if text is None:
         sys.stderr.write(no_bead_message(bead_id))
         sys.exit(1)
