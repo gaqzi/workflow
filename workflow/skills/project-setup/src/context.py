@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import NamedTuple, Optional
 
 EXCERPT_LIMIT = 200
 AREAS_PATH = os.path.join(".beads", "workflow-project-areas.json")
@@ -52,6 +53,18 @@ class NotBeadRecords(Exception):
 
 class NotAreasFile(Exception):
     pass
+
+
+class NotACall(Exception):
+    def __init__(self, lines):
+        super().__init__(lines)
+        self.lines = lines
+
+
+class Call(NamedTuple):
+    bead_id: Optional[str]
+    claim: bool
+    area: Optional[str]
 
 
 def parse_areas(areas_text):
@@ -392,7 +405,7 @@ def bead_context(records, bead_id, areas_map):
 
 
 def parse_call(args):
-    """Read what follows script/context: a bead, an area, or the lines of a refusal."""
+    """Read what follows script/context into a Call, or raise NotACall with the lines of a refusal."""
     claim = False
     bead_id = ""
     area = None
@@ -403,21 +416,21 @@ def parse_call(args):
             claim = True
         elif arg == "--area":
             if not rest or not rest[0]:
-                return ("refusal", [])
+                raise NotACall([])
             area = rest.pop(0)
         elif arg.startswith("-"):
-            return ("refusal", [f"script/context: unknown flag: {flat(arg)}"])
+            raise NotACall([f"script/context: unknown flag: {flat(arg)}"])
         elif arg:
             if bead_id:
-                return ("refusal", [f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"])
+                raise NotACall([f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"])
             bead_id = arg
     if area is not None:
         if bead_id or claim:
-            return ("refusal", [])
-        return ("area", area)
+            raise NotACall([])
+        return Call(None, False, area)
     if not bead_id:
-        return ("refusal", [])
-    return ("bead", bead_id, claim)
+        raise NotACall([])
+    return Call(bead_id, claim, None)
 
 
 def claim_command(bead_id):
@@ -458,14 +471,15 @@ def print_bead_context(bead_id, claim):
 
 def main(argv):
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    call = parse_call(argv[1:])
-    if call[0] == "refusal":
-        sys.stderr.write("".join(line + "\n" for line in (*call[1], *USAGE)))
+    try:
+        call = parse_call(argv[1:])
+    except NotACall as err:
+        sys.stderr.write("".join(line + "\n" for line in (*err.lines, *USAGE)))
         sys.exit(2)
-    if call[0] == "area":
-        print_area_decisions(call[1])
+    if call.area is not None:
+        print_area_decisions(call.area)
     else:
-        print_bead_context(call[1], call[2])
+        print_bead_context(call.bead_id, call.claim)
 
 
 if __name__ == "__main__":
