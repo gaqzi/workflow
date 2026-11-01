@@ -71,15 +71,21 @@ class RepoBuilder:
     def with_committed_install(self):
         """Installed at the current release with areas api and web, then git init and one commit."""
         def install_and_commit(root):
-            from project_setup.installer import install_with_areas  # installer imports this package
-            install_with_areas(root)
-            for argv in (
-                ["init", "-q"],
-                ["add", "-A"],
-                ["-c", "user.name=Test Author", "-c", "user.email=author@example.com",
-                 "-c", "commit.gpgsign=false", "commit", "-q", "-m", "install"],
-            ):
-                subprocess.run(["git", *argv], cwd=root, check=True, capture_output=True)
+            # installer.py imports project_setup.a at load, so a top-level import here is circular
+            from project_setup.installer import install_with_areas
+            installed = install_with_areas(root)
+            if installed.exit_code != 0:
+                raise RuntimeError(f"install exited {installed.exit_code}: {installed.output}")
+            env = {
+                **os.environ,
+                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_COUNT": "3",
+                "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "Test Author",
+                "GIT_CONFIG_KEY_1": "user.email", "GIT_CONFIG_VALUE_1": "author@example.com",
+                "GIT_CONFIG_KEY_2": "commit.gpgsign", "GIT_CONFIG_VALUE_2": "false",
+            }
+            for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "install"]):
+                subprocess.run(["git", *argv], cwd=root, env=env, check=True, capture_output=True)
         self._steps.append(install_and_commit)
         return self
 
