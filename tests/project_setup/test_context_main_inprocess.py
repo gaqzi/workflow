@@ -17,14 +17,14 @@ from project_setup.scripts import env_with_first_on_path, load_script
 context = load_script("context")
 
 
-def bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, areas_text):
+def bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, areas_text, label="area:billing"):
     repo = tmp_path / "repo"
     (repo / "script").mkdir(parents=True)
     (repo / ".beads").mkdir()
     if areas_text is not None:
         (repo / ".beads" / "workflow-project-areas.json").write_text(areas_text)
     records = tmp_path / "records.jsonl"
-    records.write_text(a.jsonl(a.bead().with_labels("area:billing").build()))
+    records.write_text(a.jsonl(a.bead().with_labels(label).build()))
     for name, value in env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)).items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(context, "__file__", str(repo / "script" / "context.py"))
@@ -110,3 +110,25 @@ def test_the_bead_path_prints_the_decisions_of_loaded_areas_and_the_rules_files_
         "\n"
         "  Keep fixtures small.\n"
     )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        pytest.param(["--area", "top"], id="the_area_path_for_an_area_that_loads_api"),
+        pytest.param(["rb-b1"], id="the_bead_path_for_a_bead_labelled_with_an_area_that_loads_api"),
+    ],
+)
+def test_the_rules_of_a_loaded_area_are_not_printed_only_those_of_the_named_area(
+    tmp_path, monkeypatch, capsys, fake_bin, args
+):
+    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas().layered().text(), label="area:top")
+    rules = tmp_path / "repo" / ".claude" / "rules"
+    rules.mkdir(parents=True)
+    (rules / "testing.md").write_text("Keep fixtures small.\n")
+    (rules / "style.md").write_text("Name handlers after the verb.\n")
+
+    context.main(["script/context", *args])
+
+    printed = [line for line in capsys.readouterr().out.splitlines() if line.startswith("━━ Rules")]
+    assert printed == []
