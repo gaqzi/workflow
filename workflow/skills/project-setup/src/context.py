@@ -33,14 +33,18 @@ class NotAreasFile(Exception):
     pass
 
 
-def listed_areas(areas_text):
+def area_keys(areas_text):
     try:
         parsed = json.loads(areas_text)
     except (ValueError, RecursionError) as err:
         raise NotAreasFile(f"not JSON: {err}") from err
     if not isinstance(parsed, dict) or not isinstance(parsed.get("areas"), dict):
         raise NotAreasFile(f"expected an object with an \"areas\" object, got {areas_text[:80]!r}")
-    return sorted(k for k in parsed["areas"] if AREA_NAME.fullmatch(k))
+    return sorted(parsed["areas"])
+
+
+def listed_areas(areas_text):
+    return [k for k in area_keys(areas_text) if AREA_NAME.fullmatch(k)]
 
 
 def read_areas_text(path):
@@ -51,9 +55,13 @@ def read_areas_text(path):
         raise NotAreasFile(str(err)) from err
 
 
+def read_area_keys():
+    return area_keys(read_areas_text(AREAS_PATH))
+
+
 def read_areas():
     try:
-        return listed_areas(read_areas_text(AREAS_PATH))
+        return [k for k in read_area_keys() if AREA_NAME.fullmatch(k)]
     except NotAreasFile:
         # The story fixes the message to one line, which is why the cause is not printed.
         sys.stderr.write(AREAS_UNREADABLE + "\n")
