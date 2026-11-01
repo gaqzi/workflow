@@ -138,7 +138,7 @@ def dir_link(**overrides):
 def install_through_file_link(tmp_path, relative):
     outside = tmp_path / "outside"
     outside.write_text(OUTSIDE_TEXT)
-    root = a.repo().with_symlink_to_file(relative, outside).build(tmp_path / "repo")
+    root = a.repo().with_symlink(relative, outside).build(tmp_path / "repo")
 
     ran = install_with_areas(root)
 
@@ -152,7 +152,7 @@ def install_through_file_link(tmp_path, relative):
 def install_through_dir_link(tmp_path, relative):
     outside = tmp_path / "outside"
     outside.mkdir()
-    root = a.repo().with_symlink_to_dir(relative, outside).build(tmp_path / "repo")
+    root = a.repo().with_symlink(relative, outside).build(tmp_path / "repo")
 
     ran = install_with_areas(root)
 

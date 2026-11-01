@@ -58,7 +58,7 @@ class RepoBuilder:
         self._steps.append(lambda root: (root / "script").mkdir(exist_ok=True))
         return self
 
-    def with_symlink_to_file(self, relative, target):
+    def with_symlink(self, relative, target):
         def link(root):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -66,9 +66,6 @@ class RepoBuilder:
             path.symlink_to(target)
         self._steps.append(link)
         return self
-
-    def with_symlink_to_dir(self, relative, target):
-        return self.with_symlink_to_file(relative, target)
 
     def with_read_only_root(self):
         self._root_mode = 0o555
