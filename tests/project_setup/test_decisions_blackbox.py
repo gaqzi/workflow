@@ -232,10 +232,10 @@ def test_an_answer_that_is_not_bead_records_prints_its_excerpt_on_one_line_free_
 ):
     got = run_script(
         repo, fake_bin, tmp_path,
-        stale="Stale content", answer="not json\x1b[2J\r\n",
+        stale="Stale content", answer="<html>not json\x1b[2J\r\n",
     )
 
-    assert got.stderr == "script/decisions: bd did not return bead records: line 1: not json [2J \n"
+    assert got.stderr == "script/decisions: bd did not return bead records: line 1: <html>not json [2J \n"
 
 
 def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which_decision(

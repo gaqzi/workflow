@@ -97,6 +97,11 @@ def flat(text):
     return ONE_LINE_CONTROLS.sub(" ", str(text)).replace("<", "&lt;")
 
 
+def one_line(text):
+    """One line of text for stderr: controls become spaces."""
+    return ONE_LINE_CONTROLS.sub(" ", str(text))
+
+
 def cell(text):
     """One line of text that stays inside a table cell."""
     return flat(text).replace("\\", "\\\\").replace("|", "\\|")
@@ -204,7 +209,7 @@ def read_records():
     try:
         return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
     except NotBeadRecords as err:
-        sys.exit(f"script/decisions: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}")
+        sys.exit(f"script/decisions: bd did not return bead records: line {err.line_number}: {one_line(err.excerpt)}")
 
 
 def read_areas():
