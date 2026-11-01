@@ -222,7 +222,7 @@ decided ("Told W: ..."), no options and no ask: a bare "sent" notice
 does not say what was decided, and the user needs that to object.
 Questions that ask for the user's own words (story-definition's
 intent questions) are not choices, and a dispatch runner's question is
-passed on as written by "Running a dispatch"; both stay outside it.
+passed on as written, per "Running a dispatch"; both stay outside it.
 
 **Contrast pair derived from the bad example.** The good example
 follows from the bad one using only the brief rules' words, so the
