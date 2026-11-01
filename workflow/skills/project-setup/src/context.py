@@ -337,7 +337,7 @@ def read_records():
     try:
         return parse_bulk_read(done.stdout)
     except NotBeadRecords as err:
-        sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {err.excerpt}")
+        sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}")
 
 
 def read_areas():

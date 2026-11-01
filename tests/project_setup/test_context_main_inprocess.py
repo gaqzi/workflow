@@ -132,3 +132,15 @@ def test_the_rules_of_a_loaded_area_are_not_printed_only_those_of_the_named_area
 
     printed = [line for line in capsys.readouterr().out.splitlines() if line.startswith("━━ Rules")]
     assert printed == []
+
+
+def test_a_bd_answer_that_is_not_records_is_refused_with_its_excerpt_on_one_line_free_of_controls(
+    tmp_path, monkeypatch, fake_bin
+):
+    records = bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api"))
+    records.write_bytes(b"not json\x0b\x1b[2J\n")
+
+    with pytest.raises(SystemExit) as exited:
+        context.main(["script/context", "rb-b1"])
+
+    assert exited.value.code == "script/context: bd did not return bead records: line 1: not json  [2J"
