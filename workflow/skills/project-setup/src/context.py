@@ -8,6 +8,7 @@ import sys
 
 EXCERPT_LIMIT = 200
 AREAS_PATH = os.path.join(".beads", "workflow-project-areas.json")
+AREAS_UNREADABLE = f"script/context: cannot read {AREAS_PATH}; no decisions printed"
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 AREA_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
@@ -38,15 +39,20 @@ def read_areas_text(path):
         with open(path, encoding="utf-8") as areas_file:
             return areas_file.read()
     except (OSError, UnicodeDecodeError) as err:
-        raise NotAreasFile(f"cannot read {path}: {err}") from err
+        raise NotAreasFile(str(err)) from err
 
 
-def unreadable_areas_message():
-    return f"script/context: cannot read {AREAS_PATH}; no decisions printed"
+def read_areas():
+    try:
+        return listed_areas(read_areas_text(AREAS_PATH))
+    except NotAreasFile:
+        # The story fixes the message to one line, which is why the cause is not printed.
+        sys.stderr.write(AREAS_UNREADABLE + "\n")
+        sys.exit(2)
 
 
 def unlisted_refusal(names, listed):
-    unlisted = [n for n in names if not AREA_NAME.fullmatch(n) or n not in listed]
+    unlisted = [n for n in names if n not in listed]
     return "".join(
         f"{ONE_LINE_CONTROLS.sub(' ', n)} is not listed; valid areas: {', '.join(listed)}\n"
         for n in unlisted
@@ -131,11 +137,7 @@ def read_records():
 
 def main(argv):
     areas = areas_of_argument(argv[2])
-    try:
-        listed = listed_areas(read_areas_text(AREAS_PATH))
-    except NotAreasFile:
-        sys.stderr.write(unreadable_areas_message() + "\n")
-        sys.exit(2)
+    listed = read_areas()
     refusal = unlisted_refusal(areas, listed)
     if refusal:
         sys.stderr.write(refusal)

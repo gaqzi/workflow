@@ -1,7 +1,8 @@
 """Black-box tests of script/context, run as a subprocess against a fake bd.
 
-The entry point `script/context --area <area>` is run as a subprocess and
-must print the decisions section and exit 0. Only wiring gets a row here;
+The entry point `script/context --area <area>` is run as a subprocess; it
+prints the decisions section for listed areas and refuses an unlisted one
+with exit 2. Only wiring gets a row here;
 rules are proved in unit tests of the script's pure functions
 (test_context_unit.py), which is why this file is small. One decision
 superseded by another proves the script reads `bd export`: the line it

@@ -214,7 +214,17 @@ def test_unlisted_refusal_names_each_area_the_file_does_not_list(names, want):
     assert context.unlisted_refusal(names, ["api", "web"]) == want
 
 
-def test_the_unreadable_areas_message_says_no_decisions_were_printed():
-    assert context.unreadable_areas_message() == (
-        "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed"
+def test_an_unreadable_areas_file_exits_2_naming_the_file_and_printing_no_decisions(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(SystemExit) as exited:
+        context.read_areas()
+
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (
+        2,
+        "",
+        "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n",
     )
