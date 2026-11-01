@@ -217,7 +217,7 @@ def test_a_row_that_starts_with_an_id_cannot_start_with_a_section_mark(render, w
             lambda: context.render_decisions(
                 ["api"], [a.decision().with_id("rb-d1").with_title(None).build()]
             ).split("\n")[2],
-            "rb-d1  None",
+            "rb-d1  null",
             id="a_decision_title_that_is_null",
         ),
         pytest.param(
@@ -231,6 +231,11 @@ def test_a_row_that_starts_with_an_id_cannot_start_with_a_section_mark(render, w
             lambda: context.render_dependency_line(a.bead().closed_as(7).build()),
             "rb-b1 [closed] Export one order\n  closed: 7\n",
             id="a_dependency_close_reason_that_is_a_number",
+        ),
+        pytest.param(
+            lambda: context.render_dependency_line(a.bead().closed_as(True).build()),
+            "rb-b1 [closed] Export one order\n  closed: true\n",
+            id="a_dependency_close_reason_that_is_a_boolean",
         ),
         pytest.param(
             lambda: context.render_bead(a.bead().with_title(5).build()).split("\n")[0],

@@ -97,7 +97,8 @@ def with_loaded(areas_map, names):
 
 
 def flat(value):
-    return ONE_LINE_CONTROLS.sub(" ", str(value))
+    text = value if isinstance(value, str) else json.dumps(value)
+    return ONE_LINE_CONTROLS.sub(" ", text)
 
 
 def unforged(line):
@@ -227,7 +228,7 @@ def areas_of_argument(argument):
 
 def render_decisions(areas, decisions, notices=""):
     rows = "".join(
-        unforged(flat(f"{d['id']}  {d['title']}")) + "\n" for d in decisions
+        unforged(f"{flat(d['id'])}  {flat(d['title'])}") + "\n" for d in decisions
     )
     listing = f"{rows}\n" if rows else ""
     return (
@@ -306,7 +307,7 @@ def render_dependency_line(target):
 def render_dependency_entry(dependency_id, records):
     target = bead_by_id(records, dependency_id)
     if target is None:
-        row = flat(f"{dependency_id} (not found among records)")
+        row = f"{flat(dependency_id)} (not found among records)"
         return unforged(row) + "\n"
     return render_dependency_line(target)
 
