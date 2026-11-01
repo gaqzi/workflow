@@ -168,7 +168,10 @@ def render_epic_section(record, records):
     parents = dependency_targets(record, True)
     if not parents:
         return ""
-    epic = bead_by_id(records, parents[0]) or {}
+    epic = bead_by_id(records, parents[0])
+    if epic is None:
+        body = f"(parent {parents[0]} not found among dependencies)\n"
+        return f"\n━━ Epic {parents[0]}: design\n\n{body}"
     lines = (epic.get("design") or "").splitlines()
     body = "".join(f"  {line}\n" for line in lines) if lines else "  (no design)\n"
     return f"\n━━ Epic {parents[0]}: design\n\n{body}"

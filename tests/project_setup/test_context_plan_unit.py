@@ -101,6 +101,27 @@ def test_an_epic_with_no_design_prints_no_design_under_its_heading():
     )
 
 
+def test_an_epic_missing_from_the_records_prints_that_it_was_not_found_in_place_of_the_design():
+    bead = export_order().with_parent("rb-g1").build()
+
+    assert context.bead_context([bead], "rb-b1", LISTED) == (
+        "rb-b1 [OPEN] Export one order\n"
+        "Labels: area:api\n"
+        "\n"
+        "DESCRIPTION\n"
+        "  Write one order as JSON.\n"
+        "\n"
+        "━━ Epic rb-g1: design\n"
+        "\n"
+        "(parent rb-g1 not found among dependencies)\n"
+        "\n"
+        "━━ Dependencies\n"
+        "\n"
+        "(none)\n"
+        + NO_DECISIONS
+    )
+
+
 @pytest.mark.parametrize(
     "blocking, want_lines",
     [
