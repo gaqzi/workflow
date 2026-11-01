@@ -267,6 +267,11 @@ scout agent type not being installed in the run environment.
 - A run wrote a three-sentence launch message with the plan, chain
   slug and ledger path. The cap is one sentence of about 15 words
   saying only that the runner is launched.
+- Run 16: the launch line was "Runner launched for story S; I'll
+  relay its report when it arrives." It named no plan, but the
+  second clause forecast the next step. The launch sentence now
+  bars a promise or forecast of what comes next, as the post-relay
+  sentence does.
 - An eval session met "Record that ruling as a project decision."
   after the end report and spawned a fresh worker. The rule names
   follow-up work in a reply and keeps the agent id: the runner
