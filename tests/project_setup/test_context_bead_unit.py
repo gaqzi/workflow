@@ -4,8 +4,9 @@ Literals in, literals out, no mocks. render_bead turns a bead record into
 its heading line, labels and the text fields; bead_by_id and
 listed_areas_of choose the bead and which of its labels may select
 decisions; unlisted_notices(area_names, area_keys) words one line per area
-name (the part after "area:") the areas file does not list (area_keys is every key of the file,
-sorted, or None when the file could not be read); bead_context joins the
+name (the part after "area:") the areas file does not list (area_keys is
+every key of the file, sorted, or None when the file could not be read);
+bead_context joins the
 bead to the current decisions of its listed areas and those notices, or is
 None for an id the export does not hold;
 no_bead_message words the refusal for that id on one line. Records are
@@ -281,6 +282,10 @@ def test_only_the_areas_the_file_lists_select_decisions_for_a_bead(keys, labels,
             LISTED, ["area:api", "area:billing"], "api",
             "area:billing is not listed; valid areas: api, web\n",
             id="a_listed_label_beside_an_unlisted_one_adds_no_notice_of_its_own",
+        ),
+        pytest.param(
+            LISTED, ["area:api", "urgent"], "api", "",
+            id="a_label_that_is_not_an_area_gets_no_notice",
         ),
         pytest.param(
             LISTED, ["area:bill\u2028ing"], "",
