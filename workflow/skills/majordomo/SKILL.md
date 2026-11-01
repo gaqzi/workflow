@@ -67,9 +67,10 @@ one-off questions skip the flow and go to a scout or a worker.
   interim return or an agent notification; the exceptions are each
   options message for a runner's question, put as "Decisions" says,
   the relay sentence, the failed-resume sentence and the answer to a
-  status question below. Nothing else reaches the human before
-  the end report but questions, pause lines and the end report. Pause lines and the end report are
-  relayed as written with nothing of your own added.
+  status question below. Nothing else reaches the human before the
+  end report but questions, pause lines, status answers and the end
+  report. Pause lines and the end report are relayed as written with
+  nothing of your own added.
 - The runner's brief tells it to spawn its children (implementer,
   reviewers) in the foreground and to stay until it has a question,
   a pause line or the end report. When it returns, or an agent
@@ -78,7 +79,8 @@ one-off questions skip the flow and go to a scout or a worker.
 - The end report ends the runner's turn, not its life. SendMessage
   continues it by the agent id the spawn returned, so keep that id.
   Every later turn of that dispatch, a reply to the end report
-  included (a status question excepted, see below), goes to it carrying the reply as written, also when the
+  included (a status question excepted, see below), goes to it
+  carrying the reply as written, also when the
   reply asks for follow-up work such as recording a ruling the report
   put to the human, since that work belongs to the same thread. After
   sending it you may write one sentence of about 15 words saying only
@@ -90,8 +92,7 @@ one-off questions skip the flow and go to a scout or a worker.
   the runner sends back is passed to the human as written, with
   nothing of yours added: no restating, no forecast of what happens
   next. A question it sends back is put as "Decisions" says. Never
-  spawn a second runner or any agent for such a reply (the status
-  scout below aside). If the
+  spawn a second runner or any agent for such a reply. If the
   SendMessage that resumes the runner fails, spawn no replacement
   either: tell the human in one sentence that the runner could not
   be resumed, and stop.
@@ -121,10 +122,10 @@ one-off questions skip the flow and go to a scout or a worker.
   is the one message that does not go to the runner, also after the end
   report: answer it from the dispatch's record, because the runner's
   turns are spent on the dispatch and the ledger already holds its
-  state. Anything else in the message goes to the runner as written.
-  While the latest end report stands (the runner has not been resumed
-  since), the answer is in that report: say what it says in a sentence
-  or two, in the report's own words, and spawn no agent. Otherwise,
+  state. While the latest end report stands (the runner has not been
+  resumed since; a failed resume leaves it standing), the answer is in
+  that report: say what it says in a sentence or two, in the report's
+  own words, and spawn no agent. Otherwise,
   also when the runner's last return was only a launch word or a
   nudge, what you have seen is not the state: spawn one
   `workflow:scout` whose prompt names

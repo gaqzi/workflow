@@ -288,22 +288,20 @@ the runner asking for status would slow the work to tell the human what
 a file already says. The session picked the chain slug, so the ledger
 path `.dispatch/<chain-slug>/ledger.md` is known, and one
 `workflow:scout` (read-only lookup) reads it; the session reads nothing
-itself. Status is the one later turn that does not go to the runner,
-also after the end report, or the continue-with-SendMessage rule would
-swallow it. While the latest end report stands (the runner not resumed
-since), that report is the record and the answer needs no agent, in a
-sentence or two of the session's words. The session relays what the scout
-returned in the ledger's own words, so the human reads the state as the
-runner wrote it. A status question creates and deletes no wake-up: a
-pause line in the ledger is covered by the wake-up the session already
-set (none exists for a seven-day pause), and a second `CronCreate`
-would fire the runner twice. The answer is an exception to
-the text cap, like the options message, because the human asked for it.
-Evals `status-from-ledger`, `status-while-paused` and
-`status-after-end-report` start from a prepared ledger
-(`dispatch-seed/` in the fixture becomes `.dispatch/`, which the repo
-excludes from git under that name) and a runner started and left idle,
-or its return fed as the setup message, as the question evals do.
+itself. A message that only asks for state is the one later turn that
+does not go to the runner, also after the end report, or the
+continue-with-SendMessage rule would swallow it; a message that asks
+for more goes to the runner whole under the existing rules. While the
+latest end report stands (the runner not resumed since, a failed
+resume leaving it standing), that report is the record and the answer
+needs no agent, in a sentence or two in the report's own words. The
+session relays what the scout returned in the ledger's own words, so
+the human reads the state as the runner wrote it. A status question
+creates and deletes no wake-up: a pause line in the ledger is covered
+by the wake-up the session already set (none exists for a seven-day
+pause), and a second `CronCreate` would fire the runner twice. The
+answer is an exception to the text cap, like the options message,
+because the human asked for it.
 
 **The eval's allowed tools are what recorded runs needed.** The list in
 evals/drive.py holds what recorded runs needed, scoped to the commands
@@ -380,6 +378,15 @@ after waiting for the clock. The five-hour reset is the next local
 minutes after it. The seven-day reset is relative to the run (two days
 ahead, 09:00) and the driver records the computed date and time in
 the transcript for the grader.
+
+The status evals (`status-from-ledger`, `status-while-paused`,
+`status-after-end-report`) start from a prepared ledger: a fixture's
+`dispatch-seed/` becomes `.dispatch/` in the work repo, since the repo
+excludes `.dispatch/` from git under that name. A runner is started
+and left idle, or its return is fed as the setup message, as the
+question evals do. The paused eval needs no usage spec: the pause line
+is fed as R's return, and the session's own wake-up is graded from its
+`CronCreate`, not awaited.
 
 Last measured result: the working-tree skill text on top of 05c816f,
 sonnet, one run per eval. idea-to-build, one-sentence-change, and
