@@ -14,9 +14,9 @@ entries that the areas file lists, one level deep) and prints its rules files
 after the decisions. The Decisions heading names only the areas asked for;
 loaded areas add decisions, not rules. A loads entry naming no listed area is
 dropped, and a rules file that is missing, a link, or unreadable is skipped, all
-silently, as is every rules file when the rules directory is absolute, has a
-".." component, or has a link anywhere from the repo root down to it. A rules file that is not UTF-8 is printed with each invalid byte
-replaced by U+FFFD.
+silently, as is every rules file when the rules directory has a link anywhere
+from the repo root down to it. A rules file that is not UTF-8 is printed with
+each invalid byte replaced by U+FFFD.
 An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
 file is a warning on stderr and no notices, not a refusal; `--area` still
@@ -29,8 +29,9 @@ the call is read and not at all for a refused call. It is executed into a fresh
 module, so nothing is cached or written to the repo. It may set
 CONTEXT_ALL_DECISIONS (true: print the current decisions of every area),
 CONTEXT_EPIC_DESIGN (false: leave out the epic's design) and CONTEXT_RULES_DIR
-(the directory the rules files are read from; a string or a path, anything
-else truthy ends the call with exit 2), and may define
+(the directory the rules files are read from; a string or a path that is
+relative and has no ".." component, anything else truthy or any other path ends
+the call with exit 2 before anything is read or claimed), and may define
 context_after(bead_id, areas), called last after the output is written. It gets
 None as bead_id under --area, and the labelled or asked-for areas with the
 areas they load. Its return value is the exit code; None exits 0.
@@ -68,7 +69,7 @@ class NotAreasFile(Exception):
     pass
 
 
-class NotAPath(Exception):
+class BadRulesDir(Exception):
     pass
 
 
@@ -176,10 +177,8 @@ def render_rules(name, text):
 
 
 def unsafe_rules_dir(rules_dir):
-    """True for a directory that leaves the repo or has a link from the repo root down to it."""
+    """True for a directory that has a link from the repo root down to it."""
     parts = [p for p in rules_dir.split(os.sep) if p]
-    if os.path.isabs(rules_dir) or ".." in parts:
-        return True
     return any(os.path.islink(os.path.join(*parts[:i])) for i in range(1, len(parts) + 1))
 
 
@@ -523,12 +522,17 @@ def print_bead_context(bead_id, claim, knobs):
 
 
 def rules_dir_of(value):
-    """The rules directory a knob value names: a string or path, the default for a falsy value."""
+    """The rules directory a knob value names: a relative string or path without a ".." component, the default for a falsy value."""
     if not value:
         return RULES_DIR
-    if isinstance(value, (str, os.PathLike)):
-        return os.fspath(value)
-    raise NotAPath(f"script/context: CONTEXT_RULES_DIR is not a path: {flat(repr(value))}")
+    if not isinstance(value, (str, os.PathLike)):
+        raise BadRulesDir(f"script/context: CONTEXT_RULES_DIR is not a path: {flat(repr(value))}")
+    rules_dir = os.fspath(value)
+    if os.path.isabs(rules_dir) or ".." in rules_dir.split(os.sep):
+        raise BadRulesDir(
+            f"script/context: CONTEXT_RULES_DIR must be relative with no '..' component: {flat(repr(rules_dir))}"
+        )
+    return rules_dir
 
 
 def knobs_of(local):
@@ -565,7 +569,7 @@ def main(argv):
     local = load_local_module()
     try:
         knobs = knobs_of(local)
-    except NotAPath as err:
+    except BadRulesDir as err:
         sys.stderr.write(f"{err}\n")
         sys.exit(2)
     if call.area is not None:

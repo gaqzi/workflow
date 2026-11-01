@@ -151,39 +151,48 @@ def test_a_rules_file_that_is_a_link_in_the_given_directory_is_skipped(tmp_path,
     assert context.render_rules_sections(["api"], rules_dir=AGENT_RULES) == ""
 
 
-def a_real_directory_of_rules_outside_the_repo(tmp_path, monkeypatch):
-    (tmp_path / "repo").mkdir()
-    (tmp_path / "outside").mkdir()
-    (tmp_path / "outside" / "api.md").write_text("Outside text.\n")
-    monkeypatch.chdir(tmp_path / "repo")
-    return str(tmp_path / "outside")
-
-
-def a_directory_of_rules_reached_by_leaving_the_repo(tmp_path, monkeypatch):
-    a_real_directory_of_rules_outside_the_repo(tmp_path, monkeypatch)
-    return os.path.join("..", "outside")
-
-
-def a_directory_of_rules_below_a_linked_ancestor(tmp_path, monkeypatch):
+def test_the_rules_are_skipped_for_a_directory_below_a_linked_ancestor(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "real" / "rules").mkdir(parents=True)
     (tmp_path / "real" / "rules" / "api.md").write_text("Linked text.\n")
     (tmp_path / "agent").symlink_to(tmp_path / "real")
-    return os.path.join("agent", "rules")
+
+    assert context.render_rules_sections(["api"], rules_dir=os.path.join("agent", "rules")) == ""
 
 
 @pytest.mark.parametrize(
-    "layout",
+    "value",
     [
-        pytest.param(a_real_directory_of_rules_outside_the_repo, id="an absolute directory"),
-        pytest.param(a_directory_of_rules_reached_by_leaving_the_repo, id="a directory with a parent component"),
-        pytest.param(a_directory_of_rules_below_a_linked_ancestor, id="a directory below a linked ancestor"),
+        pytest.param("/outside/rules", id="an absolute directory"),
+        pytest.param("/", id="the root"),
+        pytest.param("..", id="the parent alone"),
+        pytest.param("../outside", id="a leading parent component"),
+        pytest.param("rules/../other", id="a parent component in the middle"),
+        pytest.param("rules/..", id="a trailing parent component"),
+        pytest.param(Path("/outside/rules"), id="an absolute path object"),
     ],
 )
-def test_the_rules_are_skipped_for_a_directory_outside_the_repo_or_below_a_link(layout, tmp_path, monkeypatch):
-    rules_dir = layout(tmp_path, monkeypatch)
+def test_a_rules_directory_that_is_absolute_or_has_a_parent_component_is_refused(value):
+    with pytest.raises(context.BadRulesDir):
+        context.rules_dir_of(value)
 
-    assert context.render_rules_sections(["api"], rules_dir=rules_dir) == ""
+
+def test_the_refusal_of_a_rules_directory_names_the_value():
+    with pytest.raises(context.BadRulesDir, match="/outside/rules"):
+        context.rules_dir_of("/outside/rules")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("..rules", id="a name starting with two dots"),
+        pytest.param("rules..", id="a name ending with two dots"),
+        pytest.param("a/..b/c", id="a name with two dots inside a nested path"),
+        pytest.param(".claude/agent-rules", id="a relative nested directory"),
+    ],
+)
+def test_a_relative_rules_directory_without_a_parent_component_is_kept_as_given(value):
+    assert context.rules_dir_of(value) == value
 
 
 RECORD = a.bead().with_labels("area:api", "area:web", "area:billing").build()

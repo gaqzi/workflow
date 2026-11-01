@@ -274,15 +274,18 @@ def test_the_hook_on_the_bead_path_gets_no_areas_when_the_areas_file_cannot_be_r
     assert (exited.value.code, capsys.readouterr().out.splitlines()[-1]) == (3, "after rb-b1")
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        pytest.param("5", id="a_number"),
-        pytest.param("['x']", id="a_list"),
-    ],
-)
-def test_a_rules_directory_that_is_not_a_path_ends_the_call_with_nothing_printed_and_no_hook(
-    tmp_path, monkeypatch, capsys, fake_bin, value
+BAD_RULES_DIRS = [
+    pytest.param("5", "5", id="a_number"),
+    pytest.param("['x']", "['x']", id="a_list"),
+    pytest.param("'/outside/rules'", "/outside/rules", id="an_absolute_directory"),
+    pytest.param("'../outside'", "../outside", id="a_leading_parent_component"),
+    pytest.param("'rules/../other'", "rules/../other", id="a_parent_component_in_the_middle"),
+]
+
+
+@pytest.mark.parametrize("value, shown", BAD_RULES_DIRS)
+def test_a_rules_directory_that_cannot_be_used_ends_the_call_with_nothing_printed_and_no_hook(
+    tmp_path, monkeypatch, capsys, fake_bin, value, shown
 ):
     repo_with(tmp_path, monkeypatch, fake_bin, local=f"CONTEXT_RULES_DIR = {value}\n" + AFTER_HOOK)
 
@@ -292,14 +295,8 @@ def test_a_rules_directory_that_is_not_a_path_ends_the_call_with_nothing_printed
     assert (exited.value.code, capsys.readouterr().out) == (2, "")
 
 
-@pytest.mark.parametrize(
-    "value, shown",
-    [
-        pytest.param("5", "5", id="a_number"),
-        pytest.param("['x']", "['x']", id="a_list"),
-    ],
-)
-def test_the_refusal_of_a_rules_directory_that_is_not_a_path_names_the_value_on_stderr(
+@pytest.mark.parametrize("value, shown", BAD_RULES_DIRS)
+def test_the_refusal_of_a_rules_directory_that_cannot_be_used_names_the_value_on_stderr(
     tmp_path, monkeypatch, capsys, fake_bin, value, shown
 ):
     repo_with(tmp_path, monkeypatch, fake_bin, local=f"CONTEXT_RULES_DIR = {value}\n")
@@ -309,3 +306,23 @@ def test_the_refusal_of_a_rules_directory_that_is_not_a_path_names_the_value_on_
 
     err = capsys.readouterr().err
     assert (err.startswith("script/context: CONTEXT_RULES_DIR"), shown in err) == (True, True)
+
+
+@pytest.mark.parametrize("value, shown", BAD_RULES_DIRS)
+def test_a_rules_directory_that_cannot_be_used_leaves_the_bead_unclaimed(
+    tmp_path, monkeypatch, capsys, fake_bin, value, shown
+):
+    repo_with(tmp_path, monkeypatch, fake_bin, local=f"CONTEXT_RULES_DIR = {value}\n")
+
+    with pytest.raises(SystemExit):
+        context.main(["script/context", "rb-b1", "--claim"])
+
+    assert (tmp_path / "records.jsonl").read_text(encoding="utf-8") == default_records()
+
+
+def test_a_rules_directory_whose_name_only_starts_with_two_dots_is_not_refused(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    repo_with(tmp_path, monkeypatch, fake_bin, local='CONTEXT_RULES_DIR = "..rules"\n')
+
+    assert output_of(capsys, "rb-b1") == DEFAULT_OUTPUT
