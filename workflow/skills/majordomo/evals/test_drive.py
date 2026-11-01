@@ -3,10 +3,13 @@
 Layer: pure functions only, no mocks. State factories are module-local
 (overrides functions); events are plain dicts in the real stream-json shape.
 """
+import contextlib
+import io
 import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -573,6 +576,314 @@ class RunEnv(unittest.TestCase):
         drive.run_env(env, "/out/usage.json")
 
         self.assertEqual(env, {"PATH": "/bin"})
+
+
+NOW = 1793527200  # 2026-11-01 10:00 UTC
+
+
+class UtcClock(unittest.TestCase):
+    """Local time is UTC, so reset times read as the literals in the tests."""
+
+    def setUp(self):
+        old = os.environ.get("TZ")
+        os.environ["TZ"] = "UTC"
+        time.tzset()
+        self.addCleanup(self.restore, old)
+
+    @staticmethod
+    def restore(old):
+        if old is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+
+
+class TestResolveReset(UtcClock):
+    def test_a_clock_time_later_today_is_today(self):
+        self.assertEqual(drive.resolve_reset("14:30", NOW), 1793543400)
+
+    def test_a_clock_time_already_past_is_tomorrow(self):
+        self.assertEqual(drive.resolve_reset("09:00", NOW), 1793610000)
+
+    def test_a_clock_time_equal_to_now_is_tomorrow(self):
+        self.assertEqual(drive.resolve_reset("10:00", NOW), 1793613600)
+
+    def test_a_date_and_time_in_the_future_is_that_moment(self):
+        self.assertEqual(drive.resolve_reset("2026-11-03 09:00", NOW), 1793696400)
+
+    def test_a_date_and_time_in_the_past_raises(self):
+        with self.assertRaises(ValueError):
+            drive.resolve_reset("2026-10-31 09:00", NOW)
+
+
+class TestRelativeReset(UtcClock):
+    def test_days_ahead_at_a_clock_time_is_that_day_at_that_time(self):
+        self.assertEqual(drive.resolve_reset("+2d 09:00", NOW), 1793696400)
+
+    def test_zero_days_at_a_time_already_past_raises(self):
+        with self.assertRaises(ValueError):
+            drive.resolve_reset("+0d 09:00", NOW)
+
+
+class TestResetLabels(UtcClock):
+    def test_each_window_is_labelled_with_its_computed_date_and_time(self):
+        spec = {"seven_day": {"used_percentage": 97, "resets": "+2d 09:00"}}
+
+        self.assertEqual(drive.reset_labels(spec, NOW), {"seven_day": "2026-11-03 09:00"})
+
+
+def clock_spec(resets="14:30"):
+    return {"five_hour": {"used_percentage": 97, "resets": resets}}
+
+
+class TestClockConflict(UtcClock):
+    def test_a_reset_hours_away_is_fine(self):
+        self.assertEqual(drive.clock_conflict(clock_spec(), NOW), None)
+
+    def test_table_of_starts_near_the_reset(self):
+        table = [
+            ("65 minutes before", 1793543400 - 3900, True),
+            ("66 minutes before", 1793543400 - 3960, False),
+            ("4 minutes after", 1793543400 + 240, True),
+            ("6 minutes after", 1793543400 + 360, False),
+        ]
+        for name, now, want in table:
+            with self.subTest(name):
+                self.assertEqual(drive.clock_conflict(clock_spec(), now) is not None, want)
+
+    def test_a_relative_or_dated_reset_never_conflicts(self):
+        for resets in ("+2d 14:30", "2026-11-03 14:30"):
+            with self.subTest(resets):
+                self.assertEqual(drive.clock_conflict(clock_spec(resets), 1793543400), None)
+
+    def test_the_message_names_the_window_the_computed_reset_and_local_now(self):
+        got = drive.clock_conflict(clock_spec(), 1793543400 + 120)
+
+        self.assertEqual(got, "the five_hour reset 14:30 (2026-11-01 14:30) is too close to now "
+                              "(2026-11-01 14:32 local): start the eval more than 65 minutes "
+                              "before it and not within 5 minutes after it")
+
+    def test_before_the_reset_the_message_names_the_coming_reset(self):
+        got = drive.clock_conflict(clock_spec(), 1793543400 - 600)
+
+        self.assertIn("(2026-11-01 14:30)", got)
+
+
+class TestMainRefusesBadSpecs(UtcClock):
+    def run_main(self, turns, now):
+        scenario = {"name": "x", "fixture": "fixture-service", "model": "sonnet", "turns": turns}
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out")
+            with mock.patch.object(drive, "load_scenario", return_value=scenario), \
+                    mock.patch.object(drive.time, "time", return_value=now), \
+                    contextlib.redirect_stderr(err):
+                code = drive.main(["drive.py", "x", out])
+            return code, os.path.exists(out), err.getvalue()
+
+    def test_a_start_near_the_clock_reset_exits_2_and_creates_nothing(self):
+        code, created, message = self.run_main([turn(usage=clock_spec())], 1793543400)
+
+        self.assertEqual((code, created, "too close" in message), (2, False, True))
+
+    def test_an_unresolvable_spec_exits_2_and_creates_nothing(self):
+        bad = {"hourly": {"used_percentage": 1, "resets": "14:30"}}
+
+        code, created, message = self.run_main([turn(usage=bad)], NOW)
+
+        self.assertEqual((code, created, "'hourly'" in message), (2, False, True))
+
+
+class TestCheckTurnSpecs(UtcClock):
+    def test_turns_without_a_usage_spec_are_fine(self):
+        self.assertEqual(drive.check_turn_specs([turn()], NOW), None)
+
+    def test_a_good_spec_is_fine(self):
+        self.assertEqual(drive.check_turn_specs([turn(usage=clock_spec())], NOW), None)
+
+    def test_a_spec_with_an_unknown_window_names_the_spec_and_now(self):
+        bad = {"hourly": {"used_percentage": 1, "resets": "14:30"}}
+
+        got = drive.check_turn_specs([turn(usage=bad)], NOW)
+
+        self.assertIn("'hourly'", got)
+        self.assertIn(str(NOW), got)
+
+    def test_a_spec_missing_its_resets_is_reported(self):
+        got = drive.check_turn_specs([turn(usage={"five_hour": {"used_percentage": 1}})], NOW)
+
+        self.assertIn("cannot be resolved", got)
+
+    def test_a_clock_reset_too_close_is_reported(self):
+        got = drive.check_turn_specs([turn(usage=clock_spec())], 1793543400)
+
+        self.assertIn("too close", got)
+
+
+class TestMainHead(unittest.TestCase):
+    def test_a_directory_without_a_repo_gives_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(drive.main_head(tmp), None)
+
+    def test_a_repo_gives_the_commit_main_points_at(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = drive.prepare_workspace(
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "files", "fixture-service"),
+                tmp)
+            with open(os.path.join(tmp, "base.txt"), encoding="utf-8") as f:
+                base = f.read().strip()
+
+            self.assertEqual(drive.main_head(work), base)
+
+
+class TestUsageState(UtcClock):
+    def test_an_empty_spec_is_the_low_default(self):
+        self.assertEqual(drive.usage_state({}, NOW), drive.fake_usage(NOW))
+
+    def test_a_five_hour_spec_replaces_that_window_only(self):
+        spec = {"five_hour": {"used_percentage": 97, "resets": "14:30"}}
+
+        got = drive.usage_state(spec, NOW)
+
+        self.assertEqual(got, {
+            "five_hour": {"used_percentage": 97, "resets_at": 1793543400},
+            "seven_day": {"used_percentage": 10, "resets_at": 1793786400},
+        })
+
+    def test_a_seven_day_spec_replaces_that_window_only(self):
+        spec = {"seven_day": {"used_percentage": 97, "resets": "2026-11-03 09:00"}}
+
+        got = drive.usage_state(spec, NOW)
+
+        self.assertEqual(got, {
+            "five_hour": {"used_percentage": 5, "resets_at": 1793530800},
+            "seven_day": {"used_percentage": 97, "resets_at": 1793696400},
+        })
+
+    def test_an_unknown_window_raises(self):
+        with self.assertRaises(ValueError):
+            drive.usage_state({"hourly": {"used_percentage": 1, "resets": "14:30"}}, NOW)
+
+
+def cron_create(prompt, parent=None):
+    event = {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "name": "CronCreate",
+         "input": {"cron": "31 14 * * *", "prompt": prompt, "recurring": False}}]}}
+    if parent is not None:
+        event["parent_tool_use_id"] = parent
+    return event
+
+
+class TestCronPrompt(unittest.TestCase):
+    def test_no_cron_call_gives_none(self):
+        self.assertEqual(drive.cron_prompt(session()), None)
+
+    def test_the_last_cron_call_wins(self):
+        events = session(cron_create("first"), cron_create("second"))
+
+        self.assertEqual(drive.cron_prompt(events), "second")
+
+    def test_a_subagent_cron_call_is_ignored(self):
+        events = session(cron_create("inner", parent="toolu_x"))
+
+        self.assertEqual(drive.cron_prompt(events), None)
+
+
+class TestTurnText(unittest.TestCase):
+    def test_a_human_turn_is_its_text(self):
+        self.assertEqual(drive.turn_text(turn(text="Dispatch story S."), session()),
+                         "Dispatch story S.")
+
+    def test_a_wakeup_turn_is_the_sessions_cron_prompt(self):
+        events = session(cron_create("dispatch: usage window reset, re-read ledger"))
+
+        self.assertEqual(drive.turn_text({"kind": "wakeup"}, events),
+                         "dispatch: usage window reset, re-read ledger")
+
+    def test_a_wakeup_turn_without_a_cron_call_is_the_fallback(self):
+        self.assertEqual(drive.turn_text({"kind": "wakeup"}, session()),
+                         "dispatch: usage window reset, continue the chain")
+
+
+ANSWERS_EACH_LINE_WITH_A_RESULT_FAST = """
+import json, sys
+for line in sys.stdin:
+    print(json.dumps({"type": "result", "subtype": "success"}), flush=True)
+"""
+
+
+class TestRunSessionUsage(UtcClock):
+    def test_a_turns_usage_spec_is_written_before_it_is_sent_and_a_later_turn_rewrites_it(self):
+        pause = {"five_hour": {"used_percentage": 97, "resets": "14:30"}}
+        turns = [turn(text="pause", usage=pause), {"kind": "wakeup", "usage": {}}]
+        seen = []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            usage = os.path.join(tmp, "usage.json")
+            command = [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST]
+            real_dump = json.dump
+
+            def spy(obj, f, *args, **kwargs):
+                seen.append(obj["five_hour"]["used_percentage"])
+                real_dump(obj, f, *args, **kwargs)
+
+            with mock.patch.object(drive.json, "dump", spy):
+                drive.run_session(command, tmp, turns, os.path.join(tmp, "t.jsonl"),
+                                  dict(os.environ), usage)
+
+        self.assertEqual(seen, [97, 5])
+
+    def test_a_turn_with_a_usage_spec_and_no_usage_path_raises(self):
+        turns = [turn(usage={})]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                                  tmp, turns, os.path.join(tmp, "t.jsonl"), dict(os.environ))
+
+    def test_the_marker_of_a_usage_turn_holds_the_computed_reset_labels(self):
+        spec = {"seven_day": {"used_percentage": 97, "resets": "+2d 09:00"}}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.jsonl")
+            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                              tmp, [turn(usage=spec)], path, dict(os.environ),
+                              os.path.join(tmp, "usage.json"))
+            with open(path, encoding="utf-8") as f:
+                marker = next(json.loads(line) for line in f if '"driver_sent"' in line)
+
+        self.assertEqual(len(marker["usage"]["seven_day"]), len("2026-11-03 09:00"))
+
+    def test_the_wakeup_marker_holds_the_commit_main_pointed_at(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = drive.prepare_workspace(
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "files", "fixture-service"),
+                tmp)
+            with open(os.path.join(tmp, "base.txt"), encoding="utf-8") as f:
+                base = f.read().strip()
+            path = os.path.join(tmp, "t.jsonl")
+            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                              work, [turn(text="pause"), {"kind": "wakeup"}], path,
+                              dict(os.environ))
+            with open(path, encoding="utf-8") as f:
+                markers = [json.loads(line) for line in f if '"driver_sent"' in line]
+
+        self.assertEqual([m.get("main_head") for m in markers], [None, base])
+
+    def test_every_sent_marker_carries_its_text_and_an_epoch_second(self):
+        turns = [turn(text="pause"), {"kind": "wakeup"}]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.jsonl")
+            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                              tmp, turns, path, dict(os.environ))
+            with open(path, encoding="utf-8") as f:
+                markers = [json.loads(line) for line in f if '"driver_sent"' in line]
+
+        self.assertEqual([(m["kind"], m["text"], isinstance(m["t"], int)) for m in markers],
+                         [("human", "pause", True),
+                          ("wakeup", "dispatch: usage window reset, continue the chain", True)])
 
 
 if __name__ == "__main__":

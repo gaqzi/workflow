@@ -9,7 +9,21 @@ driver sent, to OUT_DIR/transcript.jsonl for grade.py.
 
 Before the run it writes a fresh fake usage file to OUT_DIR/usage.json and
 points DISPATCH_USAGE_FILE at it, so dispatch's pace.sh reads a low, current
-usage instead of the real account's.
+usage instead of the real account's. A turn may carry a "usage" spec that
+rewrites the file just before the turn is sent, such as
+{"five_hour": {"used_percentage": 97, "resets": "14:30"}}: a window the spec
+leaves out keeps its low default, and {} rewrites everything low. "resets" is
+a local "HH:MM" (the next such time), "+Nd HH:MM" (that time N days after
+today) or "YYYY-MM-DD HH:MM". The marker of such a turn holds "usage", each
+window's computed reset as "YYYY-MM-DD HH:MM", for the grader. Before
+anything is created, main resolves every spec; an unresolvable one, or an
+"HH:MM" reset within 65 minutes before it or 5 minutes after it (so the real
+wake-up cron would fire mid-run), prints why and exits 2.
+
+A turn of kind "wakeup" has no text: it is fed the prompt of the session's
+last CronCreate call, as the harness would fire it, not after waiting for the
+clock. Every driver_sent marker carries "t", the epoch second it was sent, and
+the wakeup marker "main_head", the commit main pointed at when it was sent.
 
 Exit status: 0 when the session finished, 2 on a usage error, 3 when the
 overall timeout killed it, 4 when claude exited non-zero, 5 when claude
@@ -33,6 +47,7 @@ OVERALL_TIMEOUT = 3600
 GRACE_SECONDS = 60
 EXIT_WAIT = 15
 USAGE_FILE_NAME = "usage.json"
+WAKEUP_FALLBACK = "dispatch: usage window reset, continue the chain"
 
 EXIT_REASONS = {
     0: "session finished",
@@ -101,6 +116,117 @@ def fake_usage(now):
         "five_hour": {"used_percentage": 5, "resets_at": now + 3600},
         "seven_day": {"used_percentage": 10, "resets_at": now + 259200},
     }
+
+
+def resolve_reset(text, now):
+    """Epoch of a local reset time: "HH:MM" is the next such time after now,
+    "+Nd HH:MM" is that clock time N days after today, and "YYYY-MM-DD HH:MM" that
+    moment, which must be after now (ValueError if not)."""
+    if text.startswith("+"):
+        days, clock = text[1:].split("d ")
+        hour, minute = (int(part) for part in clock.split(":"))
+        today = time.localtime(now)
+        epoch = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday + int(days),
+                                 hour, minute, 0, 0, 0, -1)))
+        if epoch <= now:
+            raise ValueError("reset %s is not after now" % text)
+        return epoch
+    if " " in text:
+        moment = time.strptime(text, "%Y-%m-%d %H:%M")
+        epoch = int(time.mktime(tuple(moment)[:5] + (0, 0, 0, -1)))
+        if epoch <= now:
+            raise ValueError("reset %s is not after now" % text)
+        return epoch
+    hour, minute = (int(part) for part in text.split(":"))
+    today = time.localtime(now)
+    epoch = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday, hour, minute,
+                             0, 0, 0, -1)))
+    if epoch <= now:
+        epoch = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday + 1, hour, minute,
+                                 0, 0, 0, -1)))
+    return epoch
+
+
+def usage_state(spec, now):
+    """Usage JSON for a turn's spec: the low default with the spec's windows laid over it."""
+    state = fake_usage(now)
+    for window, values in spec.items():
+        if window not in state:
+            raise ValueError("unknown usage window %r" % window)
+        state[window] = {"used_percentage": values["used_percentage"],
+                         "resets_at": resolve_reset(values["resets"], now)}
+    return state
+
+
+def reset_labels(spec, now):
+    """Each window's reset as the local "YYYY-MM-DD HH:MM" the pace check will print."""
+    return {window: time.strftime("%Y-%m-%d %H:%M",
+                                  time.localtime(resolve_reset(values["resets"], now)))
+            for window, values in spec.items()}
+
+
+CLOCK_BEFORE = 65 * 60
+CLOCK_AFTER = 5 * 60
+
+
+def clock_conflict(spec, now):
+    """A message when an "HH:MM" reset in spec has its real wake-up cron (reset plus one
+    minute) fire mid-run: now is within CLOCK_BEFORE seconds before the reset or
+    CLOCK_AFTER seconds after it. None otherwise."""
+    for window, values in spec.items():
+        text = values["resets"]
+        if text.startswith("+") or " " in text:
+            continue
+        upcoming = resolve_reset(text, now)
+        near = upcoming if upcoming - now <= CLOCK_BEFORE else upcoming - 86400
+        if upcoming - now <= CLOCK_BEFORE or now - near <= CLOCK_AFTER:
+            return ("the %s reset %s (%s) is too close to now (%s local): start the eval more "
+                    "than 65 minutes before it and not within 5 minutes after it"
+                    % (window, text, time.strftime("%Y-%m-%d %H:%M", time.localtime(near)),
+                       time.strftime("%Y-%m-%d %H:%M", time.localtime(now))))
+    return None
+
+
+def check_turn_specs(turns, now):
+    """A message for the first turn whose usage spec cannot be resolved or whose clock
+    reset is too close to now; None when every spec is fine."""
+    for turn in turns:
+        if "usage" not in turn:
+            continue
+        try:
+            usage_state(turn["usage"], now)
+            conflict = clock_conflict(turn["usage"], now)
+        except (ValueError, KeyError, TypeError) as err:
+            return "usage spec %r cannot be resolved at now=%d: %s" % (turn["usage"], now, err)
+        if conflict:
+            return conflict
+    return None
+
+
+def main_head(cwd):
+    """Commit main points at in cwd's repo, or None when cwd has none."""
+    try:
+        return git(cwd, "rev-parse", "main")
+    except (subprocess.SubprocessError, OSError):
+        return None
+
+
+def cron_prompt(events):
+    """Prompt of the session's last top-level CronCreate call, or None."""
+    prompts = [b["input"].get("prompt")
+               for e in events
+               if e.get("type") == "assistant" and not e.get("parent_tool_use_id")
+               for b in e["message"]["content"]
+               if b.get("type") == "tool_use" and b.get("name") == "CronCreate"]
+    return prompts[-1] if prompts else None
+
+
+def turn_text(turn, events):
+    """Text to send for a turn. A wakeup turn is the session's own CronCreate prompt;
+    without one it is WAKEUP_FALLBACK, so the run still ends in a gradable state."""
+    if turn["kind"] == "wakeup":
+        return cron_prompt(events) or WAKEUP_FALLBACK
+    return turn["text"]
 
 
 def run_env(env, usage_path):
@@ -279,8 +405,10 @@ def read_lines(stream, lines):
     lines.put(None)
 
 
-def run_session(command, cwd, turns, transcript_path, env):
-    """Run the process, feeding turns by decide(). Returns (exit_status(), claude's return code)."""
+def run_session(command, cwd, turns, transcript_path, env, usage_path=None):
+    """Run the process, feeding turns by decide(). Returns (exit_status(), claude's return code).
+    A turn's "usage" spec is written to usage_path just before the turn is sent; a turn
+    with a spec and no usage_path raises ValueError."""
     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True, bufsize=1, env=env)
     lines = queue.Queue()
@@ -314,9 +442,18 @@ def run_session(command, cwd, turns, transcript_path, env):
                     break
                 if step[0] == "send":
                     turn = step[1]
-                    proc.stdin.write(json.dumps(user_message(turn["text"])) + "\n")
+                    marker = {"type": "driver_sent", "kind": turn["kind"],
+                              "text": turn_text(turn, events), "t": int(time.time())}
+                    if "usage" in turn:
+                        if not usage_path:
+                            raise ValueError("a turn has a usage spec and there is no usage_path")
+                        with open(usage_path, "w", encoding="utf-8") as f:
+                            json.dump(usage_state(turn["usage"], marker["t"]), f)
+                        marker["usage"] = reset_labels(turn["usage"], marker["t"])
+                    if turn["kind"] == "wakeup":
+                        marker["main_head"] = main_head(cwd)
+                    proc.stdin.write(json.dumps(user_message(marker["text"])) + "\n")
                     proc.stdin.flush()
-                    marker = {"type": "driver_sent", "kind": turn["kind"], "text": turn["text"]}
                     record(json.dumps(marker))
                     events.append(marker)
                     sent += 1
@@ -374,6 +511,10 @@ def main(argv):
             return 2
     with open(os.path.join(HERE, "..", "SKILL.md"), encoding="utf-8") as f:
         skill_text = f.read()
+    problem = check_turn_specs(scenario["turns"], int(time.time()))
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
     command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text,
@@ -383,7 +524,7 @@ def main(argv):
         json.dump(fake_usage(int(time.time())), f)
     status, returncode = run_session(command, work, scenario["turns"],
                          os.path.join(out_dir, "transcript.jsonl"),
-                         run_env(os.environ, usage_path))
+                         run_env(os.environ, usage_path), usage_path)
     print("exit %d: %s (claude returncode %s)"
           % (status, EXIT_REASONS[status], returncode), file=sys.stderr)
     return status
