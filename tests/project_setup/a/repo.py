@@ -79,6 +79,15 @@ class RepoBuilder:
         self._steps.append(lambda root: (root / "script").mkdir(exist_ok=True))
         return self
 
+    def with_read_only_script_dir_holding(self, relative, text):
+        """script/ is a directory this user cannot add files to, holding relative with exactly this text."""
+        def place(root):
+            (root / "script").mkdir(exist_ok=True)
+            (root / relative).write_text(text)
+            (root / "script").chmod(0o555)
+        self._steps.append(place)
+        return self
+
     def with_symlink(self, relative, target):
         def link(root):
             path = root / relative
@@ -143,6 +152,36 @@ class RepoBuilder:
             _replace(path)
             path.write_text(text)
         self._steps.append(write)
+        return self
+
+    def with_fifo(self, relative):
+        """After the steps before it, relative is a FIFO, so reading it blocks."""
+        def replace_with_fifo(root):
+            path = root / relative
+            _replace(path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            os.mkfifo(path)
+        self._steps.append(replace_with_fifo)
+        return self
+
+    def with_read_only_file(self, relative, text):
+        """After the steps before it, the file holds exactly this text and this user cannot write it."""
+        def write(root):
+            path = root / relative
+            _replace(path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            path.chmod(0o444)
+        self._steps.append(write)
+        return self
+
+    def with_directory(self, relative):
+        """After the steps before it, relative is a directory."""
+        def replace_with_directory(root):
+            path = root / relative
+            _replace(path)
+            path.mkdir(parents=True)
+        self._steps.append(replace_with_directory)
         return self
 
     def with_prime_md_directory(self):

@@ -15,7 +15,9 @@ characters is never echoed raw (an individual test). A PRIME.md that is a
 directory is refused with the stamp left at its release (an individual test).
 A managed file this user cannot write is refused before the walk (a table).
 Every write is checked before the first one happens, so the stamp is not
-the only thing that keeps a refused install clean.
+the only thing that keeps a refused install clean. That the stamp is written
+last is proven in test_install_fresh_scripts_blackbox.py, by an install whose
+copy of a script fails midway.
 
 A refusal prints a line holding "install:" or "refusing:", which every refusal of
 the script does. A broken marker pair is one of the differences the hash check

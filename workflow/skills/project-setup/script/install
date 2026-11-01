@@ -6,7 +6,9 @@
 # stamped repo it first refuses unless the four files it manages (script/context,
 # script/decisions and the marked blocks of .beads/PRIME.md and CLAUDE.md) still
 # hash to the stamp's values, then walks the chain to that release. <json> is the whole
-# areas-file document.
+# areas-file document. On a repo with no valid stamp it first refuses, before
+# writing anything, when script/context or script/decisions already exists and
+# is not a regular file byte-identical to the release's.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -193,6 +195,28 @@ replace_marked_block() {
     { print }
   ' "$1"
 }
+
+# The scripts, in order, that exist in the repo and are not regular files
+# byte-identical to the release's; one per line.
+differing_scripts() {
+  for key in script/context script/decisions; do
+    if [ -e "$to/$key" ]; then
+      if [ ! -f "$to/$key" ] || ! cmp -s "$to/$key" "$files/$key"; then
+        echo "$key"
+      fi
+    fi
+  done
+}
+
+if [ -z "$stamped" ]; then
+  require_managed_files_writable
+  differing=$(differing_scripts)
+  if [ -n "$differing" ]; then
+    echo "refusing: these already exist and differ from release $(printf '%s' "$release" | cut -c 1-12):" >&2
+    printf '%s\n' "$differing" >&2
+    exit 1
+  fi
+fi
 
 mkdir -p "$to/script" "$to/.beads"
 cp "$files/script/context" "$to/script/context"
