@@ -17,9 +17,7 @@ import pytest
 
 from project_setup import a
 from project_setup.installer import install_with_areas
-from project_setup.readback import (
-    HOOK_TEXT, SETTINGS_ABSENT, SETTINGS_FIFO, lines_holding, settings_state,
-)
+from project_setup.readback import HOOK_TEXT, SettingsState, lines_holding, settings_state
 
 WARNING = 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json'
 HOOKLESS = a.settings().hookless().build()
@@ -35,7 +33,7 @@ class HookCheck:
     warning_lines: int
     session_start_lines: int
     first_line_starts_with_installed_release: bool
-    settings_after: str
+    settings_after: SettingsState
 
 
 def hook_check(**overrides):
@@ -47,14 +45,10 @@ def hook_check(**overrides):
             warning_lines=0,
             session_start_lines=0,
             first_line_starts_with_installed_release=True,
-            settings_after=a.bd_init_settings(),
+            settings_after=SettingsState("file", a.bd_init_settings()),
         ),
         **overrides,
     )
-
-
-def kind_of(state):
-    return {SETTINGS_FIFO: "fifo", SETTINGS_ABSENT: "absent"}.get(state, "file")
 
 
 def install_and_observe(root, start):
@@ -64,8 +58,8 @@ def install_and_observe(root, start):
     ran = install_with_areas(root)
 
     return HookCheck(
-        settings_kind_before=kind_of(before),
-        hook_lines_before=lines_holding(before, HOOK_TEXT),
+        settings_kind_before=before.kind,
+        hook_lines_before=lines_holding(before.text, HOOK_TEXT),
         exit_code=ran.exit_code,
         warning_lines=lines_holding(ran.output, WARNING),
         session_start_lines=lines_holding(ran.output, "SessionStart hook"),
@@ -84,32 +78,36 @@ MISSING_HOOK = [
     pytest.param(
         a.repo().with_settings(HOOKLESS),
         hook_check(
-            hook_lines_before=0, warning_lines=1, session_start_lines=1, settings_after=HOOKLESS),
+            hook_lines_before=0, warning_lines=1, session_start_lines=1,
+            settings_after=SettingsState("file", HOOKLESS)),
         id="settings without the hook are reported and left alone",
     ),
     pytest.param(
         a.repo().without_settings(),
         hook_check(
             settings_kind_before="absent", hook_lines_before=0, warning_lines=1,
-            session_start_lines=1, settings_after=SETTINGS_ABSENT),
+            session_start_lines=1, settings_after=SettingsState("absent", None)),
         id="a missing settings file is reported and stays missing",
     ),
     pytest.param(
         a.repo().with_settings(HOOK_UNDER_PRE_COMPACT),
-        hook_check(warning_lines=1, session_start_lines=1, settings_after=HOOK_UNDER_PRE_COMPACT),
+        hook_check(
+            warning_lines=1, session_start_lines=1,
+            settings_after=SettingsState("file", HOOK_UNDER_PRE_COMPACT)),
         id="the hook under another event is reported",
     ),
     pytest.param(
         a.repo().with_settings(HOOK_TEXT_IN_OTHER_FIELDS),
         hook_check(
-            warning_lines=1, session_start_lines=1, settings_after=HOOK_TEXT_IN_OTHER_FIELDS),
+            warning_lines=1, session_start_lines=1,
+            settings_after=SettingsState("file", HOOK_TEXT_IN_OTHER_FIELDS)),
         id="the hook text in a non-command field is reported",
     ),
     pytest.param(
         a.repo().with_fifo_settings(),
         hook_check(
             settings_kind_before="fifo", hook_lines_before=0, warning_lines=1,
-            session_start_lines=1, settings_after=SETTINGS_FIFO),
+            session_start_lines=1, settings_after=SettingsState("fifo", None)),
         id="a settings file that is a FIFO is reported without hanging",
     ),
 ]

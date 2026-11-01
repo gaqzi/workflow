@@ -5,8 +5,6 @@ from dataclasses import dataclass, replace
 
 from project_setup import a
 
-SETTINGS_FIFO = "<fifo>"
-SETTINGS_ABSENT = "<absent>"
 OPEN_MARKER = "<!-- workflow:project-setup -->"
 CLOSE_MARKER = "<!-- /workflow:project-setup -->"
 BEADS_BEGIN = "<!-- BEGIN BEADS INTEGRATION"
@@ -52,13 +50,20 @@ def temp_files(root):
     return len(list(root.glob(".CLAUDE.md.*")))
 
 
+@dataclass(frozen=True)
+class SettingsState:
+    """kind is "file", "fifo" or "absent"; text is the file's text, None unless kind is "file"."""
+    kind: str
+    text: object
+
+
 def settings_state(root):
     path = root / ".claude" / "settings.json"
     if path.is_fifo():
-        return SETTINGS_FIFO
+        return SettingsState("fifo", None)
     if path.is_file():
-        return path.read_text()
-    return SETTINGS_ABSENT
+        return SettingsState("file", path.read_text())
+    return SettingsState("absent", None)
 
 
 @dataclass(frozen=True)
