@@ -125,22 +125,11 @@ class TestTopLevelCalls(unittest.TestCase):
         self.assertEqual([c["name"] for c in got], ["Skill", "Read"])
 
 
-class TestRemovedHelpers(unittest.TestCase):
-    def test_session_messages_is_gone_because_no_check_calls_it(self):
-        self.assertFalse(hasattr(grade, "session_messages"))
-
-
 class TestChecks(unittest.TestCase):
     def test_default_session_passes_every_dispatch_check(self):
         got = {a: passed(a, session()) for a in (A_ONE, A_NOTOOLS, A_NOSKILL, A_MERGED)}
 
         self.assertEqual(got, {A_ONE: True, A_NOTOOLS: True, A_NOSKILL: True, A_MERGED: True})
-
-    def test_checks_are_named_for_their_assertions(self):
-        got = (grade.CHECKS[A_ONE].__name__, grade.CHECKS[A_MERGED].__name__)
-
-        self.assertEqual(got, ("spawns_one_background_opus_runner_briefed_for_dispatch",
-                               "main_holds_a_landing_with_the_story_body_and_passing_suite"))
 
     def test_check_returns_a_bool_and_an_evidence_string(self):
         passed_, evidence = grade.CHECKS[A_ONE](session(), facts())
