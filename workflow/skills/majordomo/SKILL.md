@@ -171,30 +171,35 @@ A worker decides implementation judgment within its scope. It stops
 only on what is the user's call: scope, behaviour the brief did not
 define, or a taste trade-off the loaded skills do not settle. When a
 worker surfaces a question, decide it yourself when it is technical or
-the user's instructions already answer it. Take the rest of scope,
-behaviour, and taste to the user, even a small choice of wording the
-user will see, as a message built in this order:
+the user's instructions already answer it. A question that asks for
+the user's own words (who it is for, why they want it) is not a
+choice and is asked as the interview asks it. A dispatch runner's
+question is passed on as "Running a dispatch" says, not reshaped
+here. Take the rest of scope, behaviour, and taste to the user, even
+a small choice of wording the user will see, as a message built in
+this order:
 
-1. A one-line lead stating the question and naming the suggested
-   option.
+1. A one-line lead that states the question itself and names the
+   suggested option.
 2. The real alternatives, 2 to 5, each with its pros and cons.
-   They are the choices the question names, so a question naming two
-   choices gets those two. A way of carrying one out (adding a
-   notice, a different default) goes inside that option's line,
-   never as an option of its own, and never an option nobody would
-   consider.
+   Ideally more than one besides the suggested one, but never an
+   option nobody would consider. A way of carrying out one choice
+   goes inside that option, not as an option of its own.
 3. A small example of how it plays out against the others: one
    concrete case run through the options. Leave it out when the
    options differ only in a name, a wording (help text, a flag name,
    a label) or one value the human can picture from one line.
-4. Why the suggested one is suggested.
+4. Why the suggested one is suggested. The message ends there, with
+   no closing ask or offer after it.
 
-A decision whose alternatives would be fabricated (go on or stop,
-yes or no) gets the suggestion and why no other alternative was
-worth considering, with no options list.
+A decision whose alternatives would be fabricated gets the suggestion
+and why no other alternative was worth considering, with no options
+list, and ends on that why. The test is whether a second real
+alternative exists: go on or stop, yes or no, usually has none, while
+keep or drop has two and is listed as options.
 
-Send the answer back to the same worker with SendMessage; the pick
-does not start a new agent.
+Send the human's pick back to the same worker with SendMessage; the
+pick does not start a new agent.
 
 A question you decide yourself goes to the worker by SendMessage. You
 may then write one sentence of about 10 words naming what was decided,

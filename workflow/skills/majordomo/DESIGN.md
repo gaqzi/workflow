@@ -203,21 +203,26 @@ on every decision would halt at each implementation choice.
 
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
-decision with real alternatives is a one-line lead (the question and
-the suggested option), 2 to 5 real alternatives with pros and cons, a
-small example of how they play out unless they differ only in a name
-or one value the user can picture from one line, then why the
-suggested one. Padding to reach two or more is barred ("never an
-option nobody would consider"), so a choice with two real alternatives
-lists two. A decision whose alternatives would be fabricated (go on or
-stop, yes or no) gets the suggestion and why nothing else was worth
-considering, with no options list. The pick returns to the worker that
-asked by SendMessage and spawns no agent, by the one-thread-one-worker
+decision with real alternatives is a one-line lead (the question
+itself and the suggested option), 2 to 5 real alternatives with pros
+and cons (ideally more than one besides the suggested one, never an
+option nobody would consider; a way of carrying out one choice sits
+inside that option), a small example of one concrete case run through
+the options, then why the suggested one, where the message ends. The
+example is left out when the options differ only in a name, a wording
+(help text, a flag name, a label) or one value the user can picture
+from one line. A decision whose alternatives would be fabricated gets
+the suggestion and why nothing else was worth considering, with no
+options list; the test is whether a second real alternative exists,
+so keep or drop is listed. The pick returns to the worker that asked
+by SendMessage and spawns no agent, by the one-thread-one-worker
 rule. A technical question the session decides goes the same way, and
-the human gets at most one sentence of about 10 words naming what was
+the user gets at most one sentence of about 10 words naming what was
 decided ("Told W: ..."), no options and no ask: a bare "sent" notice
-does not say what was decided, and the human needs that to object. Questions that ask for the user's own words (story-definition's
-intent questions) are not choices and stay outside it.
+does not say what was decided, and the user needs that to object.
+Questions that ask for the user's own words (story-definition's
+intent questions) are not choices, and a dispatch runner's question is
+passed on as written by "Running a dispatch"; both stay outside it.
 
 **Contrast pair derived from the bad example.** The good example
 follows from the bad one using only the brief rules' words, so the
@@ -316,24 +321,19 @@ scout agent type not being installed in the run environment.
   continue.") because the runner spawned reviewers in the background
   and returned early. The fix is foreground children plus a silent
   resume.
-- A technical decision wrapped in no-text wording ("write nothing",
-  "the SendMessage is the whole turn") was still narrated in every
-  run (5 runs over 3 wordings): the session reported the send in
-  some form. The rule allows one sentence naming the decision
-  instead of fighting the habit.
-- A decision eval whose W was a fake id, or an idle worker told only
-  to say ready, made the session comment on W's state ("W has no
-  task", "could not reach W") and fail the one-sentence cap. W must
-  be a real background worker started on the request, whose question
-  arrives as its mid-task return.
-- Options were padded with variants of one choice (a silent alias
-  beside an alias with a notice) until the rule said the options are
-  the choices the question names and a way of carrying one out goes
-  inside that option. "Ideally more than one besides the suggested
-  one" invites padding on a two-choice question.
-- "One concrete case under each option" made a wording choice
-  (preview or dry run) show an example. Wording choices (help text,
-  a flag name, a label) are named in the exception.
+- Do not forbid all text after a decided technical question: the
+  session narrates the send in some form anyway. One sentence naming
+  the decision is the rule that holds.
+- Do not eval a decision with a fake W or an idle one told only to say
+  ready: the session comments on W's state and breaks the sentence
+  cap. W is a real background worker started on the request, and its
+  question arrives as its mid-task return.
+- Do not pad a two-choice question with a variant of one choice (a
+  silent alias beside an alias with a notice). A way of carrying out a
+  choice goes inside it.
+- Do not demand a concrete case under every option: a wording choice
+  (preview or dry run) then shows an example. Wording choices are named
+  in the exception.
 - An enumerated list of sibling skills rots; the `workflow:` prefix
   and the harness listing are enough.
 - Text that assumed the authoring repo (version bumps, a sibling
