@@ -88,7 +88,10 @@ one-off questions skip the flow and go to a scout or a worker.
   sends back is passed to the human as written, with nothing of yours
   added: no restating, no forecast of what happens next. A question
   it sends back is put as "Decisions" says. Never spawn a second
-  runner or any agent for such a reply.
+  runner or any agent for such a reply. If the SendMessage that
+  resumes the runner fails, spawn no replacement either: tell the
+  human in one sentence that the runner could not be resumed, and
+  stop.
 - A pause line is passed to the human as written, with no text of
   your own. Its resume time decides the rest: a bare `<HH:MM>`
   (`paused at <used>% at <now>, resuming at <HH:MM>`) schedules a

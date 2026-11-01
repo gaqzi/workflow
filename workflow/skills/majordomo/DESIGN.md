@@ -79,7 +79,11 @@ next message, turns woken by the runner's return included, and a
 pause line or end report the runner sends back is passed on as
 written, with nothing of the session's own added (no restating, no
 forecast); a question it sends back is put as options (below). No
-second runner, no agent for the reply.
+second runner, no agent for the reply. When the SendMessage that
+resumes the runner fails, the session spawns no replacement: it tells
+the human in one sentence that the runner could not be resumed and
+stops, because a replacement forks the ledger and decides again what
+the human already ruled on.
 
 **The runner's children run in the foreground.** The brief tells the
 runner to spawn its implementer and reviewers in the foreground and to
@@ -375,6 +379,10 @@ scout agent type not being installed in the run environment.
   So the pause evals grade the session's resume call (SendMessage to
   the same runner, no spawn), not the tool result. Bead wf-az8
   tracks the systemic fix.
+- With no rule for a failed resume (run 6, `dispatch-scope-question`),
+  the session spawned a second runner and wrote its landing report
+  after "No transcript found". The failed resume now ends in one
+  sentence and no spawn.
 - Do not grade H's build or merge in `dispatch-scope-question`: the
   runner asked its question itself before spawning an implementer, and
   resuming it with the answer failed in the sandbox ("No transcript
