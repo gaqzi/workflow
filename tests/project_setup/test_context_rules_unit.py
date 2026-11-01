@@ -86,6 +86,11 @@ def regular_rules(root):
     write(root, ".claude/rules/testing.md", TESTING)
 
 
+def file_that_is_not_utf8(root):
+    (root / ".claude" / "rules").mkdir(parents=True)
+    (root / ".claude" / "rules" / "testing.md").write_bytes(b"Keep\xff fixtures small.\n")
+
+
 def nothing_yet(root):
     pass
 
@@ -143,6 +148,10 @@ def read_after(layout, monkeypatch, tmp_path):
 
 def test_a_regular_rules_file_under_real_directories_is_read_as_written(monkeypatch, tmp_path):
     assert read_after(regular_rules, monkeypatch, tmp_path) == TESTING
+
+
+def test_a_rules_file_that_is_not_utf8_is_read_with_each_invalid_byte_replaced(monkeypatch, tmp_path):
+    assert read_after(file_that_is_not_utf8, monkeypatch, tmp_path) == "Keep\ufffd fixtures small.\n"
 
 
 @pytest.mark.parametrize(
