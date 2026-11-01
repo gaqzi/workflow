@@ -95,11 +95,27 @@ def with_loaded(areas_map, names):
     return sorted(set(names) | set(loaded))
 
 
+def flat(value):
+    return ONE_LINE_CONTROLS.sub(" ", value)
+
+
+def lines_of(text):
+    # Split on "\n" only: every other control character is flattened later.
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def indented(lines):
+    return "".join(f"  {flat(line)}\n" for line in lines)
+
+
 def rules_body(text):
-    lines = text.splitlines()
+    lines = lines_of(text)
     if lines and lines[0] == "---" and "---" in lines[1:]:
         lines = lines[lines.index("---", 1) + 1:]
-    return "".join(f"  {line}\n" for line in lines)
+    return indented(lines)
 
 
 def render_rules(name, text):
@@ -113,7 +129,7 @@ def read_rules_file(name):
     if not os.path.isfile(path):
         return None
     try:
-        with open(path, encoding="utf-8") as rules_file:
+        with open(path, encoding="utf-8", newline="") as rules_file:
             return rules_file.read()
     except (OSError, UnicodeDecodeError):
         # Skipped silently, as the bash script skips an unreadable rules file.
@@ -128,7 +144,7 @@ def render_rules_sections(names):
 def unlisted_refusal(names, listed):
     unlisted = [n for n in names if n not in listed]
     return "".join(
-        f"{ONE_LINE_CONTROLS.sub(' ', n)} is not listed; valid areas: {', '.join(listed)}\n"
+        f"{flat(n)} is not listed; valid areas: {', '.join(listed)}\n"
         for n in unlisted
     )
 
@@ -137,15 +153,15 @@ def unlisted_notices(area_names, keys):
     if keys is None:
         return ""
     return "".join(
-        f"{ONE_LINE_CONTROLS.sub(' ', 'area:' + name)} is not listed; "
-        f"valid areas: {ONE_LINE_CONTROLS.sub(' ', ', '.join(keys))}\n"
+        f"{flat('area:' + name)} is not listed; "
+        f"valid areas: {flat(', '.join(keys))}\n"
         for name in area_names
         if name not in keys
     )
 
 
 def no_bead_message(bead_id):
-    return f"script/context: no bead {ONE_LINE_CONTROLS.sub(' ', bead_id)}\n"
+    return f"script/context: no bead {flat(bead_id)}\n"
 
 
 def parse_bulk_read(answer):
@@ -200,7 +216,7 @@ def areas_of_argument(argument):
 
 
 def render_decisions(areas, decisions, notices=""):
-    rows = "".join(f"{d['id']}  {d['title']}\n" for d in decisions)
+    rows = "".join(f"{flat(d['id'])}  {flat(d['title'])}\n" for d in decisions)
     listing = f"{rows}\n" if rows else ""
     return (
         f"━━ Decisions for: {' '.join(areas)}\n"
@@ -223,11 +239,12 @@ def render_bead(record):
     labels = record.get("labels") or []
     labels_line = f"Labels: {', '.join(labels)}\n" if labels else ""
     text = "".join(
-        f"\n{heading}\n" + "".join(f"  {line}\n" for line in record[field].splitlines())
+        f"\n{heading}\n" + indented(lines_of(record[field]))
         for field, heading in BEAD_TEXT_FIELDS
         if record.get(field)
     )
-    return f"{record['id']} [{record['status'].upper()}] {record['title']}\n{labels_line}{text}"
+    heading = f"{record['id']} [{record['status'].upper()}] {record['title']}"
+    return f"{flat(heading)}\n{labels_line}{text}"
 
 
 def bead_by_id(records, bead_id):
@@ -260,23 +277,24 @@ def render_epic_section(record, records):
         return ""
     epic = bead_by_id(records, parents[0])
     if epic is None:
-        body = f"(parent {parents[0]} not found among dependencies)\n"
-        return f"\n━━ Epic {parents[0]}: design\n\n{body}"
-    lines = (epic.get("design") or "").splitlines()
-    body = "".join(f"  {line}\n" for line in lines) if lines else "  (no design)\n"
-    return f"\n━━ Epic {parents[0]}: design\n\n{body}"
+        body = f"(parent {flat(parents[0])} not found among dependencies)\n"
+        return f"\n━━ Epic {flat(parents[0])}: design\n\n{body}"
+    lines = lines_of(epic.get("design") or "")
+    body = indented(lines) if lines else "  (no design)\n"
+    return f"\n━━ Epic {flat(parents[0])}: design\n\n{body}"
 
 
 def render_dependency_line(target):
     reason = target.get("close_reason")
-    closed = f"  closed: {reason}\n" if reason else ""
-    return f"{target['id']} [{target['status']}] {target['title']}\n{closed}"
+    closed = f"  closed: {flat(reason)}\n" if reason else ""
+    heading = f"{target['id']} [{target['status']}] {target['title']}"
+    return f"{flat(heading)}\n{closed}"
 
 
 def render_dependency_entry(dependency_id, records):
     target = bead_by_id(records, dependency_id)
     if target is None:
-        return f"{dependency_id} (not found among records)\n"
+        return f"{flat(dependency_id)} (not found among records)\n"
     return render_dependency_line(target)
 
 
