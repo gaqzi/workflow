@@ -121,6 +121,37 @@ def render_decisions(areas, decisions):
     )
 
 
+BEAD_TEXT_FIELDS = [
+    ("description", "DESCRIPTION"),
+    ("design", "DESIGN"),
+    ("acceptance_criteria", "ACCEPTANCE CRITERIA"),
+    ("notes", "NOTES"),
+]
+
+
+def render_bead(record):
+    labels = record.get("labels") or []
+    labels_line = f"Labels: {', '.join(labels)}\n" if labels else ""
+    text = "".join(
+        f"\n{heading}\n" + "".join(f"  {line}\n" for line in record[field].splitlines())
+        for field, heading in BEAD_TEXT_FIELDS
+        if record.get(field)
+    )
+    return f"{record['id']} [{record['status'].upper()}] {record['title']}\n{labels_line}{text}"
+
+
+def bead_by_id(records, bead_id):
+    return next((r for r in records if r["id"] == bead_id), None)
+
+
+def listed_area_labels(record, listed):
+    return sorted(set(area_labels(record)) & set(listed))
+
+
+def render_context(record, areas, decisions):
+    return f"{render_bead(record)}\n{render_decisions(areas, decisions)}"
+
+
 def read_records():
     try:
         done = subprocess.run(["bd", "export"], capture_output=True, text=True)
@@ -135,8 +166,7 @@ def read_records():
         sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {err.excerpt}")
 
 
-def main(argv):
-    os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+def print_area_decisions(argv):
     areas = areas_of_argument(argv[2])
     listed = read_areas()
     refusal = unlisted_refusal(areas, listed)
@@ -145,6 +175,25 @@ def main(argv):
         sys.exit(2)
     records = read_records()
     sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
+
+
+def print_bead_context(bead_id):
+    listed = read_areas()
+    records = read_records()
+    record = bead_by_id(records, bead_id)
+    if record is None:
+        sys.stderr.write(f"script/context: no bead {bead_id}\n")
+        sys.exit(1)
+    areas = listed_area_labels(record, listed)
+    sys.stdout.write(render_context(record, areas, current_decisions(records, areas)))
+
+
+def main(argv):
+    os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    if argv[1] == "--area":
+        print_area_decisions(argv)
+    else:
+        print_bead_context(argv[1])
 
 
 if __name__ == "__main__":

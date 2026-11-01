@@ -2,7 +2,9 @@
 
 The entry point `script/context --area <area>` is run as a subprocess; it
 prints the decisions section for listed areas and refuses an unlisted one
-with exit 2. Only wiring gets a row here;
+with exit 2. `script/context <id>` prints the bead and the decisions of its
+listed area labels, and refuses an id bd does not export with exit 1. Only
+wiring gets a row here;
 rules are proved in unit tests of the script's pure functions
 (test_context_unit.py), which is why this file is small. One decision
 superseded by another proves the script reads `bd export`: the line it
@@ -99,3 +101,45 @@ def test_an_area_the_areas_file_does_not_list_is_refused_and_no_decision_is_prin
         stdout="",
         stderr="billing is not listed; valid areas: api, web\n",
     )
+
+
+def test_a_bead_id_prints_the_bead_and_only_the_current_decisions_of_its_area(
+    repo, fake_bin, tmp_path
+):
+    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+    d3 = (
+        a.decision().with_id("rb-d3").with_title("Pages render on the server")
+        .with_labels("area:web").accepted()
+    )
+
+    got = run_script(
+        repo, fake_bin, tmp_path, "rb-b1",
+        answer=a.jsonl(d1.build(), d3.build(), a.bead().build()),
+    )
+
+    assert got == run(
+        stdout=(
+            "rb-b1 [OPEN] Export one order\n"
+            "Labels: area:api\n"
+            "\n"
+            "DESCRIPTION\n"
+            "  Write one order as JSON.\n"
+            "\n"
+            "━━ Decisions for: api\n"
+            "\n"
+            "rb-d1  Amounts are stored in cents\n"
+            "\n"
+            "Read a decision in full, with its rationale: bd show <id>\n"
+        ),
+    )
+
+
+def test_a_bead_id_that_bd_does_not_export_is_refused_with_exit_1_and_prints_nothing(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo, fake_bin, tmp_path, "wf-zzz",
+        answer=a.jsonl(a.bead().build()),
+    )
+
+    assert got == run(exit_code=1, stdout="", stderr="script/context: no bead wf-zzz\n")
