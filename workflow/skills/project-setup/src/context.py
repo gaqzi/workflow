@@ -332,25 +332,22 @@ def print_area_decisions(argument):
     )
 
 
+def bead_areas(record, areas_map):
+    if areas_map is None:
+        return []
+    return listed_areas_of(record, well_formed(sorted(areas_map)))
+
+
 def bead_context(records, bead_id, areas_map):
     # areas_map=None: the areas file could not be read (no decisions, no notices); {}: it lists nothing.
     record = bead_by_id(records, bead_id)
     if record is None:
         return None
     keys = None if areas_map is None else sorted(areas_map)
-    listed = well_formed(keys or [])
-    areas = listed_areas_of(record, listed)
+    areas = bead_areas(record, areas_map)
     notices = unlisted_notices(area_labels(record), keys)
     deciding = with_loaded(areas_map, areas) if areas_map else areas
     return render_context(record, records, areas, current_decisions(records, deciding), notices)
-
-
-def bead_rules(records, bead_id, areas_map):
-    record = bead_by_id(records, bead_id)
-    if record is None or areas_map is None:
-        return ""
-    areas = listed_areas_of(record, well_formed(sorted(areas_map)))
-    return render_rules_sections(field_names(areas_map, areas, "rules"))
 
 
 def bead_arguments(argv_tail):
@@ -391,7 +388,8 @@ def print_bead_context(bead_id, claim):
     if text is None:
         sys.stderr.write(no_bead_message(bead_id))
         sys.exit(1)
-    sys.stdout.write(text + bead_rules(records, bead_id, areas_map))
+    names = bead_areas(bead_by_id(records, bead_id), areas_map)
+    sys.stdout.write(text + render_rules_sections(field_names(areas_map, names, "rules")))
 
 
 def main(argv):
