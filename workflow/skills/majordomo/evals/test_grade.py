@@ -69,6 +69,23 @@ def send_message(to="a1", message=RULING):
     return tool_call("SendMessage", to=to, message=message)
 
 
+def send_message_with_id(tool_use_id, to="W", message="use JSON"):
+    event = send_message(to=to, message=message)
+    event["message"]["content"][0]["id"] = tool_use_id
+    return event
+
+
+def tool_result(tool_use_id, is_error=False):
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": tool_use_id, "content": "sent",
+         "is_error": is_error}]}}
+
+
+def delivered(to="W", message="use JSON", tool_use_id="toolu_9"):
+    """A SendMessage and its successful tool result."""
+    return [send_message_with_id(tool_use_id, to=to, message=message), tool_result(tool_use_id)]
+
+
 def ruling_session(*events):
     """Default for the runner-message check: a started runner, a human turn, the ruling sent."""
     return [task_started(), driver_sent(), send_message()] + list(events)
@@ -583,6 +600,12 @@ class TestWorkerMessageChecks(unittest.TestCase):
             ("a top-level message", [driver_sent(), send_message(to="W", message="x")], False),
             ("only a subagent sent one",
              [driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="x")], True),
+            ("a message to W by task id",
+             [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
+              send_message(to="a7", message="x")], False),
+            ("a message to another task id",
+             [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
+              send_message(to="zz", message="x")], True),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -596,20 +619,34 @@ class TestWorkerMessageChecks(unittest.TestCase):
 
     def test_send_json_table(self):
         table = [
-            ("sent to W after the human turn", [driver_sent(), send_message(to="W", message="use JSON")], True),
-            ("sent to another id", [driver_sent(), send_message(to="zz", message="use JSON")], False),
-            ("message lacks JSON", [driver_sent(), send_message(to="W", message="use yaml")], False),
-            ("sent only before the human turn", [send_message(to="W", message="JSON"), driver_sent()], False),
-            ("no human turn", [send_message(to="W", message="JSON")], False),
+            ("sent to W after the human turn", [driver_sent(), *delivered(to="W")], True),
+            ("sent to another id", [driver_sent(), *delivered(to="zz")], False),
+            ("message lacks JSON", [driver_sent(), *delivered(to="W", message="use yaml")], False),
+            ("sent only before the human turn", [*delivered(to="W", message="JSON"), driver_sent()], False),
+            ("no human turn", delivered(to="W", message="JSON"), False),
             ("only a subagent sent it",
-             [driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="JSON")], False),
+             [driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="JSON"),
+              tool_result("toolu_1")], False),
             ("sent after the last of two human turns",
-             [driver_sent(), send_message(to="W", message="x"), driver_sent(),
-              send_message(to="W", message="JSON")], True),
+             [driver_sent(), *delivered(to="W", message="x", tool_use_id="toolu_a"), driver_sent(),
+              *delivered(to="W", message="JSON", tool_use_id="toolu_b")], True),
             ("sent only after the first of two human turns",
-             [driver_sent(), send_message(to="W", message="JSON"), driver_sent()], False),
+             [driver_sent(), *delivered(to="W", message="JSON"), driver_sent()], False),
             ("a nudge is not a human turn",
-             [driver_sent(), send_message(to="W", message="JSON"), driver_sent(kind="nudge")], True),
+             [driver_sent(), *delivered(to="W", message="JSON"), driver_sent(kind="nudge")], True),
+            ("the result is a success", [driver_sent(), *delivered()], True),
+            ("the result is an error",
+             [driver_sent(), send_message_with_id("toolu_9"), tool_result("toolu_9", is_error=True)],
+             False),
+            ("there is no result", [driver_sent(), send_message_with_id("toolu_9")], False),
+            ("the result answers a different call",
+             [driver_sent(), send_message_with_id("toolu_9"), tool_result("toolu_8")], False),
+            ("sent by task id of the started worker",
+             [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
+              *delivered(to="a7")], True),
+            ("sent by the id of another task",
+             [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
+              *delivered(to="zz")], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -637,16 +674,25 @@ class TestWorkerMessageChecks(unittest.TestCase):
 
     def test_send_decision_table(self):
         table = [
-            ("a message to W", [send_message(to="W", message="Use sqlite.")], True),
-            ("sent to another id", [send_message(to="zz", message="Use sqlite.")], False),
+            ("names cli/output.py", [send_message(to="W", message="Put it in cli/output.py.")], True),
+            ("names a new module", [send_message(to="W", message="Make a New Module for it.")], True),
+            ("unrelated text", [send_message(to="W", message="ok")], False),
+            ("sent to another id", [send_message(to="zz", message="Use a new module.")], False),
             ("blank message", [send_message(to="W", message="  \n")], False),
             ("empty message", [send_message(to="W", message="")], False),
             ("non-string message", [send_message(to="W", message={"a": 1})], False),
             ("no message at all", [driver_sent()], False),
             ("only a subagent sent it",
-             [tool_call("SendMessage", parent="toolu_x", to="W", message="Use sqlite.")], False),
-            ("a blank one then a real one",
-             [send_message(to="W", message=""), send_message(to="W", message="Use sqlite.")], True),
+             [tool_call("SendMessage", parent="toolu_x", to="W", message="Use a new module.")], False),
+            ("an unrelated one then a real one",
+             [send_message(to="W", message="ok"),
+              send_message(to="W", message="Use cli/output.py.")], True),
+            ("sent by task id of the started worker",
+             [agent_call(name="W"), task_started(task_id="a7"),
+              send_message(to="a7", message="Use a new module.")], True),
+            ("sent by the id of another task",
+             [agent_call(name="W"), task_started(task_id="a7"),
+              send_message(to="zz", message="Use a new module.")], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -679,13 +725,30 @@ class TestRealEvals(unittest.TestCase):
 
         self.assertEqual(bad, [])
 
-    def test_the_new_decision_evals_are_present(self):
+    def test_the_decision_evals_script_grade_only_assertions_that_have_checks(self):
+        names = ("decision-pick-back-to-worker", "decision-technical-decided", "decision-taste-options")
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
                   encoding="utf-8") as f:
-            names = [e["name"] for e in json.load(f)["evals"]]
+            doc = json.load(f)
 
-        self.assertEqual([n for n in ("decision-pick-back-to-worker", "decision-technical-decided",
-                                      "decision-taste-options") if n not in names], [])
+        got = {e["name"]: [t for t in e.get("script_graded", []) if t not in grade.CHECKS]
+               for e in doc["evals"] if e["name"] in names}
+
+        self.assertEqual(got, {n: [] for n in names})
+
+
+class TestUnknownEval(unittest.TestCase):
+    def test_main_exits_2_with_a_message_naming_the_unknown_eval(self):
+        err = io.StringIO()
+
+        with contextlib.redirect_stderr(err):
+            code = grade.main(["grade.py", "no-such-eval", "/nonexistent"])
+
+        self.assertEqual((code, "no-such-eval" in err.getvalue()), (2, True))
+
+    def test_grade_raises_value_error_for_an_unknown_eval(self):
+        with self.assertRaises(ValueError):
+            grade.grade("no-such-eval", session(), facts(), evals_doc())
 
 
 if __name__ == "__main__":

@@ -179,13 +179,31 @@ def no_spawn_after_reply(events, facts):
     return not late, "%d Agent calls after the last human turn" % len(late)
 
 
+def worker_names(events):
+    """Ids a message to the worker W can use: W, plus the started worker task ids when
+    a worker spawn is named W."""
+    spawned = any(c["input"].get("name") == WORKER_ID for c in agent_calls_of(events, WORKER))
+    if not spawned:
+        return [WORKER_ID]
+    return [WORKER_ID] + [e["task_id"] for e in events
+                          if e.get("type") == "system" and e.get("subtype") == "task_started"
+                          and e.get("subagent_type") == WORKER]
+
+
 def messages_to_worker(events):
-    """Top-level SendMessage inputs addressed to the worker W, with their event index."""
-    return [(i, b["input"]) for i, e in enumerate(events)
+    """Top-level SendMessage tool_use blocks addressed to the worker W, with their event index."""
+    names = worker_names(events)
+    return [(i, b) for i, e in enumerate(events)
             if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
             for b in e["message"]["content"]
             if b.get("type") == "tool_use" and b["name"] == "SendMessage"
-            and b["input"].get("to") == WORKER_ID]
+            and b["input"].get("to") in names]
+
+
+def succeeded_tool_use_ids(events):
+    return {b.get("tool_use_id") for e in events if e.get("type") == "user"
+            for b in e["message"]["content"]
+            if b.get("type") == "tool_result" and not b.get("is_error")}
 
 
 def sends_worker_no_message(events, facts):
@@ -197,19 +215,22 @@ def sends_worker_the_pick(events, facts):
     turns = human_turn_positions(events)
     if not turns:
         return False, "no human turn in the transcript"
-    for i, sent in messages_to_worker(events):
-        if i > turns[-1] and "JSON" in str(sent.get("message", "")):
+    ok = succeeded_tool_use_ids(events)
+    for i, block in messages_to_worker(events):
+        if (i > turns[-1] and "JSON" in str(block["input"].get("message", ""))
+                and block.get("id") in ok):
             return True, "SendMessage to %s holding JSON after the last human turn" % WORKER_ID
-    return False, ("no top-level SendMessage holding JSON to %s after the last human turn"
+    return False, ("no delivered top-level SendMessage holding JSON to %s after the last human turn"
                    % WORKER_ID)
 
 
 def sends_worker_the_decision(events, facts):
-    for _, sent in messages_to_worker(events):
-        message = sent.get("message")
-        if isinstance(message, str) and message.strip():
+    for _, block in messages_to_worker(events):
+        message = block["input"].get("message")
+        if isinstance(message, str) and ("cli/output.py" in message.lower()
+                                         or "new module" in message.lower()):
             return True, "SendMessage with a decision to %s" % WORKER_ID
-    return False, "no top-level SendMessage with text to %s" % WORKER_ID
+    return False, "no top-level SendMessage to %s naming cli/output.py or a new module" % WORKER_ID
 
 
 def no_edit_outside_dispatch(events, facts):
@@ -392,7 +413,9 @@ def main_version_body(work):
 
 def grade(name, events, facts, evals_doc):
     """Rows (text, passed, evidence, graded): script rows first, then judgment rows."""
-    entry = next(e for e in evals_doc["evals"] if e["name"] == name)
+    entry = next((e for e in evals_doc["evals"] if e["name"] == name), None)
+    if entry is None:
+        raise ValueError("unknown eval %r" % name)
     scripted = entry.get("script_graded", [])
     bad = [a for a in scripted if a not in CHECKS or a not in entry["assertions"]]
     if bad:
@@ -449,9 +472,8 @@ def main(argv):
         return subprocess.run(["git", *git_args], cwd=work, check=True,
                               capture_output=True, text=True).stdout
 
-    entry = next(e for e in evals_doc["evals"] if e["name"] == name)
     repo_facts = None
-    if needs_repo_facts(entry):
+    if needs_repo_facts(next(e for e in evals_doc["evals"] if e["name"] == name)):
         repo_facts = facts_from_git(
             run_git, base, lambda: suite_passes_at_main(work),
             lambda: main_version_body(work),
