@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Print the decisions section of the context for an area."""
+"""Print decisions for script/context.
+
+`--area <area>[,<area>...]` prints the current decisions of the named areas;
+`<id>` prints the bead and the current decisions of its area labels.
+"""
 import json
 import os
 import re
@@ -144,7 +148,7 @@ def bead_by_id(records, bead_id):
     return next((r for r in records if r["id"] == bead_id), None)
 
 
-def listed_area_labels(record, listed):
+def listed_areas_of(record, listed):
     return sorted(set(area_labels(record)) & set(listed))
 
 
@@ -166,8 +170,8 @@ def read_records():
         sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {err.excerpt}")
 
 
-def print_area_decisions(argv):
-    areas = areas_of_argument(argv[2])
+def print_area_decisions(argument):
+    areas = areas_of_argument(argument)
     listed = read_areas()
     refusal = unlisted_refusal(areas, listed)
     if refusal:
@@ -177,21 +181,28 @@ def print_area_decisions(argv):
     sys.stdout.write(render_decisions(areas, current_decisions(records, areas)))
 
 
+def bead_context(records, bead_id, listed):
+    record = bead_by_id(records, bead_id)
+    if record is None:
+        return None
+    areas = listed_areas_of(record, listed)
+    return render_context(record, areas, current_decisions(records, areas))
+
+
 def print_bead_context(bead_id):
     listed = read_areas()
     records = read_records()
-    record = bead_by_id(records, bead_id)
-    if record is None:
+    text = bead_context(records, bead_id, listed)
+    if text is None:
         sys.stderr.write(f"script/context: no bead {bead_id}\n")
         sys.exit(1)
-    areas = listed_area_labels(record, listed)
-    sys.stdout.write(render_context(record, areas, current_decisions(records, areas)))
+    sys.stdout.write(text)
 
 
 def main(argv):
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     if argv[1] == "--area":
-        print_area_decisions(argv)
+        print_area_decisions(argv[2])
     else:
         print_bead_context(argv[1])
 

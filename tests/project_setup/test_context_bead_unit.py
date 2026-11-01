@@ -2,7 +2,7 @@
 
 Literals in, literals out, no mocks. render_bead turns a bead record into
 its heading line, labels and the text fields; bead_by_id and
-listed_area_labels choose the bead and which of its labels may select
+listed_areas_of choose the bead and which of its labels may select
 decisions; render_context joins the bead to the decisions of its areas.
 The wiring (bd, exit codes) is proved in test_context_blackbox.py.
 """
@@ -28,7 +28,7 @@ def pages():
 
 
 def context_of(record, records):
-    areas = context.listed_area_labels(record, LISTED)
+    areas = context.listed_areas_of(record, LISTED)
     return context.render_context(record, areas, context.current_decisions(records, areas))
 
 
@@ -146,8 +146,8 @@ def test_bead_by_id_finds_no_record_for_an_id_the_export_does_not_hold():
         pytest.param(["urgent", "area:api"], ["api"], id="labels_that_are_not_area_labels_are_ignored"),
     ],
 )
-def test_listed_area_labels_are_the_area_names_of_the_bead_that_the_areas_file_lists(labels, want):
-    assert context.listed_area_labels(a.bead().with_labels(*labels).build(), LISTED) == want
+def test_listed_areas_of_are_the_area_names_of_the_bead_that_the_areas_file_lists(labels, want):
+    assert context.listed_areas_of(a.bead().with_labels(*labels).build(), LISTED) == want
 
 
 def test_the_context_of_a_bead_with_two_areas_is_the_bead_then_the_decisions_of_both():
