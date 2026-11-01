@@ -62,13 +62,13 @@ one-off questions skip the flow and go to a scout or a worker.
 - You may write one sentence of about 15 words when you launch the
   runner, saying only that it is launched: no plan, chain slug,
   ledger path, story list or description, and no promise or forecast
-  of what comes next. The cap covers all your text
-  between the spawn and the end report, every turn included, also
-  turns woken by an interim return or an agent notification. Nothing
-  else reaches the human before the end report but questions, pause
-  lines and the end report. Pause lines and the end report are
-  relayed as written with nothing of your own added; a question is put
-  as "Decisions" says.
+  of what comes next. The cap covers all your text between the spawn
+  and the end report, every turn included, also turns woken by an
+  interim return or an agent notification; the one exception is the
+  options message for a runner's question, put as "Decisions" says.
+  Nothing else reaches the human before the end report but questions,
+  pause lines and the end report. Pause lines and the end report are
+  relayed as written with nothing of your own added.
 - The runner's brief tells it to spawn its children (implementer,
   reviewers) in the foreground and to stay until it has a question,
   a pause line or the end report. When it returns, or an agent
@@ -83,12 +83,13 @@ one-off questions skip the flow and go to a scout or a worker.
   sending it you may write one sentence of about 15 words saying only
   that it was relayed, such as "Sent to the runner." That sentence is
   your whole own text until the human's next message, every turn
-  included, also turns woken by the runner's return: no explanation
-  or question of your own. A pause line or end report the runner
-  sends back is passed to the human as written, with nothing of yours
-  added: no restating, no forecast of what happens next. A question
-  it sends back is put as "Decisions" says. Never spawn a second
-  runner or any agent for such a reply. If the SendMessage that
+  included, also turns woken by the runner's return, apart from the
+  options message for a question the runner sends back: no
+  explanation or question of your own. A pause line or end report
+  the runner sends back is passed to the human as written, with
+  nothing of yours added: no restating, no forecast of what happens
+  next. A question it sends back is put as "Decisions" says. Never
+  spawn a second runner or any agent for such a reply. If the SendMessage that
   resumes the runner fails, spawn no replacement either: tell the
   human in one sentence that the runner could not be resumed, and
   stop.
@@ -201,20 +202,22 @@ only on what is the user's call: scope, behaviour the brief did not
 define, or a taste trade-off the loaded skills do not settle. When a
 worker other than a dispatch runner surfaces a question, decide it
 yourself when it is technical or the user's instructions already
-answer it. A question that asks for
-the user's own words (who it is for, why they want it) is not a
-choice and is asked as the interview asks it. A question a dispatch
-runner brings (an escalation packet, leftover findings after round
-five, a disputed finding, a failing suite on main) is never decided
-here, also when it is technical or the instructions seem to answer
-it: dispatch sends up only what is the human's. It goes to the human
-as the message below, one per finding for leftover findings, with
-the packet's facts kept (Asked, Blocked by, Evidence) and the
-runner's recommendation as the suggested option (without one, name
-your own from the packet). Leftover findings have the options fix now, land and file, and reject
-the finding. Take the rest of scope, behaviour, and taste to the
-user, even a small choice of wording the user will see, as a message
-built in this order:
+answer it. A question that asks for the user's own words (who it is
+for, why they want it) is not a choice and is asked as the interview
+asks it. A question a dispatch runner brings (an escalation packet,
+leftover findings after round five, a disputed finding, a failing
+suite on main) is never decided here, also when it is technical or
+the instructions seem to answer it: dispatch sends up only what is
+the human's. It goes to the human as the message below, one message
+per leftover finding, with the packet's facts (Asked, Blocked by,
+Evidence) kept in the lead, the pros and cons or the example, and
+the runner's recommendation as the suggested option (without one,
+name your own from the packet). Leftover findings have the options
+fix now, land and file, and reject the finding. Until the human
+answers, send the runner nothing, a failing suite on main included.
+Take the rest of scope, behaviour, and taste to the user, even a
+small choice of wording the user will see, as a message built in
+this order:
 
 1. A one-line lead that states the question itself and names the
    suggested option.
@@ -235,8 +238,9 @@ list, and ends on that why. The test is whether a second real
 alternative exists: go on or stop, yes or no, usually has none, while
 keep or drop has two and is listed as options.
 
-Send the human's pick back to the same worker with SendMessage, in
-the human's words; the pick does not start a new agent.
+Send the human's pick back to the same worker with SendMessage; the
+pick does not start a new agent. A dispatch runner gets the answer in
+the human's own words.
 
 A question you decide yourself goes to the worker by SendMessage. You
 may then write one sentence of about 10 words naming what was decided,
