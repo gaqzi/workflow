@@ -24,21 +24,27 @@ change the bead and rerun the script. How decisions are made and recorded:
 """
 
 
+EXCERPT_LIMIT = 200
+
+
 class NotBeadRecords(Exception):
-    pass
+    def __init__(self, line_number, line):
+        super().__init__(line_number, line)
+        self.line_number = line_number
+        self.excerpt = line[:EXCERPT_LIMIT]
 
 
 def parse_bulk_read(answer):
     records = []
-    for line in answer.splitlines():
+    for line_number, line in enumerate(answer.splitlines(), start=1):
         if not line.strip():
             continue
         try:
             record = json.loads(line)
         except ValueError:
-            raise NotBeadRecords(answer)
+            raise NotBeadRecords(line_number, line)
         if not isinstance(record, dict) or not isinstance(record.get("id"), str):
-            raise NotBeadRecords(answer)
+            raise NotBeadRecords(line_number, line)
         records.append(record)
     return records
 
@@ -62,7 +68,7 @@ def read_records():
     try:
         return parse_bulk_read(done.stdout)
     except NotBeadRecords as err:
-        sys.exit(f"script/decisions: bd did not return bead records: {err}")
+        sys.exit(f"script/decisions: bd did not return bead records: line {err.line_number}: {err.excerpt}")
 
 
 def write_index(text):

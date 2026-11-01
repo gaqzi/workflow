@@ -131,3 +131,16 @@ def test_an_answer_that_is_not_bead_records_leaves_the_index_as_it_was(
 
     assert replace(got, stderr=None) == index_left_as_it_was()
     assert "bd did not return bead records" in got.stderr
+
+
+def test_an_answer_that_is_not_bead_records_names_the_line_and_not_the_records_before_it(
+    repo, fake_bin, tmp_path
+):
+    first = a.decision().with_title("Use a distinctive queue").build()
+
+    got = run_script(
+        repo, fake_bin, tmp_path,
+        stale="Stale content", answer=a.jsonl(first) + '"x"\n',
+    )
+
+    assert ('line 2: "x"' in got.stderr, "Use a distinctive queue" in got.stderr) == (True, False)

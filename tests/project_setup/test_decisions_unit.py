@@ -80,6 +80,25 @@ def test_parse_bulk_read_refuses(answer):
         decisions.parse_bulk_read(answer)
 
 
+@pytest.mark.parametrize(
+    "answer, line_number, excerpt",
+    [
+        pytest.param("not json", 1, "not json", id="the_first_line_is_numbered_1"),
+        pytest.param(
+            a.jsonl(record()) + '"x"\n', 2, '"x"',
+            id="a_string_line_after_a_record_is_line_2",
+        ),
+        pytest.param("7", 1, "7", id="a_number_is_quoted_as_it_stands"),
+        pytest.param("x" * 500, 1, "x" * 200, id="a_500_character_line_is_cut_to_200"),
+    ],
+)
+def test_parse_bulk_read_names_the_offending_line(answer, line_number, excerpt):
+    with pytest.raises(decisions.NotBeadRecords) as refused:
+        decisions.parse_bulk_read(answer)
+
+    assert (refused.value.line_number, refused.value.excerpt) == (line_number, excerpt)
+
+
 def test_decisions_of_keeps_only_records_of_type_decision():
     got = decisions.decisions_of(
         [
