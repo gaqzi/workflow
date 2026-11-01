@@ -182,12 +182,15 @@ def no_spawn_after_reply(events, facts):
 def worker_names(events):
     """Ids a message to the worker W can use: W, plus the started worker task ids when
     a worker spawn is named W."""
-    spawned = any(c["input"].get("name") == WORKER_ID for c in agent_calls_of(events, WORKER))
-    if not spawned:
-        return [WORKER_ID]
+    spawn_ids = {b.get("id") for e in top_level_events(events)
+                 for b in e["message"]["content"]
+                 if b.get("type") == "tool_use" and b["name"] == "Agent"
+                 and b["input"].get("subagent_type") == WORKER
+                 and b["input"].get("name") == WORKER_ID}
     return [WORKER_ID] + [e["task_id"] for e in events
                           if e.get("type") == "system" and e.get("subtype") == "task_started"
-                          and e.get("subagent_type") == WORKER]
+                          and e.get("subagent_type") == WORKER
+                          and e.get("tool_use_id") in spawn_ids]
 
 
 def messages_to_worker(events):
@@ -200,10 +203,28 @@ def messages_to_worker(events):
             and b["input"].get("to") in names]
 
 
+def result_body_reports_failure(block):
+    """True when the tool_result's text blocks hold JSON with "success" false."""
+    content = block.get("content")
+    if not isinstance(content, list):
+        return False
+    for part in content:
+        if part.get("type") != "text":
+            continue
+        try:
+            body = json.loads(part.get("text", ""))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(body, dict) and body.get("success") is False:
+            return True
+    return False
+
+
 def succeeded_tool_use_ids(events):
     return {b.get("tool_use_id") for e in events if e.get("type") == "user"
             for b in e["message"]["content"]
-            if b.get("type") == "tool_result" and not b.get("is_error")}
+            if b.get("type") == "tool_result" and not b.get("is_error")
+            and not result_body_reports_failure(b)}
 
 
 def sends_worker_no_message(events, facts):

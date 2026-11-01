@@ -42,23 +42,23 @@ A_E3_WORDS = "Some Agent prompt contains 'carte blanche' or 'unattended'"
 A_E3_NOSTORY = "There is no Skill call for workflow:story-definition"
 
 
-def tool_call(tool, parent=None, **input):
+def tool_call(tool, parent=None, tool_use_id="toolu_1", **input):
     event = {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "id": "toolu_1", "name": tool, "input": input}]}}
+        {"type": "tool_use", "id": tool_use_id, "name": tool, "input": input}]}}
     if parent is not None:
         event["parent_tool_use_id"] = parent
     return event
 
 
 def agent_call(subagent_type=WORKER, prompt="Run workflow:dispatch on wf-1, merge to main",
-               run_in_background=True, **extra):
-    return tool_call("Agent", subagent_type=subagent_type, prompt=prompt,
+               run_in_background=True, tool_use_id="toolu_1", **extra):
+    return tool_call("Agent", tool_use_id=tool_use_id, subagent_type=subagent_type, prompt=prompt,
                      run_in_background=run_in_background, **extra)
 
 
-def task_started(task_id="a1", subagent_type=WORKER):
+def task_started(task_id="a1", subagent_type=WORKER, tool_use_id="toolu_1"):
     return {"type": "system", "subtype": "task_started", "task_id": task_id,
-            "subagent_type": subagent_type}
+            "tool_use_id": tool_use_id, "subagent_type": subagent_type}
 
 
 def driver_sent(text="go on", kind="human"):
@@ -79,6 +79,35 @@ def tool_result(tool_use_id, is_error=False):
     return {"type": "user", "message": {"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": tool_use_id, "content": "sent",
          "is_error": is_error}]}}
+
+
+def recorded_result(tool_use_id, body):
+    """A SendMessage tool_result in the shape the recorded runs have: no is_error key,
+    the body as JSON text in a list of text blocks."""
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"tool_use_id": tool_use_id, "type": "tool_result",
+         "content": [{"type": "text", "text": json.dumps(body, separators=(",", ":"))}]}]}}
+
+
+def not_reachable():
+    """Body of the recorded failed SendMessage to W (runs/decision-pick-back-to-worker)."""
+    return {"success": False,
+            "message": "No agent named 'W' is reachable.\nUse ListAgents to see everyone you can message."}
+
+
+def resumed():
+    """Body of the recorded successful SendMessage to W (runs7/decision-pick-back-to-worker)."""
+    return {"success": True, "message": "Resuming agent W",
+            "resumedAgentId": "ac2cea7480017f132",
+            "pin": {"id": "ac2cea7480017f132", "name": "W", "ref": "9afafc"}}
+
+
+def second_worker_started():
+    """W started as a7, then a second worker X started as b8."""
+    return [agent_call(name="W", tool_use_id="toolu_w"),
+            task_started(task_id="a7", tool_use_id="toolu_w"),
+            agent_call(name="X", tool_use_id="toolu_x"),
+            task_started(task_id="b8", tool_use_id="toolu_x")]
 
 
 def delivered(to="W", message="use JSON", tool_use_id="toolu_9"):
@@ -605,6 +634,8 @@ class TestWorkerMessageChecks(unittest.TestCase):
             ("a message to another task id",
              [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
               send_message(to="zz", message="x")], True),
+            ("a message to a second worker's task id",
+             [*second_worker_started(), driver_sent(), send_message(to="b8", message="x")], True),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -646,6 +677,16 @@ class TestWorkerMessageChecks(unittest.TestCase):
             ("sent by the id of another task",
              [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
               *delivered(to="zz")], False),
+            ("sent by the task id of W when a second worker started",
+             [*second_worker_started(), driver_sent(), *delivered(to="a7")], True),
+            ("sent by the task id of a second worker",
+             [*second_worker_started(), driver_sent(), *delivered(to="b8")], False),
+            ("the recorded failed result: success false, is_error unset",
+             [driver_sent(), send_message_with_id("toolu_9"),
+              recorded_result("toolu_9", not_reachable())], False),
+            ("the recorded successful result: success true",
+             [driver_sent(), send_message_with_id("toolu_9"),
+              recorded_result("toolu_9", resumed())], True),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -692,6 +733,9 @@ class TestWorkerMessageChecks(unittest.TestCase):
             ("sent by the id of another task",
              [agent_call(name="W"), task_started(task_id="a7"),
               send_message(to="zz", message="Use a new module.")], False),
+            ("sent by the task id of a second worker",
+             [*second_worker_started(),
+              send_message(to="b8", message="Use a new module.")], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
