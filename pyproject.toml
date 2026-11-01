@@ -17,4 +17,4 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = "-ra"
-markers = ["real_bd: runs against a real bd database (own temp dir and bd init per case)"]
+markers = ["real_bd: runs against a copy of a real bd database; set automatically by requesting a real_bd fixture"]
