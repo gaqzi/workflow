@@ -75,10 +75,6 @@ def read_areas_text(path):
         raise NotAreasFile(str(err)) from err
 
 
-def read_area_keys():
-    return area_keys(read_areas_text(AREAS_PATH))
-
-
 def read_parsed_areas():
     return parse_areas(read_areas_text(AREAS_PATH))
 
@@ -125,15 +121,6 @@ def read_rules_file(name):
 def render_rules_sections(names):
     texts = [(name, read_rules_file(name)) for name in names]
     return "".join(render_rules(name, text) for name, text in texts if text is not None)
-
-
-def read_areas():
-    try:
-        return well_formed(read_area_keys())
-    except NotAreasFile:
-        # The story fixes the message to one line, which is why the cause is not printed.
-        sys.stderr.write(AREAS_UNREADABLE + "\n")
-        sys.exit(2)
 
 
 def unlisted_refusal(names, listed):
@@ -320,7 +307,7 @@ def read_records():
         sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {err.excerpt}")
 
 
-def read_parsed_areas_or_exit():
+def read_areas():
     try:
         return read_parsed_areas()
     except NotAreasFile:
@@ -331,7 +318,7 @@ def read_parsed_areas_or_exit():
 
 def print_area_decisions(argument):
     areas = areas_of_argument(argument)
-    parsed = read_parsed_areas_or_exit()
+    parsed = read_areas()
     listed = well_formed(sorted(parsed))
     refusal = unlisted_refusal(areas, listed)
     if refusal:
