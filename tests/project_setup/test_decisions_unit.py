@@ -299,9 +299,9 @@ def test_areas_are_listed_sorted_in_the_row_and_the_entry():
 def test_rows_and_entries_are_in_order_of_creation_then_id():
     got = decisions.render_index(
         [
-            a.decision().with_id("rb-b").with_title("Second by id").with_created_at("2026-11-01T09:00:00Z").build(),
-            a.decision().with_id("rb-a").with_title("Created last").with_created_at("2026-11-01T10:00:00Z").build(),
             a.decision().with_id("rb-c").with_title("Third by id").with_created_at("2026-11-01T09:00:00Z").build(),
+            a.decision().with_id("rb-a").with_title("Created last").with_created_at("2026-11-01T10:00:00Z").build(),
+            a.decision().with_id("rb-b").with_title("Second by id").with_created_at("2026-11-01T09:00:00Z").build(),
         ]
     )
 
