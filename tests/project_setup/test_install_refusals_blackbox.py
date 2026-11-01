@@ -5,10 +5,12 @@ an sh script, so the installer is run as a subprocess against a repo built
 in tmp_path and the repo (and, for symlinks, the place the link points at)
 is read back.
 
-Three groups. Arguments the installer rejects (exit 2, nothing written).
+Four groups. Arguments the installer rejects (exit 2, nothing written).
 A managed path that is a symlink out of the repo (refused, the outside
 left alone, CLAUDE.md as it was). A CLAUDE.md or repo root the installer
-cannot write (refused before its first write).
+cannot write (refused before its first write). A stamp that is not a
+regular file this user can read and write (refused before its first write;
+a FIFO stamp must not hang the installer).
 
 Each group starts with its invariant test (its default state); the tables
 hold the other rows. The release name for the --release row is read from
@@ -297,5 +299,70 @@ def test_an_install_that_cannot_write_claude_md_is_refused_before_its_first_writ
     repo_root, start, want,
 ):
     got = install_unwritable(repo_root, start)
+
+    assert got == want
+
+
+@dataclass(frozen=True)
+class StampRefusal:
+    exit_code: int
+    output_lines_naming_stamp: int
+    output_ends_nothing_was_written: bool
+    temp_files: int
+    written: object
+
+
+def stamp_refusal(**overrides):
+    return replace(
+        StampRefusal(
+            exit_code=1,
+            output_lines_naming_stamp=1,
+            output_ends_nothing_was_written=True,
+            temp_files=0,
+            written=nothing_written(stamp_file=True),
+        ),
+        **overrides,
+    )
+
+
+def install_over_stamp(root, start):
+    start.build(root)
+
+    ran = install_with_areas(root)
+
+    return StampRefusal(
+        exit_code=ran.exit_code,
+        output_lines_naming_stamp=lines_holding(ran.output, STAMP[1]),
+        output_ends_nothing_was_written=ran.output.rstrip().endswith("nothing was written"),
+        temp_files=temp_files(root),
+        written=written_state(root),
+    )
+
+
+def test_a_read_only_stamp_is_refused_before_anything_is_written(repo_root):
+    got = install_over_stamp(repo_root, a.repo().with_read_only_stamp())
+
+    assert got == stamp_refusal()
+
+
+UNUSABLE_STAMPS = [
+    pytest.param(
+        a.repo().with_fifo_stamp(),
+        stamp_refusal(),
+        id="a stamp that is a FIFO is refused without reading it",
+    ),
+    pytest.param(
+        a.repo().with_stamp_directory(),
+        stamp_refusal(),
+        id="a stamp that is a directory is refused before anything is written",
+    ),
+]
+
+
+@pytest.mark.parametrize("start, want", UNUSABLE_STAMPS)
+def test_an_install_over_a_stamp_that_is_not_a_usable_file_is_refused_before_its_first_write(
+    repo_root, start, want,
+):
+    got = install_over_stamp(repo_root, start)
 
     assert got == want

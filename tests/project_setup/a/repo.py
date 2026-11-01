@@ -120,6 +120,25 @@ class RepoBuilder:
         self._steps.append(lambda root: (root / ".beads" / "workflow-project-setup.json").unlink())
         return self
 
+    def _with_stamp(self, make):
+        def place(root):
+            path = root / ".beads" / "workflow-project-setup.json"
+            _replace(path)
+            make(path)
+        self._steps.append(place)
+        return self
+
+    def with_fifo_stamp(self):
+        """The stamp is a FIFO, so reading it blocks."""
+        return self._with_stamp(os.mkfifo)
+
+    def with_stamp_directory(self):
+        return self._with_stamp(lambda path: path.mkdir())
+
+    def with_read_only_stamp(self):
+        """The stamp is a readable file this user cannot write."""
+        return self._with_stamp(lambda path: (path.write_text("{}\n"), path.chmod(0o444)))
+
     def with_read_only_root(self):
         self._root_mode = 0o555
         return self
