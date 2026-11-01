@@ -6,7 +6,11 @@ requires-python = "==3.9.*"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "markdown-it-py>=3.0.0",
+    "mdit-py-plugins>=0.4.2",
+    "pytest",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
