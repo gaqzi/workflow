@@ -30,9 +30,10 @@ class Ran:
     output: str
 
 
-def _run(argv, cwd):
+def _run(argv, cwd, tmpdir):
+    """Runs argv in cwd with TMPDIR set, both inside the test's tmp dir."""
     process = subprocess.Popen(
-        argv, cwd=cwd, env=env_without_beads(), stdin=subprocess.DEVNULL,
+        argv, cwd=cwd, env={**env_without_beads(), "TMPDIR": str(tmpdir)}, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, errors="replace", start_new_session=True,
     )
@@ -46,13 +47,14 @@ def _run(argv, cwd):
 
 
 def run_install(repo, *args):
-    """script/install --to <repo> <args>, from the directory the test runs in."""
-    return _run([str(INSTALL), "--to", str(repo), *args], cwd=None)
+    """script/install --to <repo> <args>, started in the repo's parent (the test's tmp dir)."""
+    tmp = repo.parent
+    return _run([str(INSTALL), "--to", str(repo), *args], cwd=str(tmp), tmpdir=tmp)
 
 
 def run_install_from(cwd, *args):
-    """script/install <args> with no --to, started in cwd."""
-    return _run([str(INSTALL), *args], cwd=str(cwd))
+    """script/install <args> with no --to, started in cwd; TMPDIR is cwd's parent."""
+    return _run([str(INSTALL), *args], cwd=str(cwd), tmpdir=cwd.parent)
 
 
 def install_with_areas(repo):
