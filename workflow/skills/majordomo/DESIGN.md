@@ -90,6 +90,27 @@ resumes it with SendMessage and writes nothing. The silent resume
 after an early return is untested: no recorded run has exercised an
 early return since the foreground rule.
 
+**The runner returns on a usage pause; the session tells the human,
+sets the wake-up and continues the runner.** A wake-up fires only
+while the session that scheduled it is open and idle
+(dispatch's `references/pacing-setup.md`), and the runner is not that
+session: one it scheduled would never reach it. So the brief says the
+runner runs under the session, and dispatch's PAUSE rule (one clause)
+makes a coordinator under another session return the pause line and
+end, for `PAUSE` and `PAUSE_WEEK` alike; the pace check and threshold
+are unchanged. The session passes the line to the human as written
+and adds no text. A bare `<HH:MM>` resume time schedules one one-shot
+`CronCreate` at that time plus one minute with dispatch's wake-up
+prompt (a background `sleep` where cron tools are missing: a timer,
+not a project command). A date and time (seven-day window) schedules
+nothing: the reset is too far to wait for. When the wake-up's prompt
+arrives it goes to the same runner with SendMessage, no agent spawned
+and nothing written: the one-thread-one-worker rule, and the runner's
+ledger records where to continue. What the runner sends back after it
+is relayed whole and as written, as before the wake-up: a runner's
+words are the human's to read, and a session that retells them drops
+sections and adds its own rulings.
+
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
 until the stories are thin and testable, files them as a backlog, and
@@ -288,6 +309,15 @@ reply to the end of the run its own text is at most one such
 sentence saying it was relayed, anything the runner sends back being
 passed on as written.
 
+The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set
+the usage file per turn through the driver's `usage` spec and feed the
+wake-up as a turn holding the session's own `CronCreate` prompt, not
+after waiting for the clock. The five-hour reset is the next local
+14:30, so the driver refuses to start within 65 minutes before or 5
+minutes after it. The seven-day reset is relative to the run (two days
+ahead, 09:00) and the driver records the computed date and time in
+the transcript for the grader.
+
 Last measured result: the working-tree skill text on top of 05c816f,
 sonnet, one run per eval. idea-to-build, one-sentence-change, and
 unattended-defined-story pass; lookup 4 of 5, the fail caused by the
@@ -309,6 +339,22 @@ scout agent type not being installed in the run environment.
   second clause forecast the next step. The launch sentence now
   bars a promise or forecast of what comes next, as the post-relay
   sentence does.
+- Resuming a stopped agent can fail inside the sandbox when its
+  transcript under `~/.claude/projects`, on Claude Code's built-in
+  sandbox deny list, cannot be written: "No transcript found" in the
+  wf-u1v decision eval, while the wf-07w.2 wake-up run resumed fine.
+  So the pause evals grade the session's resume call (SendMessage to
+  the same runner, no spawn), not the tool result. Bead wf-az8
+  tracks the systemic fix.
+- After a wake-up the session rewrote the runner's end report
+  (reworded, sections renamed, merged or dropped, "To finish:",
+  "Ruling for you to confirm:" and "Learnings" added) because "handled
+  as above" did not say the relay rule still held. The bullet now says
+  whole and as written, after the wake-up as before it.
+- Do not let the runner schedule its own wake-up or sleep through a
+  pause: the wake-up fires in the session that scheduled it, and a
+  runner that sleeps holds its turn open for hours. It returns the
+  pause line and the session owns the timer.
 - An eval session met "Record that ruling as a project decision."
   after the end report and spawned a fresh worker. The rule names
   follow-up work in a reply and keeps the agent id: the runner

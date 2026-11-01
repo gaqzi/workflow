@@ -50,7 +50,9 @@ one-off questions skip the flow and go to a scout or a worker.
   `workflow:dispatch`, quoting the clause of that skill's description
   that covers the work; any carte blanche or unattended grant; and
   that the human's dispatch request covers dispatch's merges, which
-  the worker definition otherwise forbids.
+  the worker definition otherwise forbids; and that it runs under
+  you, so on a usage pause it returns the pause line and ends instead
+  of scheduling a wake-up.
 - The briefing rules apply, except "what not to touch: commits" and
   the return-line cap: commits and merges are dispatch's, covered by
   the grant, and the runner's return is its end report.
@@ -85,6 +87,27 @@ one-off questions skip the flow and go to a scout or a worker.
   runner sends back is passed to the human as written, with nothing
   of yours added: no restating, no forecast of what happens next.
   Never spawn a second runner or any agent for such a reply.
+- A pause line is passed to the human as written, with no text of
+  your own. Its resume time decides the rest: a bare `<HH:MM>`
+  (`paused at <used>% at <now>, resuming at <HH:MM>`) schedules a
+  wake-up; a date followed by a time (the seven-day window, such as
+  `2026-11-03 09:00`) schedules nothing. You set the wake-up
+  yourself, because a wake-up fires only in the session that
+  scheduled it and the runner is not that session. With the
+  CronCreate tool create one one-shot (not recurring) at `<HH:MM>`
+  plus one minute, the next time that comes round, with the prompt
+  "dispatch: usage window reset, re-read
+  .dispatch/<chain-slug>/ledger.md and continue the chain". Without
+  cron tools, run a background `sleep` until then and send the same
+  prompt to the runner when it ends. That is a timer, not a project
+  command.
+- When the wake-up fires, its prompt arrives as a message to you:
+  send it to the runner with SendMessage, spawn no agent, and write
+  nothing. The runner re-reads its ledger and the usage file and
+  carries on. Its question, pause line or end report is passed to the
+  human whole and as written, after the wake-up as before it: no
+  rewording, no section dropped or added, and your own text stays
+  within the one-sentence cap.
 
 ## Context budget
 
