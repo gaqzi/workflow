@@ -167,3 +167,40 @@ def test_an_areas_file_that_is_not_json_refuses_an_area_call_with_nothing_printe
     assert (exited.value.code, captured.err, captured.out) == (
         2, "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n", "",
     )
+
+
+def test_an_invalid_byte_in_a_bd_record_is_decoded_to_the_replacement_character_without_a_traceback(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    records = bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api"), label="area:api")
+    answer = a.jsonl(a.bead().with_title("Define?schema").with_labels("area:api").build())
+    records.write_bytes(answer.encode("utf-8").replace(b"?", b"\xff"))
+
+    context.main(["script/context", "rb-b1"])
+
+    assert capsys.readouterr().out.splitlines()[0] == "rb-b1 [OPEN] Define�schema"
+
+
+def test_an_invalid_byte_in_the_claim_failure_of_bd_is_decoded_to_the_replacement_character(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api"), label="area:api")
+    monkeypatch.setenv("BD_FAKE_FAIL", "bd: lock\udcffed")
+
+    with pytest.raises(SystemExit) as exited:
+        context.main(["script/context", "rb-b1", "--claim"])
+
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.err, captured.out) == (1, "bd: lock�ed\n", "")
+
+
+def test_a_bd_answer_that_is_not_records_keeps_the_carriage_return_of_its_line_end_in_the_excerpt(
+    tmp_path, monkeypatch, fake_bin
+):
+    records = bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("api"))
+    records.write_bytes(b"<html>not json\r\n")
+
+    with pytest.raises(SystemExit) as exited:
+        context.main(["script/context", "rb-b1"])
+
+    assert exited.value.code == "script/context: bd did not return bead records: line 1: <html>not json "

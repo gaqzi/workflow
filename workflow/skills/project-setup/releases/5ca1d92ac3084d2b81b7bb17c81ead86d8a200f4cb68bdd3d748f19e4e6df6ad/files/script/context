@@ -349,14 +349,16 @@ def render_context(record, records, areas, decisions, notices=""):
 
 def read_records():
     try:
-        done = subprocess.run(["bd", "export"], capture_output=True, text=True)
+        done = subprocess.run(["bd", "export"], capture_output=True)
     except OSError as err:
         sys.exit(f"script/context: cannot run bd: {err}")
     if done.returncode != 0:
-        sys.stderr.write(done.stderr)
+        sys.stderr.write(done.stderr.decode("utf-8", errors="replace"))
         sys.exit(f"script/context: bd export failed with exit code {done.returncode}")
+    # Decode the bytes ourselves: text=True would turn "\r\n" into "\n"
+    # and raise on invalid UTF-8.
     try:
-        return parse_bulk_read(done.stdout)
+        return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
     except NotBeadRecords as err:
         sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}")
 
@@ -440,11 +442,11 @@ def claim_command(bead_id):
 
 def claim_bead(bead_id):
     try:
-        done = subprocess.run(claim_command(bead_id), capture_output=True, text=True)
+        done = subprocess.run(claim_command(bead_id), capture_output=True)
     except OSError as err:
         sys.exit(f"script/context: cannot run bd: {err}")
     if done.returncode != 0:
-        sys.stderr.write(done.stderr)
+        sys.stderr.write(done.stderr.decode("utf-8", errors="replace"))
         sys.exit(done.returncode)
 
 

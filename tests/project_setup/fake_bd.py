@@ -5,8 +5,9 @@ BD_FAKE_RECORDS names a file whose bytes are the answer of `bd export`.
 `bd update --claim -- <id>` rewrites that file: the bead becomes in_progress
 and gets an assignee, started_at, heartbeat_at and lease_expires_at, and its
 updated_at moves, as a real bd claim does.
-BD_FAKE_FAIL, when set, makes a covered call print that text on stderr and
-exit 1. COVERED lists every covered call as an argv pattern, where the token
+BD_FAKE_FAIL, when set, makes a covered call print that text on stderr as
+bytes (a lone surrogate in it, as os.environ decodes a stray byte, goes out
+as that byte) and exit 1. COVERED lists every covered call as an argv pattern, where the token
 ID matches any one argument and hands it to the call. Any other call, and a
 claim of an id the records file lacks, exits 97 and names itself on stderr
 without touching the records file.
@@ -77,7 +78,7 @@ def main(argv):
         return refuse(argv)
     failure = os.environ.get("BD_FAKE_FAIL")
     if failure is not None:
-        sys.stderr.write(failure + "\n")
+        sys.stderr.buffer.write(os.fsencode(failure) + b"\n")
         return 1
     try:
         return call()
