@@ -1,7 +1,34 @@
 #!/bin/sh
-# Run the pytest suite, then every check in script/check/ from the repo root,
-# in name order. Report each, keep going after a failure, and fail if any failed.
+# Run the pytest suite and, in full mode, the real-bd tests and every check in
+# script/check/ (in name order) from the repo root. Report each, keep going
+# after a failure, and fail if any failed.
+#
+# Modes:
+#   --quick  only the fast pytest run (real-bd tests deselected); the real-bd
+#            tests and the shell checks are skipped. The default locally.
+#   --full   everything: the fast pytest run, the real-bd tests
+#            (pytest -m real_bd), and every script/check/*.sh. The default
+#            when the CI environment variable is set.
+# Any other argument prints a usage line on stderr and exits 2.
+# A bare `pytest` also deselects real-bd tests (addopts in pyproject.toml);
+# `pytest -m real_bd` selects them, since the later -m wins.
 cd "$(dirname "$0")/.." || exit 2
+
+usage() {
+	echo "usage: script/test [--quick|--full]" >&2
+	exit 2
+}
+
+mode=quick
+[ -n "${CI:-}" ] && mode=full
+[ "$#" -le 1 ] || usage
+case "${1:-}" in
+	"") ;;
+	--quick) mode=quick ;;
+	--full) mode=full ;;
+	*) usage ;;
+esac
+echo "mode: $mode"
 
 failed=0
 
@@ -17,6 +44,11 @@ else
 fi
 echo "pytest: $(($(date +%s) - start))s"
 [ "$pytest_ok" = 1 ] || echo "FAIL pytest"
+
+if [ "$mode" = quick ]; then
+	echo "quick mode: skipped the real-bd tests and the checks (use --full)"
+	exit "$failed"
+fi
 
 start=$(date +%s)
 if uv run --frozen pytest -m real_bd -n 2; then

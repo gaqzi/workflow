@@ -16,5 +16,5 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m 'not real_bd'"
 markers = ["real_bd: runs against a copy of a real bd database; set automatically by requesting a real_bd fixture"]
