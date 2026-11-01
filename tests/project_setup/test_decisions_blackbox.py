@@ -240,3 +240,4 @@ def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
         "script/decisions: cannot read the areas from .beads/workflow-project-areas.json"
         in got.stderr.splitlines()
     )
+    assert any("No such file" in line for line in got.stderr.splitlines()[1:])

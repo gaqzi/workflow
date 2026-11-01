@@ -121,8 +121,8 @@ class NotAreasFile(Exception):
 def listed_areas(areas_text):
     try:
         parsed = json.loads(areas_text)
-    except ValueError as err:
-        raise NotAreasFile(f"not JSON: {err}")
+    except (ValueError, RecursionError) as err:
+        raise NotAreasFile(f"not JSON: {err}") from err
     if not isinstance(parsed, dict) or not isinstance(parsed.get("areas"), dict):
         raise NotAreasFile(f"expected an object with an \"areas\" object, got {areas_text[:80]!r}")
     return sorted(k for k in parsed["areas"] if AREA_NAME.fullmatch(k))
@@ -165,10 +165,14 @@ def read_records():
 def read_areas():
     path = os.path.join(".beads", "workflow-project-areas.json")
     try:
-        with open(path, encoding="utf-8") as areas_file:
-            return listed_areas(areas_file.read())
-    except (OSError, UnicodeDecodeError, NotAreasFile):
-        sys.exit("script/decisions: cannot read the areas from .beads/workflow-project-areas.json")
+        try:
+            with open(path, encoding="utf-8") as areas_file:
+                areas_text = areas_file.read()
+        except (OSError, UnicodeDecodeError) as err:
+            raise NotAreasFile(str(err)) from err
+        return listed_areas(areas_text)
+    except NotAreasFile as err:
+        sys.exit(f"script/decisions: cannot read the areas from {path}\n{err}")
 
 
 def write_index(text):

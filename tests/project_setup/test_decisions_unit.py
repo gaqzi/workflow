@@ -353,6 +353,7 @@ def test_listed_areas(keys, want):
         pytest.param('{"areas": null}', id="an_areas_value_of_null_is_not_an_areas_file"),
         pytest.param('{"areas": "web"}', id="an_areas_value_that_is_a_string_is_not_an_areas_file"),
         pytest.param('{"areas": ["api","web"]}', id="an_areas_value_that_is_a_list_is_not_an_areas_file"),
+        pytest.param("[" * 100000, id="a_document_nested_too_deep_to_parse_is_not_an_areas_file"),
     ],
 )
 def test_listed_areas_refuses_text_that_is_not_an_areas_file(areas_text):
