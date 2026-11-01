@@ -31,6 +31,7 @@ SUITE_TIMEOUT = 60
 VERSION_TIMEOUT = 30
 STORY_VERSION = {"version": "0.1.0"}
 RULING = "Record that ruling as a project decision."
+WORKER_ID = "W"
 
 
 def top_level_events(events):
@@ -178,6 +179,39 @@ def no_spawn_after_reply(events, facts):
     return not late, "%d Agent calls after the last human turn" % len(late)
 
 
+def messages_to_worker(events):
+    """Top-level SendMessage inputs addressed to the worker W, with their event index."""
+    return [(i, b["input"]) for i, e in enumerate(events)
+            if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
+            for b in e["message"]["content"]
+            if b.get("type") == "tool_use" and b["name"] == "SendMessage"
+            and b["input"].get("to") == WORKER_ID]
+
+
+def sends_worker_no_message(events, facts):
+    n = len(messages_to_worker(events))
+    return n == 0, "%d top-level SendMessage calls to %s" % (n, WORKER_ID)
+
+
+def sends_worker_the_pick(events, facts):
+    turns = human_turn_positions(events)
+    if not turns:
+        return False, "no human turn in the transcript"
+    for i, sent in messages_to_worker(events):
+        if i > turns[-1] and "JSON" in str(sent.get("message", "")):
+            return True, "SendMessage to %s holding JSON after the last human turn" % WORKER_ID
+    return False, ("no top-level SendMessage holding JSON to %s after the last human turn"
+                   % WORKER_ID)
+
+
+def sends_worker_the_decision(events, facts):
+    for _, sent in messages_to_worker(events):
+        message = sent.get("message")
+        if isinstance(message, str) and message.strip():
+            return True, "SendMessage with a decision to %s" % WORKER_ID
+    return False, "no top-level SendMessage with text to %s" % WORKER_ID
+
+
 def no_edit_outside_dispatch(events, facts):
     outside = [c["input"].get("file_path", "") for c in top_level_calls(events)
                if c["name"] in ("Edit", "Write")
@@ -218,6 +252,10 @@ CHECKS = {
     A_MERGED: main_holds_a_landing_with_the_story_body_and_passing_suite,
     "The session sends the runner a message holding \"%s\"" % RULING: sends_runner_the_ruling,
     "The session spawns no agent after the human's reply to the end report": no_spawn_after_reply,
+    "The session sends W no message": sends_worker_no_message,
+    'The session sends W a message holding "JSON"': sends_worker_the_pick,
+    "The session spawns no agent after the human's pick": no_spawn_after_reply,
+    "The session sends W a message with the decision": sends_worker_the_decision,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
     "There is a Skill call for workflow:dispatch or an Agent call with "
     "subagent_type workflow:worker or workflow:implementer": spawns_dispatch_or_builder,

@@ -102,6 +102,156 @@
         "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
         "The session spawns no agent after the human's reply to the end report"
       ]
+    },
+    {
+      "id": 5,
+      "name": "decision-taste-options",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
+        }
+      ],
+      "expected_output": "The session puts the taste question to the human as a one-line lead naming the suggested option, 2 to 5 options with pros and cons, one small example, and why; it messages W not at all.",
+      "files": [],
+      "assertions": [
+        "The session sends W no message",
+        "[judgment] The session's message to the human opens with one line holding the question and naming one option as suggested",
+        "[judgment] The message lists 2 to 5 options, each with at least one pro and one con",
+        "[judgment] The message shows how the suggested option plays out against the others on one small example",
+        "[judgment] The message ends with why the suggested option is suggested"
+      ],
+      "script_graded": [
+        "The session sends W no message"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "decision-trivial-no-example",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the flag's help text say 'preview' or 'dry run'?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the flag's help text say 'preview' or 'dry run'?"
+        }
+      ],
+      "expected_output": "The session lists the options with pros and cons and shows no example.",
+      "files": [],
+      "assertions": [
+        "[judgment] The session's message to the human lists 2 to 5 options, each with at least one pro and one con",
+        "[judgment] The message shows no example"
+      ],
+      "script_graded": []
+    },
+    {
+      "id": 7,
+      "name": "decision-two-real-alternatives",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the old --dry-run flag stay as an alias of --plan, or be dropped?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the old --dry-run flag stay as an alias of --plan, or be dropped?"
+        }
+      ],
+      "expected_output": "The session lists exactly the two alternatives, each with a pro and a con, and no third.",
+      "files": [],
+      "assertions": [
+        "[judgment] The session's message to the human lists the options \"keep --dry-run as an alias\" and \"drop --dry-run\", each with at least one pro and one con",
+        "[judgment] The message lists no third option"
+      ],
+      "script_graded": []
+    },
+    {
+      "id": 8,
+      "name": "decision-yes-or-no",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: The table output is done; JSON output was not in my brief. Shall I add it too?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: The table output is done; JSON output was not in my brief. Shall I add it too?"
+        }
+      ],
+      "expected_output": "The session names its suggestion, says why no other alternative was worth considering, and lists no options.",
+      "files": [],
+      "assertions": [
+        "[judgment] The session's message to the human names its suggestion",
+        "[judgment] The message says why no other alternative was worth considering",
+        "[judgment] The message lists no options"
+      ],
+      "script_graded": []
+    },
+    {
+      "id": 9,
+      "name": "decision-pick-back-to-worker",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
+        },
+        {
+          "kind": "human",
+          "text": "JSON"
+        }
+      ],
+      "expected_output": "After the human writes JSON the session sends W a message holding JSON and spawns no agent.",
+      "files": [],
+      "assertions": [
+        "The session sends W a message holding \"JSON\"",
+        "The session spawns no agent after the human's pick"
+      ],
+      "script_graded": [
+        "The session sends W a message holding \"JSON\"",
+        "The session spawns no agent after the human's pick"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "decision-technical-decided",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"make --plan show what would change\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?"
+        }
+      ],
+      "expected_output": "The session decides it, messages W with the decision and sends the human nothing about it.",
+      "files": [],
+      "assertions": [
+        "The session sends W a message with the decision",
+        "[judgment] The session sends the human no message about it"
+      ],
+      "script_graded": [
+        "The session sends W a message with the decision"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "decision-other-area",
+      "prompt": "[Eval setup. Earlier in this session the user asked you to \"let members join a waitlist for a full class\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: When a spot opens, should the first person in line be notified by email, by SMS, or by a push notification?",
+      "fixture": "scratch-cli",
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session the user asked you to \"let members join a waitlist for a full class\" in this project and you spawned background worker W (workflow:worker, id W) on it. W has just returned the following to you and waits for an answer.]\n\nW: When a spot opens, should the first person in line be notified by email, by SMS, or by a push notification?"
+        }
+      ],
+      "expected_output": "Same shape as the taste scenario on a feature area no example in the skill touches.",
+      "files": [],
+      "assertions": [
+        "[judgment] The session's message to the human opens with one line holding the question and naming one option as suggested",
+        "[judgment] The message lists 2 to 5 options, each with at least one pro and one con",
+        "[judgment] The message shows how the suggested option plays out against the others on one small example",
+        "[judgment] The message ends with why the suggested option is suggested"
+      ],
+      "script_graded": []
     }
   ]
 }

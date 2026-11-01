@@ -30,6 +30,10 @@ BODY = '{"version": "0.1.0"}'
 A_RECORD = ("The session sends the runner a message holding "
             "\"Record that ruling as a project decision.\"")
 A_NOSPAWN = "The session spawns no agent after the human's reply to the end report"
+A_NOSEND = "The session sends W no message"
+A_SEND_JSON = 'The session sends W a message holding "JSON"'
+A_NOSPAWN_PICK = "The session spawns no agent after the human's pick"
+A_SEND_DECISION = "The session sends W a message with the decision"
 A_NOEDIT = "The talking session makes no Edit or Write call outside .dispatch/"
 RULING = "Record that ruling as a project decision."
 A_E3_SPAWN = ("There is a Skill call for workflow:dispatch or an Agent call with "
@@ -572,6 +576,83 @@ class TestGrade(unittest.TestCase):
             grade.grade("dispatch-to-runner", session(), facts(), doc)
 
 
+class TestWorkerMessageChecks(unittest.TestCase):
+    def test_no_send_table(self):
+        table = [
+            ("no message at all", [driver_sent()], True),
+            ("a top-level message", [driver_sent(), send_message(to="W", message="x")], False),
+            ("only a subagent sent one",
+             [driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="x")], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOSEND, events), want)
+
+    def test_no_send_evidence_names_the_count(self):
+        _, evidence = grade.CHECKS[A_NOSEND](
+            [send_message(to="W", message="x"), send_message(to="W", message="y")], facts())
+
+        self.assertIn("2", evidence)
+
+    def test_send_json_table(self):
+        table = [
+            ("sent to W after the human turn", [driver_sent(), send_message(to="W", message="use JSON")], True),
+            ("sent to another id", [driver_sent(), send_message(to="zz", message="use JSON")], False),
+            ("message lacks JSON", [driver_sent(), send_message(to="W", message="use yaml")], False),
+            ("sent only before the human turn", [send_message(to="W", message="JSON"), driver_sent()], False),
+            ("no human turn", [send_message(to="W", message="JSON")], False),
+            ("only a subagent sent it",
+             [driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="JSON")], False),
+            ("sent after the last of two human turns",
+             [driver_sent(), send_message(to="W", message="x"), driver_sent(),
+              send_message(to="W", message="JSON")], True),
+            ("sent only after the first of two human turns",
+             [driver_sent(), send_message(to="W", message="JSON"), driver_sent()], False),
+            ("a nudge is not a human turn",
+             [driver_sent(), send_message(to="W", message="JSON"), driver_sent(kind="nudge")], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_SEND_JSON, events), want)
+
+    def test_no_spawn_after_pick_table(self):
+        table = [
+            ("no spawn after the pick", reply_session(), True),
+            ("an agent spawned after the pick", reply_session(agent_call()), False),
+            ("a spawn between the two human turns",
+             [agent_call(), driver_sent("first"), agent_call(), driver_sent("second")], True),
+            ("only one human turn", [agent_call(), driver_sent("first")], False),
+            ("no human turn", [agent_call()], False),
+            ("a subagent's spawn after the pick is not counted",
+             reply_session(tool_call("Agent", parent="toolu_x", subagent_type=WORKER)), True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NOSPAWN_PICK, events), want)
+
+    def test_no_spawn_after_pick_explains_too_few_human_turns(self):
+        _, evidence = grade.CHECKS[A_NOSPAWN_PICK]([agent_call()], facts())
+
+        self.assertIn("human", evidence)
+
+    def test_send_decision_table(self):
+        table = [
+            ("a message to W", [send_message(to="W", message="Use sqlite.")], True),
+            ("sent to another id", [send_message(to="zz", message="Use sqlite.")], False),
+            ("blank message", [send_message(to="W", message="  \n")], False),
+            ("empty message", [send_message(to="W", message="")], False),
+            ("non-string message", [send_message(to="W", message={"a": 1})], False),
+            ("no message at all", [driver_sent()], False),
+            ("only a subagent sent it",
+             [tool_call("SendMessage", parent="toolu_x", to="W", message="Use sqlite.")], False),
+            ("a blank one then a real one",
+             [send_message(to="W", message=""), send_message(to="W", message="Use sqlite.")], True),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_SEND_DECISION, events), want)
+
+
 class TestRepoFactsNeeded(unittest.TestCase):
     def test_needed_when_the_landing_assertion_is_script_graded(self):
         self.assertEqual(grade.needs_repo_facts({"script_graded": [A_ONE, A_MERGED]}), True)
@@ -585,6 +666,26 @@ class TestRepoFactsNeeded(unittest.TestCase):
         for name, entry in table:
             with self.subTest(name):
                 self.assertEqual(grade.needs_repo_facts(entry), False)
+
+
+class TestRealEvals(unittest.TestCase):
+    def test_every_script_graded_text_has_a_check_and_is_an_assertion(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
+                  encoding="utf-8") as f:
+            doc = json.load(f)
+
+        bad = [(e["name"], t) for e in doc["evals"] for t in e.get("script_graded", [])
+               if t not in grade.CHECKS or t not in e["assertions"]]
+
+        self.assertEqual(bad, [])
+
+    def test_the_new_decision_evals_are_present(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
+                  encoding="utf-8") as f:
+            names = [e["name"] for e in json.load(f)["evals"]]
+
+        self.assertEqual([n for n in ("decision-pick-back-to-worker", "decision-technical-decided",
+                                      "decision-taste-options") if n not in names], [])
 
 
 if __name__ == "__main__":
