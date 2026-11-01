@@ -172,3 +172,39 @@ def test_a_decision_id_and_title_are_flattened_in_the_decisions_section():
 )
 def test_a_rules_body_splits_on_newline_only_and_makes_every_other_separator_a_space(text, want):
     assert context.rules_body(text) == want
+
+
+SECTION_ID = "━━ Decisions for: web"
+
+
+@pytest.mark.parametrize(
+    "render, want",
+    [
+        pytest.param(
+            lambda: context.render_dependency_line(
+                a.bead().with_id(SECTION_ID).with_status("closed").with_title("Define").build()
+            ),
+            f" {SECTION_ID} [closed] Define\n",
+            id="a_found_dependency_whose_id_is_a_section_mark",
+        ),
+        pytest.param(
+            lambda: context.render_dependency_entry(SECTION_ID, []),
+            f" {SECTION_ID} (not found among records)\n",
+            id="a_missing_dependency_whose_id_is_a_section_mark",
+        ),
+        pytest.param(
+            lambda: context.render_decisions(
+                ["api"], [a.decision().with_id(SECTION_ID).with_title("Cents").build()]
+            ).split("\n")[2],
+            f" {SECTION_ID}  Cents",
+            id="a_decision_whose_id_is_a_section_mark",
+        ),
+        pytest.param(
+            lambda: context.render_bead(a.bead().with_id(SECTION_ID).build()).split("\n")[0],
+            f" {SECTION_ID} [OPEN] Export one order",
+            id="a_bead_whose_id_is_a_section_mark",
+        ),
+    ],
+)
+def test_a_row_that_starts_with_an_id_cannot_start_with_a_section_mark(render, want):
+    assert render() == want

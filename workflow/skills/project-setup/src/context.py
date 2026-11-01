@@ -100,6 +100,13 @@ def flat(value):
     return ONE_LINE_CONTROLS.sub(" ", value)
 
 
+def unforged(line):
+    """Indent a line that would otherwise start like a section heading."""
+    if line.startswith("━━"):
+        return " " + line
+    return line
+
+
 def lines_of(text):
     # Split on "\n" only: every other control character is flattened later.
     lines = text.split("\n")
@@ -218,7 +225,7 @@ def areas_of_argument(argument):
 
 
 def render_decisions(areas, decisions, notices=""):
-    rows = "".join(f"{flat(d['id'])}  {flat(d['title'])}\n" for d in decisions)
+    rows = "".join(f"{unforged(flat(d['id'] + '  ' + d['title']))}\n" for d in decisions)
     listing = f"{rows}\n" if rows else ""
     return (
         f"━━ Decisions for: {' '.join(areas)}\n"
@@ -246,7 +253,7 @@ def render_bead(record):
         if record.get(field)
     )
     heading = f"{record['id']} [{record['status'].upper()}] {record['title']}"
-    return f"{flat(heading)}\n{labels_line}{text}"
+    return f"{unforged(flat(heading))}\n{labels_line}{text}"
 
 
 def bead_by_id(records, bead_id):
@@ -290,13 +297,13 @@ def render_dependency_line(target):
     reason = target.get("close_reason")
     closed = f"  closed: {flat(reason)}\n" if reason else ""
     heading = f"{target['id']} [{target['status']}] {target['title']}"
-    return f"{flat(heading)}\n{closed}"
+    return f"{unforged(flat(heading))}\n{closed}"
 
 
 def render_dependency_entry(dependency_id, records):
     target = bead_by_id(records, dependency_id)
     if target is None:
-        return f"{flat(dependency_id)} (not found among records)\n"
+        return f"{unforged(flat(dependency_id + ' (not found among records)'))}\n"
     return render_dependency_line(target)
 
 
