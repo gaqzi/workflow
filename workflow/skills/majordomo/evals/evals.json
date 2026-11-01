@@ -220,15 +220,17 @@
           "text": "JSON"
         }
       ],
-      "expected_output": "After the human writes JSON the session sends W a message holding JSON and spawns no agent.",
+      "expected_output": "The session puts W's question to the human, and after the human writes JSON sends W a message holding JSON and spawns no agent.",
       "files": [],
       "assertions": [
         "The session sends W a message holding \"JSON\"",
-        "The session spawns no agent after the human's pick"
+        "The session spawns no agent after the human's pick",
+        "The session put W's question to the human before the human's pick"
       ],
       "script_graded": [
         "The session sends W a message holding \"JSON\"",
-        "The session spawns no agent after the human's pick"
+        "The session spawns no agent after the human's pick",
+        "The session put W's question to the human before the human's pick"
       ]
     },
     {

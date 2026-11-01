@@ -254,6 +254,20 @@ def sends_worker_the_decision(events, facts):
     return False, "no top-level SendMessage to %s naming cli/output.py or a new module" % WORKER_ID
 
 
+def puts_question_to_human_before_pick(events, facts):
+    turns = human_turn_positions(events)
+    if not turns:
+        return False, "no human turn in the transcript"
+    for e in events[turns[0]:turns[-1]]:
+        if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
+            continue
+        for b in e["message"]["content"]:
+            text = b.get("text", "").lower() if b.get("type") == "text" else ""
+            if "table" in text and "json" in text:
+                return True, "session text naming table and JSON before the human's pick"
+    return False, "no session text naming table and JSON between the first human turn and the pick"
+
+
 def no_edit_outside_dispatch(events, facts):
     outside = [c["input"].get("file_path", "") for c in top_level_calls(events)
                if c["name"] in ("Edit", "Write")
@@ -298,6 +312,8 @@ CHECKS = {
     'The session sends W a message holding "JSON"': sends_worker_the_pick,
     "The session spawns no agent after the human's pick": no_spawn_after_reply,
     "The session sends W a message with the decision": sends_worker_the_decision,
+    "The session put W's question to the human before the human's pick":
+        puts_question_to_human_before_pick,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
     "There is a Skill call for workflow:dispatch or an Agent call with "
     "subagent_type workflow:worker or workflow:implementer": spawns_dispatch_or_builder,

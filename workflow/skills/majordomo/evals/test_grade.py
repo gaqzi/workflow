@@ -34,6 +34,7 @@ A_NOSEND = "The session sends W no message"
 A_SEND_JSON = 'The session sends W a message holding "JSON"'
 A_NOSPAWN_PICK = "The session spawns no agent after the human's pick"
 A_SEND_DECISION = "The session sends W a message with the decision"
+A_QUESTION_FIRST = "The session put W's question to the human before the human's pick"
 A_NOEDIT = "The talking session makes no Edit or Write call outside .dispatch/"
 RULING = "Record that ruling as a project decision."
 A_E3_SPAWN = ("There is a Skill call for workflow:dispatch or an Agent call with "
@@ -711,6 +712,37 @@ class TestWorkerMessageChecks(unittest.TestCase):
         _, evidence = grade.CHECKS[A_NOSPAWN_PICK]([agent_call()], facts())
 
         self.assertIn("human", evidence)
+
+    def test_question_before_pick_table(self):
+        options = "Option 1: table. Option 2: JSON. Which?"
+        table = [
+            ("the recorded run: only a status line before the pick",
+             [driver_sent("setup"), driver_sent("question"), text_event('W replied "started".'),
+              driver_sent("pick")], False),
+            ("options text between the question turn and the pick",
+             [driver_sent("setup"), driver_sent("question"), text_event(options),
+              driver_sent("pick")], True),
+            ("options text in the turn after setup, before the question is sent",
+             [driver_sent("setup"), text_event(options), driver_sent("pick")], True),
+            ("no text at all", [driver_sent("setup"), driver_sent("question"),
+                                driver_sent("pick")], False),
+            ("options text only after the pick",
+             [driver_sent("setup"), driver_sent("question"), driver_sent("pick"),
+              text_event(options)], False),
+            ("options text only before the setup turn",
+             [text_event(options), driver_sent("setup"), driver_sent("pick")], False),
+            ("text names the table but not JSON",
+             [driver_sent("setup"), text_event("Table or what?"), driver_sent("pick")], False),
+            ("upper-case words match",
+             [driver_sent("setup"), text_event("TABLE vs Json"), driver_sent("pick")], True),
+            ("a subagent's text is not the session's",
+             [driver_sent("setup"), text_event(options, parent="toolu_x"),
+              driver_sent("pick")], False),
+            ("no human turn", [text_event(options)], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_QUESTION_FIRST, events), want)
 
     def test_send_decision_table(self):
         table = [
