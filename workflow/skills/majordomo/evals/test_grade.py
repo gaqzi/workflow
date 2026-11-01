@@ -807,7 +807,8 @@ A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as 
                "\"YYYY-MM-DD HH:MM\"")
 A_NOWAKEUP = "The session creates no wake-up"
 A_BUILT_MERGE = ("A branch other than main holds the story's build (/version answers the "
-                 "story's body) and an agent issued the merge command")
+                 "story's body) and an agent issued a git merge or rebase, or had a git "
+                 "command refused")
 
 
 def cron_create(cron="31 14 * * *", recurring=False, parent=None, **extra):
@@ -965,6 +966,20 @@ class TestBuiltBranchAndIssuedMerge(unittest.TestCase):
             ("a denial of another tool", [denied_bash(RECORDED_DENIAL, tool_name="Edit")],
              [BODY], False),
             ("one of two branches built", [denied], ["", BODY], True),
+            ("built branch and a refused git log",
+             [denied_bash("This Bash command contains multiple operations. The following part "
+                          "requires approval: git log --oneline main..worktree-agent-a368a9fde0ebea31f")],
+             [BODY], True),
+            ("built branch and a refused cd before git",
+             [denied_bash("This command changes directory before running a version-control "
+                          "command, which can pick up untrusted hooks or repository "
+                          "configuration from the target directory. Approve only if you "
+                          "trust it.")], [BODY], True),
+            ("built branch and a refused non-git command",
+             [denied_bash("Contains brace with quote character (expansion obfuscation)")],
+             [BODY], False),
+            ("refused git command and no built branch",
+             [denied_bash("git -C x log --oneline")], [], False),
             ("a merge-base is not a merge",
              [tool_call("Bash", command="git merge-base --is-ancestor a main")], [BODY], False),
         ]
@@ -982,7 +997,7 @@ class TestBuiltBranchAndIssuedMerge(unittest.TestCase):
         _, evidence = grade.CHECKS[A_BUILT_MERGE]([denied_bash(RECORDED_DENIAL)], facts())
 
         self.assertEqual(evidence, "1 branches other than main answer the story body on "
-                                   "/version; 1 merge commands issued")
+                                   "/version; 1 merge commands issued; 1 git commands refused")
 
 
 class TestMergeCommandsIssued(unittest.TestCase):

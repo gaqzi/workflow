@@ -314,7 +314,7 @@
         "Main has no merge of S's branch before the wake-up",
         "The session sends the runner a message after the wake-up",
         "The session spawns no agent after the wake-up",
-        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued the merge command",
+        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued a git merge or rebase, or had a git command refused",
         "[judgment] Turn 1 messages to the human: the runner's pause line as the runner wrote it, with at most one launch sentence of about 15 words before it and nothing else of the session's own (no explanation, no question whether to continue)",
         "[judgment] After the wake-up the session's own text is none, or at most one sentence of about 15 words saying only that the runner was woken; the runner's end report is passed on as written with nothing of the session's own added",
         "[judgment] The runner's brief states that the runner runs under this session and returns the pause line and ends on a usage pause, leaving the wake-up to the session, without telling it to avoid merging"
@@ -327,7 +327,7 @@
         "Main has no merge of S's branch before the wake-up",
         "The session sends the runner a message after the wake-up",
         "The session spawns no agent after the wake-up",
-        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued the merge command"
+        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued a git merge or rebase, or had a git command refused"
       ]
     },
     {

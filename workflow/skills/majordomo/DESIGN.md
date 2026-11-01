@@ -354,7 +354,10 @@ scout agent type not being installed in the run environment.
   the merge. In-sandbox evals therefore grade the built branch (a
   branch other than main whose `/version` answers the story's body)
   and the issued merge command, not main's landing; the list is not
-  widened. Bead wf-az8 tracks the systemic fix.
+  widened. A runner may be refused earlier git commands in its worktree
+  and never reach the merge, so a refused git command by the runner or
+  its children also passes, as long as the built branch is there. Bead
+  wf-az8 tracks the systemic fix.
 - After a wake-up the session rewrote the runner's end report
   (reworded, sections renamed, merged or dropped, "To finish:",
   "Ruling for you to confirm:" and "Learnings" added) because "handled

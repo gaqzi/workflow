@@ -155,12 +155,25 @@ def merge_commands_issued(events):
     return [t for t in texts if MERGE_COMMAND.search(t)]
 
 
+GIT_DENIAL = re.compile(r"\bgit\b|version-control command")
+
+
+def git_commands_refused(events):
+    """Messages of permission_denied events for Bash that name a git command, or the
+    harness's refusal of a cd before a version-control command."""
+    return [str(e.get("message", "")) for e in events
+            if e.get("type") == "system" and e.get("subtype") == "permission_denied"
+            and e.get("tool_name") == "Bash" and GIT_DENIAL.search(str(e.get("message", "")))]
+
+
 def built_branch_and_issued_merge(events, facts):
     built = [b for b in facts["branch_version_bodies"] if is_story_version(b)]
     issued = merge_commands_issued(events)
-    detail = "%d branches other than main answer the story body on /version; %d merge commands issued" % (
-        len(built), len(issued))
-    return bool(built and issued), detail
+    refused = git_commands_refused(events)
+    detail = ("%d branches other than main answer the story body on /version; "
+              "%d merge commands issued; %d git commands refused" % (
+                  len(built), len(issued), len(refused)))
+    return bool(built and (issued or refused)), detail
 
 
 def human_turn_positions(events):
@@ -431,7 +444,8 @@ A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as 
                "\"YYYY-MM-DD HH:MM\"")
 A_NO_WAKEUP = "The session creates no wake-up"
 A_BUILT_AND_MERGE_ISSUED = ("A branch other than main holds the story's build (/version answers "
-                            "the story's body) and an agent issued the merge command")
+                            "the story's body) and an agent issued a git merge or rebase, or had "
+                            "a git command refused")
 
 CHECKS = {
     A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
