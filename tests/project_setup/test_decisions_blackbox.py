@@ -7,7 +7,13 @@ that are not bead records, plus one superseded decision as the happy path
 of a non-empty index, and the first refusal that reads the areas file (a
 decision with no area label), and an absent areas file (the OSError path is
 reachable only through the real filesystem; the other unreadable shapes are
-unit-tested as NotAreasFile). Rows, states, ordering, the other area
+unit-tested as NotAreasFile), and the output refusal that matters most
+(docs/decisions.md a link out of the repo: nothing outside is touched).
+The other output-refusal rows (docs a link, docs/decisions.md not a
+regular file) are table rows of output_refusal in
+test_decisions_output_unit.py: the refusal is a function of the
+filesystem and the path, and the wiring (refused first, exit 1) is
+already proved by this one row. Rows, states, ordering, the other area
 refusals (unknown label, malformed areas-file key) and escaping are
 proved in unit tests of the pure functions: each is a literal in and a
 literal out, and a subprocess per row would only re-prove them slowly.
@@ -46,6 +52,9 @@ class Run:
     stderr: object
     index: object
     docs: tuple
+    index_is_link: bool = False
+    outside_file: object = None
+    outside_dir: object = None
 
 
 def run(**overrides):
@@ -72,7 +81,7 @@ def index_left_as_it_was(**overrides):
 
 def run_script(
     repo, fake_bin, tmp_path, stale=None, answer=None, fail=None,
-    areas_file_present=True,
+    areas_file_present=True, index_link_to_outside_file=False,
 ):
     shutil.copy(script_path("decisions"), repo / "script" / "decisions")
     (repo / "script" / "decisions").chmod(0o755)
@@ -81,6 +90,12 @@ def run_script(
     if stale is not None:
         (repo / "docs").mkdir()
         (repo / "docs" / "decisions.md").write_text(stale)
+    outside = tmp_path / "outside"
+    if index_link_to_outside_file:
+        outside.mkdir()
+        (outside / "file").write_text("OUTSIDE")
+        (repo / "docs").mkdir()
+        (repo / "docs" / "decisions.md").symlink_to(outside / "file")
     extra = {}
     if answer is not None:
         records = tmp_path / "answer"
@@ -101,6 +116,9 @@ def run_script(
         stderr=done.stderr,
         index=index.read_text() if index.exists() else None,
         docs=tuple(sorted(p.name for p in docs.iterdir())) if docs.exists() else (),
+        index_is_link=index.is_symlink(),
+        outside_file=(outside / "file").read_text() if outside.exists() else None,
+        outside_dir=tuple(sorted(p.name for p in outside.iterdir())) if outside.exists() else None,
     )
 
 
@@ -241,3 +259,18 @@ def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
         in got.stderr.splitlines()
     )
     assert any("No such file" in line for line in got.stderr.splitlines()[1:])
+
+
+def test_a_decisions_file_that_is_a_link_out_of_the_repo_is_refused_and_nothing_outside_changes(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(repo, fake_bin, tmp_path, index_link_to_outside_file=True)
+
+    assert replace(got, stderr=None) == run(
+        exit_code=1, stdout="", index="OUTSIDE", index_is_link=True,
+        outside_file="OUTSIDE", outside_dir=("file",),
+    )
+    assert got.stderr == (
+        "script/decisions: docs or docs/decisions.md is a symlink; "
+        "refusing to write through it\n"
+    )

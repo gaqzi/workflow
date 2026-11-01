@@ -218,6 +218,15 @@ def read_areas():
         sys.exit(f"script/decisions: cannot read the areas from {path}\n{err}")
 
 
+def output_refusal(out):
+    parent = os.path.dirname(out)
+    if os.path.islink(parent) or os.path.islink(out):
+        return f"script/decisions: {parent} or {out} is a symlink; refusing to write through it"
+    if os.path.exists(out) and not os.path.isfile(out):
+        return f"script/decisions: {out} exists and is not a regular file; refusing to replace it"
+    return None
+
+
 def write_index(text):
     os.makedirs("docs", exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix=".decisions.", dir="docs")
@@ -234,6 +243,10 @@ def write_index(text):
 
 def main():
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    refusal = output_refusal(os.path.join("docs", "decisions.md"))
+    if refusal:
+        sys.stderr.write(refusal + "\n")
+        sys.exit(1)
     listed = read_areas()
     decisions = decisions_of(read_records())
     problems = area_problems(decisions, listed)
