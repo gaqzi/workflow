@@ -1,4 +1,4 @@
-"""Black-box tests of the SessionStart hook warning of script/install (shell check case 6).
+"""Black-box tests of the SessionStart hook warning of script/install.
 
 Black-box only, with no unit layer beneath it: the warning is a jq test
 inside an sh script, so the installer is run as a subprocess against a repo

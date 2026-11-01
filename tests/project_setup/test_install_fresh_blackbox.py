@@ -1,4 +1,4 @@
-"""Black-box tests of script/install on a fresh bd init repo (shell check cases 1 and 7).
+"""Black-box tests of script/install on a fresh bd init repo.
 
 Black-box only, with no unit layer beneath it: the installer is a sh script
 with no functions to call, so its one entry point is the command line. Each
@@ -11,9 +11,9 @@ releases/current, not written here: that file is the independent oracle the
 installed files are compared against, and a literal copy would go stale
 with every release.
 
-Case 1 is the invariant test and one more: a fresh install, read in full as
-one Installed state, and the same install with CLAUDE.md at mode 640.
-Case 7 runs the installer as the skill runs it, from the repo with no --to.
+The first two tests are a fresh install, read in full as one Installed
+state, and the same install with CLAUDE.md at mode 640. The last test runs
+the installer as the skill runs it, from the repo with no --to.
 """
 import hashlib
 import json

@@ -1,8 +1,8 @@
 """Static unit tests of the project-setup skill's shape.
 
 Static: these read SKILL.md, evals/evals.json, DESIGN.md and the two plugin
-manifests and start no process. They carry case 21 of
-script/check/project-setup.sh. The shipped files are the proof; the two rules
+manifests and start no process. They prove the skill's shape holds
+together. The shipped files are the proof; the two rules
 with a branch (the frontmatter span, the DESIGN.md heading match) also have
 a test over an inline literal.
 """

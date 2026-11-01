@@ -1,17 +1,16 @@
-"""Black-box tests of what script/install refuses to do (shell check cases 3, 4 and 5).
+"""Black-box tests of what script/install refuses to do.
 
 Black-box only, with no unit layer beneath it: the refusals are tests inside
 an sh script, so the installer is run as a subprocess against a repo built
 in tmp_path and the repo (and, for symlinks, the place the link points at)
 is read back.
 
-Case 3: arguments the installer rejects (exit 2, nothing written).
-Case 4: a managed path that is a symlink out of the repo (refused, the
-outside left alone, CLAUDE.md as it was).
-Case 5: a CLAUDE.md or repo root the installer cannot write (refused before
-its first write).
+Three groups. Arguments the installer rejects (exit 2, nothing written).
+A managed path that is a symlink out of the repo (refused, the outside
+left alone, CLAUDE.md as it was). A CLAUDE.md or repo root the installer
+cannot write (refused before its first write).
 
-Each case starts with its invariant test (its default state); the tables
+Each group starts with its invariant test (its default state); the tables
 hold the other rows. The release name for the --release row is read from
 releases/current.
 """

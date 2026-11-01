@@ -1,11 +1,12 @@
 """Static unit tests of the current release: its name and its release.json.
 
 Static: these read the shipped release from the skill directory and start no
-process. They carry cases 18 and 19 of script/check/project-setup.sh.
+process. They prove that the release is named by the hash of its shipped
+files and that release.json holds the manifest a first release must have.
 
-Case 18 has one oracle read from disk, on purpose: the name in
-releases/current is what the release must hash to, so it is the thing the
-shipped-files test compares against. Everything else is a literal. The rule
+The shipped-files test has one oracle read from disk, on purpose: the name
+in releases/current is what the release must hash to, so it is the thing
+that test compares against. Everything else is a literal. The rule
 (a "#block" key names files/<basename>.block, the keys and files are counted
 before the hash so an empty current or a missing file fails) is a pure
 function tested over small inline literals where it has a branch.

@@ -1,4 +1,4 @@
-"""Black-box tests of how script/install merges its block into CLAUDE.md (shell check case 2).
+"""Black-box tests of how script/install merges its block into CLAUDE.md.
 
 Black-box only, with no unit layer beneath it: the merge is an awk program
 inside an sh script, so there is no function to call; the installer is run

@@ -1,8 +1,8 @@
 """Static unit tests of the two shipped convention blocks.
 
 Static: these read PRIME.md.block and CLAUDE.md.block from the current
-release and start no process. They carry case 20 of
-script/check/project-setup.sh. The shipped file is the proof for each rule;
+release and start no process. They prove the rules each convention block
+must satisfy. The shipped file is the proof for each rule;
 the one pure function with a branch (which lines count as the CLAUDE.md
 block's lines) also has a test over an inline literal.
 """
