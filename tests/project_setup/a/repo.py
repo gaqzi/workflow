@@ -4,6 +4,10 @@ import os
 import shutil
 import subprocess
 
+from project_setup.a.release_chain import (
+    CLOSE_MARKER, OPEN_MARKER, claude_block_of, context_of, decisions_of, prime_block_of,
+)
+from project_setup.a.areas import areas_file
 from project_setup.a.beads_init import bd_init_claude_md, bd_init_settings
 
 TEXT, ABSENT, FIFO, DIRECTORY = "text", "absent", "fifo", "directory"
@@ -13,6 +17,8 @@ MANAGED_FILES = (
     ".beads/workflow-project-areas.json", ".beads/workflow-project-setup.json",
 )
 LONG_AGO = 1_000_000_000
+INSTALLED_AREAS = areas_file("api", "web")
+FOREIGN_CONTEXT = "#!/bin/sh\n# script/context of a release no chain knows\n"
 
 
 def _age_managed_files(root):
@@ -114,6 +120,61 @@ class RepoBuilder:
             _age_managed_files(root)
         self._steps.append(restamp)
         return self
+
+    def with_release_installed(self, chain_root, name):
+        """Stamped at a release of the chain without running the installer: its scripts, its blocks, areas api and web."""
+        def place(root):
+            for script, body in (("context", context_of(name)), ("decisions", decisions_of(name))):
+                path = root / "script" / script
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(body)
+                path.chmod(0o755)
+            self._place_blocks(root, prime_block_of(name), claude_block_of(name))
+            (root / ".beads" / "workflow-project-areas.json").write_text(INSTALLED_AREAS)
+            manifest = json.loads((chain_root / name / "release.json").read_text())
+            self._write_stamp(root, name, manifest["files"])
+        self._steps.append(place)
+        return self
+
+    def with_file_text(self, relative, text):
+        """After the steps before it, the file holds exactly this text."""
+        def write(root):
+            path = root / relative
+            _replace(path)
+            path.write_text(text)
+        self._steps.append(write)
+        return self
+
+    def with_prime_md_directory(self):
+        """After the steps before it, .beads/PRIME.md is a directory."""
+        def replace_with_directory(root):
+            path = root / ".beads" / "PRIME.md"
+            _replace(path)
+            path.mkdir()
+        self._steps.append(replace_with_directory)
+        return self
+
+    def with_foreign_release_installed(self, name):
+        """Stamped at a release no chain knows, with a script/context of its own."""
+        def place(root):
+            (root / "script").mkdir(exist_ok=True)
+            (root / "script" / "context").write_text(FOREIGN_CONTEXT)
+            self._write_stamp(root, name, {})
+        self._steps.append(place)
+        return self
+
+    @staticmethod
+    def _place_blocks(root, prime_body, claude_body):
+        def marked(body):
+            return f"{OPEN_MARKER}\n{body}{CLOSE_MARKER}\n"
+        (root / ".beads" / "PRIME.md").write_text(marked(prime_body))
+        with (root / "CLAUDE.md").open("a") as claude:
+            claude.write("\n" + marked(claude_body))
+
+    @staticmethod
+    def _write_stamp(root, name, files):
+        stamp = {"release": name, "files": files}
+        (root / ".beads" / "workflow-project-setup.json").write_text(json.dumps(stamp, indent=2) + "\n")
 
     def without_stamp(self):
         """After the install, the stamp file is gone."""

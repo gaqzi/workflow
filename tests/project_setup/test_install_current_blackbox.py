@@ -6,8 +6,10 @@ case builds a repo installed at the current release and committed, runs the
 installer a second time as a subprocess with the arguments the test shows,
 and reads the repo back.
 
-A table for the two stamps that are not current; the other cases are
-individual tests. The expected release name is read from
+The two stamps that are not current are individual tests that pin what
+the install does then at the surface (refused as off the chain, or a fresh
+install that stamps the current release); the walk itself is
+test_install_upgrade_blackbox.py. The other cases are individual tests too. The expected release name is read from
 releases/current, the independent oracle the installer's own output is
 compared against. Rows where the first line is not under test compare with
 it blanked, so the message wording stays free.
@@ -15,20 +17,16 @@ it blanked, so the message wording stays free.
 import os
 from dataclasses import dataclass, replace
 
-import pytest
-
 from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, run_install
-from project_setup.readback import area_keys, git_status, managed_snapshot, snapshot_drift, temp_files
+from project_setup.readback import area_keys, git_status, managed_snapshot, snapshot_drift, stamp_release, temp_files
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir().name
 ALREADY_CURRENT = f"already at release {RELEASE[:12]}"
 OTHER_RELEASE = RELEASE[:12] + "-other-release"
-REWRITTEN = (
-    ".beads/PRIME.md", ".beads/workflow-project-areas.json", ".beads/workflow-project-setup.json",
-    "CLAUDE.md", "script/context", "script/decisions",
-)
+OFF_CHAIN = "is not on the chain"
+INSTALLED = "installed release"
 
 
 @dataclass(frozen=True)
@@ -95,30 +93,49 @@ def test_a_second_install_with_a_new_area_ignores_it(tmp_path):
     assert got == second_install()
 
 
-STAMPS_NOT_CURRENT = [
-    ("the stamp names a release differing after character 12",
-     a.repo().with_committed_install().with_stamped_release(OTHER_RELEASE)),
-    ("the stamp is missing", a.repo().with_committed_install().without_stamp()),
-]
+@dataclass(frozen=True)
+class NotCurrent:
+    exit_code: int
+    holds: tuple
+    starts_with_install: bool
+    stamp_release: str
 
 
-def reinstalled(**overrides):
-    """What a second install leaves when the stamp is not current: it installs, so the first line is not under test."""
-    return blank_first_line(replace(
-        second_install(),
-        git_status=" M .beads/PRIME.md\n M CLAUDE.md\n",
-        rewritten=REWRITTEN,
+def not_current(**overrides):
+    """A stamp that differs after character 12: refused as off the chain, the stamp kept."""
+    return replace(
+        NotCurrent(
+            exit_code=1, holds=(OFF_CHAIN,), starts_with_install=False, stamp_release=OTHER_RELEASE,
+        ),
         **overrides,
-    ))
+    )
 
 
-@pytest.mark.parametrize("name,builder", STAMPS_NOT_CURRENT, ids=[n for n, _ in STAMPS_NOT_CURRENT])
-def test_a_stamp_that_is_not_the_current_release_is_installed_over(tmp_path, name, builder):
-    root = builder.build(tmp_path / "repo")
+def observe_not_current(root):
+    ran = run_install(root, "--areas", API_AND_WEB_AREAS)
 
-    got = observe(root, "--areas", API_AND_WEB_AREAS)
+    return NotCurrent(
+        exit_code=ran.exit_code,
+        holds=tuple(phrase for phrase in (OFF_CHAIN,) if phrase in ran.output),
+        starts_with_install=ran.output.startswith(INSTALLED),
+        stamp_release=stamp_release(root),
+    )
 
-    assert blank_first_line(got) == reinstalled()
+
+def test_a_stamp_differing_after_character_12_is_refused_as_off_the_chain(tmp_path):
+    root = a.repo().with_committed_install().with_stamped_release(OTHER_RELEASE).build(tmp_path / "repo")
+
+    got = observe_not_current(root)
+
+    assert got == not_current()
+
+
+def test_a_missing_stamp_installs_the_current_release_and_writes_the_stamp(tmp_path):
+    root = a.repo().with_committed_install().without_stamp().build(tmp_path / "repo")
+
+    got = observe_not_current(root)
+
+    assert got == not_current(exit_code=0, holds=(), starts_with_install=True, stamp_release=RELEASE)
 
 
 def test_a_malformed_areas_argument_is_refused_and_writes_nothing(tmp_path):

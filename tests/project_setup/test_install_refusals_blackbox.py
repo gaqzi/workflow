@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.installer import install_with_areas, run_install
+from project_setup.installer import API_AND_WEB_AREAS, install_with_areas, run_install
 from project_setup.readback import (
     lines_holding, nothing_written, temp_files, text_of, written_state,
 )
@@ -103,6 +103,29 @@ def test_an_install_with_arguments_it_rejects_names_the_cause_and_writes_nothing
     got = refused_install(tmp_path / "repo", args, needle)
 
     assert got == refusal()
+
+
+REFUSED_RELEASES = [
+    pytest.param(
+        ("--areas", API_AND_WEB_AREAS, "--release"), "--release needs a release name",
+        refusal(output_names_areas=False),
+        id="--release without a name",
+    ),
+    pytest.param(
+        ("--areas", API_AND_WEB_AREAS, "--release", "nope"), "release nope not found",
+        refusal(exit_code=1, output_names_areas=False),
+        id="--release naming a release that does not exist",
+    ),
+]
+
+
+@pytest.mark.parametrize("args, needle, want", REFUSED_RELEASES)
+def test_an_install_with_a_release_argument_it_cannot_use_names_the_cause_and_writes_nothing(
+    tmp_path, args, needle, want,
+):
+    got = refused_install(tmp_path / "repo", args, needle)
+
+    assert got == want
 
 
 OUTSIDE_TEXT = "outside, untouched\n"

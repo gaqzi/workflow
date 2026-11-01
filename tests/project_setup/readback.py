@@ -21,6 +21,15 @@ def mode_of(path):
     return stat.filemode(os.stat(path).st_mode)
 
 
+def migrated(root):
+    """The migrations that ran, one name per line; None when none ran."""
+    return text_of(root / ".beads" / "migrated")
+
+
+def stamp_release(root):
+    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())["release"]
+
+
 def lines_equal(text, line):
     return (text or "").splitlines().count(line)
 
