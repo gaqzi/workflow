@@ -66,8 +66,9 @@ one-off questions skip the flow and go to a scout or a worker.
   and the end report, every turn included, also turns woken by an
   interim return or an agent notification; the exceptions are each
   options message for a runner's question, put as "Decisions" says,
-  the relay sentence and the failed-resume sentence below. Nothing else reaches the human before the end report but questions,
-  pause lines and the end report. Pause lines and the end report are
+  the relay sentence, the failed-resume sentence and the answer to a
+  status question below. Nothing else reaches the human before
+  the end report but questions, pause lines and the end report. Pause lines and the end report are
   relayed as written with nothing of your own added.
 - The runner's brief tells it to spawn its children (implementer,
   reviewers) in the foreground and to stay until it has a question,
@@ -77,7 +78,7 @@ one-off questions skip the flow and go to a scout or a worker.
 - The end report ends the runner's turn, not its life. SendMessage
   continues it by the agent id the spawn returned, so keep that id.
   Every later turn of that dispatch, a reply to the end report
-  included, goes to it carrying the reply as written, also when the
+  included (a status question excepted, see below), goes to it carrying the reply as written, also when the
   reply asks for follow-up work such as recording a ruling the report
   put to the human, since that work belongs to the same thread. After
   sending it you may write one sentence of about 15 words saying only
@@ -89,7 +90,8 @@ one-off questions skip the flow and go to a scout or a worker.
   the runner sends back is passed to the human as written, with
   nothing of yours added: no restating, no forecast of what happens
   next. A question it sends back is put as "Decisions" says. Never
-  spawn a second runner or any agent for such a reply. If the
+  spawn a second runner or any agent for such a reply (the status
+  scout below aside). If the
   SendMessage that resumes the runner fails, spawn no replacement
   either: tell the human in one sentence that the runner could not
   be resumed, and stop.
@@ -115,6 +117,22 @@ one-off questions skip the flow and go to a scout or a worker.
   no section dropped or added, no lead-in or framing line, and
   nothing else of yours added, as above. Its question is put as
   "Decisions" says, after the wake-up as before it.
+- A message that only asks for the dispatch's state ("How is it going?")
+  is the one message that does not go to the runner, also after the end
+  report: answer it from the dispatch's record, because the runner's
+  turns are spent on the dispatch and the ledger already holds its
+  state. Anything else in the message goes to the runner as written.
+  While the latest end report stands (the runner has not been resumed
+  since), the answer is in that report: say what it says in a sentence
+  or two, in the report's own words, and spawn no agent. Otherwise,
+  also when the runner's last return was only a launch word or a
+  nudge, what you have seen is not the state: spawn one
+  `workflow:scout` whose prompt names
+  `.dispatch/<chain-slug>/ledger.md` (the slug you gave the runner) and
+  asks for each story's state and the pause state, if any. Tell the
+  human what it returned in the ledger's own words, in a sentence or
+  two. For a status question you send the runner no message and create
+  or delete no wake-up: any wake-up already set stands.
 
 ## Context budget
 
