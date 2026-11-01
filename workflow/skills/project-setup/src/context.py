@@ -194,7 +194,8 @@ def render_dependency_line(target):
 def render_dependencies_section(record, records):
     targets = [bead_by_id(records, i) for i in dependency_ids(record)]
     lines = "".join(render_dependency_line(t) for t in targets if t is not None)
-    return f"\n━━ Dependencies\n\n{lines or '(none)' + chr(10)}"
+    listing = lines or "(none)\n"
+    return f"\n━━ Dependencies\n\n{listing}"
 
 
 def render_context(record, records, areas, decisions):
