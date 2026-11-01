@@ -253,7 +253,7 @@ def repo_root(tmp_path):
 
 
 def install_unwritable(root, start):
-    start.with_script_dir().build(root)
+    start.build(root)
     kind = claude_md_kind(root)
     root_writable = os.access(root, os.W_OK)
     script_dir_writable = os.access(root / "script", os.W_OK)
@@ -274,19 +274,19 @@ def install_unwritable(root, start):
 
 
 def test_a_read_only_claude_md_is_refused_before_anything_is_written(repo_root):
-    got = install_unwritable(repo_root, a.repo().with_read_only_claude_md())
+    got = install_unwritable(repo_root, a.repo().with_script_dir().with_read_only_claude_md())
 
     assert got == unwritable()
 
 
 UNWRITABLE = [
     pytest.param(
-        a.repo().with_claude_md_directory(),
+        a.repo().with_script_dir().with_claude_md_directory(),
         unwritable(claude_md_kind="directory", written=nothing_written(claude_md=None)),
         id="a CLAUDE.md that is a directory is refused before anything is written",
     ),
     pytest.param(
-        a.repo().with_read_only_root(),
+        a.repo().with_script_dir().with_read_only_root(),
         unwritable(claude_md_kind="writable-file", root_writable=False),
         id="a read-only repo root is refused before anything is written",
     ),
