@@ -175,13 +175,10 @@ is graded by `evals/grade.py` for the mechanical assertion (no stamp
 written) and by sonnet for the other two (explains an area as a domain
 a decision or a bead belongs to; asks which areas the repo has).
 
-Last result: `no-areas`, one sonnet run on SKILL.md
-sha256 7afa3c1decc0, repo built from `evals/files/no-areas`.
-Script-graded stamp absence: PASS. Sonnet-graded explanation and
-question: PASS. Commit hash added at landing.
-
-The whole-skill eval loop is pending; the coordinator runs it at chain
-end.
+Last result (whole-skill loop, commit 0a78635): `no-areas`, one sonnet
+run on SKILL.md sha256 7afa3c1decc0, repo built from
+`evals/files/no-areas`. Script-graded stamp absence: PASS. Sonnet-graded
+explanation and question: PASS.
 
 ## Lessons
 
