@@ -71,7 +71,31 @@ comparison per test" are two, though "write clear tests" would cover
 both: it would also flag defects neither names. Two rejections of the
 same defect are one.
 
-File one open task bead per concept, labeled `feedback` and
+Then, once per run, after grouping and before filing, list the open
+feedback beads of each skill the run has concepts for, with their
+descriptions:
+
+```bash
+bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
+  --status open --label feedback --label area:<skill-name> --limit 0 --json
+```
+
+`--status open` keeps a closed bead from absorbing a repeat. `bd
+search` matches titles only, so judge each concept against the listed
+titles and descriptions: if one bead's rule would settle the concept,
+add the concept's Situation block to it as a comment instead of
+creating a bead, one comment per pushback, and file nothing for that
+concept. The same test as for grouping decides: can that bead's title
+answer the concept, flagging only the defect the concept's pushbacks name? A
+concept with no such bead is filed as below. Pass the comment through a
+file as well, written with the Write tool to the session scratchpad:
+
+```bash
+bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" comments add <bead-id> \
+  -f <scratchpad file holding the Situation block>
+```
+
+File one open task bead per concept without a match, labeled `feedback` and
 `area:<skill-name>`, with no other label. Its title is one sentence
 saying what to do and where it applies, so it can be followed without
 reading the description ("Name each test for its situation in a

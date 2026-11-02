@@ -78,6 +78,16 @@ Non-goals:
   user's reasons and the edge cases the situations show), then one
   `Situation:` block per pushback with `Step:`, `Proposed:` and
   `User said:` holding the user's words verbatim.
+- A repeat joins the record that holds it. Once per run, after
+  grouping and before filing, the run lists the open feedback beads of
+  the skill (`bd -C <target> list --status open --label feedback
+  --label area:<skill-name> --limit 0 --json`, because `bd search` matches
+  titles only) and judges each concept against their titles and
+  descriptions with the grouping test. A match gets the Situation
+  block as a comment, one per pushback, and no new bead; no match is
+  filed. `--status open` means a closed bead never absorbs a repeat.
+  One concept stays one record across sessions, with every situation
+  it arose in.
 - Every run puts the counts line in the message that reports it (the closing message,
   or the one a loading skill names), one per workflow skill the run
   filed for or that was loaded: `Feedback: <n> filed this session, <m>
@@ -128,6 +138,11 @@ SKILL.md and real use:
   with a rejected scaffolding story one files one bead and reports
   `1 filed`; one without a pushback reports `0 filed` and the open
   count.
+
+- A repeat in a later session becomes a comment: with an open bead for
+  a rule, a later session where the user repeats that correction
+  leaves one bead with one comment holding the new Situation. A different concept leaves a second bead
+  and no comment. A closed bead is not matched.
 
 ## Lessons
 
