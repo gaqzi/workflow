@@ -18,6 +18,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-3tv | Lint strictly with ruff's defaults, pinned by the lock file | repo-tooling |
 | wf-gto | Every new lint suppression is shown to the human | repo-tooling |
 | wf-nps | Dependency changes are approved by the human | repo-tooling |
+| wf-w63 | Add to script/ only what a person runs | repo-tooling |
 
 ## Accepted
 
@@ -296,6 +297,30 @@ Letting agents add dependencies freely, or blocking all writes to the uv cache, 
 #### How it was decided
 
 Decided by the user during wf-jd3, 2026-11-02.
+
+### wf-w63: Add to script/ only what a person runs
+
+Areas: repo-tooling
+
+\## Context
+
+wf-kbm first added script/ruff-coverage as a new script for a check that pytest could run.
+
+\## Decision
+
+script/ holds entry points people run (test, fmt, bootstrap, context, decisions). A check that can be a test goes under tests/, where pytest picks it up. A new file in script/ needs a reason a test can't meet.
+
+\## Rationale
+
+Each script is another entry point to learn and maintain, and a test runs in every script/test with no extra wiring.
+
+\## Alternatives Considered
+
+A script per check (more entry points, wiring in script/test); script/check/*.sh for everything (runs only in full mode).
+
+#### How it was decided
+
+Decided by the user during wf-kbm, 2026-11-02.
 
 ## To decide
 
