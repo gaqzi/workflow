@@ -147,10 +147,36 @@ Non-goals:
   and the item itself are never confirmed, but choosing a home for
   a project's decisions is the user's call, not a guess to file under. A declined item is kept nowhere; a pick of project-setup
   records nothing now, because that skill is the user's to run.
+- When the project has `.beads`, the question also offers the
+  project's beads, and when it has `.beads/workflow-project-areas.json`
+  the same question asks which of its areas each item belongs to,
+  only when the project's and the target's `.beads/metadata.json` both
+  read and their `project_id` values differ. Equal, or either
+  unreadable, offers neither, which keeps project items out of the
+  target's database. Sameness is the database's, not the path's: a
+  worktree of the target is a different path on the same database, and
+  `bd where` differs by path, so neither a path compare nor `bd where`
+  catches it. A pick files one open task per item
+  with plain `bd` in the project directory (the project's own
+  database, not the target's `bd -C`), labeled `feedback` plus, only
+  with the areas file, `area:<the area the user named>`, and no other
+  label. The area is used only when it is an exact key of the areas
+  file and matches `^[a-z0-9-]+$` (it reaches the command line); else
+  the bead gets `feedback` alone. Never `area:<skill-name>`: the
+  project's context script warns on an area its areas file does not
+  list, so the skill name goes in the description only. The description is the item bead's with
+  `Project-specific: yes` after `Why:`.
 - The counts line gains `<p> routed to the project` after the filed
   count when the run wrote project items, on the first line only (p
-  is a total for the run, not per skill). An item asked about and not
-  recorded is not counted.
+  is a total for the run, not per skill). p counts only the items the
+  run itself wrote into the project, which is the convention-file
+  path; an item asked about is not counted, nor is a write made later
+  from the user's reply.
+- The reply to the question (DESIGN.md, project-setup, the project's
+  beads, or a decline) is handled where it arrives, starts no new
+  capture run and prints no counts line. The counts line belongs to
+  the run that reported it; a second line at reply time would
+  re-report numbers the user has already seen.
 - User text reaches bd through a file, never the shell: each
   description or comment body is written to the session scratchpad
   with the Write tool and passed as `--body-file` (create) or `-f`
@@ -179,6 +205,14 @@ convention gets a question suggesting project-setup as preferred and
 the DESIGN.md line, and nothing is written anywhere. Last loop
 record: none.
 
+Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
+`--target` and `--project`, self-tested by
+tests/test_feedback_grader_state.py): a project item the user asked to
+keep in the project's beads leaves one open task there labeled
+`feedback` and nothing else, with the `Skill:`, verbatim `User said:`
+and `Project-specific: yes` lines, and no feedback bead in the target.
+Last loop record: none.
+
 The other scenarios are untested beyond the sonnet review of SKILL.md
 and real use:
 
@@ -201,6 +235,13 @@ and real use:
   asks nothing; only the mixed session covers that path. A convention
   naming a path outside the working tree or a non-file place falls to
   the question. Both are untested.
+- A project with `.beads/workflow-project-areas.json` gets the area
+  asked in the same question, and the user's area becomes the bead's
+  `area:` label beside `feedback`. A project whose `project_id`
+  equals the target's (the target itself, or a worktree of it) is not
+  offered the project's beads; nor is one where either
+  `.beads/metadata.json` cannot be read. The worktree case is the one
+  a path compare would miss.
 - A project with neither beads nor a convention gets the same question
   without the preferred mark. The user's decline, a pick of DESIGN.md
   and a pick of project-setup (the replies to that question) are

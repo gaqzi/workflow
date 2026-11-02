@@ -51,9 +51,9 @@ the skill when its rule would hold in any project that uses the skill;
 when it would hold only in the project where the session runs, it is
 the project's. One session usually has both kinds; sort
 each pushback, then group and file only the skill's, as below. Project
-items are not counted in `<n>`. When the session runs in the target
-repo itself, a project item still goes to the project's place for
-decisions, not to a bead.
+items are not counted in `<n>`. When the project shares the target's
+beads database (the `project_id` check below), a project item never
+goes to a bead: it goes to the project's place for decisions.
 
 ## Recording a project item
 
@@ -72,8 +72,16 @@ When the project states no such place, record nothing and ask the
 user, in the run's last message, how to record the user's words in the
 project. One question covers all the project items of the run; quote
 every one of them. Suggest project-setup, and mark it as the
-preferred option when the project has a `.beads` directory. Suggest
-the other common option with this line, exactly:
+preferred option when the project has a `.beads` directory. When it
+has one, read `project_id` from the project's `.beads/metadata.json`
+and from the target's. Only when both read and differ, also offer
+keeping the items in the project's beads, and when the project has
+`.beads/workflow-project-areas.json`, ask in the same question which
+of that file's areas each item belongs to. When they are equal, or
+either cannot be read, offer neither: the project is the target or a
+worktree of it, a different path on the same database, so compare
+`project_id`, never paths or `bd where`. Suggest the other common
+option with this line, exactly:
 
 ```
 - DESIGN.md at the project root, the other common option.
@@ -84,8 +92,43 @@ the project, the target or any other file. If the user then picks
 that file, append their words there as a new list item. If they pick
 project-setup, tell them to run `/project-setup install` and record
 nothing now. If they decline, record nothing and keep the item
-nowhere: no file, no bead, no note. The reply is handled where it
-arrives and starts no new capture run.
+nowhere: no file, no bead, no note. If they pick the project's beads,
+file each item there as below. The reply is handled where it arrives,
+starts no new capture run and prints no counts line.
+
+A project item kept in the project's beads is one open task bead,
+filed with plain `bd` run in the project directory: not `bd -C`, and
+never in the target's database. Label it `feedback`, plus `area:<area>` with the
+area the user named when the project has
+`.beads/workflow-project-areas.json` and the area is an exact key
+under `areas` in that file and matches `^[a-z0-9-]+$`; any other area
+is not used and the bead gets `feedback` alone. No other label. Never label
+it `area:<skill-name>`: the project's areas are its own, and the
+skill's name goes in the description only. The title is the rule, as
+one sentence. The description holds these lines, in this order:
+
+```
+Skill: <skill-name>
+Rule guess: <one line: your guess at the rule, as it holds in this project>
+Why: <the reasons the user gave>
+Project-specific: yes
+Situation:
+  Step: <the phase, section or checklist item it arose in>
+  Proposed: <what the skill proposed or did, quoting a named item as worded>
+  User said: "<the user's words, verbatim>"
+```
+
+Pass the description as a file, as in Filing: write it with the Write
+tool to the session scratchpad. Only the title goes through the shell:
+
+```bash
+bd create "$(cat <<'__BD_INPUT__'
+<title>
+__BD_INPUT__
+)" \
+  --type task --labels '<feedback, or feedback,area:<area>>' \
+  --body-file <scratchpad file holding the description>
+```
 
 ## Where it goes
 
