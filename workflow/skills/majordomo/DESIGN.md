@@ -147,7 +147,15 @@ related to the current. Relatedness is the criterion because
 unrelated detail is pure cost to the next task. Every suggestion
 prefers a fresh session over compacting or carrying on, and the
 hand-off is a short pasted message carrying only the backlog
-location, the decisions taken, and what is in flight.
+location, the decisions taken, and what is in flight. While a dispatch
+chain is in flight no hand-off is suggested and the session does not
+stop for the context budget, however far past it, because a hand-off
+mid-chain restarts work the user wants finished. In flight runs from
+the chain's start to its close-out, a stop with parked stories or a
+usage-window pause included; that pause itself still applies.
+Decision wf-jdc also rules out a hand-off mid-chain. Forced by wf-5gs
+(wf-nhv). Untested: no eval drives a session past the budget
+mid-chain.
 
 **One worker per thread, reused with SendMessage.** A worker that
 keeps its context does not re-read the files for each follow-up. A
