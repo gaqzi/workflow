@@ -644,7 +644,7 @@ def load_local_module():
     module = types.ModuleType("context_local")
     module.__file__ = LOCAL_PATH
     # A module that fails to import is not handled: its exception ends the run with a traceback.
-    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)  # noqa: S102 - deliberate: runs the repo's script/local hook
+    exec(compile(source, LOCAL_PATH, "exec", dont_inherit=True), module.__dict__)  # noqa: S102 - deliberate: runs the repo's script/local hook
     return module
 
 

@@ -324,3 +324,16 @@ def test_the_exit_code_is_what_the_hook_returned_and_0_when_it_returned_nothing(
     returned, want
 ):
     assert context.exit_code_of(returned) == want
+
+
+def test_a_hook_annotating_a_parameter_with_an_undefined_name_fails_to_load(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "script" / "local").mkdir(parents=True)
+    (tmp_path / "script" / "local" / "context.py").write_text(
+        "def context_after(bead_id: Undefined, areas):\n    return None\n"
+    )
+
+    with pytest.raises(NameError):
+        context.load_local_module()
