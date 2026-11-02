@@ -65,10 +65,10 @@ is the message the turn requires plus at most one sentence of about
 message (or a wake-up prompt) and the next one, across tool calls.
 The required message is what dispatch's "What reaches the user"
 lists, anything else dispatch tells you to tell the user, the
-failed-resume sentence, or a status answer (all below); a turn with
-none gets the one sentence alone. That sentence may say anything
-except a forecast or plan, or a restatement of what dispatch's
-message already says.
+failed-resume sentence, a status answer, or a possible-stall report
+(all below); a turn with none gets the one sentence alone. That
+sentence may say anything except a forecast or plan, or a
+restatement of what dispatch's message already says.
 
 - Load `workflow:dispatch` and coordinate it yourself: its ledger,
   briefs, pacing, spawns, merges and close-out are yours, so the
@@ -95,14 +95,16 @@ message already says.
   fires only in the session that scheduled it. When its prompt
   arrives, continue the chain from the ledger as dispatch says.
 - A message that only asks for the dispatch's state ("How is it
-  going?") is answered from the chain ledger: read the ledger file
-  yourself, as you do for the coordinator steps, and give its state
-  in a sentence or two in its own words; after close-out, answer from
-  your final report. The answer spawns no agent, resumes no
-  implementer, and creates or deletes no wake-up: any wake-up already
-  set stands. A message that asks for the state and something more
-  gets the state from the ledger this way, and the rest is handled as
-  a request of its own.
+  going?") is answered from the chain ledger and ListAgents: read the
+  ledger file yourself, as you do for the coordinator steps, call
+  ListAgents, and give the state in a sentence or two in your own
+  words; after close-out, answer from your final report. An agent the
+  ledger shows running that ListAgents does not show working is
+  reported as possibly stalled, never as progress. The answer spawns
+  no agent, resumes no implementer, and creates or deletes no wake-up:
+  any wake-up already set stands. A message that asks for the state
+  and something more gets the state from the ledger and ListAgents
+  this way, and the rest is handled as a request of its own.
 - A ruling the human confirms in reply to the final report goes where
   the project's instructions record decisions. When they name no
   record, the final report and the human's reply are the record, as
@@ -152,6 +154,10 @@ what is in flight or, at a story boundary, the chain ledger's path.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
+- An agent outside a dispatch whose notices say, three in a row, that
+  it is waiting on its own background work may be stalled. Report it
+  to the user as a possible stall, not as progress; what to do about
+  it is theirs.
 
 A worker lives for one thread. When the session has taken many
 returns from it, or its returns start to repeat or drift, ask it for

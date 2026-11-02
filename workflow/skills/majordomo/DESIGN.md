@@ -99,9 +99,9 @@ before it is filed, since a decision is read by later work.
 loading dispatch until its final report, each turn's own text is the
 message the turn requires (what dispatch's "What reaches the user"
 lists, anything else dispatch says to tell the user, the
-failed-resume sentence, a status answer) plus at most one sentence of
-about 15 words, which is not a forecast, plan, or restatement of
-dispatch's message. A turn is all text between one human message or
+failed-resume sentence, a status answer, a possible-stall report)
+plus at most one sentence of about 15 words, which is not a forecast,
+plan, or restatement of dispatch's message. A turn is all text between one human message or
 wake-up prompt and the next, across tool calls; a turn with no
 required message gets the one sentence alone. A cap a model can meet
 holds better than a ban, and the user wants dispatch's turns short,
@@ -361,7 +361,8 @@ follows from the bad one using only the brief rules' words, so the
 example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
-**A status question is answered from the dispatch's own record.** The
+**A status question is answered from the dispatch's own record and
+ListAgents.** The
 session keeps the chain ledger, which already holds the state
 (dispatch's Set up: the ledger exists so a lost context can pick up
 where it was), so the answer is that ledger's state in a sentence or
@@ -371,8 +372,20 @@ turns to say what a file already says, and a second `CronCreate`
 would fire the chain twice, so the answer spawns no agent, resumes no
 implementer, and creates or deletes no wake-up. The session reads
 the ledger file itself, as it does for its coordinator steps. The
-answer is an
-exception to the text cap, because the human asked for it.
+ledger records what was started, not whether it still runs, so the
+answer also checks ListAgents: an agent the ledger shows running that
+ListAgents does not show working is reported as possibly stalled,
+never as progress (wf-1mu.3, forced by chain wf-07w). The answer is an exception to the text cap, because the human
+asked for it.
+
+**Repeated "waiting on its own background work" notices are a
+possible stall.** An agent outside a dispatch whose notices say so
+three times in a row is reported to the user as possibly stalled, not
+as progress; acting on it stays the user's. One such notice is normal
+while children run, and three is the threshold at which waiting stops
+being the likely reading (wf-1mu.3, from wf-ekk). Dispatch's
+implementer has its own rule: a hand-back with no status line is
+resumed once.
 
 **Evals assert only what runs the same way every time in the
 sandbox.** The project rule (CLAUDE.md, SKILL TEXT CHANGES) applied
@@ -516,6 +529,10 @@ pass.
   back while its children run and its resume by id fails in the
   sandbox, and its reports reach the session anyway (wf-jdc; evidence
   wf-ekn, wf-8vq, wf-j4n, wf-jyb).
+- Reviewed only, check in real use: the stall check in a status
+  answer and the repeated-waiting notice rule (wf-1mu.3). The defect
+  showed only over a multi-turn dispatch (wf-07w), so no single prompt
+  reproduces it and it got review only.
 - Reviewed only, check in real use: commits to a story's branch
   without asking (wf-1mu.1). The defect showed only over a multi-turn
   dispatch (wf-jd3), so no single prompt reproduces it and it got
