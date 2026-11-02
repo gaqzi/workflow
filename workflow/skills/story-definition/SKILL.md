@@ -565,9 +565,18 @@ follow its create checklist. The mapping is:
   )"
   ```
 - `Depends on` becomes a `blocks` dependency. No dependency, no edge.
+- Once filed, any line of the epic or a story names a story by its
+  bead id, never by its place in the list ("story 3"), because a
+  place changes when stories are reordered and an id does not. While
+  drafting, a number may stand in: renumber every reference whenever
+  drafts are reordered, and once every story has its id, replace each
+  number with the id of the story it stands for. `bd update` replaces
+  a whole field, so resend the whole field, through the heredoc above
+  when it holds backticks.
 
 Without beads, the same shape goes in one file the user names, epic
 section first, stories after, with the dependency summary at the end.
+A story there names another by its title.
 
 ## Relation to test design
 

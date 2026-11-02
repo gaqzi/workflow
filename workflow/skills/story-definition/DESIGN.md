@@ -236,6 +236,13 @@ because `--acceptance` takes only a string and the shell runs the
 fence's backticks inside double quotes. Beads-workflow carries the
 same instruction at its `--acceptance` field note.
 
+**Filed stories name each other by bead id.** The epic and its
+stories refer to a story by its bead id, never by its place in the
+list; draft numbers are renumbered on every reorder and replaced with
+ids once every story is filed. Without beads, a story is named by its
+title. Forced by an epic whose stories said "story 3" and "stories 1,
+2, 7 and 6" in a numbering that no longer matched after reordering.
+
 **Verification goes in the epic's acceptance, contracts in its design.**
 Beads-workflow says an evaluation protocol is acceptance even when it
 reads like a plan, so the entry point, observed state, and feature-level
@@ -473,9 +480,9 @@ The run split the requested one story into two, one per rule.
   it and no test proves it" without the thing-to-observe carve-out
   (fits every deliverable); the black-box line anywhere but last; a
   "this scenario" black-box trailer.
-- Untested by a run, review only: the thin-slice handoff item. Its
-  defect showed over a multi-turn session, which no single stored
-  prompt reproduces.
+- Untested by a run, review only: the thin-slice handoff item and
+  the bead-id rule in Filing. Their defects showed over a multi-turn
+  session, which no single stored prompt reproduces.
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the
