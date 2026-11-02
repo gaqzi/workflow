@@ -237,19 +237,28 @@ decision with real alternatives is a one-line lead (the question
 itself and the suggested option), 2 to 5 real alternatives with pros
 and cons (ideally more than one besides the suggested one, never an
 option nobody would consider; a way of carrying out one choice sits
-inside that option), a small example of one concrete case run through
+inside that option, when as well as how: now or as a follow-up is not
+two options), a small example of one concrete case run through
 the options, then why the suggested one, where the message ends. The
 example is left out when the options differ only in a name, a wording
 (help text, a flag name, a label) or one value the user can picture
-from one line. A decision whose alternatives would be fabricated gets
-the suggestion and why nothing else was worth considering, with no
-options list; the test is whether a second real alternative exists,
-so keep or drop is listed. The pick returns to the worker that asked
+from one line. Alternatives are counted by what someone would actually
+pick, not by the question's phrasing: "shall I add X?" is add X or
+don't, two real options with pros and cons, as keep or drop is,
+unless nobody would actually pick one of them. An alternative nobody
+would actually pick is fabricated, and only a decision with no real
+alternative besides the suggested one gets the suggestion and why
+nothing else was worth considering, with no options list. The pick returns to the worker that asked
 by SendMessage and spawns no agent, by the one-thread-one-worker
 rule. A technical question the session decides goes the same way, and
 the user gets at most one sentence of about 10 words naming what was
 decided ("Told W: ..."), no options and no ask: a bare "sent" notice
 does not say what was decided, and the user needs that to object.
+When that SendMessage fails, one such sentence instead names the
+decision and says the worker could not be reached, and no replacement
+is spawned:
+as with a runner, a replacement would start the thread over without
+what the worker read, and the user still needs the decision to object.
 Questions that ask for the user's own words (story-definition's
 intent questions) are not choices and stay outside it.
 
@@ -404,8 +413,8 @@ scout agent type not being installed in the run environment.
   (the g1 run: "stuck on permissions"). Only an end report counts as a
   record the session already holds; name every other return as not
   the state.
-- Eval that last regressed: none; the suite in `evals/evals.json`
-  has not been run.
+- Eval that last regressed: `decision-yes-or-no`, on the text of
+  96f97cc (see the yes-or-no lesson below).
 - With "say nothing after the spawn", and later with "no text in the
   spawning turn", the session still wrote a launch note and once ran
   a scout first. The rule allows one launch sentence and forbids the
@@ -475,6 +484,12 @@ scout agent type not being installed in the run environment.
 - Do not pad a two-choice question with a variant of one choice (a
   silent alias beside an alias with a notice). A way of carrying out a
   choice goes inside it.
+- Do not say a yes-or-no question "usually has none" (no second real
+  alternative): the session read it as "add X?" having alternatives to
+  invent, listed table only, add JSON now and add JSON as a follow-up
+  (`decision-yes-or-no`), a variant counted as its own option. "Add
+  X?" is two real options; fabricated means nobody would pick it,
+  whatever the phrasing.
 - Do not demand a concrete case under every option: a wording choice
   (preview or dry run) then shows an example. Wording choices are named
   in the exception.

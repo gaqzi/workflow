@@ -245,7 +245,8 @@ this order:
 2. The real alternatives, 2 to 5, each with its pros and cons.
    Ideally more than one besides the suggested one, but never an
    option nobody would consider. A way of carrying out one choice
-   goes inside that option, not as an option of its own.
+   (when, such as now or as a follow-up, or how) goes inside that
+   option, not as an option of its own.
 3. A small example of how it plays out against the others: one
    concrete case run through the options. Leave it out when the
    options differ only in a name, a wording (help text, a flag name,
@@ -253,11 +254,14 @@ this order:
 4. Why the suggested one is suggested. The message ends there, with
    no closing ask or offer after it.
 
-A decision whose alternatives would be fabricated gets the suggestion
-and why no other alternative was worth considering, with no options
-list, and ends on that why. The test is whether a second real
-alternative exists: go on or stop, yes or no, usually has none, while
-keep or drop has two and is listed as options.
+Count the alternatives by what someone would actually pick, not by
+how the question is phrased. A question whether to add or do
+something is a choice between doing it and not, each with its pros
+and cons, so it gets those two options, unless nobody would actually
+pick one of them. An alternative nobody would actually pick is
+fabricated. A decision with no real alternative besides the
+suggested one gets the suggestion and why no other alternative was
+worth considering, with no options list, and ends on that why.
 
 Send the human's pick back to the same worker with SendMessage; the
 pick does not start a new agent. A dispatch runner gets the answer in
@@ -265,11 +269,14 @@ the human's own words.
 
 A question you decide yourself goes to the worker by SendMessage. You
 may then write one sentence of about 10 words naming what was decided,
-such as "Told W: the table renderer goes in cli/output.py." That
-sentence is your whole own text for the question, every turn included,
-also turns woken by the worker's acknowledgement: no options, no
-request for a pick, and a bare "Decision sent to W." does not name
-the decision.
+such as "Told W: the table renderer goes in cli/output.py." If that
+SendMessage fails, you may write instead one such sentence that names
+the decision and says the worker could not be reached, such as
+"Decided: renderer in cli/output.py, but W could not be reached.",
+and you spawn no replacement. That sentence is your whole own text
+for the question, every turn included, also turns woken by the
+worker's acknowledgement: no options, no request for a pick, and a
+bare "Decision sent to W." does not name the decision.
 
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a
