@@ -12,7 +12,14 @@
 #     (script/context, script/decisions and the marked blocks of
 #     .beads/PRIME.md and CLAUDE.md) still hash to the stamp's values, then
 #     walks the chain to that release and runs its migrations.
-#   - Stamp already at the release: it says so and writes nothing.
+#   - Stamp already at the release (its release is the one installed and it
+#     has no "migrated"): it says so and writes nothing.
+#
+# The stamp's "release" and "files" mean "the repo's files come from this
+# release". An upgrade moves them only at its last write. After each
+# migration that completes it writes only "migrated", the last release whose
+# migration completed, so a run that fails midway names the files' release
+# and a retry runs only the migrations after "migrated".
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -197,7 +204,8 @@ stamped_label=$(short_name "$stamped")
 if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
   stamped_label="an unrecognised release"
 fi
-if [ "$stamped" = "$release" ]; then
+migrated=$(jq -r 'if (.migrated | type) == "string" then .migrated else empty end' "$stamp" 2>/dev/null || true)
+if [ "$stamped" = "$release" ] && [ -z "$migrated" ]; then
   echo "already at release $(short_name "$release")"
   exit 0
 fi
@@ -230,6 +238,16 @@ else
   done
 fi
 
+# Every temp file is made before the first migration runs, so a failure to
+# make one fails the install with nothing migrated.
+prime_block= prime_merged= block= merged= stamp_next=
+trap 'rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next"' EXIT
+prime_block=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime.XXXXXX")
+prime_merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime-merged.XXXXXX")
+block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
+merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
+[ -z "$stamped" ] || stamp_next=$(mktemp "${TMPDIR:-/tmp}/project-setup-stamp.XXXXXX")
+
 # Releases after the stamped one, oldest first; empty on a fresh install.
 chain=
 migration_output=
@@ -248,15 +266,51 @@ if [ -n "$stamped" ]; then
       { echo "install: a release.json on the chain to $release names an invalid parent release; nothing was written" >&2; exit 1; }
   done
 
+  # A "migrated" that is not on the chain from the stamped release to the
+  # target is refused like a stamped release that is not.
+  if [ -n "$migrated" ]; then
+    # A name that is not one release name never matches: it could hold
+    # several names separated by spaces.
+    case "$(valid_release_name "$migrated" && echo " $chain")" in
+      *" $migrated "*) ;;
+      *)
+        migrated_label=$(short_name "$migrated")
+        valid_release_name "$migrated" || migrated_label="an unrecognised release"
+        echo "install: release $migrated_label is not on the chain to $(short_name "$release"), refusing" >&2
+        exit 1
+        ;;
+    esac
+  fi
+
+  # Migrations up to and including "migrated" ran in an earlier run; they
+  # are listed as done, and only those after it run now.
+  done_list=
+  ran_before=
+  [ -z "$migrated" ] || ran_before=1
   for name in $chain; do
+    if [ -n "$ran_before" ]; then
+      [ ! -f "$releases/$name/migrate" ] || done_list="$done_list $(short_name "$name")"
+      [ "$name" != "$migrated" ] || ran_before=
+      continue
+    fi
     [ -f "$releases/$name/migrate" ] || continue
     if ! out=$(cd "$to" && sh "$releases/$name/migrate" 2>&1); then
       [ -z "$out" ] || printf '%s\n' "$out"
-      echo "migration $(short_name "$name") failed, still at release $stamped_label" >&2
+      if [ -n "$done_list" ]; then
+        echo "migration $(short_name "$name") failed, still at release $stamped_label, migrations done:$done_list" >&2
+      else
+        echo "migration $(short_name "$name") failed, still at release $stamped_label" >&2
+      fi
       exit 1
     fi
     [ -z "$out" ] || migration_output="$migration_output$out
 "
+    # Only "migrated" moves: the repo's files are still the stamped
+    # release's, so the stamp keeps its release and hashes for the next run
+    # to check.
+    jq --arg m "$name" '. + {migrated: $m}' "$stamp" > "$stamp_next"
+    cat "$stamp_next" > "$stamp"
+    done_list="$done_list $(short_name "$name")"
   done
 fi
 
@@ -267,11 +321,6 @@ cp "$files/script/decisions" "$to/script/decisions"
 chmod +x "$to/script/decisions"
 
 prime=$to/.beads/PRIME.md
-prime_block=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime.XXXXXX")
-prime_merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime-merged.XXXXXX")
-block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
-merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
-trap 'rm -f "$prime_block" "$prime_merged" "$block" "$merged"' EXIT
 {
   echo '<!-- workflow:project-setup -->'
   cat "$files/PRIME.md.block"
