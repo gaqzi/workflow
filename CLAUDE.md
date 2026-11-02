@@ -4,6 +4,43 @@ Never commit without the user's approval in the same conversation.
 Show the diff or describe it, ask, and commit only after a yes. Each
 approval covers one commit.
 
+## TENETS
+
+These settle the calls that would otherwise go to the user. Where a
+skill or this file conflicts with one, raise it once with the user,
+and until they answer, follow the reading that spends less; do not
+decide case by case.
+
+1. Spend checks in proportion to what a mistake costs. A wrong commit
+   costs one revert, so a change is checked by code (scripts, tests,
+   linters), not model judgment. Model checks (evals, extra reviews,
+   mutants) are only for mistakes that would be silent or irreversible,
+   as decision wf-gck defines critical (`bd show wf-gck`). The standing
+   exceptions: a skill-text change also gets the one sonnet review in
+   SKILL TEXT CHANGES, and a defect fix the one run described there.
+   Otherwise real use is the check: ship, note what is untested in
+   DESIGN.md, fix when use shows it.
+2. Per story: the code checks, plus one spec check that the story
+   delivered what it asked. Per feature, after its last story: quality
+   and security review over the whole feature diff.
+3. Real runs (real bd, black-box checks, script/test --full) run once
+   per feature, and on a story whose diff touches an area they cover
+   (areas and their dirs: .beads/workflow-project-areas.json). Until
+   wf-obt lands, the reviewer judges from the paths the diff touches.
+   Small commits keep a late regression cheap to find with git bisect.
+4. Decide what follows from the repo's rules and these tenets, do it,
+   and report it in one line. Only scope, behaviour, taste, cost past
+   the six-run gate below and permission changes go to the user, plus
+   any agent-written text before it is frozen. Commits still need
+   approval as set out at the top of this file.
+5. Follow the existing pattern. A new mechanism, check, format or eval
+   waits until the same problem has come up three times; an idea with
+   no observed cost is not filed.
+6. When the harness or sandbox blocks a design, say so once and change
+   the design or hand that step to the user. Build no workaround.
+7. Skill text that draws a major finding in three reviews holds the
+   wrong rule. It goes to the user, not to a fourth wording.
+
 ## SKILL TEXT CHANGES
 
 A change to text an agent loads (SKILL.md, agents/*.md) is validated
@@ -12,33 +49,25 @@ exempt. Run script/test before committing skill text; a failing
 check blocks the commit.
 
 Validation decides one thing: commit or not. A wrong commit costs one
-revert and real use exposes a bad rule fast, so spend in proportion.
+revert and real use exposes a bad rule fast; see tenet 1.
 Pick a model by how underspecified the task is, not how important it
 is; review sits one tier above execution.
 
 Models: runs use the model an agent's frontmatter declares, otherwise
 sonnet. Medium effort unless the skill's DESIGN.md says otherwise.
 
-Review ladder: sonnet and opus review, and the runs below launch with
-them, in one parallel batch on the same snapshot. Findings that are
-all minor (wording, wrapping, a pointer) end the ladder once they are
-applied. A major finding (a rule an agent would apply differently)
-means redraft, then rerun both the reviews and the runs on the new
-snapshot. Fable reviews only when sonnet and opus disagree on whether
-a finding is major, or when the skill's DESIGN.md Lessons records
-that this rule regressed on fable before. Cap at five reviews per
-change: if the text still fails, the rule is wrong, not the wording,
-and that goes to the user.
+Review: one sonnet review of every skill-text change. Opus reviews too
+only for a new or changed rule (one an agent would apply differently)
+or when sonnet's finding is disputed; fable only when sonnet and opus
+disagree whether a finding is major. A major finding (a rule an agent
+would apply differently) means redraft and review again. Cap: a change
+that draws a major finding in three reviews goes to the user (tenet 7).
 
-Runs, sized to the change:
-- Wording or a pointer: one sonnet review, no runs.
-- A new or changed rule: the ladder, plus one sonnet run on a prompt
-  whose feature area differs from every example in the skill.
-- A fix for an observed defect: the above, plus the pre-change text
-  on the same prompt on sonnet, so the fix is shown rather than
-  assumed.
-
-Fable runs only under the escalation conditions of the ladder.
+Runs: none by default. A fix for an observed defect gets one sonnet
+run of the prompt that showed it, on the new text; the observed
+failure is the baseline, so the old text is not rerun. If no single
+prompt reproduces the defect (it shows only over several turns):
+review only, and note it in the skill's DESIGN.md Lessons.
 
 Grading: a mechanically checkable assertion is graded by script (a
 skill's grader lives at evals/grade.py beside its evals.json, and the
@@ -69,13 +98,11 @@ what it cost, and why the old way went belong in the commit message
 that touches the file, not in the file. The rule for that file loads
 when you edit it.
 
-Whole-skill check. The ladder validates one change. Run the
-skill-creator eval loop on the whole skill once per batch of commits,
-when the user asks or when any of these holds:
-
-- SKILL.md is over 500 lines after the change (skill-creator's own
-  ceiling), or the change moves text between files.
-- An eval is added or its assertions change.
+Whole-skill check. Run the skill-creator eval loop on the whole skill
+only when the user says yes. Suggest it once, with the eval count, at
+the end of a feature (tenet 2) whose commits changed a rule in that
+skill, moved text between its files, or took SKILL.md past 500 lines.
+An eval that is added or changed runs once on its own.
 
 The loop runs every stored eval on the new text only and compares
 against the skill's DESIGN.md Acceptance, which records the commit
