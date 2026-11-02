@@ -229,6 +229,11 @@ stamped_label=$(short_name "$stamped")
 if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
   stamped_label="an unrecognised release"
 fi
+migrated_type=$(jq -r 'if has("migrated") and (.migrated | type) != "string" then .migrated | type else empty end' "$stamp" 2>/dev/null || true)
+if [ -e "$stamp" ] && [ -n "$migrated_type" ]; then
+  echo "refusing: .beads/workflow-project-setup.json migrated has type $migrated_type, must be a string; nothing was written" >&2
+  exit 1
+fi
 migrated=$(jq -r 'if (.migrated | type) == "string" then .migrated else empty end' "$stamp" 2>/dev/null || true)
 if [ "$stamped" = "$release" ] && [ -z "$migrated" ]; then
   echo "already at release $(short_name "$release")"
