@@ -1,14 +1,14 @@
 #!/bin/sh
-# Run script/fmt, then the pytest suite and, in full mode, the slow tests and
-# every check in script/check/ (in name order) from the repo root. Report
-# each, keep going after a failure, and fail if any failed.
+# Run script/fmt, then the pytest suite and, in full mode, the slow tests,
+# from the repo root. Report each, keep going after a failure, and fail if
+# any failed.
 #
 # Modes:
 #   --quick  script/fmt and the fast pytest run (slow tests deselected); the
-#            slow tests and the shell checks are skipped. The default locally.
-#   --full   everything: script/fmt, the fast pytest run, the slow tests
-#            (pytest -m slow), and every script/check/*.sh. The default when
-#            the CI environment variable is set.
+#            slow tests are skipped. The default locally.
+#   --full   everything: script/fmt, the fast pytest run, and the slow tests
+#            (pytest -m slow). The default when the CI environment variable
+#            is set.
 # Any other argument prints a usage line on stderr and exits 2.
 # A bare `pytest` also deselects the slow tests (addopts in pyproject.toml);
 # `pytest -m slow` selects them, since the later -m wins.
@@ -50,7 +50,7 @@ echo "pytest: $(($(date +%s) - start))s"
 [ "$pytest_ok" = 1 ] || echo "FAIL pytest"
 
 if [ "$mode" = quick ]; then
-	echo "quick mode: skipped the slow tests and the checks (use --full)"
+	echo "quick mode: skipped the slow tests (use --full)"
 	exit "$failed"
 fi
 
@@ -66,14 +66,4 @@ fi
 echo "pytest slow: $(($(date +%s) - start))s"
 [ "$slow_ok" = 1 ] || echo "FAIL pytest slow"
 
-for check in script/check/*.sh; do
-	[ -f "$check" ] || continue
-	name=$(basename "$check" .sh)
-	if sh "$check"; then
-		echo "pass $name"
-	else
-		echo "FAIL $name"
-		failed=1
-	fi
-done
 exit "$failed"

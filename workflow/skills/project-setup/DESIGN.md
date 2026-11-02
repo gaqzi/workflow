@@ -182,7 +182,7 @@ Non-goals:
   deterministic. What only a model can do, holding the conversation
   instead of installing, is the eval; its one script-graded assertion
   (no stamp written) is checked by `evals/grade.py`, whose own self-test
-  is `script/check/project-setup-grader.sh`.
+  is `tests/project_setup/test_grader_blackbox.py`.
 
 ## Acceptance (how we judge it)
 

@@ -14,7 +14,7 @@ old one is a defect, because the next editor cannot tell which holds.
 
 DESIGN.md is for maintainers and is never referenced from SKILL.md,
 references, or agents: an agent that loads the pointer pays tokens
-for text that changes no action. script/check/design-in-skill-text.sh
+for text that changes no action. tests/test_design_in_skill_text.py
 fails on any such pointer.
 
 Sections and their jobs:

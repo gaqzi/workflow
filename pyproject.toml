@@ -15,9 +15,18 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["tests"]
-addopts = "-ra -m 'not slow'"
+testpaths = [
+    "tests",
+    "workflow/skills/majordomo/evals/test_drive.py",
+    "workflow/skills/majordomo/evals/test_grade.py",
+    "workflow/skills/majordomo/evals/files/fixture-service/test_app.py",
+]
+pythonpath = [
+    "tests",
+    "workflow/skills/majordomo/evals",
+    "workflow/skills/majordomo/evals/files/fixture-service",
+]
+addopts = "-ra --strict-markers -m 'not slow'"
 markers = [
     "slow: over 50 ms alone; deselected in quick mode, selected by script/test --full",
 ]

@@ -39,12 +39,14 @@ ladder, and grading are in CLAUDE.md, SKILL TEXT CHANGES.
 Acceptance records the last whole-skill result and its commit; the
 rerun conditions are in CLAUDE.md.
 
-**Graders stay with the skill; script/check holds invariants.** A
-skill's grader is evals/grade.py beside its evals.json: it is
-versioned with the assertions it checks and means nothing outside
-that skill's eval run, since it takes a produced story and an eval
-name. script/check holds only tree-level invariants that take no
-input, which script/test runs.
+**Graders stay with the skill; their self-tests and tree invariants run
+under pytest.** A skill's grader is evals/grade.py beside its
+evals.json: it is versioned with the assertions it checks and means
+nothing outside that skill's eval run, since it takes a produced story
+and an eval name. Its self-test and the tree-level invariants that take
+no input are pytest tests, so script/test has one runner. A test is
+marked slow, and so runs only in full mode, only when it takes more
+than 50 ms alone and cannot be sped up.
 
 **DESIGN.md holds decisions; commits hold history.** What was tried,
 what it cost, and why the old way went go in the commit message.
