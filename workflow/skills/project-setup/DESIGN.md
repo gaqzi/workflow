@@ -169,7 +169,23 @@ Non-goals:
   `.beads/PRIME.md` instead of its default text when the file exists,
   so the block replaced bd's own memory guidance and agents had no
   home for verified gotchas.
-- The PRIME block stays under 60 lines
+- Unknown area (wf-49j.1). Before an agent creates any bead, not only a
+  story, it checks each `area:` label against the areas file; for an
+  unknown area it shows the maintainer a proposed entry (key, loads,
+  rules, dirs), and after a yes adds it to the file itself and files
+  the bead only then. On a no it asks which existing area fits and
+  files under that. With no areas file there is no check.
+  Evidence: a bead filed under an area the file never defined gets no
+  decisions or rules from `script/context`, and nothing says so until
+  someone starts the bead. The rule sits in the PRIME block's Recording
+  work section, where `--labels area:<area>` is; the CLAUDE.md block is
+  unchanged.
+- `script/context` compiles the local hook (`script/local/context.py`)
+  with `dont_inherit=True`. Evidence: its own `from __future__ import
+  annotations` would otherwise reach the hook and defer the hook's
+  annotations, so an annotation naming an undefined name would stop
+  raising NameError.
+- The PRIME block stays under 65 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the
   CLAUDE.md block states. A cut sentence needs such a home; one

@@ -31,7 +31,7 @@ def claude_lines(text):
 @dataclass(frozen=True)
 class PrimeBlock:
     headings: list
-    fewer_than_60_lines: bool
+    fewer_than_65_lines: bool
     area_lines_marked_read_only: int
     commit_decisions_mentions: int
 
@@ -41,7 +41,7 @@ def prime_block(text):
     area_lines = [line for line in lines if "script/context --area <area>" in line]
     return PrimeBlock(
         headings=[line for line in lines if line.startswith("## ")],
-        fewer_than_60_lines=text.count("\n") < 60,
+        fewer_than_65_lines=text.count("\n") < 65,
         area_lines_marked_read_only=len(
             [line for line in area_lines if "read-only" in line]
         ),
@@ -107,10 +107,80 @@ def test_the_prime_block_has_its_sections_size_and_read_only_area_line():
             "## Memories",
             "## Ending a session",
         ],
-        fewer_than_60_lines=True,
+        fewer_than_65_lines=True,
         area_lines_marked_read_only=1,
         commit_decisions_mentions=0,
     )
+
+
+def prime_section(text, heading):
+    """The whitespace-normalised text between heading and the next "## "."""
+    after = text.split(heading + "\n", 1)[1]
+    return " ".join(re.split(r"^## ", after, maxsplit=1, flags=re.MULTILINE)[0].split())
+
+
+@pytest.mark.parametrize(
+    "heading, needle",
+    [
+        pytest.param(
+            "## Recording work",
+            ".beads/workflow-project-areas.json",
+            id="recording work names the areas file",
+        ),
+        pytest.param(
+            "## Recording work", "story or not", id="recording work covers every bead"
+        ),
+        pytest.param(
+            "## Recording work",
+            "no file, no check",
+            id="recording work says no file, no check",
+        ),
+        pytest.param(
+            "## Recording work",
+            "key, loads, rules, dirs",
+            id="recording work lists the area entry fields",
+        ),
+        pytest.param(
+            "## Recording work",
+            "add it to the file yourself",
+            id="recording work adds an unknown area to the file",
+        ),
+        pytest.param(
+            "## Recording work",
+            "file the bead only then",
+            id="recording work files the bead after the area exists",
+        ),
+        pytest.param(
+            "## Recording work",
+            "ask which existing area fits and file under that",
+            id="recording work files a refused area's bead under an existing area",
+        ),
+        pytest.param(
+            "## Recording work",
+            "show the maintainer a proposed entry",
+            id="recording work shows the maintainer a proposed entry",
+        ),
+        pytest.param(
+            "## Recording work",
+            "after a yes",
+            id="recording work adds the entry after a yes",
+        ),
+        pytest.param(
+            "## Memories",
+            "even when it applies everywhere",
+            id="memories says a chosen rule is a decision bead even when it applies everywhere",
+        ),
+        pytest.param(
+            "## Decisions",
+            "include `docs/decisions.md` in that change",
+            id="decisions includes the decisions file in the change",
+        ),
+    ],
+)
+def test_the_prime_block_section_holds_what_it_is_for(heading, needle):
+    got = prime_section(prime_text(), heading)
+
+    assert needle in got
 
 
 def test_the_claude_block_is_its_heading_and_three_lines():
