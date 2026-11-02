@@ -39,7 +39,15 @@ than a story built on a guess.
 
 Work outside-in. The black-box test for the story's entry point comes
 first and defines done; coordinator tests and computation tests follow
-as the design settles. Per layer:
+as the design settles. Run the unit layers the design needs even when
+the brief names only black-box rows: unit tests are written whether or
+not the story lists them. When the rules sit where no unit test can
+call them, follow test-design: tangled logic is extracted into pure
+functions, shell that is only glue stays shell, and shell holding logic
+that needs a unit test is migrated to Python as its own structural
+commit before the behaviour change, without asking. A move to a
+language other than Python or a new test dependency is
+`NEEDS_DECISION`. Per layer:
 
 1. **Structural first.** If the layer needs existing code reorganised
    before the behaviour can land, do that as its own commit with every

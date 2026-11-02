@@ -18,6 +18,10 @@ Read the conventions for the language under test before writing anything
 A behaviour is tested in the lowest layer that can observe it. A test in a
 higher layer that only re-proves a lower-layer rule is removed.
 
+Unit tests are written whether or not a story or brief lists them. A
+story names what the system does; the rules beneath it still go to the
+unit layers.
+
 **Solitary unit.** A pure function: all inputs are arguments, the result is
 the return value, nothing else is read or changed. Rules, calculations,
 validation, formatting, and decisions live here, and this is where most
@@ -229,8 +233,9 @@ expectations; helpers named after mechanism rather than concept; a
 missing invariant test; an override that restates a default; a solitary
 test with a mock; a sociable test with a real collaborator; a mock with a
 default response; a mock read for its calls with no stated reason; a
-higher-layer test that re-proves a lower-layer rule; a raw literal where
-a builder exists. Procedure and output format are in
+higher-layer test that re-proves a lower-layer rule; rule cases in a
+black-box suite with no unit test beneath them; a raw literal where a
+builder exists. Procedure and output format are in
 `references/review.md`.
 
 ## Languages
@@ -246,6 +251,18 @@ without asking for permission.
 
 Any other language: apply the concepts directly and name the idioms you
 chose in the file header.
+
+Tests are written in the language of the code under test. When the
+rules live where no unit test can call them, in shell or tangled with
+calls to an external tool, they still do not fall to the black-box
+layer. Tangled logic is extracted into pure functions, as in Layers.
+Shell is for glue that a black-box check covers. Logic that needs a
+unit test (parsing, escaping, validation, decisions) is not glue, so a
+shell script that holds it is first migrated to Python, as its own
+structural commit before the behaviour change. The pass that adds the
+unit tests removes the black-box cases they replace. Moving code to a
+language other than Python, or adding a test dependency, is the user's
+call.
 
 ## Install / Update (`/test-design install`)
 
