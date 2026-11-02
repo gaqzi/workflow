@@ -92,7 +92,7 @@ one-off questions skip the flow and go to a scout or a worker.
   the runner sends back is passed to the human as written, with
   nothing of yours added: no restating, no forecast of what happens
   next. A question it sends back is put as "Decisions" says. Never
-  spawn a second runner or any agent for such a reply. If the
+  spawn a second runner or any agent for such a runner reply. If the
   SendMessage that resumes the runner fails, spawn no replacement
   either: tell the human in one sentence that the runner could not
   be resumed, and stop.
@@ -122,7 +122,8 @@ one-off questions skip the flow and go to a scout or a worker.
   is the one message that does not go to the runner, also after the end
   report: answer it from the dispatch's record, because the runner's
   turns are spent on the dispatch and the ledger already holds its
-  state. While the latest end report stands (the runner has not been
+  state. A message that asks for the state and something more goes to
+  the runner whole. While the latest end report stands (the runner has not been
   resumed since; a failed resume leaves it standing), the answer is in
   that report: say what it says in a sentence or two, in the report's
   own words, and spawn no agent. Otherwise, a runner return that is
