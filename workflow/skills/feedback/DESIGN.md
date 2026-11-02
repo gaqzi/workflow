@@ -51,11 +51,20 @@ Non-goals:
   lets evals point at a scratchpad repo, never the real one. The real
   target lies outside the session's directory, so its calls need the
   Bash sandbox disabled, as crumb's do.
-- Item bead: one open task per pushback, labels `feedback` and
-  `area:<skill-name>`, no other label, never `--type decision`. Its
-  title is the constraint read aloud, so it can be followed alone.
-  Its description is `Skill:`, then a `Situation:` block with `Step:`,
-  `Proposed:` and `User said:` holding the user's words verbatim.
+- Item bead: one open task per concept, labels `feedback` and
+  `area:<skill-name>`, no other label, never `--type decision`.
+  Pushbacks that one rule settles share a bead, one Situation each;
+  pushbacks needing different rules get separate beads. The title is
+  one sentence saying what to do and where it applies, readable
+  without the description: the rule the pushbacks share, not the first
+  pushback's wording. Two pushbacks share a bead only when one check,
+  worded as a title, answers both and flags only the defect each
+  names; a check that needs "and" or "or" to cover both, or names
+  one pushback's defect to fit the other, makes two beads. Its description is `Skill:`,
+  `Rule guess:` (a rule that applies beyond this feature), `Why:` (the
+  user's reasons and the edge cases the situations show), then one
+  `Situation:` block per pushback with `Step:`, `Proposed:` and
+  `User said:` holding the user's words verbatim.
 - User text reaches bd through a file, never the shell: each
   description or comment body is written to the session scratchpad
   with the Write tool and passed as `--body-file` (create) or `-f`
@@ -69,6 +78,10 @@ Non-goals:
 No evals yet. These scenarios are untested beyond the sonnet review of
 SKILL.md and real use:
 
+- Two pushbacks on one concept become one bead: a second rejected
+  scaffolding story one, after the first, leaves one bead with a
+  Rule guess and two Situations. Two pushbacks needing different
+  rules leave two beads, each holding its own user words.
 - A pushback becomes a bead: after story-definition proposed a
   scaffolding story one in the Skeleton phase and the user rejected
   it, `/feedback` leaves one open task labeled `feedback` and
