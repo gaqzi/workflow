@@ -104,7 +104,7 @@ def decision_inputs(**overrides):
 def eval_entry(**overrides):
     return {
         "id": 9,
-        "name": "dispatch-to-runner",
+        "name": "dispatch-from-session",
         "prompt": "do it",
         "fixture": "fixture-service",
         "model": "opus",
@@ -171,12 +171,12 @@ class TestCanFeed(unittest.TestCase):
             ),
             ("assistant text but no result yet", [assistant_text()], False),
             (
-                "resumed runner never reported back",
+                "resumed agent never reported back",
                 [send_message("a1"), result()],
                 False,
             ),
             (
-                "resumed runner reported back",
+                "resumed agent reported back",
                 [send_message("a1"), notification(task_id="a1"), result()],
                 True,
             ),
@@ -731,6 +731,8 @@ class TestBuildCommand(unittest.TestCase):
             "--verbose",
             "--model",
             "sonnet",
+            "--effort",
+            "medium",
             "--plugin-dir",
             "/p/workflow",
             "--allowedTools",
@@ -885,12 +887,12 @@ class TestAllowedTools(unittest.TestCase):
 
 class TestLoadScenario(unittest.TestCase):
     def test_default_entry_loads_its_explicit_fields(self):
-        got = drive.load_scenario(evals_json(eval_entry()), "dispatch-to-runner")
+        got = drive.load_scenario(evals_json(eval_entry()), "dispatch-from-session")
 
         self.assertEqual(
             got,
             {
-                "name": "dispatch-to-runner",
+                "name": "dispatch-from-session",
                 "fixture": "fixture-service",
                 "model": "opus",
                 "turns": [{"kind": "human", "text": "first"}],
@@ -902,7 +904,7 @@ class TestLoadScenario(unittest.TestCase):
         entry = eval_entry()
         del entry["turns"]
 
-        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+        got = drive.load_scenario(evals_json(entry), "dispatch-from-session")
 
         self.assertEqual(got["turns"], [{"kind": "human", "text": "do it"}])
 
@@ -910,7 +912,7 @@ class TestLoadScenario(unittest.TestCase):
         entry = eval_entry(fixture="other")
         del entry["fixture"]
 
-        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+        got = drive.load_scenario(evals_json(entry), "dispatch-from-session")
 
         self.assertEqual(got["fixture"], "fixture-service")
 
@@ -918,7 +920,7 @@ class TestLoadScenario(unittest.TestCase):
         entry = eval_entry()
         del entry["end_at_last_result"]
 
-        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+        got = drive.load_scenario(evals_json(entry), "dispatch-from-session")
 
         self.assertEqual(got["end_at_last_result"], False)
 
@@ -926,14 +928,16 @@ class TestLoadScenario(unittest.TestCase):
         entry = eval_entry()
         del entry["model"]
 
-        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+        got = drive.load_scenario(evals_json(entry), "dispatch-from-session")
 
         self.assertEqual(got["model"], "sonnet")
 
     def test_picks_the_named_eval_among_several(self):
         other = eval_entry(name="other", turns=[{"kind": "wake", "text": "w"}])
 
-        got = drive.load_scenario(evals_json(other, eval_entry()), "dispatch-to-runner")
+        got = drive.load_scenario(
+            evals_json(other, eval_entry()), "dispatch-from-session"
+        )
 
         self.assertEqual(got["turns"], [{"kind": "human", "text": "first"}])
 

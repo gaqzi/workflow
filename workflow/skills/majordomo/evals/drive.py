@@ -58,6 +58,7 @@ USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
 PLUGIN_DIR = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 OVERALL_TIMEOUT = 3600
 GRACE_SECONDS = 60
+EFFORT = "medium"
 EXIT_WAIT = 15
 USAGE_FILE_NAME = "usage.json"
 DISPATCH_SEED = "dispatch-seed"
@@ -125,7 +126,8 @@ def allowed_tools(plugin_dir, work_dir):
     delete of .dispatch/<slug>, and the grader accepts the ledger left
     behind. rm patterns could not keep rm inside the work dir ('*' admits
     '..' and extra operands), and the user ruled out a shared write area.
-    SendMessage stays because later turns continue the runner.
+    SendMessage stays because dispatch resumes its implementer and later
+    turns continue a worker.
     """
     pace = os.path.join(plugin_dir, "skills", "dispatch", "script", "pace.sh")
     return [
@@ -506,6 +508,8 @@ def build_command(model, plugin_dir, skill_text, allowed_tools):
         "--verbose",
         "--model",
         model,
+        "--effort",
+        EFFORT,
         "--plugin-dir",
         plugin_dir,
         "--allowedTools",

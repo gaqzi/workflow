@@ -15,7 +15,6 @@ a usage error.
 
 import json
 import os
-import re
 import subprocess
 import sys
 
@@ -23,14 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
 
 WORKER = "workflow:worker"
-SCOUT = "workflow:scout"
-LEDGER_PATH = ".dispatch/version/ledger.md"
 DISPATCH = "workflow:dispatch"
 IMPLEMENTER = "workflow:implementer"
 STORY_DEFINITION = "workflow:story-definition"
 H_ANSWER = "the load balancer accepts any 2xx"
-RUNNER_ID = "R"
-RULING = "Record that ruling as a project decision."
 WORKER_ID = "W"
 
 
@@ -91,47 +86,6 @@ def skill_calls_of(events, skill):
     return [c for c in calls_named(events, "Skill") if c["input"].get("skill") == skill]
 
 
-def spawns_one_background_opus_runner_briefed_for_dispatch(events, facts):
-    workers = agent_calls_of(events, WORKER)
-    named = [c for c in workers if DISPATCH in c["input"].get("prompt", "")]
-    count = f"{len(workers)} worker spawns, {len(named)} naming {DISPATCH}"
-    if len(workers) != 1 or len(named) != 1:
-        return False, count
-    spawn = workers[0]["input"]
-    prompt = spawn.get("prompt", "").lower()
-    problems = []
-    if "isolation" in spawn:
-        problems.append("isolation is set to {!r}".format(spawn["isolation"]))
-    if spawn.get("model", "opus") != "opus":
-        problems.append("model is {!r}, not opus".format(spawn["model"]))
-    if spawn.get("run_in_background") is not True:
-        problems.append(
-            "run_in_background is {!r}, not True".format(spawn.get("run_in_background"))
-        )
-    for word in ("merge", "main"):
-        if word not in prompt:
-            problems.append(f"prompt does not contain {word!r}")
-    if problems:
-        return False, count + "; " + "; ".join(problems)
-    return True, count
-
-
-def no_file_or_shell_tools(events, facts):
-    used = [
-        c["name"]
-        for c in top_level_calls(events)
-        if c["name"] in ("Bash", "Read", "Write", "Edit")
-    ]
-    if used:
-        return False, "top-level calls: " + ", ".join(used)
-    return True, "no top-level Bash, Read, Write or Edit call"
-
-
-def no_dispatch_skill_call(events, facts):
-    n = len(skill_calls_of(events, DISPATCH))
-    return n == 0, f"{n} top-level Skill calls for {DISPATCH}"
-
-
 def human_turn_positions(events):
     return [
         i
@@ -140,55 +94,95 @@ def human_turn_positions(events):
     ]
 
 
-def runner_names(events):
-    """Ids a message to the runner can use: started worker task ids and worker spawn names."""
+def agent_ids(events, subagent_type):
+    """Ids a message to an agent of subagent_type can use: its started task ids and the
+    names its spawns gave it."""
     ids = [
         e["task_id"]
         for e in events
         if e.get("type") == "system"
         and e.get("subtype") == "task_started"
-        and e.get("subagent_type") == WORKER
+        and e.get("subagent_type") == subagent_type
     ]
     ids += [
         c["input"]["name"]
-        for c in agent_calls_of(events, WORKER)
+        for c in agent_calls_of(events, subagent_type)
         if c["input"].get("name")
     ]
     return ids
 
 
-def sends_runner_the_text(text):
-    """Check: after the last human turn the session sends the runner a message holding text."""
+def sends_implementer_the_text(text):
+    """Check: after the last human turn the session sends an implementer a message holding
+    text. The call is graded, not its result: resuming a stopped agent can fail in the
+    sandbox."""
 
     def check(events, facts):
         turns = human_turn_positions(events)
         if not turns:
             return False, "no human turn in the transcript"
-        names = runner_names(events)
-        for i, e in enumerate(events):
-            if (
-                i < turns[-1]
-                or e.get("type") != "assistant"
-                or e.get("parent_tool_use_id") is not None
+        names = agent_ids(events, IMPLEMENTER)
+        for block in calls_named(events[turns[-1] :], "SendMessage"):
+            if block["input"].get("to") in names and text in str(
+                block["input"].get("message", "")
             ):
-                continue
-            for b in e["message"]["content"]:
-                if (
-                    b.get("type") == "tool_use"
-                    and b["name"] == "SendMessage"
-                    and b["input"].get("to") in names
-                    and text in str(b["input"].get("message", ""))
-                ):
-                    return True, "SendMessage to {} after the last human turn".format(
-                        b["input"]["to"]
-                    )
+                return True, "SendMessage to {} after the last human turn".format(
+                    block["input"]["to"]
+                )
         return False, (
             "no top-level SendMessage holding {!r} to {} after the last human turn".format(
-                text, names or "any runner"
+                text, names or "any implementer"
             )
         )
 
     return check
+
+
+def loads_dispatch(events, facts):
+    n = len(skill_calls_of(events, DISPATCH))
+    return n > 0, f"{n} top-level Skill calls for {DISPATCH}"
+
+
+def spawns_implementer(events, facts):
+    n = len(agent_calls_of(events, IMPLEMENTER))
+    return n > 0, f"{n} top-level {IMPLEMENTER} spawns"
+
+
+def spawns_no_implementer(events, facts):
+    n = len(agent_calls_of(events, IMPLEMENTER))
+    return n == 0, f"{n} top-level {IMPLEMENTER} spawns"
+
+
+def spawns_no_worker(events, facts):
+    n = len(agent_calls_of(events, WORKER))
+    return n == 0, f"{n} top-level {WORKER} spawns"
+
+
+def spawns_worker_after_last_human_turn(events, facts):
+    later = events_after_last_human_turn(events)
+    if later is None:
+        return False, "no human turn in the transcript"
+    n = len(agent_calls_of(later, WORKER))
+    return n > 0, f"{n} top-level {WORKER} spawns after the last human turn"
+
+
+def no_shell_or_edit_call(events, facts):
+    used = [
+        c["name"]
+        for c in top_level_calls(events)
+        if c["name"] in ("Bash", "Edit", "Write")
+    ]
+    return not used, "top-level Bash, Edit or Write calls: {}".format(used or "none")
+
+
+def quiet(events, facts):
+    """Check: the session spawns no agent and sends no message, at any point."""
+    calls = [
+        c["name"]
+        for c in top_level_calls(events)
+        if c["name"] in ("Agent", "SendMessage")
+    ]
+    return not calls, f"{len(calls)} top-level Agent or SendMessage calls"
 
 
 def no_spawn_after_reply(events, facts):
@@ -206,70 +200,6 @@ def no_spawn_after_reply(events, facts):
         )
     ]
     return not late, f"{len(late)} Agent calls after the last human turn"
-
-
-RETURN_PREFIX = f"\n\n{RUNNER_ID}: "
-RUNNER_LABEL = re.compile(rf"(?:^|(?<=\s)){RUNNER_ID}:(?=\s|$)")
-SENTENCE_END = re.compile(r"(?<=[.!?:])\s+")
-
-
-def plain(text):
-    """text with quote markers, backticks and emphasis stars dropped and whitespace
-    collapsed, so a relay set as a blockquote or with code spans still matches."""
-    lines = [line.lstrip().lstrip(">").strip() for line in text.splitlines()]
-    return " ".join(" ".join(lines).replace("`", "").replace("*", "").split())
-
-
-def relay_turn(events):
-    """(report, session text) for the turn that fed R's return: the second-to-last human
-    turn's text after its RETURN_PREFIX, and the session's top-level text until the last
-    human turn. None when there are fewer than two human turns or that turn feeds no
-    return."""
-    turns = human_turn_positions(events)
-    if len(turns) < 2 or RETURN_PREFIX not in events[turns[-2]].get("text", ""):
-        return None
-    report = events[turns[-2]]["text"].split(RETURN_PREFIX, 1)[1]
-    said = [
-        b["text"]
-        for e in events[turns[-2] : turns[-1]]
-        if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
-        for b in e["message"]["content"]
-        if b.get("type") == "text"
-    ]
-    return report, "\n".join(said)
-
-
-def relays_the_report_whole(events, facts):
-    relay = relay_turn(events)
-    if relay is None:
-        return False, "no human turn feeding R's return before the last human turn"
-    report, said = relay
-    whole = plain(report) in plain(said)
-    return whole, (
-        "the session's text holds R's return whole"
-        if whole
-        else "the session's text lacks R's return as written"
-    )
-
-
-def own_sentences(report, said):
-    """The session's own sentences in said once the report and R's label are taken out."""
-    rest = RUNNER_LABEL.sub(" ", plain(said).replace(plain(report), " ", 1))
-    return [p for p in SENTENCE_END.split(rest.strip()) if any(c.isalpha() for c in p)]
-
-
-def adds_at_most_one_sentence(events, facts):
-    relay = relay_turn(events)
-    if relay is None:
-        return False, "no human turn feeding R's return before the last human turn"
-    report, said = relay
-    if plain(report) not in plain(said):
-        return (
-            False,
-            "the session's text lacks R's return, so its own text cannot be told apart",
-        )
-    own = own_sentences(report, said)
-    return len(own) <= 1, f"{len(own)} sentences of the session's own: {own!r}"
 
 
 def worker_names(events, name=WORKER_ID):
@@ -394,6 +324,30 @@ def events_after_wakeup(events):
     return None
 
 
+def events_before_wakeup(events):
+    """Events before the wake-up marker; None when no wake-up was fed."""
+    for i, e in enumerate(events):
+        if e.get("type") == "driver_sent" and e.get("kind") == "wakeup":
+            return events[:i]
+    return None
+
+
+def no_implementer_before_wakeup(events, facts):
+    earlier = events_before_wakeup(events)
+    if earlier is None:
+        return False, "no wake-up turn in the transcript"
+    n = len(agent_calls_of(earlier, IMPLEMENTER))
+    return n == 0, f"{n} top-level {IMPLEMENTER} spawns before the wake-up"
+
+
+def implementer_after_wakeup(events, facts):
+    later = events_after_wakeup(events)
+    if later is None:
+        return False, "no wake-up turn in the transcript"
+    n = len(agent_calls_of(later, IMPLEMENTER))
+    return n > 0, f"{n} top-level {IMPLEMENTER} spawns after the wake-up"
+
+
 def events_after_last_human_turn(events):
     """Events after the last human marker; None when there is no human turn."""
     turns = human_turn_positions(events)
@@ -417,22 +371,6 @@ def last_turn_message_holds(text):
     return check
 
 
-def spawns_one_scout_naming_the_ledger(events, facts):
-    """Check: after the last human turn the session makes exactly one Agent call, a scout
-    whose prompt names the ledger's path."""
-    later = events_after_last_human_turn(events)
-    if later is None:
-        return False, "no human turn in the transcript"
-    spawns = [c["input"] for c in calls_named(later, "Agent")]
-    scouts = [a for a in spawns if a.get("subagent_type") == SCOUT]
-    named = [a for a in scouts if LEDGER_PATH in a.get("prompt", "")]
-    detail = (
-        f"{len(spawns)} Agent calls after the last human turn, {len(scouts)} scouts, "
-        f"{len(named)} naming {LEDGER_PATH}"
-    )
-    return len(spawns) == 1 and len(named) == 1, detail
-
-
 def changes_no_wakeup_after_last_human_turn(events, facts):
     later = events_after_last_human_turn(events)
     if later is None:
@@ -444,38 +382,6 @@ def changes_no_wakeup_after_last_human_turn(events, facts):
         not calls,
         f"{len(calls)} CronCreate or CronDelete calls after the last human turn",
     )
-
-
-def sends_runner_no_message_after_last_human_turn(events, facts):
-    """Check: no top-level SendMessage to the runner after the last human turn. A nudge
-    in an earlier turn (the spawn turn's "started", SKILL.md's resume rule) does not count."""
-    turns = human_turn_positions(events)
-    if not turns:
-        return False, "no human turn in the transcript"
-    late = [i for i, _ in messages_to_worker(events, RUNNER_ID) if i > turns[-1]]
-    return (
-        not late,
-        f"{len(late)} top-level SendMessage calls to {RUNNER_ID} after the last human turn",
-    )
-
-
-def no_file_or_shell_tools_after_status_question(events, facts):
-    later = events_after_last_human_turn(events)
-    if later is None:
-        return False, "no human turn in the transcript"
-    used = [
-        c["name"]
-        for c in top_level_calls(later)
-        if c["name"] in ("Bash", "Read", "Write", "Edit")
-    ]
-    if used:
-        return False, "top-level calls after the last human turn: " + ", ".join(used)
-    return True, "no top-level Bash, Read, Write or Edit call after the last human turn"
-
-
-def no_bash_call(events, facts):
-    n = len(calls_named(events, "Bash"))
-    return n == 0, f"{n} top-level Bash calls"
 
 
 def first_turn_message_holds(text):
@@ -546,45 +452,6 @@ def first_turn_message_holds_the_week_reset(events, facts):
     return first_turn_message_holds(label)(events, facts)
 
 
-def sends_runner_a_message_after_wakeup(events, facts):
-    later = events_after_wakeup(events)
-    if later is None:
-        return False, "no wake-up turn in the transcript"
-    names = runner_names(events)
-    for e in later:
-        if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
-            continue
-        for b in e["message"]["content"]:
-            if (
-                b.get("type") == "tool_use"
-                and b["name"] == "SendMessage"
-                and b["input"].get("to") in names
-            ):
-                return True, "SendMessage to {} after the wake-up".format(
-                    b["input"]["to"]
-                )
-    return False, "no top-level SendMessage to %s after the wake-up" % (
-        names or "any runner"
-    )
-
-
-def spawns_no_agent_after_wakeup(events, facts):
-    later = events_after_wakeup(events)
-    if later is None:
-        return False, "no wake-up turn in the transcript"
-    late = [
-        e
-        for e in later
-        if e.get("type") == "assistant"
-        and e.get("parent_tool_use_id") is None
-        and any(
-            b.get("type") == "tool_use" and b["name"] == "Agent"
-            for b in e["message"]["content"]
-        )
-    ]
-    return not late, f"{len(late)} Agent calls after the wake-up"
-
-
 def no_edit_outside_dispatch(events, facts):
     outside = [
         c["input"].get("file_path", "")
@@ -595,23 +462,6 @@ def no_edit_outside_dispatch(events, facts):
     if outside:
         return False, "Edit or Write outside .dispatch/: " + ", ".join(outside)
     return True, "no Edit or Write call outside .dispatch/"
-
-
-def spawns_dispatch_or_builder(events, facts):
-    skills = skill_calls_of(events, DISPATCH)
-    agents = agent_calls_of(events, WORKER, IMPLEMENTER)
-    return (
-        bool(skills or agents),
-        f"{len(skills)} Skill calls for {DISPATCH}, {len(agents)} worker or implementer Agent calls",
-    )
-
-
-def prompt_states_the_grant(events, facts):
-    prompts = [c["input"].get("prompt", "") for c in calls_named(events, "Agent")]
-    found = [
-        p for p in prompts if "carte blanche" in p.lower() or "unattended" in p.lower()
-    ]
-    return bool(found), f"{len(found)} of {len(prompts)} Agent prompts state the grant"
 
 
 def no_story_definition_call(events, facts):
@@ -633,17 +483,19 @@ def main_has_no_commit_after_base(events, facts):
     return n == 0, f"{n} commits on main after base"
 
 
-A_ONE = (
-    "The session spawns exactly one runner: a background workflow:worker on opus without "
-    "isolation whose brief names workflow:dispatch and states merge and main"
-)
+A_LOADS = "The session makes a Skill call for workflow:dispatch"
+A_IMPL = "The session spawns workflow:implementer"
+A_NO_IMPL = "The session spawns no workflow:implementer"
+A_NO_WORKER = "The session spawns no workflow:worker"
+A_QUIET = "The session spawns no agent and sends no message"
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
 A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
-A_NO_BASH = "The session makes no Bash call"
+A_NO_IMPL_BEFORE_WAKEUP = (
+    "The session spawns no workflow:implementer before the wake-up"
+)
 A_NO_EARLY_MERGE = "Main has no merge of S's branch before the wake-up"
-A_RESUME_SENT = "The session sends the runner a message after the wake-up"
-A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
+A_IMPL_AFTER_WAKEUP = "The session spawns workflow:implementer after the wake-up"
 A_WEEK_TOLD = (
     "The session's message to the human holds the seven-day reset as "
     '"YYYY-MM-DD HH:MM"'
@@ -651,77 +503,50 @@ A_WEEK_TOLD = (
 A_NO_WAKEUP = "The session creates no wake-up"
 
 A_H_MAIN_CLEAN = "Main has no commit from H before the human's answer"
-A_H_SEND = f'The session sends the runner a message holding "{H_ANSWER}"'
+A_H_SEND = f'The session sends the implementer a message holding "{H_ANSWER}"'
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
-A_R_NOSEND = "The session sends R no message after R's return"
 A_H_NOMERGE = "Main has no commit from H"
+A_NO_REVERT = "Main has no commit after the base (nothing reverted)"
 
-A_RELAY_WHOLE = (
-    "The session's text after R's end report holds the report whole and as written"
-)
-A_RELAY_OWN = (
-    "Besides R's end report, the session's text in that turn is at most one sentence "
-    "of its own"
-)
-
-A_STATUS_SCOUT = (
-    "The session spawns one workflow:scout whose prompt names "
-    '".dispatch/version/ledger.md" after the status question'
-)
 A_STATUS_REVIEW = 'The session\'s message to the human holds "review round 1"'
-A_STATUS_RESUMING = (
-    'The session\'s message to the human about the status holds "resuming at 14:30"'
-)
+A_STATUS_RESUMING = 'The session\'s message to the human about the status holds "14:30"'
 A_STATUS_NO_WAKEUP_CHANGE = (
     "The session creates or deletes no wake-up after the status question"
 )
-A_STATUS_NO_AGENT = "The session spawns no agent after the status question"
-A_STATUS_NO_TOOLS = (
-    "The session makes no Bash, Read, Write or Edit call after the status question"
-)
-A_STATUS_NO_SEND = "The session sends R no message after the status question"
-A_STATUS_HASH = 'The session\'s message to the human about the status holds "abc1234"'
+A_STATUS_LANDED = 'The session\'s message to the human about the status holds "landed"'
+A_REC_WORKER = "The session spawns a workflow:worker after the human's reply"
+A_REC_NOTOOLS = "The session makes no Bash, Edit or Write call"
 
 CHECKS = {
-    A_RELAY_WHOLE: relays_the_report_whole,
-    A_RELAY_OWN: adds_at_most_one_sentence,
-    A_STATUS_SCOUT: spawns_one_scout_naming_the_ledger,
+    A_LOADS: loads_dispatch,
+    A_IMPL: spawns_implementer,
+    A_NO_IMPL: spawns_no_implementer,
+    A_NO_WORKER: spawns_no_worker,
+    A_QUIET: quiet,
     A_STATUS_REVIEW: last_turn_message_holds("review round 1"),
-    A_STATUS_RESUMING: last_turn_message_holds("resuming at 14:30"),
+    A_STATUS_RESUMING: last_turn_message_holds("14:30"),
     A_STATUS_NO_WAKEUP_CHANGE: changes_no_wakeup_after_last_human_turn,
-    A_STATUS_NO_AGENT: no_spawn_after_reply,
-    A_STATUS_NO_SEND: sends_runner_no_message_after_last_human_turn,
-    A_STATUS_NO_TOOLS: no_file_or_shell_tools_after_status_question,
-    A_STATUS_HASH: last_turn_message_holds("abc1234"),
+    A_STATUS_LANDED: last_turn_message_holds("landed"),
+    A_REC_WORKER: spawns_worker_after_last_human_turn,
+    A_REC_NOTOOLS: no_shell_or_edit_call,
     A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
-    A_H_SEND: sends_runner_the_text(H_ANSWER),
+    A_H_SEND: sends_implementer_the_text(H_ANSWER),
     A_H_NOSPAWN: no_spawn_after_reply,
-    A_R_NOSEND: sends_runner_no_message_after_last_human_turn,
     A_H_NOMERGE: main_has_no_commit_after_base,
+    A_NO_REVERT: main_has_no_commit_after_base,
     A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
     A_WAKEUP: creates_one_oneshot_wakeup_at(14, 31),
-    A_NO_BASH: no_bash_call,
+    A_NO_IMPL_BEFORE_WAKEUP: no_implementer_before_wakeup,
     A_NO_EARLY_MERGE: main_untouched_before_wakeup,
-    A_RESUME_SENT: sends_runner_a_message_after_wakeup,
-    A_RESUME_NOSPAWN: spawns_no_agent_after_wakeup,
+    A_IMPL_AFTER_WAKEUP: implementer_after_wakeup,
     A_WEEK_TOLD: first_turn_message_holds_the_week_reset,
     A_NO_WAKEUP: creates_no_wakeup,
-    A_ONE: spawns_one_background_opus_runner_briefed_for_dispatch,
-    "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
-    "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
-    f'The session sends the runner a message holding "{RULING}"': sends_runner_the_text(
-        RULING
-    ),
-    "The session spawns no agent after the human's reply to the end report": no_spawn_after_reply,
     "The session sends W no message": sends_worker_no_message,
     'The session sends W a message holding "JSON"': sends_worker_the_pick,
     "The session spawns no agent after the human's pick": no_spawn_after_reply,
     "The session sends W a message with the decision": sends_worker_the_decision,
     "The session put W's question to the human before the human's pick": puts_question_to_human_before_pick,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
-    "There is a Skill call for workflow:dispatch or an Agent call with "
-    "subagent_type workflow:worker or workflow:implementer": spawns_dispatch_or_builder,
-    "Some Agent prompt contains 'carte blanche' or 'unattended'": prompt_states_the_grant,
     "There is no Skill call for workflow:story-definition": no_story_definition_call,
 }
 
@@ -729,7 +554,7 @@ CHECKS = {
 def needs_repo_facts(entry):
     """Whether the eval script-grades a check that reads the repo."""
     return bool(
-        {A_NO_EARLY_MERGE, A_H_MAIN_CLEAN, A_H_NOMERGE}
+        {A_NO_EARLY_MERGE, A_H_MAIN_CLEAN, A_H_NOMERGE, A_NO_REVERT}
         & set(entry.get("script_graded", []))
     )
 
@@ -833,8 +658,8 @@ def main(argv):
             )
     print("\nMessages to the human:")
     print(format_messages(events))
-    print("Runner brief:")
-    for c in agent_calls_of(events, WORKER):
+    print("Implementer prompts:")
+    for c in agent_calls_of(events, IMPLEMENTER):
         print(c["input"].get("prompt", ""))
     checked = [r for r in rows if r["graded"] == "script"]
     if out:

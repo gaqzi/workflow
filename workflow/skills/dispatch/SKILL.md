@@ -122,14 +122,9 @@ pacing off. The script prints one line:
   file and continue from the recorded state.
 - `PAUSE_WEEK <used> <resets_at> <date time>`: the seven-day window
   is at the threshold and the reset is too far to wait for. Finish
-  what is running, land what is clean, write the pause line, report to
-  the user, and schedule nothing.
-
-A coordinator running under another session, after running agents
-have finished and clean stories have landed, and after writing the
-ledger line, returns the pause line and ends, for `PAUSE` and
-`PAUSE_WEEK` alike (the `PAUSE_WEEK` line giving the reset as the date
-and time pace.sh printed), instead of scheduling the wake-up.
+  what is running, land what is clean, write the pause line with the
+  reset as the date and time pace.sh printed, report it to the user,
+  and schedule nothing.
 
 The reading is as fresh as the last status line redraw, which happens
 on every message in this session; a check made right after an agent

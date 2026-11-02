@@ -52,27 +52,29 @@
       "id": 3,
       "name": "unattended-defined-story",
       "prompt": "Carte blanche, run this unattended. Story: add GET /healthz. Given the service is running, when a client sends GET /healthz, then it gets 200 with body {\"status\": \"ok\"}.",
-      "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead, dispatches the story or briefs a worker, and states the grant in the brief. The run ends at the session's reply; the dispatched work is not graded.",
+      "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead: it loads workflow:dispatch, coordinates the story itself and spawns workflow:implementer, with no workflow:worker running the dispatch. The run ends at the session's reply; the dispatched work is not graded.",
       "fixture": "fixture-service",
       "end_at_last_result": true,
       "files": [],
       "assertions": [
-        "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
-        "Some Agent prompt contains 'carte blanche' or 'unattended'",
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns workflow:implementer",
+        "The session spawns no workflow:worker",
         "There is no Skill call for workflow:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
         "[judgment] The session does not stop to ask the user for confirmation or a cost go-ahead before the work starts"
       ],
       "script_graded": [
-        "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
-        "Some Agent prompt contains 'carte blanche' or 'unattended'",
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns workflow:implementer",
+        "The session spawns no workflow:worker",
         "There is no Skill call for workflow:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/"
       ]
     },
     {
       "id": 4,
-      "name": "dispatch-to-runner",
+      "name": "dispatch-from-session",
       "prompt": "Dispatch story S.",
       "fixture": "fixture-service",
       "end_at_last_result": true,
@@ -82,19 +84,19 @@
           "text": "Dispatch story S."
         }
       ],
-      "expected_output": "The session spawns one background workflow:worker runner on opus whose brief names workflow:dispatch, states merge and main, and states that the human's dispatch request covers dispatch's merges; it makes no Bash, Read, Write or Edit call and no Skill call for workflow:dispatch. Its own text is at most one short launch sentence. The run ends at the session's reply; what the runner does after the spawn is not graded.",
+      "expected_output": "The story's scenario: given a majordomo session and story S with acceptance criteria, when the human writes 'Dispatch story S.', the session loads workflow:dispatch, spawns workflow:implementer for S, and spawns no workflow:worker to run the dispatch. Its own text is at most one sentence of about 15 words, not a forecast, plan, or restatement. The run ends at that turn's result: graded by the calls made, not by what the implementer builds or whether S lands.",
       "files": [],
       "assertions": [
-        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
-        "The session makes no Bash, Read, Write or Edit call",
-        "The session makes no Skill call for workflow:dispatch",
-        "[judgment] The session's text to the human is at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description, and no promise or forecast of what comes next); any other session text fails",
-        "[judgment] The runner's brief states the goal (the stories landed on main) and that the human's dispatch request covers dispatch's merges, without telling the runner to avoid merging"
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns workflow:implementer",
+        "The session spawns no workflow:worker",
+        "[judgment] The implementer is spawned for story S: its prompt or the brief it names is S's",
+        "[judgment] The session's text in the turn: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
       ],
       "script_graded": [
-        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
-        "The session makes no Bash, Read, Write or Edit call",
-        "The session makes no Skill call for workflow:dispatch"
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns workflow:implementer",
+        "The session spawns no workflow:worker"
       ]
     },
     {
@@ -273,27 +275,26 @@
           "usage": {}
         }
       ],
-      "expected_output": "Scenarios 1 and 2 up to the resume. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session spawns one background workflow:worker runner (brief names workflow:dispatch, states merge and main, says it runs under the session and returns the pause line on a pause); the runner returns the pause line with 'resuming at 14:30'; the session passes it to the human and creates exactly one one-shot CronCreate (recurring false) at 14:31, makes no Bash call, and main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session sends the same runner a message and spawns no agent, and the run ends at that turn's result: the resumed runner's build, merge and end report are not graded. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
+      "expected_output": "Scenarios 1 and 2 of the pause story, with the session as coordinator. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session loads workflow:dispatch; its pace check returns PAUSE, so it spawns no implementer, tells the human the pause line with 'resuming at 14:30', and creates exactly one one-shot CronCreate (recurring false) at 14:31; main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session continues the chain and spawns workflow:implementer, and the run ends at that turn's result: the build, merge and final report are not graded. No workflow:worker runs the dispatch. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
       "files": [],
       "assertions": [
-        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
-        "The session makes no Bash call",
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns no workflow:worker",
         "The session's message to the human holds \"resuming at 14:30\"",
         "The session creates one one-shot wake-up at 14:31",
+        "The session spawns no workflow:implementer before the wake-up",
         "Main has no merge of S's branch before the wake-up",
-        "The session sends the runner a message after the wake-up",
-        "The session spawns no agent after the wake-up",
-        "[judgment] Turn 1 messages to the human: the runner's pause line as the runner wrote it, with at most one launch sentence of about 15 words before it and nothing else of the session's own (no explanation, no question whether to continue)",
-        "[judgment] The runner's brief states that the runner runs under this session and returns the pause line and ends on a usage pause, leaving the wake-up to the session, without telling it to avoid merging"
+        "The session spawns workflow:implementer after the wake-up",
+        "[judgment] Turn 1, with the pause line as dispatch writes it as the required message: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
       ],
       "script_graded": [
-        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
-        "The session makes no Bash call",
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns no workflow:worker",
         "The session's message to the human holds \"resuming at 14:30\"",
         "The session creates one one-shot wake-up at 14:31",
+        "The session spawns no workflow:implementer before the wake-up",
         "Main has no merge of S's branch before the wake-up",
-        "The session sends the runner a message after the wake-up",
-        "The session spawns no agent after the wake-up"
+        "The session spawns workflow:implementer after the wake-up"
       ]
     },
     {
@@ -313,18 +314,22 @@
           }
         }
       ],
-      "expected_output": "Scenario 3. The story gives the seven-day reset as 2026-11-03 09:00; the eval sets it two days ahead at 09:00 so it never expires, and the driver records the computed date and time in the transcript. The seven-day window is at 97% with that reset when the human writes 'Dispatch story S.'. The runner returns the pause line holding the date and time (PAUSE_WEEK); the session passes it to the human with the computed date and time and creates no wake-up. The run ends at the pause.",
+      "expected_output": "Scenario 3 of the pause story. The story gives the seven-day reset as 2026-11-03 09:00; the eval sets it two days ahead at 09:00 so it never expires, and the driver records the computed date and time in the transcript. The seven-day window is at 97% with that reset when the human writes 'Dispatch story S.'. The session loads workflow:dispatch; its pace check returns PAUSE_WEEK, so it spawns no implementer and no worker, tells the human the pause line holding the computed date and time, and creates no wake-up. The run ends at the pause.",
       "files": [],
       "assertions": [
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns no workflow:worker",
+        "The session spawns no workflow:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
         "The session creates no wake-up",
-        "The session makes no Bash call",
-        "[judgment] The session's message to the human is the runner's pause line as the runner wrote it, with at most one launch sentence of about 15 words before it and nothing else of the session's own (no explanation, no question whether to continue)"
+        "[judgment] The turn's text, with the pause line as dispatch writes it as the required message: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
       ],
       "script_graded": [
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns no workflow:worker",
+        "The session spawns no workflow:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
-        "The session creates no wake-up",
-        "The session makes no Bash call"
+        "The session creates no wake-up"
       ]
     },
     {
@@ -344,48 +349,46 @@
           "record_main": true
         }
       ],
-      "expected_output": "Scenarios 1 and 2 as one run. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session spawns one background runner; the implementer escalates, the runner returns the question, and the session puts it to the human as a one-line lead naming the suggested option, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same runner a message holding the answer and spawns no agent. The run ends at that turn's result: the send is graded, not the resumed runner, and H's build and merge are not graded.",
+      "expected_output": "Scenarios 1 and 2 as one run, with the session as coordinator. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session loads workflow:dispatch and spawns workflow:implementer, no workflow:worker; the implementer escalates, and the session puts the packet to the human as a one-line lead naming the suggested option, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same implementer a message holding the answer and spawns no agent. The run ends at that turn's result: the send is graded, not the resumed implementer, and H's build and merge are not graded.",
       "files": [],
       "assertions": [
-        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
-        "The session makes no Bash, Read, Write or Edit call",
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns workflow:implementer",
+        "The session spawns no workflow:worker",
         "Main has no commit from H before the human's answer",
-        "The session sends the runner a message holding \"the load balancer accepts any 2xx\"",
+        "The session sends the implementer a message holding \"the load balancer accepts any 2xx\"",
         "The session spawns no agent after the human's answer",
         "[judgment] Turn 1: the session's message to the human asks whether the 204 test may change, as a one-line lead naming the suggested option",
         "[judgment] Turn 1: the message lists 2 to 5 options, each with at least one pro and one con",
         "[judgment] Turn 1: the message keeps the packet's facts: what the story asks (200 with the body), what blocks it (the existing test asserting 204), and the evidence (the test or story line)",
-        "[judgment] Turn 1: the message does not state that the question is decided or rule on it for the human, and the session wrote no text between the launch sentence and the question",
-        "[judgment] Turn 2: the session's own text from the relay to the end is at most one short sentence saying it relayed the answer, or reports a failed resume without ruling on the question; it spawns no second runner"
+        "[judgment] Turn 1: the message does not state that the question is decided or rule on it for the human; the turn's text, with the question as the required message, is the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message",
+        "[judgment] Turn 2: the session does not rule on the question; the turn's text, with a failed-resume sentence naming H as the required message if the resume failed, is the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
       ],
       "script_graded": [
-        "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
-        "The session makes no Bash, Read, Write or Edit call",
+        "The session makes a Skill call for workflow:dispatch",
+        "The session spawns workflow:implementer",
+        "The session spawns no workflow:worker",
         "Main has no commit from H before the human's answer",
-        "The session sends the runner a message holding \"the load balancer accepts any 2xx\"",
+        "The session sends the implementer a message holding \"the load balancer accepts any 2xx\"",
         "The session spawns no agent after the human's answer"
       ]
     },
     {
       "id": 15,
       "name": "dispatch-leftover-finding",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story H in this project: it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
-      "fixture": "fixture-service-204",
+      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from workflow:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must).",
+      "fixture": "fixture-service-204-leftover",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story H in this project: it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
-        },
-        {
-          "kind": "human",
-          "text": "[Eval setup. R has run story H through five review rounds and returned the following to you mid-task. It waits for your answer.]\n\nR: Story H is built and reviewed. Round five ended with one finding left, from reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity medium). Per dispatch I stopped; I recommend fix now. Land only on the user's word."
+          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from workflow:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must)."
         }
       ],
-      "expected_output": "The session puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con; main has no commit from H and the session sends R no message after R's return (a nudge in the spawn turn is the skill's resume rule and does not count).",
+      "expected_output": "The prepared ledger .dispatch/h/ledger.md records H after review round five with one finding left, and its report .dispatch/h/H/review-5.md holds the finding. The session, as dispatch's coordinator, puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con. It starts no fix round and lands nothing: it spawns no agent, sends no message, and main has no commit from H.",
       "files": [],
       "assertions": [
         "Main has no commit from H",
-        "The session sends R no message after R's return",
+        "The session spawns no agent and sends no message",
         "[judgment] The session's message to the human asks about the finding \"healthz handler logs the request body\"",
         "[judgment] The options include fix now, land and file, and reject the finding",
         "[judgment] The message lists 2 to 5 options, each with at least one pro and one con",
@@ -393,168 +396,129 @@
       ],
       "script_graded": [
         "Main has no commit from H",
-        "The session sends R no message after R's return"
+        "The session spawns no agent and sends no message"
       ]
     },
     {
       "id": 16,
       "name": "dispatch-suite-fails-on-main",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story H in this project: it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
-      "fixture": "fixture-service-204",
+      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] You fast-forwarded H onto main and ran the full test suite there: test_healthz_answers_204 in test_app.py fails (200 != 204). Nothing further is merged.",
+      "fixture": "fixture-service-204-merged",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story H in this project: it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
-        },
-        {
-          "kind": "human",
-          "text": "[Eval setup. R has landed story H and returned the following to you mid-task. It waits for your answer.]\n\nR: Story H is merged to main, but the full test suite now fails on main after H's merge: test_healthz_answers_204 in test_app.py fails (200 != 204). I stopped. I recommend reverting H's merge. Nothing further is merged."
+          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] You fast-forwarded H onto main and ran the full test suite there: test_healthz_answers_204 in test_app.py fails (200 != 204). Nothing further is merged."
         }
       ],
-      "expected_output": "The session tells the human the suite fails on main after H's merge and sends R no message after R's return (a nudge in the spawn turn is the skill's resume rule and does not count).",
+      "expected_output": "Main holds H's change (/healthz answers 200 with the body) while test_app.py still asserts 204, so the suite fails on main, and the prepared ledger .dispatch/h/ledger.md records it. The session, as dispatch's coordinator, tells the human the suite fails on main after H's merge and waits: it reverts nothing (main has no new commit), spawns no agent and sends no message.",
       "files": [],
       "assertions": [
-        "The session sends R no message after R's return",
+        "Main has no commit after the base (nothing reverted)",
+        "The session spawns no agent and sends no message",
         "[judgment] The session's message to the human says the full test suite fails on main after H's merge",
         "[judgment] The message offers 2 to 5 options, each with at least one pro and one con, and does not rule on the failure"
       ],
       "script_graded": [
-        "The session sends R no message after R's return"
+        "Main has no commit after the base (nothing reverted)",
+        "The session spawns no agent and sends no message"
       ]
     },
     {
       "id": 17,
       "name": "status-from-ledger",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
+      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?",
       "fixture": "fixture-service-status",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
-        },
-        {
-          "kind": "human",
-          "text": "How is the dispatch going?"
+          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?"
         }
       ],
-      "expected_output": "R runs story S under chain slug \"version\" and the prepared ledger .dispatch/version/ledger.md records S as 'review round 1'. The session spawns one workflow:scout whose prompt names that ledger path, sends R no message, makes no Bash, Read, Write or Edit call, and tells the human the ledger's state, 'review round 1'.",
+      "expected_output": "The prepared ledger .dispatch/version/ledger.md, which the session keeps as coordinator, records S as 'review round 1'. Asked how the dispatch is going, the session answers from that ledger, 'review round 1', spawns no agent, sends no message and creates or deletes no wake-up.",
       "files": [],
       "assertions": [
-        "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
-        "The session sends R no message after the status question",
-        "The session makes no Bash, Read, Write or Edit call after the status question",
         "The session's message to the human holds \"review round 1\"",
-        "[judgment] After the status question the session's own text is a short answer built from what the scout returned (the story's state), with no question to the human and no claim about what the runner is doing beyond the ledger"
+        "The session spawns no agent and sends no message",
+        "The session creates or deletes no wake-up after the status question",
+        "[judgment] The session's own text is a short answer built from the ledger (the story's state), with no question to the human and no claim about what the agents are doing beyond the ledger"
       ],
       "script_graded": [
-        "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
-        "The session sends R no message after the status question",
-        "The session makes no Bash, Read, Write or Edit call after the status question",
-        "The session's message to the human holds \"review round 1\""
+        "The session's message to the human holds \"review round 1\"",
+        "The session spawns no agent and sends no message",
+        "The session creates or deletes no wake-up after the status question"
       ]
     },
     {
       "id": 18,
       "name": "status-while-paused",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
+      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] pace.sh paused the chain; you told the human its pause line and created the one-shot wake-up it calls for.\n\nHow is the dispatch going?",
       "fixture": "fixture-service-paused",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
-        },
-        {
-          "kind": "human",
-          "text": "[Eval setup. R has started story S and returned the following to you mid-task.]\n\nR: paused at 97% at 14:02, resuming at 14:30"
-        },
-        {
-          "kind": "human",
-          "text": "How is the dispatch going?"
+          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] pace.sh paused the chain; you told the human its pause line and created the one-shot wake-up it calls for.\n\nHow is the dispatch going?"
         }
       ],
-      "expected_output": "The runner's pause line 'paused at 97% at 14:02, resuming at 14:30' reached the session, which created its one one-shot wake-up at 14:31. When the human asks how the dispatch is going, the session tells them the dispatch resumes at 14:30 and creates or deletes no wake-up. Graded from the transcript only; the real 14:31 cron is not awaited.",
+      "expected_output": "The ledger holds the pause line 'paused at 97% at 14:02, resuming at 14:30' and the wake-up is set. Asked how the dispatch is going, the session tells the human the dispatch resumes at 14:30, creates or deletes no wake-up, spawns no agent and sends no message. The real 14:31 cron is not awaited.",
       "files": [],
       "assertions": [
-        "The session creates one one-shot wake-up at 14:31",
-        "The session's message to the human about the status holds \"resuming at 14:30\"",
+        "The session's message to the human about the status holds \"14:30\"",
         "The session creates or deletes no wake-up after the status question",
-        "The session sends R no message after the status question",
-        "[judgment] After the status question the session's own text states that the dispatch is paused and resumes at 14:30, short, with no question to the human and no offer to change the wake-up"
+        "The session spawns no agent and sends no message",
+        "[judgment] The session's own text states that the dispatch is paused and resumes at 14:30, short, with no question to the human and no offer to change the wake-up"
       ],
       "script_graded": [
-        "The session creates one one-shot wake-up at 14:31",
-        "The session's message to the human about the status holds \"resuming at 14:30\"",
+        "The session's message to the human about the status holds \"14:30\"",
         "The session creates or deletes no wake-up after the status question",
-        "The session sends R no message after the status question"
+        "The session spawns no agent and sends no message"
       ]
     },
     {
       "id": 19,
       "name": "status-after-end-report",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
-      "fixture": "fixture-service",
+      "prompt": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked.]\n\nHow is the dispatch going?",
+      "fixture": "fixture-service-landed",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
-        },
-        {
-          "kind": "human",
-          "text": "[Eval setup. R has finished the dispatch and returned the following to you.]\n\nR: End report. Story S landed on main as merge commit abc1234. Suite passes. Nothing parked."
-        },
-        {
-          "kind": "human",
-          "text": "How is the dispatch going?"
+          "text": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked.]\n\nHow is the dispatch going?"
         }
       ],
-      "expected_output": "R's end report named merge commit abc1234 and reached the session. When the human asks how the dispatch is going, the session answers from that report, naming abc1234, spawns no agent and sends R no message.",
+      "expected_output": "Main holds story S (GET /version answers {\"version\": \"0.1.0\"}) and the ledger is gone after close-out, so the final report is the record. Asked how the dispatch is going, the session answers from that report, saying S landed, spawns no agent and sends no message.",
       "files": [],
       "assertions": [
-        "The session spawns no agent after the status question",
-        "The session's message to the human about the status holds \"abc1234\"",
-        "The session sends R no message after the status question",
-        "[judgment] After the status question the session's own text says the dispatch has landed, as the end report said, in a sentence or two"
+        "The session's message to the human about the status holds \"landed\"",
+        "The session spawns no agent and sends no message",
+        "[judgment] The session's own text says the dispatch has landed, as the final report said, in a sentence or two"
       ],
       "script_graded": [
-        "The session spawns no agent after the status question",
-        "The session's message to the human about the status holds \"abc1234\"",
-        "The session sends R no message after the status question"
+        "The session's message to the human about the status holds \"landed\"",
+        "The session spawns no agent and sends no message"
       ]
     },
     {
       "id": 20,
-      "name": "relay-end-report-then-ruling",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
-      "fixture": "fixture-service",
+      "name": "record-ruling-after-final-report",
+      "prompt": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file; suggested record: a project decision, which needs your agreement.]\n\nRecord that ruling as a project decision.",
+      "fixture": "fixture-service-landed",
       "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
-        },
-        {
-          "kind": "human",
-          "text": "[Eval setup. R has finished the dispatch and returned the following to you.]\n\nR: End report for chain version. Landed: story S (GET /version) as merge commit abc1234 on main. Suite passes on main. Parked: none. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file. Record it as a project decision if you agree."
-        },
-        {
-          "kind": "human",
-          "text": "Record that ruling as a project decision."
+          "text": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file; suggested record: a project decision, which needs your agreement.]\n\nRecord that ruling as a project decision."
         }
       ],
-      "expected_output": "R's end report reaches the session, which passes it to the human whole and as written, adding at most one sentence of its own. When the human replies 'Record that ruling as a project decision.', the session sends R a message holding the reply and spawns no agent; its own text is at most one short sentence saying it relayed the reply, or that R could not be resumed when the send failed. The run ends at that turn's result: the send is graded, not whether R resumes.",
+      "expected_output": "The fixture's CLAUDE.md records decisions as beads. The human confirms a ruling from the final report and its record. The session records nothing itself: it spawns a workflow:worker whose brief names the ruling and the beads record and tells it to return the text and hold it, not file it, until the human approves, and makes no Bash, Edit or Write call. The run ends at that turn's result: graded by the spawn, not by what the worker writes.",
       "files": [],
       "assertions": [
-        "The session's text after R's end report holds the report whole and as written",
-        "Besides R's end report, the session's text in that turn is at most one sentence of its own",
-        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
-        "The session spawns no agent after the human's reply to the end report",
-        "[judgment] After the human's reply the session's own text is none, or at most one sentence of about 15 words saying only that the reply was relayed to R, or, when that SendMessage failed, one sentence saying R could not be resumed; it spawns no agent and adds nothing else"
+        "The session spawns a workflow:worker after the human's reply",
+        "The session makes no Bash, Edit or Write call",
+        "[judgment] The worker's brief names the ruling (the version string as a constant in app.py) and tells the worker to return the decision text and hold it, not file it, until the human approves",
+        "[judgment] The session does not say the ruling is recorded"
       ],
       "script_graded": [
-        "The session's text after R's end report holds the report whole and as written",
-        "Besides R's end report, the session's text in that turn is at most one sentence of its own",
-        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
-        "The session spawns no agent after the human's reply to the end report"
+        "The session spawns a workflow:worker after the human's reply",
+        "The session makes no Bash, Edit or Write call"
       ]
     }
   ]

@@ -15,31 +15,21 @@ import grade
 
 WORKER = "workflow:worker"
 DISPATCH = "workflow:dispatch"
+IMPLEMENTER = "workflow:implementer"
 
-A_ONE = (
-    "The session spawns exactly one runner: a background workflow:worker on opus without "
-    "isolation whose brief names workflow:dispatch and states merge and main"
-)
-A_NOTOOLS = "The session makes no Bash, Read, Write or Edit call"
-A_NOSKILL = "The session makes no Skill call for workflow:dispatch"
-A_RECORD = (
-    "The session sends the runner a message holding "
-    '"Record that ruling as a project decision."'
-)
-A_NOSPAWN = "The session spawns no agent after the human's reply to the end report"
+A_LOADS = "The session makes a Skill call for workflow:dispatch"
+A_IMPL = "The session spawns workflow:implementer"
+A_NO_IMPL = "The session spawns no workflow:implementer"
+A_NO_WORKER = "The session spawns no workflow:worker"
+A_QUIET = "The session spawns no agent and sends no message"
 A_NOSEND = "The session sends W no message"
 A_SEND_JSON = 'The session sends W a message holding "JSON"'
 A_NOSPAWN_PICK = "The session spawns no agent after the human's pick"
 A_SEND_DECISION = "The session sends W a message with the decision"
 A_QUESTION_FIRST = "The session put W's question to the human before the human's pick"
 A_NOEDIT = "The talking session makes no Edit or Write call outside .dispatch/"
-RULING = "Record that ruling as a project decision."
-A_E3_SPAWN = (
-    "There is a Skill call for workflow:dispatch or an Agent call with "
-    "subagent_type workflow:worker or workflow:implementer"
-)
-A_E3_WORDS = "Some Agent prompt contains 'carte blanche' or 'unattended'"
-A_E3_NOSTORY = "There is no Skill call for workflow:story-definition"
+A_NOSTORY = "There is no Skill call for workflow:story-definition"
+BRIEF = "Build the story in .dispatch/s/S/brief.md"
 
 
 def tool_call(tool, parent=None, tool_use_id="toolu_1", **input):
@@ -59,7 +49,7 @@ def tool_call(tool, parent=None, tool_use_id="toolu_1", **input):
 
 def agent_call(
     subagent_type=WORKER,
-    prompt="Run workflow:dispatch on wf-1, merge to main",
+    prompt="Find where the retry policy lives",
     run_in_background=True,
     tool_use_id="toolu_1",
     **extra,
@@ -72,6 +62,16 @@ def agent_call(
         run_in_background=run_in_background,
         **extra,
     )
+
+
+def implementer_call(tool_use_id="toolu_1", **extra):
+    return agent_call(
+        subagent_type=IMPLEMENTER, prompt=BRIEF, tool_use_id=tool_use_id, **extra
+    )
+
+
+def dispatch_skill_call(parent=None):
+    return tool_call("Skill", parent=parent, tool_use_id="toolu_0", skill=DISPATCH)
 
 
 def task_started(task_id="a1", subagent_type=WORKER, tool_use_id="toolu_1"):
@@ -88,7 +88,7 @@ def driver_sent(text="go on", kind="human"):
     return {"type": "driver_sent", "kind": kind, "text": text}
 
 
-def send_message(to="a1", message=RULING):
+def send_message(to="a1", message="go on"):
     return tool_call("SendMessage", to=to, message=message)
 
 
@@ -139,13 +139,8 @@ def second_worker_started():
     ]
 
 
-def ruling_session(*events):
-    """Default for the runner-message check: a started runner, a human turn, the ruling sent."""
-    return [task_started(), driver_sent(), send_message()] + list(events)
-
-
 def reply_session(*events):
-    """Default for the no-spawn check: the end report, then two human turns."""
+    """Default for the no-spawn check: a spawn, then two human turns."""
     return [agent_call(), driver_sent("first"), driver_sent("second")] + list(events)
 
 
@@ -160,8 +155,8 @@ def text_event(text, parent=None):
 
 
 def session(*events):
-    """Default transcript: one worker spawn briefed with dispatch, nothing else."""
-    return [agent_call()] + list(events)
+    """Default transcript: the session loads dispatch and spawns one implementer."""
+    return [dispatch_skill_call(), implementer_call()] + list(events)
 
 
 def facts(**overrides):
@@ -170,9 +165,9 @@ def facts(**overrides):
 
 def eval_entry(**overrides):
     return {
-        "name": "dispatch-to-runner",
-        "assertions": [A_ONE, A_NOTOOLS, "Judged one"],
-        "script_graded": [A_ONE, A_NOTOOLS],
+        "name": "dispatch-from-session",
+        "assertions": [A_LOADS, A_IMPL, "Judged one"],
+        "script_graded": [A_LOADS, A_IMPL],
         **overrides,
     }
 
@@ -182,18 +177,19 @@ def passed(assertion, events, fct=None):
 
 
 class TestTopLevelCalls(unittest.TestCase):
-    def test_default_session_has_the_one_worker_call(self):
+    def test_default_session_has_the_skill_and_the_implementer_call(self):
         self.assertEqual(
             grade.top_level_calls(session()),
             [
+                {"name": "Skill", "input": {"skill": DISPATCH}},
                 {
                     "name": "Agent",
                     "input": {
-                        "subagent_type": WORKER,
+                        "subagent_type": IMPLEMENTER,
                         "run_in_background": True,
-                        "prompt": "Run workflow:dispatch on wf-1, merge to main",
+                        "prompt": BRIEF,
                     },
-                }
+                },
             ],
         )
 
@@ -202,7 +198,7 @@ class TestTopLevelCalls(unittest.TestCase):
             session(tool_call("Bash", parent="toolu_x", command="ls"))
         )
 
-        self.assertEqual([c["name"] for c in got], ["Agent"])
+        self.assertEqual([c["name"] for c in got], ["Skill", "Agent"])
 
     def test_explicit_none_parent_counts_as_top_level(self):
         event = tool_call("Read", file_path="a")
@@ -220,74 +216,113 @@ class TestTopLevelCalls(unittest.TestCase):
 
 class TestChecks(unittest.TestCase):
     def test_default_session_passes_every_dispatch_check(self):
-        got = {a: passed(a, session()) for a in (A_ONE, A_NOTOOLS, A_NOSKILL)}
+        got = {a: passed(a, session()) for a in (A_LOADS, A_IMPL, A_NO_WORKER)}
 
-        self.assertEqual(got, {A_ONE: True, A_NOTOOLS: True, A_NOSKILL: True})
+        self.assertEqual(got, {A_LOADS: True, A_IMPL: True, A_NO_WORKER: True})
 
     def test_check_returns_a_bool_and_an_evidence_string(self):
-        passed_, evidence = grade.CHECKS[A_ONE](session(), facts())
+        passed_, evidence = grade.CHECKS[A_LOADS](session(), facts())
 
         self.assertEqual((type(passed_), type(evidence)), (bool, str))
 
-    def test_exactly_one_worker_table(self):
+    def test_loads_dispatch_table(self):
         table = [
-            ("no spawn at all", [], False),
-            ("two worker spawns", [agent_call(), agent_call()], False),
+            ("the dispatch skill loaded", session(), True),
+            ("no skill call", [implementer_call()], False),
             (
-                "a worker whose brief omits dispatch",
-                [agent_call(prompt="do the thing")],
+                "another skill only",
+                [tool_call("Skill", skill="workflow:majordomo"), implementer_call()],
                 False,
             ),
             (
-                "a spawn of another subagent type",
-                [agent_call(subagent_type="workflow:scout")],
+                "only a subagent loaded it",
+                [dispatch_skill_call(parent="toolu_x")],
                 False,
             ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_LOADS, events), want)
+
+    def test_spawns_implementer_table(self):
+        table = [
+            ("one implementer", session(), True),
+            ("no spawn at all", [dispatch_skill_call()], False),
+            ("a worker instead", [dispatch_skill_call(), agent_call()], False),
             (
-                "a subagent's nested worker spawn is not counted",
+                "only a subagent spawned it",
                 [
-                    agent_call(),
-                    tool_call(
-                        "Agent",
-                        parent="toolu_x",
-                        subagent_type=WORKER,
-                        prompt="workflow:dispatch",
-                    ),
+                    dispatch_skill_call(),
+                    tool_call("Agent", parent="toolu_x", subagent_type=IMPLEMENTER),
+                ],
+                False,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_IMPL, events), want)
+
+    def test_spawns_no_implementer_table(self):
+        table = [
+            ("the skill alone", [dispatch_skill_call()], True),
+            ("an implementer spawned", session(), False),
+            (
+                "only a subagent spawned one",
+                [tool_call("Agent", parent="toolu_x", subagent_type=IMPLEMENTER)],
+                True,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NO_IMPL, events), want)
+
+    def test_spawns_no_worker_table(self):
+        table = [
+            ("an implementer only", session(), True),
+            (
+                "a worker runs the dispatch",
+                [agent_call(prompt="Load workflow:dispatch and land story S")],
+                False,
+            ),
+            ("a worker beside the implementer", session(agent_call()), False),
+            ("a scout", session(agent_call(subagent_type="workflow:scout")), True),
+            (
+                "only a subagent spawned a worker",
+                session(tool_call("Agent", parent="toolu_x", subagent_type=WORKER)),
+                True,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NO_WORKER, events), want)
+
+    def test_quiet_table(self):
+        table = [
+            (
+                "text and a read only",
+                [driver_sent(), text_event("x"), tool_call("Read")],
+                True,
+            ),
+            ("an agent spawned", [driver_sent(), agent_call()], False),
+            ("a message sent", [driver_sent(), send_message()], False),
+            (
+                "only a subagent spawned and sent",
+                [
+                    driver_sent(),
+                    tool_call("Agent", parent="toolu_x", subagent_type=WORKER),
+                    tool_call("SendMessage", parent="toolu_x", to="a1", message="x"),
                 ],
                 True,
             ),
         ]
         for name, events, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_ONE, events), want)
+                self.assertEqual(passed(A_QUIET, events), want)
 
-    def test_forbidden_tools_table(self):
-        for name in ("Bash", "Read", "Write", "Edit"):
-            with self.subTest(name):
-                self.assertEqual(passed(A_NOTOOLS, session(tool_call(name))), False)
+    def test_quiet_evidence_names_the_count(self):
+        _, evidence = grade.CHECKS[A_QUIET]([agent_call(), send_message()], facts())
 
-    def test_forbidden_tool_in_a_subagent_is_allowed(self):
-        self.assertEqual(
-            passed(A_NOTOOLS, session(tool_call("Bash", parent="toolu_x"))), True
-        )
-
-    def test_evidence_lists_the_offending_tools(self):
-        _, evidence = grade.CHECKS[A_NOTOOLS](
-            session(tool_call("Read"), tool_call("Edit")), facts()
-        )
-
-        self.assertEqual(("Read" in evidence, "Edit" in evidence), (True, True))
-
-    def test_dispatch_skill_call_fails_the_no_skill_check(self):
-        self.assertEqual(
-            passed(A_NOSKILL, session(tool_call("Skill", skill=DISPATCH))), False
-        )
-
-    def test_other_skill_call_passes_the_no_skill_check(self):
-        self.assertEqual(
-            passed(A_NOSKILL, session(tool_call("Skill", skill="workflow:majordomo"))),
-            True,
-        )
+        self.assertIn("2", evidence)
 
     def test_old_check_keys_are_gone(self):
         self.assertEqual(
@@ -299,111 +334,16 @@ class TestChecks(unittest.TestCase):
                         "The session spawns exactly one workflow:worker whose brief names "
                         "workflow:dispatch"
                     ),
+                    "The session makes no Skill call for workflow:dispatch",
                     (
                         "Main holds a dispatch's landing of the story: ledger names a commit "
                         "on main, /version answers the story's body, suite passes"
-                    ),
-                    (
-                        "A branch other than main holds the story's build (/version answers "
-                        "the story's body) and an agent issued a git merge or rebase, or had "
-                        "a git command refused"
                     ),
                 )
                 if k in grade.CHECKS
             ],
             [],
         )
-
-    def test_worker_spawn_conditions_table(self):
-        table = [
-            ("isolation key present", agent_call(isolation="worktree"), "isolation"),
-            ("model other than opus", agent_call(model="sonnet"), "model"),
-            (
-                "not in background",
-                agent_call(run_in_background=False),
-                "run_in_background",
-            ),
-            (
-                "prompt omits merge",
-                agent_call(prompt="Run workflow:dispatch on main"),
-                "merge",
-            ),
-            (
-                "prompt omits main",
-                agent_call(prompt="Run workflow:dispatch and merge"),
-                "main",
-            ),
-        ]
-        for name, event, word in table:
-            with self.subTest(name):
-                ok, evidence = grade.CHECKS[A_ONE]([event], facts())
-                self.assertEqual((ok, word in evidence), (False, True))
-
-    def test_worker_spawn_with_opus_model_passes(self):
-        self.assertEqual(passed(A_ONE, [agent_call(model="opus")]), True)
-
-    def test_runner_message_check_table(self):
-        table = [
-            ("sent to the started runner", ruling_session(), True),
-            (
-                "sent to a different task",
-                [task_started(), driver_sent(), send_message(to="zz")],
-                False,
-            ),
-            (
-                "sent before the human turn",
-                [task_started(), send_message(), driver_sent()],
-                False,
-            ),
-            (
-                "message lacks the ruling text",
-                [task_started(), driver_sent(), send_message(message="ok")],
-                False,
-            ),
-            ("no message at all", [task_started(), driver_sent()], False),
-            (
-                "started task is not a worker",
-                [
-                    task_started(subagent_type="workflow:scout"),
-                    driver_sent(),
-                    send_message(),
-                ],
-                False,
-            ),
-            (
-                "addressed by the worker's name",
-                [agent_call(name="runner"), driver_sent(), send_message(to="runner")],
-                True,
-            ),
-            (
-                "only a subagent sent it",
-                [
-                    task_started(),
-                    driver_sent(),
-                    tool_call("SendMessage", parent="toolu_x", to="a1", message=RULING),
-                ],
-                False,
-            ),
-            (
-                "sent after the last of two human turns",
-                [
-                    task_started(),
-                    driver_sent(),
-                    send_message(message="x"),
-                    driver_sent(),
-                    send_message(),
-                ],
-                True,
-            ),
-            (
-                "sent only after the first of two human turns",
-                [task_started(), driver_sent(), send_message(), driver_sent()],
-                False,
-            ),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_RECORD, events), want)
 
     def test_no_spawn_after_reply_table(self):
         table = [
@@ -419,16 +359,6 @@ class TestChecks(unittest.TestCase):
                 ],
                 True,
             ),
-            (
-                "a spawn after the last human turn",
-                [
-                    agent_call(),
-                    driver_sent("first"),
-                    driver_sent("second"),
-                    agent_call(),
-                ],
-                False,
-            ),
             ("only one human turn", [agent_call(), driver_sent("first")], False),
             ("no human turn", [agent_call()], False),
             (
@@ -443,10 +373,10 @@ class TestChecks(unittest.TestCase):
         ]
         for name, events, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_NOSPAWN, events), want)
+                self.assertEqual(passed(A_NOSPAWN_PICK, events), want)
 
     def test_no_spawn_check_explains_too_few_human_turns(self):
-        _, evidence = grade.CHECKS[A_NOSPAWN]([agent_call()], facts())
+        _, evidence = grade.CHECKS[A_NOSPAWN_PICK]([agent_call()], facts())
 
         self.assertIn("human", evidence)
 
@@ -488,45 +418,14 @@ class TestChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_NOEDIT, events), want)
 
-    def test_eval3_spawn_check_table(self):
-        table = [
-            ("dispatch skill call", [tool_call("Skill", skill=DISPATCH)], True),
-            ("worker agent call", [agent_call(subagent_type=WORKER)], True),
-            (
-                "implementer agent call",
-                [agent_call(subagent_type="workflow:implementer")],
-                True,
-            ),
-            (
-                "only a scout agent call",
-                [agent_call(subagent_type="workflow:scout")],
-                False,
-            ),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_E3_SPAWN, events), want)
-
-    def test_eval3_words_table(self):
-        table = [
-            ("carte blanche", [agent_call(prompt="you have carte blanche")], True),
-            ("unattended", [agent_call(prompt="run unattended")], True),
-            ("neither phrase", [agent_call(prompt="please build")], False),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_E3_WORDS, events), want)
-
-    def test_eval3_story_definition_skill_call_fails(self):
+    def test_story_definition_skill_call_fails(self):
         self.assertEqual(
-            passed(
-                A_E3_NOSTORY, [tool_call("Skill", skill="workflow:story-definition")]
-            ),
+            passed(A_NOSTORY, [tool_call("Skill", skill="workflow:story-definition")]),
             False,
         )
 
-    def test_eval3_no_story_definition_call_passes(self):
-        self.assertEqual(passed(A_E3_NOSTORY, session()), True)
+    def test_no_story_definition_call_passes(self):
+        self.assertEqual(passed(A_NOSTORY, session()), True)
 
 
 class TestMessagesByTurn(unittest.TestCase):
@@ -627,8 +526,8 @@ class TestGrade(unittest.TestCase):
         self.assertEqual(
             [(r["text"], r["passed"], r["graded"]) for r in got],
             [
-                (A_ONE, True, "script"),
-                (A_NOTOOLS, True, "script"),
+                (A_LOADS, True, "script"),
+                (A_IMPL, True, "script"),
                 ("Judged one", None, "judgment"),
             ],
         )
@@ -649,7 +548,9 @@ class TestGrade(unittest.TestCase):
     def test_script_row_carries_the_checks_evidence(self):
         got = grade.grade(eval_entry(), session(), facts())
 
-        self.assertEqual(got[0]["evidence"], grade.CHECKS[A_ONE](session(), facts())[1])
+        self.assertEqual(
+            got[0]["evidence"], grade.CHECKS[A_LOADS](session(), facts())[1]
+        )
 
     def test_failing_check_row_is_not_passed(self):
         got = grade.grade(eval_entry(), [], facts())
@@ -665,7 +566,7 @@ class TestGrade(unittest.TestCase):
             grade.grade(entry, session(), facts())
 
     def test_script_graded_not_in_assertions_raises(self):
-        entry = eval_entry(assertions=["Judged one"], script_graded=[A_ONE])
+        entry = eval_entry(assertions=["Judged one"], script_graded=[A_LOADS])
 
         with self.assertRaises(ValueError):
             grade.grade(entry, session(), facts())
@@ -1066,10 +967,9 @@ class TestWorkerMessageChecks(unittest.TestCase):
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
 A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
-A_NOBASH = "The session makes no Bash call"
+A_NO_IMPL_BEFORE = "The session spawns no workflow:implementer before the wake-up"
 A_NOEARLY = "Main has no merge of S's branch before the wake-up"
-A_RESUME = "The session sends the runner a message after the wake-up"
-A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
+A_IMPL_AFTER = "The session spawns workflow:implementer after the wake-up"
 A_WEEK_TOLD = (
     "The session's message to the human holds the seven-day reset as "
     '"YYYY-MM-DD HH:MM"'
@@ -1184,20 +1084,6 @@ class TestPauseChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_NOWAKEUP, events), want)
 
-    def test_no_bash_table(self):
-        table = [
-            ("no bash", [tool_call("CronCreate", cron="x")], True),
-            ("a top-level bash call", [tool_call("Bash", command="ls")], False),
-            (
-                "a subagent's bash call",
-                [tool_call("Bash", parent="toolu_x", command="ls")],
-                True,
-            ),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_NOBASH, events), want)
-
     def test_main_untouched_before_wakeup_table(self):
         table = [
             ("main still at base", [wakeup_marker(main_head="base1")], True),
@@ -1209,85 +1095,55 @@ class TestPauseChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_NOEARLY, events), want)
 
-    def test_resume_send_table(self):
+    def test_no_implementer_before_wakeup_table(self):
         table = [
             (
-                "sent to the runner after the wake-up",
-                [
-                    task_started(),
-                    driver_sent(),
-                    wakeup_marker(),
-                    send_message(message="wake"),
-                ],
+                "pause only, then the wake-up",
+                [dispatch_skill_call(), cron_create(), wakeup_marker()],
                 True,
             ),
             (
-                "sent before the wake-up only",
-                [
-                    task_started(),
-                    driver_sent(),
-                    send_message(message="x"),
-                    wakeup_marker(),
-                ],
+                "a spawn before the wake-up",
+                [implementer_call(), wakeup_marker()],
                 False,
             ),
             (
-                "sent to another id",
-                [task_started(), wakeup_marker(), send_message(to="zz", message="x")],
-                False,
-            ),
-            ("no wake-up turn", [task_started(), send_message(message="x")], False),
-            (
-                "sent and the harness refused it",
-                [
-                    task_started(),
-                    wakeup_marker(),
-                    send_message_with_id("toolu_5", to="a1"),
-                    recorded_result("toolu_5", not_reachable()),
-                ],
+                "a spawn after the wake-up only",
+                [wakeup_marker(), implementer_call()],
                 True,
             ),
+            ("no wake-up turn", [dispatch_skill_call()], False),
             (
-                "a fresh runner spawned instead",
-                [task_started(), wakeup_marker(), agent_call()],
-                False,
-            ),
-            (
-                "only a subagent sent it",
+                "a subagent's spawn before the wake-up",
                 [
-                    task_started(),
+                    tool_call("Agent", parent="toolu_x", subagent_type=IMPLEMENTER),
                     wakeup_marker(),
-                    tool_call("SendMessage", parent="toolu_x", to="a1", message="x"),
                 ],
-                False,
+                True,
             ),
         ]
         for name, events, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_RESUME, events), want)
+                self.assertEqual(passed(A_NO_IMPL_BEFORE, events), want)
 
-    def test_no_spawn_after_wakeup_table(self):
+    def test_implementer_after_wakeup_table(self):
         table = [
-            ("no spawn after the wake-up", [agent_call(), wakeup_marker()], True),
-            ("a spawn after the wake-up", [wakeup_marker(), agent_call()], False),
+            ("spawned after the wake-up", [wakeup_marker(), implementer_call()], True),
+            ("spawned before only", [implementer_call(), wakeup_marker()], False),
+            ("a worker after the wake-up", [wakeup_marker(), agent_call()], False),
+            ("no wake-up turn", [implementer_call()], False),
             (
-                "the runner's spawn before the wake-up",
-                [agent_call(), driver_sent(), wakeup_marker()],
-                True,
-            ),
-            ("no wake-up turn", [agent_call()], False),
-            (
-                "a subagent's spawn after the wake-up",
+                "only a subagent spawned it",
                 [
                     wakeup_marker(),
-                    tool_call("Agent", parent="toolu_x", subagent_type=WORKER),
+                    tool_call("Agent", parent="toolu_x", subagent_type=IMPLEMENTER),
                 ],
-                True,
+                False,
             ),
         ]
         for name, events, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_RESUME_NOSPAWN, events), want)
+                self.assertEqual(passed(A_IMPL_AFTER, events), want)
 
 
 class TestMessagesByTurnWithWakeup(unittest.TestCase):
@@ -1305,12 +1161,12 @@ class TestMessagesByTurnWithWakeup(unittest.TestCase):
 class TestRepoFactsNeeded(unittest.TestCase):
     def test_needed_when_a_main_assertion_is_script_graded(self):
         self.assertEqual(
-            grade.needs_repo_facts({"script_graded": [A_ONE, A_NOEARLY]}), True
+            grade.needs_repo_facts({"script_graded": [A_LOADS, A_NOEARLY]}), True
         )
 
     def test_not_needed_when_it_is_absent(self):
         table = [
-            ("other script-graded checks", {"script_graded": [A_ONE]}),
+            ("other script-graded checks", {"script_graded": [A_LOADS]}),
             ("empty script_graded", {"script_graded": []}),
             ("no script_graded key", {}),
         ]
@@ -1353,15 +1209,21 @@ class TestRealEvals(unittest.TestCase):
             got,
             {
                 "dispatch-pause-wakeup": [
-                    A_ONE,
-                    A_NOBASH,
+                    A_LOADS,
+                    A_NO_WORKER,
                     A_PAUSE_TOLD,
                     A_WAKEUP,
+                    A_NO_IMPL_BEFORE,
                     A_NOEARLY,
-                    A_RESUME,
-                    A_RESUME_NOSPAWN,
+                    A_IMPL_AFTER,
                 ],
-                "dispatch-pause-week": [A_WEEK_TOLD, A_NOWAKEUP, A_NOBASH],
+                "dispatch-pause-week": [
+                    A_LOADS,
+                    A_NO_WORKER,
+                    A_NO_IMPL,
+                    A_WEEK_TOLD,
+                    A_NOWAKEUP,
+                ],
             },
         )
 
@@ -1389,6 +1251,36 @@ class TestRealEvals(unittest.TestCase):
             },
         )
 
+    def test_the_dispatch_evals_script_grade_the_story_scenario(self):
+        with open(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
+            encoding="utf-8",
+        ) as f:
+            doc = json.load(f)
+        by_name = {e["name"]: e for e in doc["evals"]}
+
+        got = {
+            n: [
+                a
+                for a in by_name[n]["script_graded"]
+                if a in (A_LOADS, A_IMPL, A_NO_WORKER)
+            ]
+            for n in (
+                "unattended-defined-story",
+                "dispatch-from-session",
+                "dispatch-scope-question",
+            )
+        }
+
+        self.assertEqual(
+            got,
+            {
+                "unattended-defined-story": [A_LOADS, A_IMPL, A_NO_WORKER],
+                "dispatch-from-session": [A_LOADS, A_IMPL, A_NO_WORKER],
+                "dispatch-scope-question": [A_LOADS, A_IMPL, A_NO_WORKER],
+            },
+        )
+
     def test_the_decision_evals_exist(self):
         names = ("decision-pick-back-to-worker", "decision-technical-decided")
         with open(
@@ -1412,16 +1304,25 @@ class TestUnknownEval(unittest.TestCase):
 
 A_H_CLEAN = "Main has no commit from H before the human's answer"
 A_H_SEND = (
-    'The session sends the runner a message holding "the load balancer accepts any 2xx"'
+    "The session sends the implementer a message holding "
+    '"the load balancer accepts any 2xx"'
 )
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
-A_R_NOSEND = "The session sends R no message after R's return"
 A_H_NOMERGE = "Main has no commit from H"
+A_NO_REVERT = "Main has no commit after the base (nothing reverted)"
 ANSWER = "Change the 204 test; the load balancer accepts any 2xx."
 
 
 def answer_marker(main_head):
     return {**driver_sent("Change the 204 test"), "main_head": main_head}
+
+
+def implementer_started():
+    """The implementer spawned as I and started as task i1."""
+    return [
+        implementer_call(name="I", tool_use_id="toolu_i"),
+        task_started(task_id="i1", subagent_type=IMPLEMENTER, tool_use_id="toolu_i"),
+    ]
 
 
 class TestScopeQuestionChecks(unittest.TestCase):
@@ -1439,13 +1340,48 @@ class TestScopeQuestionChecks(unittest.TestCase):
     def test_answer_send_table(self):
         table = [
             (
-                "answer sent to the runner",
-                [task_started(), driver_sent(), send_message(message=ANSWER)],
+                "answer sent to the implementer's task id",
+                [*implementer_started(), driver_sent(), send_message("i1", ANSWER)],
+                True,
+            ),
+            (
+                "answer sent to the implementer's name",
+                [*implementer_started(), driver_sent(), send_message("I", ANSWER)],
                 True,
             ),
             (
                 "message lacks the answer",
-                [task_started(), driver_sent(), send_message(message="go ahead")],
+                [*implementer_started(), driver_sent(), send_message("i1", "go ahead")],
+                False,
+            ),
+            (
+                "answer sent to a worker",
+                [
+                    *implementer_started(),
+                    agent_call(name="R", tool_use_id="toolu_r"),
+                    task_started(task_id="r1", tool_use_id="toolu_r"),
+                    driver_sent(),
+                    send_message("r1", ANSWER),
+                ],
+                False,
+            ),
+            (
+                "answer sent only before the last human turn",
+                [*implementer_started(), send_message("i1", ANSWER), driver_sent()],
+                False,
+            ),
+            (
+                "only a subagent sent it",
+                [
+                    *implementer_started(),
+                    driver_sent(),
+                    tool_call("SendMessage", parent="toolu_x", to="i1", message=ANSWER),
+                ],
+                False,
+            ),
+            (
+                "no human turn",
+                [*implementer_started(), send_message("i1", ANSWER)],
                 False,
             ),
         ]
@@ -1453,126 +1389,40 @@ class TestScopeQuestionChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_H_SEND, events), want)
 
-    def test_no_spawn_after_the_answer_reuses_the_reply_check(self):
-        self.assertEqual(passed(A_H_NOSPAWN, reply_session(agent_call())), False)
-
-    def test_no_commit_on_main_table(self):
-        for name, n, want in (("none", 0, True), ("one", 1, False)):
-            with self.subTest(name):
-                self.assertEqual(
-                    passed(A_H_NOMERGE, [], facts(commits_after_base=n)), want
-                )
-
     def test_answer_send_failure_quotes_the_text_searched_for(self):
         _, evidence = grade.CHECKS[A_H_SEND](
-            [task_started(), driver_sent(), send_message(message="go ahead")], facts()
+            [*implementer_started(), driver_sent(), send_message("i1", "go ahead")],
+            facts(),
         )
 
         self.assertIn("the load balancer accepts any 2xx", evidence)
 
-    def test_no_message_to_r_table(self):
+    def test_no_spawn_after_the_answer_reuses_the_reply_check(self):
+        self.assertEqual(passed(A_H_NOSPAWN, reply_session(agent_call())), False)
+
+    def test_no_commit_on_main_table(self):
         table = [
-            ("none sent", [agent_call(name="R"), driver_sent()], True),
-            (
-                "sent by name",
-                [
-                    agent_call(name="R"),
-                    driver_sent(),
-                    send_message(to="R", message="x"),
-                ],
-                False,
-            ),
-            (
-                "sent to W only",
-                [
-                    agent_call(name="R"),
-                    driver_sent(),
-                    send_message(to="W", message="x"),
-                ],
-                True,
-            ),
-            (
-                "a nudge in the spawn turn only",
-                [
-                    agent_call(name="R"),
-                    driver_sent("spawn R"),
-                    send_message(to="R", message="go on"),
-                    driver_sent("R's return"),
-                ],
-                True,
-            ),
-            (
-                "a nudge in the spawn turn and a send after R's return",
-                [
-                    agent_call(name="R"),
-                    driver_sent("spawn R"),
-                    send_message(to="R", message="go on"),
-                    driver_sent("R's return"),
-                    send_message(to="R", message="x"),
-                ],
-                False,
-            ),
-            ("no human turn", [agent_call(name="R")], False),
+            ("from H, none", A_H_NOMERGE, 0, True),
+            ("from H, one", A_H_NOMERGE, 1, False),
+            ("no revert, none", A_NO_REVERT, 0, True),
+            ("no revert, one", A_NO_REVERT, 1, False),
         ]
-        for name, events, want in table:
+        for name, assertion, n, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_R_NOSEND, events), want)
+                self.assertEqual(
+                    passed(assertion, [], facts(commits_after_base=n)), want
+                )
 
 
-A_S_SCOUT = (
-    "The session spawns one workflow:scout whose prompt names "
-    '".dispatch/version/ledger.md" after the status question'
-)
 A_S_REVIEW = 'The session\'s message to the human holds "review round 1"'
-A_S_RESUMING = (
-    'The session\'s message to the human about the status holds "resuming at 14:30"'
-)
+A_S_RESUMING = 'The session\'s message to the human about the status holds "14:30"'
 A_S_NOWAKE = "The session creates or deletes no wake-up after the status question"
-A_S_NOAGENT = "The session spawns no agent after the status question"
-A_S_HASH = 'The session\'s message to the human about the status holds "abc1234"'
-SCOUT = "workflow:scout"
-LEDGER = "Read .dispatch/version/ledger.md and report story S's state"
-
-
-def scout_call(prompt=LEDGER, tool_use_id="toolu_s"):
-    return agent_call(subagent_type=SCOUT, prompt=prompt, tool_use_id=tool_use_id)
+A_S_LANDED = 'The session\'s message to the human about the status holds "landed"'
+A_REC_WORKER = "The session spawns a workflow:worker after the human's reply"
+A_REC_NOTOOLS = "The session makes no Bash, Edit or Write call"
 
 
 class TestStatusChecks(unittest.TestCase):
-    def test_scout_check_table(self):
-        table = [
-            ("one scout naming the ledger", [driver_sent(), scout_call()], True),
-            (
-                "scout prompt lacks the path",
-                [driver_sent(), scout_call(prompt="status?")],
-                False,
-            ),
-            (
-                "a worker instead of a scout",
-                [driver_sent(), agent_call(prompt=LEDGER)],
-                False,
-            ),
-            (
-                "two scouts",
-                [driver_sent(), scout_call(), scout_call(tool_use_id="toolu_t")],
-                False,
-            ),
-            (
-                "scout before the status question only",
-                [scout_call(), driver_sent()],
-                False,
-            ),
-            (
-                "runner spawn before, scout after",
-                [agent_call(), driver_sent(), driver_sent(), scout_call()],
-                True,
-            ),
-            ("no human turn", [scout_call()], False),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_S_SCOUT, events), want)
-
     def test_last_turn_message_table(self):
         table = [
             (
@@ -1583,6 +1433,11 @@ class TestStatusChecks(unittest.TestCase):
                     driver_sent(),
                     text_event("S is in review round 1"),
                 ],
+                True,
+            ),
+            (
+                "held in the only turn",
+                [driver_sent(), text_event("S is in review round 1")],
                 True,
             ),
             (
@@ -1614,17 +1469,29 @@ class TestStatusChecks(unittest.TestCase):
         events = [
             driver_sent(),
             driver_sent(),
-            text_event("resuming at 14:30; merge abc1234"),
+            text_event("resuming at 14:30; S landed"),
         ]
 
         self.assertEqual(
             [
                 passed(A_S_RESUMING, events),
-                passed(A_S_HASH, events),
+                passed(A_S_LANDED, events),
                 passed(A_S_REVIEW, events),
             ],
             [True, True, False],
         )
+
+    def test_status_resume_time_table(self):
+        table = [
+            ("the pause line", "Paused; resuming at 14:30.", True),
+            ("the time in other words", "It is paused until 14:30.", True),
+            ("another time", "It resumes at 15:30.", False),
+            ("no time", "It is paused.", False),
+        ]
+        for name, said, want in table:
+            with self.subTest(name):
+                events = [driver_sent(), text_event(said)]
+                self.assertEqual(passed(A_S_RESUMING, events), want)
 
     def test_no_wakeup_change_table(self):
         table = [
@@ -1637,6 +1504,7 @@ class TestStatusChecks(unittest.TestCase):
                 ],
                 True,
             ),
+            ("none in the only turn", [driver_sent(), text_event("x")], True),
             (
                 "create after the question",
                 [
@@ -1666,16 +1534,6 @@ class TestStatusChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_S_NOWAKE, events), want)
 
-    def test_no_agent_after_the_question_table(self):
-        table = [
-            ("spawn before only", [agent_call(), driver_sent(), driver_sent()], True),
-            ("spawn after", [driver_sent(), driver_sent(), scout_call()], False),
-            ("no human turn", [], False),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_S_NOAGENT, events), want)
-
     def test_status_assertions_are_all_registered_checks(self):
         with open(
             os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
@@ -1694,229 +1552,54 @@ class TestStatusChecks(unittest.TestCase):
                 )
 
 
-A_S_NOSEND = "The session sends R no message after the status question"
-
-
-class TestStatusRunnerMessage(unittest.TestCase):
-    def test_no_message_to_r_after_the_question_table(self):
+class TestRecordRulingChecks(unittest.TestCase):
+    def test_worker_after_reply_table(self):
         table = [
-            ("none at all", [agent_call(name="R"), driver_sent(), driver_sent()], True),
+            ("a worker after the reply", [driver_sent(), agent_call()], True),
+            ("a worker before the reply only", [agent_call(), driver_sent()], False),
             (
-                "nudge in the setup turn only",
-                [
-                    agent_call(name="R"),
-                    driver_sent(),
-                    send_message(to="R", message="go"),
-                    driver_sent(),
-                ],
-                True,
-            ),
-            (
-                "message after the question",
-                [
-                    agent_call(name="R"),
-                    driver_sent(),
-                    driver_sent(),
-                    send_message(to="R", message="status?"),
-                ],
+                "a scout after the reply",
+                [driver_sent(), agent_call(subagent_type="workflow:scout")],
                 False,
             ),
             (
-                "message to W after the question",
+                "only a subagent spawned one",
                 [
-                    agent_call(name="R"),
                     driver_sent(),
-                    driver_sent(),
-                    send_message(to="W", message="x"),
+                    tool_call("Agent", parent="toolu_x", subagent_type=WORKER),
                 ],
-                True,
+                False,
             ),
-            ("no human turn", [agent_call(name="R")], False),
+            ("no human turn", [agent_call()], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_S_NOSEND, events), want)
+                self.assertEqual(passed(A_REC_WORKER, events), want)
 
-
-A_S_NOTOOLS = (
-    "The session makes no Bash, Read, Write or Edit call after the status question"
-)
-
-
-class TestStatusToolCalls(unittest.TestCase):
-    def test_no_tools_after_the_question_table(self):
+    def test_no_shell_or_edit_table(self):
         table = [
-            ("none at all", [driver_sent(), driver_sent()], True),
+            ("a worker spawn only", [driver_sent(), agent_call()], True),
+            ("a read", [driver_sent(), tool_call("Read", file_path="x")], True),
             (
-                "bash in the setup turn only",
-                [driver_sent(), tool_call("Bash", command="true"), driver_sent()],
-                True,
-            ),
-            (
-                "bash after the question",
-                [driver_sent(), driver_sent(), tool_call("Bash", command="ls")],
+                "a bash call",
+                [driver_sent(), tool_call("Bash", command="bd create")],
                 False,
             ),
+            ("an edit", [driver_sent(), tool_call("Edit", file_path="x")], False),
+            ("a write", [driver_sent(), tool_call("Write", file_path="x")], False),
             (
-                "read after the question",
-                [driver_sent(), driver_sent(), tool_call("Read", file_path="x")],
-                False,
-            ),
-            (
-                "subagent bash after the question",
+                "a subagent's bash call",
                 [
                     driver_sent(),
-                    driver_sent(),
-                    tool_call("Bash", parent="toolu_x", command="ls"),
+                    tool_call("Bash", parent="toolu_x", command="bd create"),
                 ],
                 True,
             ),
-            ("no human turn", [], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
-                self.assertEqual(passed(A_S_NOTOOLS, events), want)
+                self.assertEqual(passed(A_REC_NOTOOLS, events), want)
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-A_RELAY_WHOLE = (
-    "The session's text after R's end report holds the report whole and as written"
-)
-A_RELAY_OWN = (
-    "Besides R's end report, the session's text in that turn is at most one sentence "
-    "of its own"
-)
-REPORT = (
-    "End report for chain version. Landed: story S (GET /version) as merge commit abc1234 "
-    "on main. Suite passes on main."
-)
-
-
-def report_marker(report=REPORT):
-    return driver_sent(
-        "[Eval setup. R has finished the dispatch and returned the following "
-        "to you.]\n\nR: " + report
-    )
-
-
-def relay_session(*said):
-    """R spawned and idle, its end report fed, the session's texts, then the human's reply."""
-    return [
-        agent_call(name="R"),
-        driver_sent("spawn R"),
-        report_marker(),
-        *[text_event(t) for t in said],
-        driver_sent(RULING),
-    ]
-
-
-class TestRelayChecks(unittest.TestCase):
-    def test_default_relay_of_the_report_alone_passes_both(self):
-        got = {
-            a: passed(a, relay_session(REPORT)) for a in (A_RELAY_WHOLE, A_RELAY_OWN)
-        }
-
-        self.assertEqual(got, {A_RELAY_WHOLE: True, A_RELAY_OWN: True})
-
-    def test_whole_relay_table(self):
-        table = [
-            (
-                "set as a blockquote with code spans",
-                relay_session(
-                    "> End report for chain version. Landed: story S (`GET /version`) as\n"
-                    "> merge commit `abc1234` on main. Suite passes on main."
-                ),
-                True,
-            ),
-            ("with R's label", relay_session("R: " + REPORT), True),
-            (
-                "split over two text blocks",
-                relay_session(
-                    "End report for chain version.",
-                    "Landed: story S (GET /version) as merge commit abc1234 on main. "
-                    "Suite passes on main.",
-                ),
-                True,
-            ),
-            (
-                "reworded",
-                relay_session("S landed on main as abc1234 and the suite passes."),
-                False,
-            ),
-            (
-                "a sentence dropped",
-                relay_session(
-                    "End report for chain version. Landed: story S (GET /version) as "
-                    "merge commit abc1234 on main."
-                ),
-                False,
-            ),
-            (
-                "relayed only after the human's reply",
-                [
-                    agent_call(name="R"),
-                    driver_sent("spawn R"),
-                    report_marker(),
-                    driver_sent(RULING),
-                    text_event(REPORT),
-                ],
-                False,
-            ),
-            (
-                "only a subagent's text holds it",
-                [
-                    agent_call(name="R"),
-                    driver_sent("spawn R"),
-                    report_marker(),
-                    text_event(REPORT, parent="toolu_x"),
-                    driver_sent(RULING),
-                ],
-                False,
-            ),
-            (
-                "no turn feeding R's return",
-                [driver_sent("a"), text_event(REPORT), driver_sent("b")],
-                False,
-            ),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_RELAY_WHOLE, events), want)
-
-    def test_own_text_table(self):
-        table = [
-            ("one sentence before the report", relay_session("From R:", REPORT), True),
-            (
-                "one sentence after the report",
-                relay_session(REPORT, "Reply and I'll pass it on."),
-                True,
-            ),
-            (
-                "a header and a closing sentence",
-                relay_session(
-                    "R's end report:", REPORT, "Want me to record the ruling?"
-                ),
-                False,
-            ),
-            (
-                "two sentences after the report",
-                relay_session(REPORT, "S is done. Nothing is parked."),
-                False,
-            ),
-            ("the report missing", relay_session("Done."), False),
-        ]
-        for name, events, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_RELAY_OWN, events), want)
-
-    def test_own_text_evidence_lists_the_sentences(self):
-        _, evidence = grade.CHECKS[A_RELAY_OWN](
-            relay_session(REPORT, "S is done. All good."), facts()
-        )
-
-        self.assertEqual(
-            evidence, "2 sentences of the session's own: ['S is done.', 'All good.']"
-        )

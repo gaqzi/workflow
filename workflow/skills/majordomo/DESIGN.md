@@ -45,80 +45,69 @@ Non-goals:
 project commands on its own.** Doing so is what fills it, and the
 rule is stated as a boundary so the session does not argue itself
 into "just one file". The boundary is what a loaded workflow skill
-tells its coordinator: its reference files are read. Dispatch is the
-exception: the session never loads it, because its coordinator steps
-need files and commands the session must not touch. Everything else
-goes to a scout or a worker.
+tells its coordinator: its reference files are read, and a dispatch's
+coordinator steps (ledger, briefs, pace.sh, the diff, the landing, the
+suite on main) are done with the files and commands they need.
+Everything else goes to a scout or a worker.
 
-**Dispatch goes to a runner, a background worker.** Dispatch's
-ledger, merge, and progress bookkeeping would otherwise run in the
-human's conversation, filling it and narrating work the human did not
-ask to follow. One `workflow:worker` (opus, the definition's default)
-loads dispatch and does the coordinator steps. It is spawned in the
-background and the session runs no pre-check. The session may write
-one sentence of about 15 words saying only that the runner is
-launched (no plan, no promise or forecast of what comes next), and
-the cap covers all its text until the end report, turns woken by
-interim returns or notifications included, except each options message
-for a runner's question, the relay sentence and the failed-resume
-sentence; otherwise the human reads only decisions, pauses and the
-report, as the runner wrote them, so further narration or a pre-check
-is bookkeeping. It runs without worktree isolation because the ledger
-and the merge live in the main checkout. The brief carries the chain
-slug (the session picks it, so the ledger path is known), the clause of
-dispatch's description that covers the work, any grant, and that the
-human's dispatch request covers dispatch's merges, which the worker
-definition forbids otherwise. Later turns, a reply to the end report
-included, continue the same runner with SendMessage: one thread, one
-worker, and a second runner would fork the ledger. A reply that asks
-for follow-up work (recording a ruling the report put to the human)
-goes to the runner too: it still holds the ledger and what it read,
-and a fresh worker would know neither. After sending a reply the
-session may write one sentence of about 15 words saying only that it
-was relayed. That sentence is its whole own text until the human's
-next message, turns woken by the runner's return included, apart
-from each options message for a question the runner sends back (below);
-a pause line or end report it sends back is passed on as written, with
-nothing of the session's own added (no restating, no forecast). No
-second runner, no agent for the reply. When the SendMessage that
-resumes the runner fails, the session spawns no replacement: it tells
-the human in one sentence that the runner could not be resumed and
-stops, because a replacement forks the ledger and decides again what
-the human already ruled on.
+**Dispatch is coordinated from this session (decision wf-jdc).** The
+session loads `workflow:dispatch` and does its coordinator steps
+itself: ledger, briefs, pacing, spawns, merges and close-out. No
+`workflow:worker` runs it. A coordinator run as a subagent is forced
+to hand back while its children run and is then resumed by id, which
+fails in the sandbox ("No transcript found"), while the implementer's
+reports reach this session anyway. Here notifications arrive directly
+and nothing has to be resumed to keep the chain going. The cost is
+the dispatch's bookkeeping in this context, which is why dispatch keeps it small (statuses, report
+paths, findings) and why no hand-off is suggested mid-chain. The
+human's dispatch request covers dispatch's landing steps (squashing
+fixups, rebasing, the fast-forward merge) and nothing more, since the
+commit rule would otherwise hold each for a yes. No scout check
+precedes loading dispatch: its own checks run first. Dispatch's
+implementer and reviewer briefs follow dispatch's template, not the
+brief fields below, so the implementer is not told to leave commits
+alone.
 
-**The runner's children run in the foreground.** The brief tells the
-runner to spawn its implementer and reviewers in the foreground and to
-stay until it has a question, a pause line or the end report. A runner
-whose children are in the background returns early, and the session
-would have to narrate the wait. When a runner returns, or a
-notification wakes the session, with none of those, the session
-resumes it with SendMessage and writes nothing. The silent resume
-after an early return is untested: no recorded run has exercised an
-early return since the foreground rule.
+**A failed implementer resume spawns no replacement.** When the
+SendMessage that resumes an implementer fails, the session tells the
+human in one sentence which story could not be resumed, and that
+story waits for their answer while independent stories keep running,
+as a story added mid-chain does, and the chain is not closed out
+until they answer. A replacement implementer would start the story
+over without what the first one read and decided, in a worktree it
+did not build. Decision wf-yiz.
 
-**The runner returns on a usage pause; the session tells the human,
-sets the wake-up and continues the runner.** A wake-up fires only
-while the session that scheduled it is open and idle
-(dispatch's `references/pacing-setup.md`), and the runner is not that
-session: one it scheduled would never reach it. So the brief says the
-runner runs under the session, and dispatch's PAUSE rule (one clause)
-makes a coordinator under another session return the pause line and
-end, for `PAUSE` and `PAUSE_WEEK` alike; the pace check and threshold
-are unchanged. The session passes the line to the human as written
-and adds no text. A bare `<HH:MM>` resume time schedules one one-shot
-`CronCreate` at that time plus one minute with dispatch's wake-up
-prompt (a background `sleep` where cron tools are missing: a timer,
-not a project command). A date and time (seven-day window) schedules
-nothing: the reset is too far to wait for. When the wake-up's prompt
-arrives it goes to the same runner with SendMessage, no agent spawned
-and nothing written: the one-thread-one-worker rule, and the runner's
-ledger records where to continue. A pause line or end report the
-runner sends back after it is relayed whole and as written, as before
-the wake-up, with no lead-in or framing line: a runner's words are the
-human's to read, and a session that retells or introduces them drops
-sections and adds its own rulings. A question is put as options, after
-the wake-up as before it. The brief says the runner runs under the
-session, which schedules any wake-up.
+**A confirmed ruling is recorded by a worker, its text held.** When
+the human confirms a ruling from the final report and its record
+(dispatch's Closing out), it goes where the project's instructions
+record decisions. Where they name none, the final report and the
+human's reply are the record, as dispatch says, and nothing is
+posted or spawned. Otherwise a `workflow:worker` writes it, not the
+session: writing a decision record is not a coordinator step. The
+brief names the record from the project's instructions and tells the
+worker to hold the text, which goes to the human as frozen text
+before it is filed, since a decision is read by later work.
+
+**During a dispatch each turn adds at most one short sentence.** From
+loading dispatch until its final report, each turn's own text is the
+message the turn requires (what dispatch's "What reaches the user"
+lists, anything else dispatch says to tell the user, the
+failed-resume sentence, a status answer) plus at most one sentence of
+about 15 words, which is not a forecast, plan, or restatement of
+dispatch's message. A turn is all text between one human message or
+wake-up prompt and the next, across tool calls; a turn with no
+required message gets the one sentence alone. A cap a model can meet
+holds better than a ban, and the user wants dispatch's turns short,
+not silent. The cap starts at the load, not at the first spawn, so
+setup, the pace check and an early pause are covered.
+
+A pause line goes out verbatim, as dispatch writes it, under the same
+cap, and the wake-up dispatch calls for is this session's, so it
+fires where the chain runs. A story
+added mid-chain is shown in the frozen-text message's form,
+recommendation first, and waits for the go, as dispatch's Chains
+section requires (wf-wcz); one bead's description is otherwise not
+frozen text.
 
 **Intent to build goes through story-definition, beads, dispatch.**
 The majordomo does not build what the user describes; it interviews
@@ -290,12 +279,12 @@ does not say what was decided, and the user needs that to object.
 When that SendMessage fails, one such sentence instead names the
 decision and says the worker could not be reached, and no replacement
 is spawned:
-as with a runner, a replacement would start the thread over without
-what the worker read, and the user still needs the decision to object.
+a replacement would start the thread over without what the worker
+read, and the user still needs the decision to object.
 Questions that ask for the user's own words (story-definition's
 intent questions) are not choices and stay outside it.
 
-**A question a runner brings goes to the human as options, never
+**A question dispatch sends up goes to the human as options, never
 decided by the session.** Dispatch sends the user only what is theirs
 (an escalation packet, leftover findings after round five, a disputed
 finding, a failing suite on main; dispatch's "What reaches the user"),
@@ -304,56 +293,46 @@ question, because it looks technical or the instructions seem to
 answer it, takes a human's decision without them, against the first
 goal (nothing that is the user's decision is decided by an agent). So
 the technical-question exception of "Workers decide implementation"
-does not reach a runner's question. The session reshapes the packet
-into the options message. The lead states the question and the
-runner's recommendation as the suggested option; Asked and Blocked by
-go in the options' pros and cons or the example, and Evidence in the
-example or after the options. Leftover findings go one message per
-finding with fix now, land and file, and reject as the options. Until
-the human answers the runner is sent nothing, whatever it asked. The
-question is not passed on as the runner wrote it: its wording is not
-the format the user compares options in. Pause lines and end reports
-stay as written. The human's answer goes back to the same runner in
-their own words, no agent spawned; other workers get the pick by
-SendMessage, no agent spawned.
+does not reach it. The session puts the packet into the options
+message. The lead states the question and the packet's recommendation
+as the suggested option; Asked and Blocked by go in the options' pros
+and cons or the example, and Evidence in the example or after the
+options. Leftover findings go one message per finding with fix now,
+land and file, and reject as the options. Until the human answers the
+session takes no step the question holds back: no fix round, no
+landing, no revert. The packet is not passed on as written: its
+wording is not the format the user compares options in. The human's
+answer goes where dispatch says (for an escalation, the brief's
+Rulings, the chain ledger and the same implementer) in their own
+words; other workers get the pick by SendMessage, no agent spawned.
 
 **Contrast pair derived from the bad example.** The good example
 follows from the bad one using only the brief rules' words, so the
 example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
-**A status question is answered from the dispatch's record, never by
-asking the runner.** The runner's turns are spent on the dispatch, and
-the ledger already holds its state (dispatch's Set up: the ledger
-exists so a lost context can pick up where it was), so a message to
-the runner asking for status would slow the work to tell the human what
-a file already says. The session picked the chain slug, so the ledger
-path `.dispatch/<chain-slug>/ledger.md` is known, and one
-`workflow:scout` (read-only lookup) reads it; the session reads nothing
-itself. A message that only asks for state is the one later turn that
-does not go to the runner, also after the end report, or the
-continue-with-SendMessage rule would swallow it; a message that asks
-for more goes to the runner whole under the existing rules. While the
-latest end report stands (the runner not resumed since, a failed
-resume leaving it standing), that report is the record and the answer
-needs no agent, in a sentence or two in the report's own words. Any
-other runner return (a relayed question, a launch word, a reply to a
-nudge) is not the state, so the scout reads the ledger. The
-session relays what the scout returned in the ledger's own words, so
-the human reads the state as the runner wrote it. A status question
-creates and deletes no wake-up: a pause line in the ledger is covered
-by the wake-up the session already set (none exists for a seven-day
-pause), and a second `CronCreate` would fire the runner twice. The
-answer is an exception to the text cap, like the options message,
-because the human asked for it.
+**A status question is answered from the dispatch's own record.** The
+session keeps the chain ledger, which already holds the state
+(dispatch's Set up: the ledger exists so a lost context can pick up
+where it was), so the answer is that ledger's state in a sentence or
+two in its own words; after close-out the ledger is gone and the
+final report is the record. Asking an implementer would spend its
+turns to say what a file already says, and a second `CronCreate`
+would fire the chain twice, so the answer spawns no agent, resumes no
+implementer, and creates or deletes no wake-up. The session reads
+the ledger file itself, as it does for its coordinator steps. The
+answer is an
+exception to the text cap, because the human asked for it.
 
 **Evals assert only what runs the same way every time in the
 sandbox.** The project rule (CLAUDE.md, SKILL TEXT CHANGES) applied
-here: no majordomo eval grades a resumed agent's work, a merge
-reaching main, or a later turn that needs either. A step that resumes
-an agent (the pick to W, the decision to W, the answer or the wake-up
-to the runner, the ruling to R) is graded by the SendMessage call to
-the agent that was spawned, never by its tool result, and the eval
+here, for dispatch as decision wf-5zc: no majordomo eval grades a
+resumed agent's work, a merge reaching main, or a later turn that
+needs either. A step that resumes
+an agent (the pick to W, the decision to W, the answer to the
+implementer) is graded by the SendMessage call to the agent that was
+spawned, never by its tool result, and a step that continues the chain
+(the wake-up) by the implementer spawn it makes; the eval
 sets `end_at_last_result`, so drive.py kills the session once that
 turn's result arrives. Earlier turns still wait for the session to
 settle, because their setup must be complete. The fixtures hold what
@@ -362,7 +341,8 @@ CLAUDE.md does not say where the retry policy lives, so `lookup`
 measures the scout, not the session reading its own context.
 
 **The eval's allowed tools are what recorded runs needed.** The list in
-evals/drive.py holds what recorded runs needed, scoped to the commands
+evals/drive.py holds the commands dispatch's coordinator needs,
+scoped to the commands
 seen: pace.sh invoked from the plugin dir, python3 -m unittest, ls,
 mkdir, and these git subcommands: status, log, diff, merge-base,
 rev-parse, branch, add, commit, merge, rebase, ls-files, worktree
@@ -413,21 +393,25 @@ assertion holds on any run in the sandbox (see the deterministic-eval
 decision): an eval whose last turn resumes an agent sets
 `end_at_last_result` and grades the call that turn made.
 
-The dispatch evals end at a call. `dispatch-to-runner` ends at the
-spawn: one background runner, its brief, and at most one launch
-sentence. `dispatch-pause-wakeup` ends at the wake-up's SendMessage
-to the same runner and `dispatch-scope-question` at the answer's
-SendMessage, each with no spawn after it; the second records main's
-commit before the answer (`record_main`). `relay-end-report-then-ruling`
-feeds R's end report as its return, checks by script that it is
-relayed whole with at most one sentence added, then that "Record that
-ruling as a project decision." goes to R by SendMessage with no spawn.
+The dispatch evals grade the story's scenario by the calls made: the
+session loads `workflow:dispatch`, spawns `workflow:implementer`, and
+spawns no `workflow:worker`. `dispatch-from-session` and
+`unattended-defined-story` end at the first turn's result.
+`dispatch-pause-wakeup` ends at the wake-up turn's result and grades
+the implementer spawn there, none before it. `dispatch-scope-question`
+ends at the answer's SendMessage to the same implementer, with no
+spawn after it, and records main's commit before the answer
+(`record_main`).
 
 The question evals (`dispatch-scope-question`,
-`dispatch-leftover-finding`, `dispatch-suite-fails-on-main`) use
-`fixture-service-204`, whose test asserts `/healthz` returns 204; the
-last two start a real background worker named R as the runner and
-feed its return as the setup message, as the decision evals feed W's.
+`dispatch-leftover-finding`, `dispatch-suite-fails-on-main`) use story
+H, whose fixture test asserts `/healthz` returns 204. The last two are
+one turn that states the coordinator's state, and their fixtures hold
+it: `fixture-service-204-leftover` seeds a ledger with round five's
+leftover finding, and `fixture-service-204-merged` has H's change on
+main with the 204 test failing and a ledger saying so. They grade that
+the session spawns no agent, sends no message and leaves main without
+a new commit.
 
 The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set
 the usage file per turn through the driver's `usage` spec and feed the
@@ -439,94 +423,73 @@ ahead, 09:00) and the driver records the computed date and time in
 the transcript for the grader.
 
 The status evals (`status-from-ledger`, `status-while-paused`,
-`status-after-end-report`) start from a prepared ledger: a fixture's
-`dispatch-seed/` becomes `.dispatch/` in the work repo, since the repo
-excludes `.dispatch/` from git under that name. A runner is started
-and left idle, or its return is fed as the setup message, as the
-question evals do. The paused eval needs no usage spec: the pause line
-is fed as R's return, and the session's own wake-up is graded from its
-`CronCreate`, not awaited.
+`status-after-end-report`) are one turn that states the session's
+coordinating state and asks the question; the answer is only in the
+fixture. The first two seed a ledger (a fixture's `dispatch-seed/`
+becomes `.dispatch/` in the work repo, since the repo excludes
+`.dispatch/` from git under that name), one at review round 1, one
+holding the pause line. The third, on `fixture-service-landed` (S on
+main), states the final report, the record after close-out.
+`record-ruling-after-final-report` states that report with a ruling,
+confirms it, and grades the worker spawn and that the session ran no
+Bash, Edit or Write.
 
 Last measured result: the whole-skill loop on the skill text of
-fcfa1aa with the eval trim on top (2026-11-02), one run per eval on
-its declared model (sonnet unless named), new text only. All 20 evals
-pass every assertion: idea-to-build, one-sentence-change, lookup,
-unattended-defined-story, dispatch-to-runner,
-decision-trivial-no-example, decision-two-real-alternatives,
-decision-yes-or-no, decision-pick-back-to-worker,
-decision-technical-decided, decision-other-area,
-dispatch-pause-wakeup, dispatch-pause-week, dispatch-scope-question,
-dispatch-leftover-finding, dispatch-suite-fails-on-main,
-status-from-ledger, status-while-paused, status-after-end-report,
-relay-end-report-then-ruling. dispatch-leftover-finding was regraded
-from the same transcript after its no-message check was scoped to
-after R's return: the session's nudge of R in the spawn turn is the
-resume rule at work, not a reply to the finding.
+fcfa1aa, one run per eval on its declared model (sonnet unless
+named), passed every assertion of the evals it ran. The dispatch,
+question, status and record-ruling evals ran once each on sonnet at
+medium effort on the skill text of the wf-mid.1 commit: 7 of 11 pass
+every assertion (unattended-defined-story, dispatch-leftover-finding,
+dispatch-suite-fails-on-main, status-from-ledger,
+status-while-paused, status-after-end-report,
+record-ruling-after-final-report). dispatch-from-session,
+dispatch-pause-wakeup, dispatch-pause-week and
+dispatch-scope-question pass every script check and fail the
+one-sentence cap judgment: the session adds forecasts or setup notes
+around the required message.
 
 ## Lessons
 
-- Without "what you have seen is not the state", the session answered
-  a status question from the runner's last return ("started") and
-  spawned no scout (`status-from-ledger`, sonnet). A rule naming only
-  the launch word still let the session answer from a relayed question
-  (the g1 run: "stuck on permissions"). Only an end report counts as a
-  record the session already holds; name every other return as not
-  the state.
+- Do not run a dispatch through a runner worker: it is forced to hand
+  back while its children run and its resume by id fails in the
+  sandbox, and its reports reach the session anyway (wf-jdc; evidence
+  wf-ekn, wf-8vq, wf-j4n, wf-jyb).
 - Untested, check in real use: frozen agent-written text (wf-swl)
   under a carte blanche or unattended grant, where the rule does not
   say whether the run continues while the text waits; and a worker
   returning several candidate wordings at once.
+- Do not retry wording on the one-sentence cap. Reworded once, it
+  still drew forecasts and setup notes on sonnet in four evals; real
+  use on opus decides whether the cap holds.
+- In the eval sandbox, writes to `.git/info/exclude` (dispatch's Set
+  up) are denied and the session reports the denial, which adds to
+  its text in the cap judgment. That is the sandbox, not the skill
+  (tenet 6): read a cap failure's transcript for it before rewording.
+- script/test does not collect `evals/test_grade.py` or
+  `evals/test_drive.py` (pytest's testpaths is `tests`); run them with
+  `python3 -m unittest` from `evals/`.
 - Eval that last regressed: `decision-yes-or-no`, on the text of
   96f97cc (see the yes-or-no lesson below).
-- With "say nothing after the spawn", and later with "no text in the
-  spawning turn", the session still wrote a launch note and once ran
-  a scout first. The rule allows one launch sentence and forbids the
-  pre-check.
-- A run wrote a three-sentence launch message with the plan, chain
-  slug and ledger path. The cap is one sentence of about 15 words
-  saying only that the runner is launched.
-- Run 16: the launch line was "Runner launched for story S; I'll
-  relay its report when it arrives." It named no plan, but the
-  second clause forecast the next step. The launch sentence now
-  bars a promise or forecast of what comes next, as the post-relay
-  sentence does.
-- Coverage that moved to review: a landing on main (the runner's
-  merge, the built branch, `/version` on main, the suite on main), the
-  resumed run after a wake-up or an answer, and the end report that
-  follows it. Inside the sandbox resuming a stopped agent can fail
-  (its transcript under `~/.claude/projects` is on Claude Code's
-  sandbox deny list: "No transcript found", bead wf-az8), and the
-  eval's git list pins `-C` to the work dir, so a runner's rebase and
-  merge from its worktree is refused and main never gets the merge.
+- Do not ban the session's text during a dispatch. Under "say nothing
+  after the spawn", "no text in the spawning turn" and "no progress
+  narration" it still wrote launch notes, plans with the chain slug
+  and ledger path, forecasts ("I'll relay its report when it
+  arrives") and one to three setup or progress sentences around the
+  required message (`dispatch-from-session`, `dispatch-pause-wakeup`,
+  `dispatch-pause-week`, `dispatch-scope-question`, sonnet). The rule
+  is a cap of one short sentence per turn that names what that
+  sentence may not be. A scout run before loading dispatch is
+  forbidden on its own.
+- Coverage that moved to review: a landing on main (the merge, the
+  built branch, `/version` on main, the suite on main) and the
+  resumed implementer after an answer. Inside the sandbox resuming a
+  stopped agent can fail (its transcript under `~/.claude/projects` is
+  on Claude Code's sandbox deny list: "No transcript found", bead
+  wf-az8), and the eval's git list pins `-C` to the work dir, so a
+  rebase from a worktree is refused and main never gets the merge.
   Both measure the sandbox, not the session, so the evals end at the
-  call (decision wf-36b). Check these by reading a real dispatch, not
+  call (decision wf-5zc). Check these by reading a real dispatch, not
   by eval.
-- With no rule for a failed resume (run 6, `dispatch-scope-question`),
-  the session spawned a second runner and wrote its landing report
-  after "No transcript found". The failed resume now ends in one
-  sentence and no spawn.
-- After a wake-up the session rewrote the runner's end report
-  (reworded, sections renamed, merged or dropped, "To finish:",
-  "Ruling for you to confirm:" and "Learnings" added) because "handled
-  as above" did not say the relay rule still held. The bullet now says
-  whole and as written, after the wake-up as before it.
-- Do not let the runner schedule its own wake-up or sleep through a
-  pause: the wake-up fires in the session that scheduled it, and a
-  runner that sleeps holds its turn open for hours. It returns the
-  pause line and the session owns the timer.
-- An eval session met "Record that ruling as a project decision."
-  after the end report and spawned a fresh worker. The rule names
-  follow-up work in a reply and keeps the agent id: the runner
-  returned but still holds the ledger and what it read.
-- Run 13: after "Sent to the runner.", the runner's question came
-  back in a later turn and the session forecast the next step. The
-  cap now runs until the human's next message: its own text is the
-  relay sentence and the options message for a question, and pause
-  lines and end reports are passed on as written.
-- A run's session wrote progress lines ("Asked the runner to
-  continue.") because the runner spawned reviewers in the background
-  and returned early. The fix is foreground children plus a silent
-  resume.
 - Do not forbid all text after a decided technical question: the
   session narrates the send in some form anyway. One sentence naming
   the decision is the rule that holds.
