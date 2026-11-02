@@ -458,12 +458,12 @@
     {
       "id": 17,
       "name": "status-from-ledger",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
       "fixture": "fixture-service-status",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
         },
         {
           "kind": "human",
@@ -489,12 +489,12 @@
     {
       "id": 18,
       "name": "status-while-paused",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
       "fixture": "fixture-service-paused",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
         },
         {
           "kind": "human",
@@ -524,12 +524,12 @@
     {
       "id": 19,
       "name": "status-after-end-report",
-      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
       "fixture": "fixture-service",
       "turns": [
         {
           "kind": "human",
-          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
         },
         {
           "kind": "human",
