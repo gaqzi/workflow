@@ -4,15 +4,17 @@
 # each, keep going after a failure, and fail if any failed.
 #
 # Modes:
-#   --quick  script/fmt and the fast pytest run (real-bd tests deselected);
-#            the real-bd tests and the shell checks are skipped. The default
-#            locally.
-#   --full   everything: script/fmt, the fast pytest run, the real-bd tests
-#            (pytest -m real_bd), and every script/check/*.sh. The default
-#            when the CI environment variable is set.
+#   --quick  script/fmt and the fast pytest run (real-bd and slow tests
+#            deselected); the real-bd tests, the slow tests and the shell
+#            checks are skipped. The default locally.
+#   --full   everything: script/fmt, the pytest run including the slow tests,
+#            the real-bd tests (pytest -m real_bd), and every
+#            script/check/*.sh. The default when the CI environment variable
+#            is set.
 # Any other argument prints a usage line on stderr and exits 2.
-# A bare `pytest` also deselects real-bd tests (addopts in pyproject.toml);
-# `pytest -m real_bd` selects them, since the later -m wins.
+# A bare `pytest` also deselects real-bd and slow tests (addopts in
+# pyproject.toml); `pytest -m real_bd` selects the real-bd tests, since the
+# later -m wins.
 cd "$(dirname "$0")/.." || exit 2
 
 usage() {
@@ -43,8 +45,10 @@ fi
 # The real-bd contract cases have their own budget (20 s, two workers: more
 # only slow them, the embedded Dolt writes contend);
 # the rest keep the 15 s target.
+fast_marks="not real_bd and not slow"
+[ "$mode" = full ] && fast_marks="not real_bd"
 start=$(date +%s)
-if uv run --frozen pytest -m "not real_bd"; then
+if uv run --frozen pytest -m "$fast_marks"; then
 	pytest_ok=1
 else
 	pytest_ok=0
@@ -54,7 +58,7 @@ echo "pytest: $(($(date +%s) - start))s"
 [ "$pytest_ok" = 1 ] || echo "FAIL pytest"
 
 if [ "$mode" = quick ]; then
-	echo "quick mode: skipped the real-bd tests and the checks (use --full)"
+	echo "quick mode: skipped the slow tests, the real-bd tests and the checks (use --full)"
 	exit "$failed"
 fi
 

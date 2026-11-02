@@ -17,8 +17,11 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-ra -m 'not real_bd'"
-markers = ["real_bd: runs against a copy of a real bd database; set automatically by requesting a real_bd fixture"]
+addopts = "-ra -m 'not real_bd and not slow'"
+markers = [
+    "real_bd: runs against a copy of a real bd database; set automatically by requesting a real_bd fixture",
+    "slow: runs ruff over files; deselected in quick mode, selected by script/test --full",
+]
 
 [tool.ruff]
 target-version = "py39"
