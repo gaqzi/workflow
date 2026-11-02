@@ -19,6 +19,8 @@ a refused run prints release notes.
 import json
 from dataclasses import dataclass, replace
 
+import pytest
+
 from project_setup import a
 from project_setup.a.release_chain import (
     OPEN_MARKER,
@@ -36,6 +38,8 @@ from project_setup.readback import (
     stamp_release,
     text_of,
 )
+
+pytestmark = pytest.mark.slow
 
 UPDATED = "updated from release R1 to R3"
 OFF_CHAIN = "release X is not on the chain to R3"

@@ -10,8 +10,12 @@ test_context_local_inprocess.py, which is why this file is small.
 import shutil
 import subprocess
 
+import pytest
+
 from project_setup import a
 from project_setup.scripts import env_with_first_on_path, script_path
+
+pytestmark = pytest.mark.slow
 
 
 def test_the_entry_point_runs_the_local_hook_last_and_exits_with_what_it_returned(

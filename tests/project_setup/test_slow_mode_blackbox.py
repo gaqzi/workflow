@@ -16,6 +16,8 @@ import pytest
 from project_setup import a
 from project_setup.a.fmt_repo import PYTEST_CALLS
 
+pytestmark = pytest.mark.slow
+
 SKIP_LINE = "quick mode: skipped the slow tests"
 FAST_RUN = "-m not slow"
 SLOW_RUN = "-m slow -n 2"

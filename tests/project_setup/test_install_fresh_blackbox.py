@@ -22,6 +22,8 @@ import os
 import re
 from dataclasses import dataclass, replace
 
+import pytest
+
 from project_setup import a
 from project_setup.a.beads_init import beads_section
 from project_setup.installer import (
@@ -37,6 +39,8 @@ from project_setup.readback import (
     text_of,
 )
 from project_setup.scripts import release_dir
+
+pytestmark = pytest.mark.slow
 
 RELEASE = release_dir()
 MANIFEST = json.loads((RELEASE / "release.json").read_text())["files"]

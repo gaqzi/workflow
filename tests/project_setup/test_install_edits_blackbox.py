@@ -54,6 +54,8 @@ from project_setup.installer import (
 from project_setup.readback import migrated, refusal_keys, stamp_release, text_of
 from project_setup.scripts import SKILL_DIR
 
+pytestmark = pytest.mark.slow
+
 REFUSAL = "refusing: these differ from release R1:"
 CONTEXT, DECISIONS = "script/context", "script/decisions"
 PRIME_PATH, CLAUDE_PATH = ".beads/PRIME.md", "CLAUDE.md"

@@ -29,6 +29,8 @@ from project_setup.readback import (
 )
 from project_setup.scripts import release_dir
 
+pytestmark = pytest.mark.slow
+
 SHIPPED_BLOCK = (release_dir() / "files" / "CLAUDE.md.block").read_text()
 OLD_HEADING = "## BEADS WITH DECISIONS"
 ANCHORS = (

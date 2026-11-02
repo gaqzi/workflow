@@ -124,6 +124,7 @@ def observe(root, key):
     )
 
 
+@pytest.mark.slow
 def test_a_prime_md_holding_one_well_formed_block_has_it_replaced_with_the_releases_and_its_text_kept(
     tmp_path,
 ):
@@ -138,6 +139,7 @@ def test_a_prime_md_holding_one_well_formed_block_has_it_replaced_with_the_relea
     assert got == blocks()
 
 
+@pytest.mark.slow
 def test_a_claude_md_holding_one_well_formed_block_has_it_replaced_with_the_releases_and_its_text_kept(
     tmp_path,
 ):
@@ -172,6 +174,8 @@ MALFORMED = {
     ),
     "a NUL byte and no marker": (f"{OLD_BODY}\x00\n", 0, 0),
 }
+# over 50 ms alone (wf-ml0); the other rows run in quick mode
+SLOW_ROWS = {"a NUL byte and no marker"}
 
 
 def malformed_rows():
@@ -182,6 +186,7 @@ def malformed_rows():
                 text,
                 refused(open_markers=opens, close_markers=closes),
                 id=f"{key} with {name}",
+                marks=pytest.mark.slow if name in SLOW_ROWS else (),
             )
 
 

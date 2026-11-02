@@ -2,6 +2,8 @@
 
 import subprocess
 
+import pytest
+
 from project_setup import a
 from project_setup.contract.real_bd import bd, normalised, read_by_id
 from project_setup.scripts import env_with_first_on_path
@@ -29,6 +31,7 @@ B1_AS_CLAIMED = {
 }
 
 
+@pytest.mark.slow
 def test_the_fake_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(
     fake_bin, tmp_path
 ):

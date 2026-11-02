@@ -28,6 +28,8 @@ import pytest
 from project_setup import a
 from project_setup.scripts import env_with_first_on_path, script_path
 
+pytestmark = pytest.mark.slow
+
 
 @dataclass(frozen=True)
 class Run:

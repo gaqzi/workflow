@@ -32,6 +32,8 @@ from project_setup.a.release_chain import NAMES, context_of, files_of, note_of
 from project_setup.installer import API_AND_WEB_AREAS, run_install_on_chain
 from project_setup.readback import migrated, stamp_release
 
+pytestmark = pytest.mark.slow
+
 AREAS_PATH = ".beads/workflow-project-areas.json"
 NOTES = {note_of(name) for name in NAMES}
 

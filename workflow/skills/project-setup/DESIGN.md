@@ -182,7 +182,10 @@ Non-goals:
   deterministic. What only a model can do, holding the conversation
   instead of installing, is the eval; its one script-graded assertion
   (no stamp written) is checked by `evals/grade.py`, whose own self-test
-  is `tests/project_setup/test_grader_blackbox.py`.
+  is `tests/project_setup/test_grader_blackbox.py`. Quick mode does not
+  run the real installer, `script/fmt`, `script/test`, or the
+  `decisions` and `context` command lines; only `script/test --full`
+  proves them.
 
 ## Acceptance (how we judge it)
 

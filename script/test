@@ -54,7 +54,7 @@ if [ "$mode" = quick ]; then
 	exit "$failed"
 fi
 
-# The slow tests include the real-bd contract cases: 20 s budget, two workers
+# The slow tests include the real-bd contract cases: two workers
 # (more only slow them, the embedded Dolt writes contend).
 start=$(date +%s)
 if uv run --frozen pytest -m slow -n 2; then

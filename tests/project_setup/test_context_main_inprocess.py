@@ -42,7 +42,12 @@ def bead_in_a_repo_with_areas(
     "claim_args, want_status",
     [
         pytest.param([], "open", id="without_claim_the_bead_stays_open"),
-        pytest.param(["--claim"], "in_progress", id="with_claim_the_bead_is_claimed"),
+        pytest.param(
+            ["--claim"],
+            "in_progress",
+            id="with_claim_the_bead_is_claimed",
+            marks=pytest.mark.slow,
+        ),
     ],
 )
 @pytest.mark.parametrize(

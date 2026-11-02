@@ -123,6 +123,7 @@ class Resolved:
     planted: tuple
 
 
+@pytest.mark.slow
 def test_a_relative_releases_path_is_resolved_against_the_working_directory_not_the_repo(
     tmp_path,
 ):
@@ -160,6 +161,7 @@ REFUSED_NAMES = [
         outside_chain().with_parent("R3", "../evil"),
         (),
         id="a release.json from names a dir beside the chain",
+        marks=pytest.mark.slow,
     ),
 ]
 
@@ -185,6 +187,7 @@ class SpoofedStamp:
     output: str
 
 
+@pytest.mark.slow
 def test_a_stamp_release_with_control_characters_is_never_echoed_raw(tmp_path):
     spoof = "\x1b[31mX\nspoof"
     chain = a.release_chain().build(tmp_path / "releases")
@@ -244,6 +247,7 @@ BROKEN_MARKERS = [
 ]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("relative, text, want", BROKEN_MARKERS)
 def test_a_file_whose_markers_are_not_one_opening_then_one_closing_is_refused_before_any_write(
     tmp_path,
@@ -269,6 +273,7 @@ def test_a_file_whose_markers_are_not_one_opening_then_one_closing_is_refused_be
     assert got == want
 
 
+@pytest.mark.slow
 def test_an_edited_script_and_a_read_only_prime_md_are_refused_as_edited_before_writability_is_checked(
     tmp_path,
 ):
@@ -293,6 +298,7 @@ class FailedUpgrade:
     stamp_release: str
 
 
+@pytest.mark.slow
 def test_a_prime_md_that_is_a_directory_is_refused_and_the_stamp_stays_at_its_release(
     tmp_path,
 ):
@@ -322,6 +328,7 @@ READ_ONLY = [
 ]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("relative, text", READ_ONLY)
 def test_a_managed_file_this_user_cannot_write_is_refused_before_the_walk_and_nothing_runs(
     tmp_path, relative, text

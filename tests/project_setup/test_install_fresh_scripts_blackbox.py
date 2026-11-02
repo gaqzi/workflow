@@ -229,6 +229,7 @@ CASES = [
         [holds(CONTEXT, SHIPPED_CONTEXT)],
         installed_over(),
         id="script/context is identical to the release's",
+        marks=pytest.mark.slow,
     ),
 ]
 
@@ -278,6 +279,7 @@ class FailedCopy:
     areas_file: bool
 
 
+@pytest.mark.slow
 def test_an_install_whose_copy_of_a_script_fails_leaves_no_stamp_because_the_stamp_is_written_last(
     tmp_path,
 ):

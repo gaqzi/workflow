@@ -26,6 +26,8 @@ from project_setup.a.fmt_repo import (
     SUITE_SAW,
 )
 
+pytestmark = pytest.mark.slow
+
 
 @dataclass(frozen=True)
 class Outcome:

@@ -21,6 +21,8 @@ from project_setup.a.beads_init import HOOK_COMMAND
 from project_setup.installer import install_with_areas
 from project_setup.readback import SettingsState, lines_holding, settings_state
 
+pytestmark = pytest.mark.slow
+
 WARNING = 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json'
 HOOKLESS = a.settings().hookless().build()
 HOOK_UNDER_PRE_COMPACT = a.settings().hook_under_pre_compact().build()

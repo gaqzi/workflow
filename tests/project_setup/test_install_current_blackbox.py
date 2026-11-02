@@ -18,6 +18,8 @@ compare with it blanked, so the message wording stays free.
 import os
 from dataclasses import dataclass, replace
 
+import pytest
+
 from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, run_install
 from project_setup.readback import (
@@ -29,6 +31,8 @@ from project_setup.readback import (
     temp_files,
 )
 from project_setup.scripts import release_dir
+
+pytestmark = pytest.mark.slow
 
 RELEASE = release_dir().name
 ALREADY_CURRENT = f"already at release {RELEASE[:12]}"
