@@ -24,6 +24,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-ewo | Only script/bump changes the version, after a change lands on main | repo, repo-tooling |
 | wf-yiz | When resuming a dispatch implementer fails, the session spawns no replacement; it tells the human and that story waits | dispatch, majordomo |
 | wf-5zc | Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
+| wf-yhv | A dispatch runs one feature, landed on a feature branch and reviewed before main | dispatch |
 
 ## Accepted
 
@@ -389,6 +390,26 @@ Those outcomes are harness limits the skill does not control; grading them measu
 \## Alternatives Considered
 
 Grade the landing (measures the sandbox); keep a runner for evals only (contradicts wf-jdc); run evals outside the sandbox (user declined).
+
+### wf-yhv: A dispatch runs one feature, landed on a feature branch and reviewed before main
+
+Areas: dispatch
+
+\## Context
+
+wf-mid.2 ran the feature-wide quality and security review after the stories had reached main, so its fixes needed new stories or a rewrite of main. Mixing features in one chain also made the feature diff and landing order ambiguous (wf-mid.3 reviews).
+
+\## Decision
+
+A dispatch runs one feature: the stories of one epic, or a single story with no epic. Stories from several features are separate dispatches. The feature's stories land on `feature/&lt;chain>`, and main takes the feature only after its quality and security review.
+
+\## Rationale
+
+Review fixes become fixups to the story commits on the feature branch, not new stories, and main only takes reviewed features. The human only dispatches one feature at a time (ruling 2026-11-02).
+
+\## Alternatives Considered
+
+Review after the stories reach main (fixes need new stories or rewriting main); chains that mix features (cross-feature dependencies need rebasing the feature branch and a resume procedure, which drew a major finding in three reviews).
 
 ## To decide
 
