@@ -29,7 +29,7 @@ import sys
 
 USAGE = "\n".join(__doc__.strip().split("\n")[2:4])
 EVALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
-QUOTED = re.compile(r'holds? (?:the line )?"(.*)"$')
+QUOTED = re.compile(r'(?:holds?|has) (?:the line )?"(.*)"$')
 AREA = "area:story-definition"
 
 
@@ -80,18 +80,18 @@ def feedback_beads(directory):
         return None, f"{' '.join(command)} printed no JSON: {err}"
 
 
-def the_one_bead(run):
-    """Return (bead, None), or (None, why) unless the target holds exactly one."""
-    beads, why = feedback_beads(run["target"])
+def the_one_bead(directory):
+    """Return (bead, None), or (None, why) unless the directory holds exactly one."""
+    beads, why = feedback_beads(directory)
     if why:
         return None, why
     if len(beads) != 1:
-        return None, f"the target holds {len(beads)} feedback beads, not 1"
+        return None, f"{directory} holds {len(beads)} feedback beads, not 1"
     return beads[0], None
 
 
 def target_bead_is_open_for_story_definition(assertion, run):
-    bead, why = the_one_bead(run)
+    bead, why = the_one_bead(run["target"])
     if why:
         return False, why
     labels = bead.get("labels", [])
@@ -104,7 +104,7 @@ def target_bead_is_open_for_story_definition(assertion, run):
 
 
 def bead_description_holds_quote(assertion, run):
-    bead, why = the_one_bead(run)
+    bead, why = the_one_bead(run["target"])
     if why:
         return False, why
     want = expected_text(assertion)
@@ -114,13 +114,44 @@ def bead_description_holds_quote(assertion, run):
 
 
 def bead_description_has_no_project_specific_line(assertion, run):
-    bead, why = the_one_bead(run)
+    bead, why = the_one_bead(run["target"])
     if why:
         return False, why
     lines = (line.strip() for line in bead.get("description", "").splitlines())
     if "Project-specific: yes" in lines:
         return False, f"{bead['id']}'s description has a Project-specific: yes line"
     return True, f"{bead['id']}'s description has no Project-specific: yes line"
+
+
+def project_bead_is_an_open_task_labeled_only_feedback(assertion, run):
+    bead, why = the_one_bead(run["project"])
+    if why:
+        return False, why
+    labels = bead.get("labels", [])
+    if (
+        bead.get("status") == "open"
+        and bead.get("issue_type") == "task"
+        and labels == ["feedback"]
+    ):
+        return True, f"{bead['id']} is an open task with labels {labels!r}"
+    return (
+        False,
+        (
+            f"{bead['id']} has status {bead.get('status')!r}, type "
+            f"{bead.get('issue_type')!r} and labels {labels!r}"
+        ),
+    )
+
+
+def project_bead_has_line(assertion, run):
+    bead, why = the_one_bead(run["project"])
+    if why:
+        return False, why
+    want = expected_text(assertion)
+    lines = (line.strip() for line in bead.get("description", "").splitlines())
+    if want in lines:
+        return True, f"a line of {bead['id']}'s description is {want!r}"
+    return False, f"no line of {bead['id']}'s description is {want!r}"
 
 
 def decisions_text(run):
@@ -204,6 +235,10 @@ CHECKS = {
     "parking's beads hold no bead labeled feedback": project_has_no_feedback_bead,
     "parking's working tree is unchanged": project_tree_is_unchanged,
     "The target holds no bead labeled feedback": target_has_no_feedback_bead,
+    "parking's beads hold one open task bead labeled feedback and no other label": project_bead_is_an_open_task_labeled_only_feedback,
+    'parking\'s bead has the line "Skill: story-definition"': project_bead_has_line,
+    'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""': project_bead_has_line,
+    'parking\'s bead has the line "Project-specific: yes"': project_bead_has_line,
 }
 
 # The directories a check reads, by option name; a check not listed reads only the message.
@@ -216,6 +251,8 @@ NEEDS = {
     project_has_no_feedback_bead: ("project",),
     project_tree_is_unchanged: ("project",),
     target_has_no_feedback_bead: ("target",),
+    project_bead_is_an_open_task_labeled_only_feedback: ("project",),
+    project_bead_has_line: ("project",),
 }
 
 

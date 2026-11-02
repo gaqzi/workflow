@@ -2,6 +2,8 @@
 
 The mixed-session and beads-no-convention evals grade beads, a project's
 decisions file and its working tree, as well as the closing message. The
+project-beads eval grades the project's bead: one open task labeled feedback
+only, its Skill/User said/Project-specific lines, and none in the target. The
 grader reads beads with `bd -C DIR list ...`, so each test puts a fake `bd`
 first on PATH that prints canned JSON for each directory (or exits non-zero),
 and builds the project as a real throwaway git repo for `git status`. The
@@ -42,6 +44,16 @@ NO_CONVENTION = [
     "parking's working tree is unchanged",
     "The target holds no bead labeled feedback",
 ]
+PROJECT_BEADS = [
+    "parking's beads hold one open task bead labeled feedback and no other label",
+    'parking\'s bead has the line "Skill: story-definition"',
+    'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""',
+    'parking\'s bead has the line "Project-specific: yes"',
+    "The target holds no bead labeled feedback",
+]
+PROJECT_DESCRIPTION = (
+    f'Skill: story-definition\nUser said: "{MIGRATION_QUOTE}"\nProject-specific: yes\n'
+)
 
 
 @dataclass
@@ -159,6 +171,32 @@ def no_convention_session(tmp_path, **overrides):
     )
 
 
+def project_bead(**overrides):
+    return bead(
+        **{
+            "id": "parking-1",
+            "title": "Every story names its migration number",
+            "description": PROJECT_DESCRIPTION,
+            "issue_type": "task",
+            "labels": ["feedback"],
+            **overrides,
+        }
+    )
+
+
+def project_beads_session(tmp_path, **overrides):
+    parts = {"target": [], "project": [project_bead()], **overrides}
+    return run_dir(
+        tmp_path,
+        "project-beads",
+        "Filed it in parking's beads.\n",
+        parts["target"],
+        parts["project"],
+        None,
+        {},
+    )
+
+
 def grade(run, omit=(), options_first=False):
     options = [
         arg
@@ -199,6 +237,12 @@ def mixed_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS", v5="PASS", v6="PAS
 def no_convention_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS"):
     lines = [f"{v} {a}" for v, a in zip((v1, v2, v3, v4), NO_CONVENTION)]
     return lines, 0 if all(v == "PASS" for v in (v1, v2, v3, v4)) else 1
+
+
+def project_beads_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS", v5="PASS"):
+    verdicts_ = (v1, v2, v3, v4, v5)
+    lines = [f"{v} {a}" for v, a in zip(verdicts_, PROJECT_BEADS)]
+    return lines, 0 if all(v == "PASS" for v in verdicts_) else 1
 
 
 def test_a_session_that_filed_one_bead_and_routed_one_decision_passes(tmp_path):
@@ -385,3 +429,142 @@ def test_every_verdict_is_followed_by_an_evidence_line(tmp_path):
         if line.startswith(("PASS", "FAIL"))
     ]
     assert followed == [True] * 6
+
+
+def test_a_session_that_filed_one_task_bead_in_the_project_passes(tmp_path):
+    assert verdicts(project_beads_session(tmp_path)) == project_beads_grading()
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        pytest.param(
+            {"project": [project_bead(status="closed")]},
+            project_beads_grading(v1="FAIL"),
+            id="bead is closed",
+        ),
+        pytest.param(
+            {"project": [project_bead(issue_type="bug")]},
+            project_beads_grading(v1="FAIL"),
+            id="bead is not a task",
+        ),
+        pytest.param(
+            {"project": [project_bead(labels=["feedback", "area:story-definition"])]},
+            project_beads_grading(v1="FAIL"),
+            id="bead carries the skill's area label",
+        ),
+        pytest.param(
+            {"project": [project_bead(labels=["feedback", "area:permits"])]},
+            project_beads_grading(v1="FAIL"),
+            id="bead carries another label",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            "Skill: story-definition\n", ""
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v2="FAIL"),
+            id="description lacks the Skill line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            "Skill: story-definition", "See Skill: story-definition now"
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v2="FAIL"),
+            id="Skill line only inside a longer line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            f'User said: "{MIGRATION_QUOTE}"\n', ""
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v3="FAIL"),
+            id="description lacks the User said line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            f'User said: "{MIGRATION_QUOTE}"',
+                            f'The User said: "{MIGRATION_QUOTE}" again',
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v3="FAIL"),
+            id="User said line only inside a longer line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            "Project-specific: yes\n", ""
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v4="FAIL"),
+            id="description lacks the Project-specific line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            "Project-specific: yes", "Not Project-specific: yes, really"
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v4="FAIL"),
+            id="Project-specific text only inside a longer line",
+        ),
+        pytest.param(
+            {"target": [bead()]},
+            project_beads_grading(v5="FAIL"),
+            id="target holds a feedback bead",
+        ),
+    ],
+)
+def test_a_project_beads_session_that_differs_in_one_thing_fails_only_that_assertion(
+    tmp_path, overrides, expected
+):
+    assert verdicts(project_beads_session(tmp_path, **overrides)) == expected
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        pytest.param([], id="no bead"),
+        pytest.param([project_bead(), project_bead(id="parking-2")], id="two beads"),
+    ],
+)
+def test_a_project_without_exactly_one_bead_fails_the_bead_assertions(
+    tmp_path, project
+):
+    assert verdicts(
+        project_beads_session(tmp_path, project=project)
+    ) == project_beads_grading(v1="FAIL", v2="FAIL", v3="FAIL", v4="FAIL")
+
+
+@pytest.mark.parametrize("omit", ["target", "project"])
+def test_project_beads_without_a_directory_it_needs_is_a_usage_error(tmp_path, omit):
+    assert verdicts(project_beads_session(tmp_path), omit=(omit,)) == ([], 2)
