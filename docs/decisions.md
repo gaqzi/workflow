@@ -26,6 +26,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-5zc | Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
 | wf-yhv | A dispatch runs one feature, landed on a feature branch and reviewed before main | dispatch |
 | wf-6r7 | Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop | dispatch, majordomo |
+| wf-38x | Slow tests that matter only to one area run under its marker when that area changes | repo |
 
 ## Accepted
 
@@ -435,6 +436,26 @@ Dispatching skill-text stories through the full loop (slow, no extra catches); a
 #### How it was decided
 
 Decided by the user ("keep dispatch to code only"), 2026-11-02. Closes wf-6fh as obsolete.
+
+### wf-38x: Slow tests that matter only to one area run under its marker when that area changes
+
+Areas: repo
+
+\## Context
+Quick mode skips every slow test (wf-ml0), and only script/test --full, which gates a merge, runs them. Some slow tests prove one area alone, so a story changing that area otherwise finds out at the merge that it broke them.
+
+\## Decision
+An area whose slow tests matter only when that area changes registers a marker for them in pyproject.toml and adds it to those tests. A story touching that area runs script/test --include=&lt;marker> before each commit, instead of plain script/test: the quick suite, then the slow tests carrying the marker on two workers, as --full runs its slow stage. The first example is project-setup: marker project_setup, added by tests/project_setup/conftest.py to every test under tests/project_setup/.
+
+\## Rationale
+A regression in an area shows at the commit that causes it, not at the merge, and a story pays only for its own area's slow tests.
+
+\## Alternatives Considered
+script/test --full per story (runs every area's slow tests, not only the one the story changes); leaving it to --full at merge (finds the break late, after several commits).
+
+#### How it was decided
+
+Decided by the user, 2026-11-02, when keeping script/test --include (wf-yh2) as a pattern for later.
 
 ## To decide
 
