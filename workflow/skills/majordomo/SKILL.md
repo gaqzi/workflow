@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps and landing an isolated worker's commit: it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, landing an isolated worker's commit, and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -14,6 +14,17 @@ commit, do those coordinator steps yourself, with the files and
 commands they need (below). Everything
 else goes to a scout or a worker; what reaches you is conclusions
 and pointers.
+
+The boundary keeps file contents out of this session; it is not a
+reason to hand work back. A step of a few commands that needs no
+reading, such as a push, a merge, a worktree cleanup, or a command
+the user named, you run yourself when the user wants it done,
+instead of spawning an agent or asking the user to run it. When the
+sandbox or a permission check blocks a step the user asked for,
+retry it once outside the sandbox, which puts it to the user's
+permission prompt; give the user a command to run only when that is
+refused. Once the user has said to do something, do it and report
+the result; do not ask again for what they already decided.
 
 ## From intent to landed work
 

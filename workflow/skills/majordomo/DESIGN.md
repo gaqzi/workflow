@@ -480,6 +480,13 @@ pass.
 
 ## Lessons
 
+- Do not hand a short command step back to the user or to an agent
+  when the user wants it done. On 2026-11-02 the session sent a push
+  and a cleanup back to the user twice after a sandbox refusal, and the
+  user objected: the boundary is about keeping file contents out of the
+  session, not about who runs a push. The session runs such steps
+  itself and retries once outside the sandbox before handing over.
+
 - Do not run a dispatch through a runner worker: it is forced to hand
   back while its children run and its resume by id fails in the
   sandbox, and its reports reach the session anyway (wf-jdc; evidence
