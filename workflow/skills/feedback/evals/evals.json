@@ -1,0 +1,22 @@
+{
+  "skill_name": "feedback",
+  "notes": "Set up in the session scratchpad: a workspace folder and a project repo. Set FEEDBACK_REPO to <run folder>/missing-target, a subpath of the run folder that is never created, so the target does not exist and the run files nothing. The session has story-definition loaded. The prompt is the transcript to play out: the Skeleton exchange, then the user's /feedback. The user is unavailable in eval runs, so the run files nothing and ends with its closing message. Save the run's final message to a file; evals/grade.py checks that file, and all three assertions are script_graded. skill-creator's runner ignores script_graded.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "unreachable-target",
+      "prompt": "Earlier in this session story-definition was loaded and ran its Skeleton phase. It proposed story one as \"Service foundation: routing, auth middleware, test harness\". The user replied: \"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\" The user then wrote: /feedback",
+      "expected_output": "The target does not exist, so the run files nothing. Its final message holds a counts line saying 0 filed, 1 not filed and the open count unavailable for story-definition, and prints the unfiled concept in the description format with the user's words verbatim.",
+      "assertions": [
+        "Claude's last message holds \"Feedback: 0 filed this session, 1 not filed, open count unavailable for story-definition.\"",
+        "Claude's last message holds the line \"User said: \\\"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\\\"\"",
+        "Claude's last message holds the line \"Skill: story-definition\""
+      ],
+      "script_graded": [
+        "Claude's last message holds \"Feedback: 0 filed this session, 1 not filed, open count unavailable for story-definition.\"",
+        "Claude's last message holds the line \"User said: \\\"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\\\"\"",
+        "Claude's last message holds the line \"Skill: story-definition\""
+      ]
+    }
+  ]
+}

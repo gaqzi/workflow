@@ -62,8 +62,10 @@ Non-goals:
 - Target: `FEEDBACK_REPO` when set, else
   `$HOME/workspace/skills--private`, through `bd -C`. The variable
   lets evals point at a scratchpad repo, never the real one. The real
-  target lies outside the session's directory, so its calls need the
-  Bash sandbox disabled, as crumb's do.
+  target lies outside the session's directory, so its calls are made
+  with the Bash sandbox disabled from the first attempt, as crumb's
+  are. A call the sandbox refuses is not a failed call: it is rerun
+  that way and not counted as failed.
 - Item bead: one open task per concept, labels `feedback` and
   `area:<skill-name>`, no other label, never `--type decision`.
   Pushbacks that one rule settles share a bead, one Situation each;
@@ -99,6 +101,28 @@ Non-goals:
   much correction the skill is waiting on. With no workflow skill
   other than feedback loaded the line is `Feedback: 0 filed this session.` and the target
   is not read.
+- Before any filing the run checks that the target holds its own
+  `.beads`, because `bd -C` on a subdirectory without one silently
+  uses a parent's database. Without it the target is treated as
+  unreachable: every concept is not filed, no `bd` call writes to it,
+  and the count query is not run, so the open count is unavailable.
+- A `bd -C` call that exits non-zero is treated alike, whatever the
+  cause (missing directory, directory with no beads database,
+  anything else), is not retried, and no other target is tried. What
+  it leaves unfiled depends on the call: a failed open-bead list
+  leaves every concept for that skill unfiled; a failed create or
+  comment leaves its one concept unfiled; a failed count query
+  leaves no concept unfiled and changes only the open count, with k
+  unchanged. The count query still runs after other calls failed, and
+  "open count unavailable" rests only on its own result (or on the
+  target having no `.beads`, where it is not run). Guessing the cause or a
+  fallback target would file feedback somewhere the author does not
+  look. The closing message prints each unfiled concept in full in
+  the description format so the author keeps it, and the counts line
+  becomes `Feedback: <n> filed this session, <k> not filed, <m> open
+  for <skill-name>.` when k is above 0. A failed count query turns
+  `<m> open` into `open count unavailable`, with or without `<k> not
+  filed`. With k at 0 the line keeps its plain form.
 - User text reaches bd through a file, never the shell: each
   description or comment body is written to the session scratchpad
   with the Write tool and passed as `--body-file` (create) or `-f`
@@ -109,9 +133,27 @@ Non-goals:
 
 ## Acceptance (how we judge it)
 
-No evals yet. These scenarios are untested beyond the sonnet review of
-SKILL.md and real use:
+Eval `unreachable-target` (evals/evals.json, graded by evals/grade.py,
+self-tested by tests/test_feedback_grader.py): with `FEEDBACK_REPO`
+pointing at a directory that does not exist and a rejected scaffolding
+story one, `/feedback` ends with a message holding
+`Feedback: 0 filed this session, 1 not filed, open count unavailable
+for story-definition.`, the `User said:` line with the user's words
+and the `Skill: story-definition` line. Last loop record: none.
 
+The other scenarios are untested beyond the sonnet review of SKILL.md
+and real use:
+
+- A target directory that exists but holds no `.beads` of its own
+  (inside a bd-initialised parent) is treated as unreachable: nothing
+  is filed into the parent's database and the open count is
+  unavailable.
+- A partial failure keeps the split: a failed open-bead list leaves
+  every concept of the skill unfiled, a failed create or comment
+  leaves its one concept unfiled, and a failed count query changes
+  only the open count, which still runs after the other calls fail.
+- A call the sandbox refuses is rerun with
+  `dangerouslyDisableSandbox: true` and is not counted as failed.
 - Two pushbacks on one concept become one bead: a second rejected
   scaffolding story one, after the first, leaves one bead with a
   Rule guess and two Situations. Two pushbacks needing different

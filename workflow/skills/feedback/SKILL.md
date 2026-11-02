@@ -53,8 +53,41 @@ bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" <args>
 ```
 
 The real target lies outside the session's working directory, so
-those calls need `dangerouslyDisableSandbox: true`. A target under the
-session scratchpad works inside the sandbox.
+those calls are made with `dangerouslyDisableSandbox: true` from the
+first attempt. A call the sandbox refuses is not a failed call: rerun
+it that way and do not count it as failed. A target under the session
+scratchpad works inside the sandbox.
+
+Before any filing, check that the target holds its own beads
+database, because `bd -C` on a subdirectory without one silently uses
+a parent's:
+
+```bash
+test -d "${FEEDBACK_REPO:-$HOME/workspace/skills--private}/.beads"
+```
+
+If the test fails, treat the target as unreachable: every concept is
+not filed, no `bd` call writes to it, and the count query is not run,
+so the open count is unavailable.
+
+## When a call fails
+
+A `bd -C` call that exits non-zero is treated the same whatever the
+cause (no such directory, a directory with no beads database, anything
+else). It is not retried. Do not look for another target. What it
+leaves unfiled depends on the call:
+
+- The open-bead list failed: every concept for that skill, which the
+  list served, is not filed.
+- A create or a comment failed: the one concept it served is not
+  filed.
+- The count query failed: no concept is affected. Only the open count
+  changes, and `<k>` stays as it was.
+
+The count query still runs after other `bd -C` calls failed. "Open
+count unavailable" rests only on the count query's own result (or on
+the target having no `.beads`, where it is not run), never on another
+call's failure.
 
 ## Filing
 
@@ -155,6 +188,26 @@ Read it from the target; do not work it out from what you remember:
 bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
   --label feedback --label area:<skill-name> --status open --limit 0 --json
 ```
+
+When a concept is not filed (see "When a call fails"), the line gains
+`<k> not filed`, the number of such concepts for that skill:
+
+```
+Feedback: <n> filed this session, <k> not filed, <m> open for <skill-name>.
+```
+
+When the count query itself fails, or is not run because the target has no `.beads`, `<m> open` becomes `open count
+unavailable`, with or without `<k> not filed`:
+
+```
+Feedback: <n> filed this session, <k> not filed, open count unavailable for <skill-name>.
+Feedback: <n> filed this session, open count unavailable for <skill-name>.
+```
+
+The same message prints each concept that is not filed in full: its
+title, then the description lines (`Skill:`, `Rule guess:`, `Why:`,
+`Situation:` and its block) with the user's words verbatim, so the
+author keeps what the target did not take.
 
 When the session loaded no workflow skill other than feedback, the line is
 `Feedback: 0 filed this session.` and nothing is read from the target.
