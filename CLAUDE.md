@@ -34,9 +34,8 @@ decide case by case.
    and security review over the whole feature diff.
 3. Real runs (real bd, black-box checks, script/test --full) run once
    per feature, and on a story whose diff touches an area they cover
-   (areas and their dirs: .beads/workflow-project-areas.json). Until
-   wf-obt lands, the reviewer judges from the paths the diff touches.
-   Small commits keep a late regression cheap to find with git bisect.
+   (areas and their dirs: .beads/workflow-project-areas.json). Small
+   commits keep a late regression cheap to find with git bisect.
 4. Decide what follows from the repo's rules and these tenets, do it,
    and report it in one line. Only scope, behaviour, taste, cost past
    the six-run gate below and permission changes go to the user, plus
