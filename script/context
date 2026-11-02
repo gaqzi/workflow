@@ -65,10 +65,15 @@ USAGE = (
 
 
 class NotBeadRecords(Exception):
-    def __init__(self, line_number, line):
-        super().__init__(line_number, line)
+    def __init__(self, line_number, line, reason=""):
+        super().__init__(line_number, line, reason)
+        self.reason = reason
         self.line_number = line_number
         self.excerpt = line[:EXCERPT_LIMIT]
+
+
+class NotUtf8(Exception):
+    pass
 
 
 class NotAreasFile(Exception):
@@ -270,8 +275,24 @@ def parse_bulk_read(answer):
             raise NotBeadRecords(line_number, line)
         if not isinstance(record, dict) or not isinstance(record.get("id"), str):
             raise NotBeadRecords(line_number, line)
+        if "title" in record and not isinstance(record["title"], str):
+            raise NotBeadRecords(line_number, line, "title is not a string: ")
         records.append(record)
     return records
+
+
+def answer_text(stdout):
+    # Decode the bytes ourselves: text=True would turn "\r\n" into "\n".
+    try:
+        return stdout.decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise NotUtf8(str(err)) from err
+
+
+def failure_line(script_name, code, stderr):
+    line = f"{script_name}: bd export failed with exit code {code}"
+    text = flat(stderr.decode("utf-8", errors="replace").strip())[:EXCERPT_LIMIT]
+    return f"{line}: {text}" if text.strip() else line
 
 
 def decisions_of(records):
@@ -413,22 +434,26 @@ def render_context(record, records, areas, decisions, notices="", with_design=Tr
     )
 
 
+def records_of_export(done):
+    """The bead records of a successful bd export, or exit with the refusal line when its output is unreadable."""
+    try:
+        return parse_bulk_read(answer_text(done.stdout))
+    except NotUtf8:
+        sys.exit("script/context: bd output is not UTF-8")
+    except NotBeadRecords as err:
+        sys.exit(
+            f"script/context: bd did not return bead records: line {err.line_number}: {err.reason}{flat(err.excerpt)}"
+        )
+
+
 def read_records():
     try:
         done = subprocess.run(["bd", "export"], capture_output=True, check=False)
     except OSError as err:
         sys.exit(f"script/context: cannot run bd: {err}")
     if done.returncode != 0:
-        sys.stderr.write(done.stderr.decode("utf-8", errors="replace"))
-        sys.exit(f"script/context: bd export failed with exit code {done.returncode}")
-    # Decode the bytes ourselves: text=True would turn "\r\n" into "\n"
-    # and raise on invalid UTF-8.
-    try:
-        return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
-    except NotBeadRecords as err:
-        sys.exit(
-            f"script/context: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}"
-        )
+        sys.exit(failure_line("script/context", done.returncode, done.stderr))
+    return records_of_export(done)
 
 
 def read_areas():
@@ -545,14 +570,14 @@ def read_areas_for_bead():
 
 
 def records_if_readable():
-    """The bead records, or None when bd cannot export them: the claim and the later read report that failure."""
+    """The bead records, or None when bd cannot run or fails: the claim and the later read report that. Unreadable output of a successful export is refused here, before any claim."""
     try:
         done = subprocess.run(["bd", "export"], check=False, capture_output=True)
-        if done.returncode != 0:
-            return None
-        return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
-    except (OSError, NotBeadRecords):
+    except OSError:
         return None
+    if done.returncode != 0:
+        return None
+    return records_of_export(done)
 
 
 def rules_text_of(records, bead_id, areas_map, knobs):

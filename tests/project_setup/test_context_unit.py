@@ -346,3 +346,112 @@ def test_main_reads_the_areas_file_of_the_repo_the_script_lives_in_when_run_from
         "",
         "billing is not listed; valid areas: api, web\n",
     )
+
+
+def title_refusal_of(answer):
+    with pytest.raises(context.NotBeadRecords) as refused:
+        context.parse_bulk_read(answer)
+    return refused.value.line_number, refused.value.reason, refused.value.excerpt
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        pytest.param("7", id="a_number"),
+        pytest.param("null", id="null"),
+        pytest.param('["a"]', id="a_list"),
+    ],
+)
+def test_a_record_whose_title_is_not_a_string_is_refused_with_the_reason_and_the_line_as_excerpt(
+    title,
+):
+    answer = '{"id": "rb-a", "title": ' + title + "}"
+
+    assert title_refusal_of(answer) == (
+        1,
+        "title is not a string: ",
+        '{"id": "rb-a", "title": ' + title + "}",
+    )
+
+
+def test_a_refusal_with_no_reason_has_an_empty_reason():
+    assert title_refusal_of("not json") == (1, "", "not json")
+
+
+def test_a_record_whose_title_is_a_string_is_accepted():
+    assert context.parse_bulk_read('{"id": "rb-a", "title": "Define schema"}') == [
+        {"id": "rb-a", "title": "Define schema"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "stdout, want",
+    [
+        pytest.param(b"", "", id="no_bytes_are_no_text"),
+        pytest.param("café\n".encode(), "café\n", id="utf8_bytes_are_text"),
+        pytest.param(b"a\r\nb", "a\r\nb", id="a_carriage_return_is_kept"),
+    ],
+)
+def test_answer_text_decodes_valid_utf8_bytes_as_they_stand(stdout, want):
+    assert context.answer_text(stdout) == want
+
+
+def test_answer_text_refuses_bytes_that_are_not_utf8():
+    with pytest.raises(context.NotUtf8):
+        context.answer_text(b"Define\xffschema")
+
+
+@pytest.mark.parametrize(
+    "stderr, want",
+    [
+        pytest.param(
+            b"bd: database is locked\n",
+            "script/context: bd export failed with exit code 1: bd: database is locked",
+            id="one_line_is_appended_with_its_newline_stripped",
+        ),
+        pytest.param(
+            b"one\ntwo\nthree\n",
+            "script/context: bd export failed with exit code 1: one two three",
+            id="three_lines_become_one_with_spaces",
+        ),
+        pytest.param(
+            b"",
+            "script/context: bd export failed with exit code 1",
+            id="empty_stderr_adds_nothing",
+        ),
+        pytest.param(
+            b"  \n\t\n",
+            "script/context: bd export failed with exit code 1",
+            id="blank_stderr_adds_nothing",
+        ),
+        pytest.param(
+            b"x" * 300,
+            "script/context: bd export failed with exit code 1: " + "x" * 200,
+            id="text_over_the_limit_is_cut_at_200_characters",
+        ),
+        pytest.param(
+            b"bd: lock\xffed",
+            "script/context: bd export failed with exit code 1: bd: lock\ufffded",
+            id="an_invalid_byte_is_the_replacement_character",
+        ),
+        pytest.param(
+            b"a\x1b[2Jb\x0bc",
+            "script/context: bd export failed with exit code 1: a [2Jb c",
+            id="a_control_character_is_a_space",
+        ),
+        pytest.param(
+            b"\n  padded  \n",
+            "script/context: bd export failed with exit code 1: padded",
+            id="surrounding_whitespace_is_stripped",
+        ),
+    ],
+)
+def test_failure_line_is_the_exit_code_and_the_one_line_stderr_of_bd(stderr, want):
+    assert context.failure_line("script/context", 1, stderr) == want
+
+
+def test_failure_line_names_the_exit_code_of_bd():
+    assert (
+        context.failure_line("script/context", 3, b"")
+        == "script/context: bd export failed with exit code 3"
+    )

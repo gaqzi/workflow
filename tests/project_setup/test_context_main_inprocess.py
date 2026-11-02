@@ -221,7 +221,19 @@ def test_an_areas_file_that_is_not_json_refuses_an_area_call_with_nothing_printe
     )
 
 
-def test_an_invalid_byte_in_a_bd_record_is_decoded_to_the_replacement_character_without_a_traceback(
+def stderr_and_status_of_a_refusal(capsys, call):
+    """What the interpreter prints and returns when main exits with a message: the message plus a newline on stderr, status 1."""
+    with pytest.raises(SystemExit) as exited:
+        call()
+    captured = capsys.readouterr()
+    return (
+        1 if isinstance(exited.value.code, str) else exited.value.code,
+        captured.err + str(exited.value.code) + "\n",
+        captured.out,
+    )
+
+
+def test_an_invalid_byte_in_a_bd_record_is_refused_as_not_utf8_on_one_line(
     tmp_path, monkeypatch, capsys, fake_bin
 ):
     records = bead_in_a_repo_with_areas(
@@ -232,9 +244,45 @@ def test_an_invalid_byte_in_a_bd_record_is_decoded_to_the_replacement_character_
     )
     records.write_bytes(answer.encode("utf-8").replace(b"?", b"\xff"))
 
-    context.main(["script/context", "rb-b1"])
+    got = stderr_and_status_of_a_refusal(
+        capsys, lambda: context.main(["script/context", "rb-b1"])
+    )
 
-    assert capsys.readouterr().out.splitlines()[0] == "rb-b1 [OPEN] Define�schema"
+    assert got == (1, "script/context: bd output is not UTF-8\n", "")
+
+
+@pytest.mark.parametrize(
+    "records_bytes, env, want_stderr",
+    [
+        pytest.param(
+            b"[1]\n",
+            {},
+            "script/context: bd did not return bead records: line 1: [1]\n",
+            id="a record that is a list, not an object, names the record",
+        ),
+        pytest.param(
+            a.jsonl(a.bead().build()).encode("utf-8"),
+            {"BD_FAKE_FAIL": "one\ntwo\nthree"},
+            "script/context: bd export failed with exit code 1: one two three\n",
+            id="a three-line error of bd is named on the one line",
+        ),
+    ],
+)
+def test_a_bd_answer_or_failure_that_cannot_be_read_is_refused_on_one_stderr_line_with_nothing_printed(
+    tmp_path, monkeypatch, capsys, fake_bin, records_bytes, env, want_stderr
+):
+    records = bead_in_a_repo_with_areas(
+        tmp_path, monkeypatch, fake_bin, a.areas_file("api"), label="area:api"
+    )
+    records.write_bytes(records_bytes)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+
+    got = stderr_and_status_of_a_refusal(
+        capsys, lambda: context.main(["script/context", "rb-b1"])
+    )
+
+    assert got == (1, want_stderr, "")
 
 
 def test_an_invalid_byte_in_the_claim_failure_of_bd_is_decoded_to_the_replacement_character(
@@ -266,4 +314,39 @@ def test_a_bd_answer_that_is_not_records_keeps_the_carriage_return_of_its_line_e
     assert (
         exited.value.code
         == "script/context: bd did not return bead records: line 1: <html>not json "
+    )
+
+
+@pytest.mark.parametrize(
+    "answer, want_stderr",
+    [
+        pytest.param(
+            '{"id": "rb-b1", "title": 7, "status": "open"}\n',
+            'script/context: bd did not return bead records: line 1: title is not a string: {"id": "rb-b1", "title": 7, "status": "open"}\n',
+            id="a record whose title is the number 7",
+        ),
+        pytest.param(
+            a.jsonl(a.bead().build()) + '{"id": 5}\n',
+            'script/context: bd did not return bead records: line 2: {"id": 5}\n',
+            id="a second line that is not a bead record",
+        ),
+    ],
+)
+def test_a_claim_is_refused_before_it_is_made_when_the_export_of_bd_cannot_be_read(
+    tmp_path, monkeypatch, capsys, fake_bin, answer, want_stderr
+):
+    records = bead_in_a_repo_with_areas(
+        tmp_path, monkeypatch, fake_bin, a.areas_file("billing")
+    )
+    records.write_text(answer, encoding="utf-8")
+
+    got = stderr_and_status_of_a_refusal(
+        capsys, lambda: context.main(["script/context", "rb-b1", "--claim"])
+    )
+
+    assert (*got, json.loads(records.read_text().splitlines()[0])["status"]) == (
+        1,
+        want_stderr,
+        "",
+        "open",
     )
