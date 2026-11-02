@@ -68,18 +68,20 @@
       "id": 3,
       "name": "contact-form-validation",
       "prompt": "Our marketing site (Rails) needs a contact form: name, email, postal address, message, and an 'I am not a robot' checkbox. Only Swedish addresses are accepted, email must look like an email, and the checkbox must be ticked. Submissions go to our support inbox via the existing mailer. Also, if the same email submits more than three times in an hour, drop the extra ones silently. Write this up as stories with acceptance criteria.",
-      "expected_output": "Two to three stories. Validation is one rule expressed as a Scenario Outline with an Examples table, one row nominated for the black-box layer. The rate limit is its own story with written-out scenarios at the edge (third and fourth submission). Distinct outcomes are written out as scenarios, not forced into a table.",
+      "expected_output": "Two to three stories. Validation is one rule expressed as a Scenario Outline with an Examples table; its black-box line names no row when the epic's pair already shows an invalid submission refused. The rate limit is its own story with written-out scenarios at the edge (third and fourth submission). Distinct outcomes are written out as scenarios, not forced into a table.",
       "files": [],
       "assertions": [
         "Validation rules appear as an Examples table in the story, not pushed into the epic",
-        "The story says which row or scenario runs through the black-box layer",
+        "Exactly one black-box line at the end of each story's acceptance",
+        "The validation story's black-box line names no Examples row, unless it says why the epic's happy and unhappy scenarios cannot show the validation rule",
         "The rate limit is a separate story from validation",
         "The rate limit has scenarios at its edge (third allowed, fourth dropped, and the window expiring)",
         "Cases that differ in shape are written as separate scenarios, not as awkward table rows",
         "At most three stories"
       ],
       "script_graded": [
-        "At most three stories"
+        "At most three stories",
+        "Exactly one black-box line at the end of each story's acceptance"
       ]
     },
     {
