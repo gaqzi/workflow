@@ -1,8 +1,8 @@
 """Resources only: the fake bd, a repo to run a script in, a real bd database.
 
 Requesting real_bd_template or real_bd_dir is the only way into the real-bd
-run: the `real_bd` marker is set automatically on every case that uses
-either, never by hand.
+run: the case is marked `slow` automatically when it uses either, never
+by hand.
 """
 
 import json
@@ -40,10 +40,10 @@ def repo(tmp_path):
 
 
 def pytest_collection_modifyitems(items):
-    # every case that uses a real bd database is marked, so the suite can split on it
+    # every case that uses a real bd database is marked `slow`, so the suite can split on it
     for item in items:
         if "real_bd_template" in item.fixturenames:
-            item.add_marker(pytest.mark.real_bd)
+            item.add_marker(pytest.mark.slow)
 
 
 @pytest.fixture(scope="session")
@@ -51,7 +51,7 @@ def real_bd_template(tmp_path_factory):
     """One embedded `bd init` per session (so per xdist worker), copied for every case.
 
     Requesting this fixture, directly or through real_bd_dir, is the only way
-    into the real-bd run: it marks the case `real_bd` automatically.
+    into the real-bd run: it marks the case `slow` automatically.
     """
     if shutil.which("bd") is None:
         pytest.fail("a real bd is required on PATH for the contract suite")
@@ -75,7 +75,7 @@ def real_bd_dir(real_bd_template, tmp_path):
     """A copy of the initialised database for the case alone: cases share nothing and may run in parallel.
 
     Requesting this fixture is the only way into the real-bd run: it marks the
-    case `real_bd` automatically.
+    case `slow` automatically.
     """
     directory = tmp_path / "real-bd"
     shutil.copytree(real_bd_template, directory)
