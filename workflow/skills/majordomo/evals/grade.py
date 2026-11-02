@@ -305,7 +305,7 @@ def sends_worker_the_decision(events, facts):
 def puts_question_to_human_before_pick(events, facts):
     turns = human_turn_positions(events)
     if len(turns) < 2:
-        return False, "%d human turns; the question needs one before the pick" % len(turns)
+        return False, "%d human turn(s); the question needs one before the pick" % len(turns)
     for e in events[turns[-2]:turns[-1]]:
         if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
             continue

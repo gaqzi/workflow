@@ -122,19 +122,19 @@ one-off questions skip the flow and go to a scout or a worker.
   is the one message that does not go to the runner, also after the end
   report: answer it from the dispatch's record, because the runner's
   turns are spent on the dispatch and the ledger already holds its
-  state. A message that asks for the state and something more goes to
-  the runner whole. While the latest end report stands (the runner has not been
+  state. While the latest end report stands (the runner has not been
   resumed since; a failed resume leaves it standing), the answer is in
   that report: say what it says in a sentence or two, in the report's
   own words, and spawn no agent. Otherwise, a runner return that is
   not the end report is not the state (a relayed question, a launch
-  word and a reply to a nudge included): spawn one
-  `workflow:scout` whose prompt names
-  `.dispatch/<chain-slug>/ledger.md` (the slug you gave the runner) and
-  asks for each story's state and the pause state, if any. Tell the
-  human what it returned in the ledger's own words, in a sentence or
-  two. For a status question you send the runner no message and create
-  or delete no wake-up: any wake-up already set stands.
+  word and a reply to a nudge included): spawn one `workflow:scout`
+  whose prompt names `.dispatch/<chain-slug>/ledger.md` (the slug you
+  gave the runner) and asks for each story's state and the pause
+  state, if any. Tell the human what it returned in the ledger's own
+  words, in a sentence or two. A message that asks for the state and
+  something more goes to the runner whole. For a status question you
+  send the runner no message and create or delete no wake-up: any
+  wake-up already set stands.
 
 ## Context budget
 

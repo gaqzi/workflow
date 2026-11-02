@@ -64,8 +64,8 @@ for a runner's question, the relay sentence and the failed-resume
 sentence; otherwise the human reads only decisions, pauses and the
 report, as the runner wrote them, so further narration or a pre-check
 is bookkeeping. It runs without worktree isolation because the ledger
-and the merge live in the main checkout. The brief carries the chain slug
-(the session picks it, so the ledger path is known), the clause of
+and the merge live in the main checkout. The brief carries the chain
+slug (the session picks it, so the ledger path is known), the clause of
 dispatch's description that covers the work, any grant, and that the
 human's dispatch request covers dispatch's merges, which the worker
 definition forbids otherwise. Later turns, a reply to the end report

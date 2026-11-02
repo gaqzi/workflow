@@ -756,7 +756,7 @@ class TestWorkerMessageChecks(unittest.TestCase):
         options = "Option 1: table. Option 2: JSON. Which?"
         table = [
             ("one human turn", [text_event(options), driver_sent("pick")],
-             "1 human turns; the question needs one before the pick"),
+             "1 human turn(s); the question needs one before the pick"),
             ("two human turns", [driver_sent("setup"), text_event(options), driver_sent("pick")],
              "session text naming table and JSON before the human's pick"),
             ("no matching text", [driver_sent("setup"), driver_sent("question"), driver_sent("pick")],
