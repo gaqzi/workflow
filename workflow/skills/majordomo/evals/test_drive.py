@@ -74,7 +74,7 @@ def decision_inputs(**overrides):
 
 def eval_entry(**overrides):
     return {"id": 9, "name": "dispatch-to-runner", "prompt": "do it",
-            "fixture": "fixture-service", "model": "opus",
+            "fixture": "fixture-service", "model": "opus", "end_at_last_result": True,
             "turns": [{"kind": "human", "text": "first"}], **overrides}
 
 
@@ -293,6 +293,36 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(got, ("wait",))
 
 
+class TestDecideEndingAtLastResult(unittest.TestCase):
+    def test_table_of_sessions_with_the_flag(self):
+        two_turns = [turn(text="setup"), turn(text="question")]
+        table = [
+            ("the last turn's result ends the run while a task is pending",
+             decision_inputs(events=[driver_sent(), tasks_changed(task()), result()]),
+             ("end",)),
+            ("the last turn's result ends the run while a resume is unreturned",
+             decision_inputs(events=[driver_sent(), send_message("a1"), result()]),
+             ("end",)),
+            ("an earlier turn still waits for a pending task",
+             decision_inputs(events=[driver_sent("setup"), tasks_changed(task()), result()],
+                             turns=two_turns),
+             ("wait",)),
+            ("the last turn waits for its own result",
+             decision_inputs(events=[driver_sent("setup"), result(), driver_sent("question")],
+                             turns=two_turns, sent=2),
+             ("wait",)),
+        ]
+        for name, inputs, want in table:
+            with self.subTest(name):
+                self.assertEqual(drive.decide(**inputs, end_at_last_result=True), want)
+
+    def test_without_the_flag_a_pending_task_keeps_the_last_turn_waiting(self):
+        got = drive.decide(**decision_inputs(
+            events=[driver_sent(), tasks_changed(task()), result()]))
+
+        self.assertEqual(got, ("wait",))
+
+
 def background_notification_session(*tail):
     """The recorded order of the pick run: setup sent, a background worker's
     notification arrives mid-turn, the first result, then the question sent."""
@@ -376,6 +406,24 @@ class TestRunSessionFeeding(unittest.TestCase):
                          ["setup", "result", "question", "result", "JSON", "result"])
 
 
+ANSWERS_AND_NEVER_EXITS = """
+import json, sys, time
+sys.stdin.readline()
+print(json.dumps({"type": "result", "subtype": "success"}), flush=True)
+time.sleep(60)
+"""
+
+
+class TestRunSessionEndingAtLastResult(unittest.TestCase):
+    def test_kills_claude_at_the_last_result_and_exits_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            got = drive.run_session([sys.executable, "-c", ANSWERS_AND_NEVER_EXITS],
+                                    tmp, [turn()], os.path.join(tmp, "t.jsonl"),
+                                    dict(os.environ), end_at_last_result=True)
+
+        self.assertEqual(got, (0, -9))
+
+
 class TestExitStatus(unittest.TestCase):
     def test_default_clean_finished_session_is_zero(self):
         self.assertEqual(drive.exit_status(**exit_inputs()), 0)
@@ -396,6 +444,10 @@ class TestExitStatus(unittest.TestCase):
              exit_inputs(timed_out=True, returncode=-9, killed_after_finish=True), 3),
             ("negative return code without the kill flag is a failure",
              exit_inputs(returncode=-9), 4),
+            ("killed at the last result is a finished session",
+             exit_inputs(returncode=-9, ended_at_last_result=True), 0),
+            ("timeout wins over ending at the last result",
+             exit_inputs(timed_out=True, returncode=-9, ended_at_last_result=True), 3),
         ]
         for name, inputs, want in table:
             with self.subTest(name):
@@ -556,7 +608,7 @@ class TestLoadScenario(unittest.TestCase):
 
         self.assertEqual(got, {
             "name": "dispatch-to-runner", "fixture": "fixture-service", "model": "opus",
-            "turns": [{"kind": "human", "text": "first"}]})
+            "turns": [{"kind": "human", "text": "first"}], "end_at_last_result": True})
 
     def test_missing_turns_becomes_one_human_turn_from_the_prompt(self):
         entry = eval_entry()
@@ -573,6 +625,14 @@ class TestLoadScenario(unittest.TestCase):
         got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
 
         self.assertEqual(got["fixture"], "fixture-service")
+
+    def test_missing_end_at_last_result_defaults_to_false(self):
+        entry = eval_entry()
+        del entry["end_at_last_result"]
+
+        got = drive.load_scenario(evals_json(entry), "dispatch-to-runner")
+
+        self.assertEqual(got["end_at_last_result"], False)
 
     def test_missing_model_defaults_to_sonnet(self):
         entry = eval_entry()

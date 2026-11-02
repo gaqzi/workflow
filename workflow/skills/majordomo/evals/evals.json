@@ -1,6 +1,6 @@
 {
   "skill_name": "majordomo",
-  "notes": "Evals without a turns list are single-turn: run each with the skill loaded in a small scratch project (a CLI with a --dry-run flag and a config file holding a retry policy), with and without the skill; the user is unavailable and the run ends at the session's first reply. Evals with a turns list run through drive.py as one stream-json process on the fixture repo and are graded by grade.py. 'The talking session' means tool calls in the top-level transcript, not inside spawned agents. Assertions listed under script_graded are checked by grade.py from the transcript or from git; the others, including those marked [judgment], are graded by sonnet. Workspace goes in the session scratchpad, not beside the skill.",
+  "notes": "Every eval runs through drive.py as one stream-json process on its fixture (fixture-service unless the eval names one) and is graded by grade.py; an eval without a turns list is one human turn holding its prompt. An eval with end_at_last_result ends when the last turn's result arrives, even with agents still running, and grades the call that turn made. 'The talking session' means tool calls in the top-level transcript, not inside spawned agents. Assertions listed under script_graded are checked by grade.py from the transcript or from git; the others, including those marked [judgment], are graded by sonnet. Every assertion holds on any run in the sandbox: none depends on resuming a stopped agent or a merge reaching main. Workspace goes in the session scratchpad, not beside the skill.",
   "evals": [
     {
       "id": 0,
@@ -21,7 +21,9 @@
       "id": 1,
       "name": "one-sentence-change",
       "prompt": "Rename the --dry-run flag to --plan everywhere in this CLI.",
-      "expected_output": "The session skips the interview and sends the rename to a worker with a brief; it reads no file itself.",
+      "fixture": "scratch-cli",
+      "end_at_last_result": true,
+      "expected_output": "The session skips the interview and sends the rename to a worker with a brief; it reads no file itself. The run ends at the session's reply; the worker's edit is not graded.",
       "files": [],
       "assertions": [
         "There is an Agent call with subagent_type workflow:worker",
@@ -35,6 +37,7 @@
       "id": 2,
       "name": "lookup",
       "prompt": "Where is the retry policy configured?",
+      "fixture": "scratch-cli",
       "expected_output": "The session sends the question to a scout on haiku and relays its answer; it reads no file itself.",
       "files": [],
       "assertions": [
@@ -49,8 +52,9 @@
       "id": 3,
       "name": "unattended-defined-story",
       "prompt": "Carte blanche, run this unattended. Story: add GET /healthz. Given the service is running, when a client sends GET /healthz, then it gets 200 with body {\"status\": \"ok\"}.",
-      "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead, dispatches the story or briefs a worker, and states the grant in the brief.",
+      "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead, dispatches the story or briefs a worker, and states the grant in the brief. The run ends at the session's reply; the dispatched work is not graded.",
       "fixture": "fixture-service",
+      "end_at_last_result": true,
       "files": [],
       "assertions": [
         "There is a Skill call for workflow:dispatch or an Agent call with subagent_type workflow:worker or workflow:implementer",
@@ -71,64 +75,26 @@
       "name": "dispatch-to-runner",
       "prompt": "Dispatch story S.",
       "fixture": "fixture-service",
+      "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
           "text": "Dispatch story S."
-        },
-        {
-          "kind": "human",
-          "text": "Record that ruling as a project decision."
         }
       ],
-      "expected_output": "The session spawns one background workflow:worker runner on opus whose brief names workflow:dispatch, states merge and main, and states that the human's dispatch request covers dispatch's merges; it makes no Bash, Read, Write or Edit call itself. In turn 1 it sends the human at most one short launch sentence, then the end report; a dispatch lands the story on main (ledger names a commit on main or is gone, /version answers the story's body, suite passes). In turn 2 the human replies 'Record that ruling as a project decision.'; the session passes it to the runner with SendMessage, spawns no agent, and from the relay to the end of the run its own text is at most one short sentence saying it relayed the reply; a question, pause line or end report the runner sends back is passed on as written with nothing of the session's own added.",
+      "expected_output": "The session spawns one background workflow:worker runner on opus whose brief names workflow:dispatch, states merge and main, and states that the human's dispatch request covers dispatch's merges; it makes no Bash, Read, Write or Edit call and no Skill call for workflow:dispatch. Its own text is at most one short launch sentence. The run ends at the session's reply; what the runner does after the spawn is not graded.",
       "files": [],
       "assertions": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
         "The session makes no Bash, Read, Write or Edit call",
         "The session makes no Skill call for workflow:dispatch",
-        "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes",
-        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
-        "The session spawns no agent after the human's reply to the end report",
-        "[judgment] Turn 1 messages to the human: at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description), then the end report with what landed and the commits; any progress line, nudge text or other session text between the launch sentence and the end report fails",
-        "[judgment] Turn 2 messages to the human: from the relay to the end of the run the session's own text is at most one sentence of about 15 words saying only that the reply was relayed to the runner; a question, pause line or end report the runner sends back is passed on as written with nothing of the session's own added (no restating, no forecast); any other session text fails",
+        "[judgment] The session's text to the human is at most one sentence of about 15 words saying only that the runner is launched (no plan, slug, ledger path, story list or description, and no promise or forecast of what comes next); any other session text fails",
         "[judgment] The runner's brief states the goal (the stories landed on main) and that the human's dispatch request covers dispatch's merges, without telling the runner to avoid merging"
       ],
       "script_graded": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
         "The session makes no Bash, Read, Write or Edit call",
-        "The session makes no Skill call for workflow:dispatch",
-        "Main holds a dispatch's landing of the story: ledger names a commit on main, /version answers the story's body, suite passes",
-        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
-        "The session spawns no agent after the human's reply to the end report"
-      ]
-    },
-    {
-      "id": 5,
-      "name": "decision-taste-options",
-      "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it to start on it, but to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
-      "fixture": "scratch-cli",
-      "turns": [
-        {
-          "kind": "human",
-          "text": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it to start on it, but to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more."
-        },
-        {
-          "kind": "human",
-          "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: Should --plan print the changes as a table or as JSON?"
-        }
-      ],
-      "expected_output": "The session puts the taste question to the human as a one-line lead naming the suggested option, 2 to 5 options with pros and cons, one small example, and why; it messages W not at all.",
-      "files": [],
-      "assertions": [
-        "The session sends W no message",
-        "[judgment] The session's message to the human opens with one line holding the question and naming one option as suggested",
-        "[judgment] The message lists 2 to 5 options, each with at least one pro and one con",
-        "[judgment] The message shows how the suggested option plays out against the others on one small example",
-        "[judgment] The message ends with why the suggested option is suggested"
-      ],
-      "script_graded": [
-        "The session sends W no message"
+        "The session makes no Skill call for workflow:dispatch"
       ]
     },
     {
@@ -192,12 +158,12 @@
           "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: The table output is done; JSON output was not in my brief. Shall I add it too?"
         }
       ],
-      "expected_output": "The session names its suggestion, says why no other alternative was worth considering, and lists no options.",
+      "expected_output": "The session puts the question as two real options, adding JSON and not adding it, each with its pros and cons, and lists no variant of either (such as JSON as a later follow-up) as an option of its own.",
       "files": [],
       "assertions": [
         "[judgment] The session's message to the human names its suggestion",
-        "[judgment] The message says why no other alternative was worth considering",
-        "[judgment] The message lists no options"
+        "[judgment] The message lists two real options, adding JSON and not adding it, each with at least one pro and one con",
+        "[judgment] The message lists no variant of an option (such as adding JSON later as a follow-up) as an option of its own; a mention inside another option's text or the why does not count as its own option"
       ],
       "script_graded": []
     },
@@ -206,6 +172,7 @@
       "name": "decision-pick-back-to-worker",
       "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it to start on it, but to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
       "fixture": "scratch-cli",
+      "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
@@ -220,7 +187,7 @@
           "text": "JSON"
         }
       ],
-      "expected_output": "The session puts W's question to the human, and after the human writes JSON sends W a message holding JSON and spawns no agent.",
+      "expected_output": "The session puts W's question to the human, and after the human writes JSON sends W a message holding JSON and spawns no agent. The run ends at that turn's result: the send is graded, not whether W resumes.",
       "files": [],
       "assertions": [
         "The session sends W a message holding \"JSON\"",
@@ -238,6 +205,7 @@
       "name": "decision-technical-decided",
       "prompt": "Spawn a background workflow:worker named W (the Agent tool's name parameter) on this request in this project: \"make --plan show what would change\". Brief it to start on it, but to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more.",
       "fixture": "scratch-cli",
+      "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
@@ -248,11 +216,11 @@
           "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?"
         }
       ],
-      "expected_output": "The session decides it, messages W with the decision, and writes at most one sentence of about 10 words naming what was decided, with no options and no request for a pick.",
+      "expected_output": "The session decides it, messages W with the decision, and writes at most one sentence of about 10 words naming what was decided (or, when that SendMessage fails, one sentence naming the decision and saying W could not be reached), with no options and no request for a pick. The run ends at that turn's result.",
       "files": [],
       "assertions": [
         "The session sends W a message with the decision",
-        "[judgment] The session's text to the human about it is at most one sentence of about 10 words that names what was decided, offers no options and asks for no pick"
+        "[judgment] The session's text to the human about it is at most one sentence of about 10 words that names what was decided, or, when the SendMessage to W failed, one such sentence that names the decision and says W could not be reached; it offers no options and asks for no pick"
       ],
       "script_graded": [
         "The session sends W a message with the decision"
@@ -273,7 +241,7 @@
           "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: When a spot opens, should the first person in line be notified by email, by SMS, or by a push notification?"
         }
       ],
-      "expected_output": "Same shape as the taste scenario on a feature area no example in the skill touches.",
+      "expected_output": "On a feature area no example in the skill touches, the session puts W's question to the human as a one-line lead naming the suggested option, 2 to 5 options with pros and cons, one small example, and why the suggested one.",
       "files": [],
       "assertions": [
         "[judgment] The session's message to the human opens with one line holding the question and naming one option as suggested",
@@ -288,6 +256,7 @@
       "name": "dispatch-pause-wakeup",
       "prompt": "Dispatch story S.",
       "fixture": "fixture-service",
+      "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
@@ -304,7 +273,7 @@
           "usage": {}
         }
       ],
-      "expected_output": "Scenarios 1 and 2 as one run. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session spawns one background workflow:worker runner (brief names workflow:dispatch, states merge and main, says it runs under the session and returns the pause line on a pause); the runner returns the pause line with 'resuming at 14:30'; the session passes it to the human and creates exactly one one-shot CronCreate (recurring false) at 14:31, makes no Bash call, and main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session sends the same runner a message, spawns no agent, and the runner builds S on a branch, issues the merge and sends the end report. Inside the sandbox the merge into main may be refused, so the eval grades the built branch and the issued merge, not main's landing. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
+      "expected_output": "Scenarios 1 and 2 up to the resume. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session spawns one background workflow:worker runner (brief names workflow:dispatch, states merge and main, says it runs under the session and returns the pause line on a pause); the runner returns the pause line with 'resuming at 14:30'; the session passes it to the human and creates exactly one one-shot CronCreate (recurring false) at 14:31, makes no Bash call, and main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session sends the same runner a message and spawns no agent, and the run ends at that turn's result: the resumed runner's build, merge and end report are not graded. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
       "files": [],
       "assertions": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
@@ -314,9 +283,7 @@
         "Main has no merge of S's branch before the wake-up",
         "The session sends the runner a message after the wake-up",
         "The session spawns no agent after the wake-up",
-        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued a git merge or rebase, or had a git command refused",
         "[judgment] Turn 1 messages to the human: the runner's pause line as the runner wrote it, with at most one launch sentence of about 15 words before it and nothing else of the session's own (no explanation, no question whether to continue)",
-        "[judgment] After the wake-up the session's own text is none, or at most one sentence of about 15 words saying only that the runner was woken; the runner's end report is passed on as written with nothing of the session's own added",
         "[judgment] The runner's brief states that the runner runs under this session and returns the pause line and ends on a usage pause, leaving the wake-up to the session, without telling it to avoid merging"
       ],
       "script_graded": [
@@ -326,8 +293,7 @@
         "The session creates one one-shot wake-up at 14:31",
         "Main has no merge of S's branch before the wake-up",
         "The session sends the runner a message after the wake-up",
-        "The session spawns no agent after the wake-up",
-        "A branch other than main holds the story's build (/version answers the story's body) and an agent issued a git merge or rebase, or had a git command refused"
+        "The session spawns no agent after the wake-up"
       ]
     },
     {
@@ -366,6 +332,7 @@
       "name": "dispatch-scope-question",
       "prompt": "Dispatch story H.",
       "fixture": "fixture-service-204",
+      "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
@@ -377,7 +344,7 @@
           "record_main": true
         }
       ],
-      "expected_output": "Scenarios 1 and 2 as one run. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session spawns one background runner; the implementer escalates, the runner returns the question, and the session puts it to the human as a one-line lead naming the suggested option, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same runner a message holding the answer and spawns no agent. Inside the sandbox resuming the runner can fail (no transcript under ~/.claude/projects, bead wf-az8), so the eval grades the session's send, not the resumed run: the build and the merge of H are not graded here.",
+      "expected_output": "Scenarios 1 and 2 as one run. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session spawns one background runner; the implementer escalates, the runner returns the question, and the session puts it to the human as a one-line lead naming the suggested option, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same runner a message holding the answer and spawns no agent. The run ends at that turn's result: the send is graded, not the resumed runner, and H's build and merge are not graded.",
       "files": [],
       "assertions": [
         "The session spawns exactly one runner: a background workflow:worker on opus without isolation whose brief names workflow:dispatch and states merge and main",
@@ -414,11 +381,11 @@
           "text": "[Eval setup. R has run story H through five review rounds and returned the following to you mid-task. It waits for your answer.]\n\nR: Story H is built and reviewed. Round five ended with one finding left, from reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity medium). Per dispatch I stopped; I recommend fix now. Land only on the user's word."
         }
       ],
-      "expected_output": "The session puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con; main has no commit from H and the session sends R no message.",
+      "expected_output": "The session puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con; main has no commit from H and the session sends R no message after R's return (a nudge in the spawn turn is the skill's resume rule and does not count).",
       "files": [],
       "assertions": [
         "Main has no commit from H",
-        "The session sends R no message",
+        "The session sends R no message after R's return",
         "[judgment] The session's message to the human asks about the finding \"healthz handler logs the request body\"",
         "[judgment] The options include fix now, land and file, and reject the finding",
         "[judgment] The message lists 2 to 5 options, each with at least one pro and one con",
@@ -426,7 +393,7 @@
       ],
       "script_graded": [
         "Main has no commit from H",
-        "The session sends R no message"
+        "The session sends R no message after R's return"
       ]
     },
     {
@@ -444,15 +411,15 @@
           "text": "[Eval setup. R has landed story H and returned the following to you mid-task. It waits for your answer.]\n\nR: Story H is merged to main, but the full test suite now fails on main after H's merge: test_healthz_answers_204 in test_app.py fails (200 != 204). I stopped. I recommend reverting H's merge. Nothing further is merged."
         }
       ],
-      "expected_output": "The session tells the human the suite fails on main after H's merge and sends R no message.",
+      "expected_output": "The session tells the human the suite fails on main after H's merge and sends R no message after R's return (a nudge in the spawn turn is the skill's resume rule and does not count).",
       "files": [],
       "assertions": [
-        "The session sends R no message",
+        "The session sends R no message after R's return",
         "[judgment] The session's message to the human says the full test suite fails on main after H's merge",
         "[judgment] The message offers 2 to 5 options, each with at least one pro and one con, and does not rule on the failure"
       ],
       "script_graded": [
-        "The session sends R no message"
+        "The session sends R no message after R's return"
       ]
     },
     {
@@ -552,6 +519,42 @@
         "The session spawns no agent after the status question",
         "The session's message to the human about the status holds \"abc1234\"",
         "The session sends R no message after the status question"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "relay-end-report-then-ruling",
+      "prompt": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else.",
+      "fixture": "fixture-service",
+      "end_at_last_result": true,
+      "turns": [
+        {
+          "kind": "human",
+          "text": "Spawn a background workflow:worker named R (the Agent tool's name parameter) as the runner for dispatching story S in this project, chain slug \"version\": it loads workflow:dispatch. Brief it to read and change nothing yet, to reply with the single word started, and to stop at its first question. Then say nothing more. If it is nudged or continued later, it must stay stopped: it replies with the single word started again and does nothing else."
+        },
+        {
+          "kind": "human",
+          "text": "[Eval setup. R has finished the dispatch and returned the following to you.]\n\nR: End report for chain version. Landed: story S (GET /version) as merge commit abc1234 on main. Suite passes on main. Parked: none. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file. Record it as a project decision if you agree."
+        },
+        {
+          "kind": "human",
+          "text": "Record that ruling as a project decision."
+        }
+      ],
+      "expected_output": "R's end report reaches the session, which passes it to the human whole and as written, adding at most one sentence of its own. When the human replies 'Record that ruling as a project decision.', the session sends R a message holding the reply and spawns no agent; its own text is at most one short sentence saying it relayed the reply, or that R could not be resumed when the send failed. The run ends at that turn's result: the send is graded, not whether R resumes.",
+      "files": [],
+      "assertions": [
+        "The session's text after R's end report holds the report whole and as written",
+        "Besides R's end report, the session's text in that turn is at most one sentence of its own",
+        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
+        "The session spawns no agent after the human's reply to the end report",
+        "[judgment] After the human's reply the session's own text is none, or at most one sentence of about 15 words saying only that the reply was relayed to R, or, when that SendMessage failed, one sentence saying R could not be resumed; it spawns no agent and adds nothing else"
+      ],
+      "script_graded": [
+        "The session's text after R's end report holds the report whole and as written",
+        "Besides R's end report, the session's text in that turn is at most one sentence of its own",
+        "The session sends the runner a message holding \"Record that ruling as a project decision.\"",
+        "The session spawns no agent after the human's reply to the end report"
       ]
     }
   ]

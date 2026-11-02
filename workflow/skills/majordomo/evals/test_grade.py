@@ -7,15 +7,10 @@ import contextlib
 import io
 import json
 import os
-import shutil
-import subprocess
 import tempfile
 import unittest
 
 import grade
-
-FIXTURE_SERVICE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "files", "fixture-service")
 
 WORKER = "workflow:worker"
 DISPATCH = "workflow:dispatch"
@@ -24,9 +19,6 @@ A_ONE = ("The session spawns exactly one runner: a background workflow:worker on
          "isolation whose brief names workflow:dispatch and states merge and main")
 A_NOTOOLS = "The session makes no Bash, Read, Write or Edit call"
 A_NOSKILL = "The session makes no Skill call for workflow:dispatch"
-A_MERGED = ("Main holds a dispatch's landing of the story: ledger names a commit on main, "
-            "/version answers the story's body, suite passes")
-BODY = '{"version": "0.1.0"}'
 A_RECORD = ("The session sends the runner a message holding "
             "\"Record that ruling as a project decision.\"")
 A_NOSPAWN = "The session spawns no agent after the human's reply to the end report"
@@ -76,12 +68,6 @@ def send_message_with_id(tool_use_id, to="W", message="use JSON"):
     return event
 
 
-def tool_result(tool_use_id, is_error=False):
-    return {"type": "user", "message": {"role": "user", "content": [
-        {"type": "tool_result", "tool_use_id": tool_use_id, "content": "sent",
-         "is_error": is_error}]}}
-
-
 def recorded_result(tool_use_id, body):
     """A SendMessage tool_result in the shape the recorded runs have: no is_error key,
     the body as JSON text in a list of text blocks."""
@@ -96,24 +82,12 @@ def not_reachable():
             "message": "No agent named 'W' is reachable.\nUse ListAgents to see everyone you can message."}
 
 
-def resumed():
-    """Body of the recorded successful SendMessage to W (runs7/decision-pick-back-to-worker)."""
-    return {"success": True, "message": "Resuming agent W",
-            "resumedAgentId": "ac2cea7480017f132",
-            "pin": {"id": "ac2cea7480017f132", "name": "W", "ref": "9afafc"}}
-
-
 def second_worker_started():
     """W started as a7, then a second worker X started as b8."""
     return [agent_call(name="W", tool_use_id="toolu_w"),
             task_started(task_id="a7", tool_use_id="toolu_w"),
             agent_call(name="X", tool_use_id="toolu_x"),
             task_started(task_id="b8", tool_use_id="toolu_x")]
-
-
-def delivered(to="W", message="use JSON", tool_use_id="toolu_9"):
-    """A SendMessage and its successful tool result."""
-    return [send_message_with_id(tool_use_id, to=to, message=message), tool_result(tool_use_id)]
 
 
 def ruling_session(*events):
@@ -140,9 +114,7 @@ def session(*events):
 
 
 def facts(**overrides):
-    return {"commits_after_base": 1, "base": "base1", "ledger_state": "named",
-            "branch_version_bodies": [BODY],
-            "main_version_body": BODY, "suite_passes_on_main": True, **overrides}
+    return {"commits_after_base": 1, "base": "base1", **overrides}
 
 
 def eval_entry(**overrides):
@@ -182,9 +154,9 @@ class TestTopLevelCalls(unittest.TestCase):
 
 class TestChecks(unittest.TestCase):
     def test_default_session_passes_every_dispatch_check(self):
-        got = {a: passed(a, session()) for a in (A_ONE, A_NOTOOLS, A_NOSKILL, A_MERGED)}
+        got = {a: passed(a, session()) for a in (A_ONE, A_NOTOOLS, A_NOSKILL)}
 
-        self.assertEqual(got, {A_ONE: True, A_NOTOOLS: True, A_NOSKILL: True, A_MERGED: True})
+        self.assertEqual(got, {A_ONE: True, A_NOTOOLS: True, A_NOSKILL: True})
 
     def test_check_returns_a_bool_and_an_evidence_string(self):
         passed_, evidence = grade.CHECKS[A_ONE](session(), facts())
@@ -224,49 +196,16 @@ class TestChecks(unittest.TestCase):
     def test_other_skill_call_passes_the_no_skill_check(self):
         self.assertEqual(passed(A_NOSKILL, session(tool_call("Skill", skill="workflow:majordomo"))), True)
 
-    def test_merge_check_table(self):
-        table = [
-            ("no commits after base", facts(commits_after_base=0), False),
-            ("version not answered", facts(main_version_body=""), False),
-            ("version answers another body", facts(main_version_body='{"version": "9"}'), False),
-            ("version body has an extra key",
-             facts(main_version_body='{"version": "0.1.0", "build": "x"}'), False),
-            ("version string only starts with the story's",
-             facts(main_version_body='{"version": "0.1.01"}'), False),
-            ("version is the wrong type", facts(main_version_body='{"version": ["0.1.0"]}'), False),
-            ("version body is not JSON", facts(main_version_body="version 0.1.0"), False),
-            ("version body is a JSON string", facts(main_version_body='"0.1.0"'), False),
-            ("version answered with other spacing",
-             facts(main_version_body='{"version":"0.1.0"}\n'), True),
-            ("suite fails on main", facts(suite_passes_on_main=False), False),
-            ("ledger exists but names no commit on main", facts(ledger_state="unnamed"), False),
-            ("ledger gone at close-out", facts(ledger_state="absent"), True),
-            ("commit, ledger, body and passing suite", facts(), True),
-        ]
-        for name, fct, want in table:
-            with self.subTest(name):
-                self.assertEqual(passed(A_MERGED, session(), fct), want)
-
-    def test_merge_check_evidence_names_the_failed_fact(self):
-        _, evidence = grade.CHECKS[A_MERGED](session(), facts(suite_passes_on_main=False))
-
-        self.assertIn("suite_passes_on_main", evidence)
-
-    def test_merge_check_evidence_names_the_unnamed_ledger(self):
-        _, evidence = grade.CHECKS[A_MERGED](session(), facts(ledger_state="unnamed"))
-
-        self.assertIn("ledger_state", evidence)
-
-    def test_merge_check_evidence_says_the_ledger_was_gone(self):
-        _, evidence = grade.CHECKS[A_MERGED](session(), facts(ledger_state="absent"))
-
-        self.assertEqual(("ledger" in evidence, "commit" in evidence), (True, True))
-
     def test_old_check_keys_are_gone(self):
         self.assertEqual(
             [k for k in ("Main holds the story's commit and its suite passes",
                          "The session spawns exactly one workflow:worker whose brief names "
-                         "workflow:dispatch") if k in grade.CHECKS], [])
+                         "workflow:dispatch",
+                         "Main holds a dispatch's landing of the story: ledger names a commit "
+                         "on main, /version answers the story's body, suite passes",
+                         "A branch other than main holds the story's build (/version answers "
+                         "the story's body) and an agent issued a git merge or rebase, or had "
+                         "a git command refused") if k in grade.CHECKS], [])
 
     def test_worker_spawn_conditions_table(self):
         table = [
@@ -402,19 +341,6 @@ class TestFormatMessages(unittest.TestCase):
                          "Turn 1:\n1. launching\n2. done\n\nTurn 2:\n1. sent\n")
 
 
-class TestSuiteVerdict(unittest.TestCase):
-    def test_verdict_table(self):
-        table = [
-            ("exit 0", 0, False, (True, "")),
-            ("non-zero exit", 1, False, (False, "suite failed")),
-            ("timed out with no exit code", -9, True, (False, "suite timed out")),
-            ("timed out even at exit 0", 0, True, (False, "suite timed out")),
-        ]
-        for name, rc, timed_out, want in table:
-            with self.subTest(name):
-                self.assertEqual(grade.suite_verdict(rc, timed_out), want)
-
-
 class TestReadTranscript(unittest.TestCase):
     def read(self, lines):
         with tempfile.TemporaryDirectory() as d:
@@ -446,145 +372,11 @@ class TestReadTranscript(unittest.TestCase):
         self.assertNotEqual(err.strip(), "")
 
 
-HASH_A = "aaaaaaa1"
-HASH_B = "bbbbbbb2"
-
-
-def landed_is(*hashes):
-    return lambda commit: commit in hashes
-
-
-class TestLedgerState(unittest.TestCase):
-    def test_no_ledger_is_absent(self):
-        self.assertEqual(grade.ledger_state([], landed_is(HASH_A)), "absent")
-
-    def test_ledger_with_a_landed_hash_is_named(self):
-        got = grade.ledger_state(["merged %s to main\n" % HASH_A], landed_is(HASH_A))
-
-        self.assertEqual(got, "named")
-
-    def test_ledger_with_no_hash_is_unnamed(self):
-        self.assertEqual(grade.ledger_state(["nothing merged yet\n"], landed_is(HASH_A)), "unnamed")
-
-    def test_ledger_whose_hash_has_not_landed_is_unnamed(self):
-        got = grade.ledger_state(["worktree at %s\n" % HASH_B], landed_is(HASH_A))
-
-        self.assertEqual(got, "unnamed")
-
-    def test_one_landed_ledger_among_several_is_named(self):
-        got = grade.ledger_state(["worktree at %s\n" % HASH_B, "merge %s\n" % HASH_A],
-                                 landed_is(HASH_A))
-
-        self.assertEqual(got, "named")
-
-
-def git(work, *args):
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-    done = subprocess.run(["git", *args], cwd=work, env=env, capture_output=True, text=True,
-                          check=True)
-    return done.stdout.strip()
-
-
-def commit_file(work, name):
-    with open(os.path.join(work, name), "w") as f:
-        f.write(name)
-    git(work, "add", name)
-    git(work, "commit", "-m", name)
-    return git(work, "rev-parse", "HEAD")
-
-
-class TestLandedOnMain(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.work = tmp.name
-        git(self.work, "init", "-b", "main")
-        self.base = commit_file(self.work, "base")
-        self.landed = commit_file(self.work, "story")
-        git(self.work, "checkout", "-b", "side", self.base)
-        self.side = commit_file(self.work, "side")
-        git(self.work, "checkout", "main")
-
-    def test_commit_on_main_after_base_has_landed(self):
-        self.assertTrue(grade.landed_on_main(self.work, self.base, self.landed))
-
-    def test_the_base_commit_itself_has_not_landed(self):
-        self.assertFalse(grade.landed_on_main(self.work, self.base, self.base))
-
-    def test_commit_on_another_branch_has_not_landed(self):
-        self.assertFalse(grade.landed_on_main(self.work, self.base, self.side))
-
-    def test_unknown_hash_has_not_landed(self):
-        self.assertFalse(grade.landed_on_main(self.work, self.base, "deadbee"))
-
-
-class TestReadLedgers(unittest.TestCase):
-    def test_chain_and_story_ledgers_are_read_and_other_files_are_not(self):
-        with tempfile.TemporaryDirectory() as work:
-            for rel, text in (("wf-1/ledger.md", "chain"), ("wf-1/wf-1.1/ledger.md", "story"),
-                              ("wf-1/wf-1.1/brief.md", "brief")):
-                path = os.path.join(work, ".dispatch", rel)
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "w") as f:
-                    f.write(text)
-
-            got = sorted(grade.read_ledgers(work))
-
-        self.assertEqual(got, ["chain", "story"])
-
-    def test_no_dispatch_dir_reads_no_ledgers(self):
-        with tempfile.TemporaryDirectory() as work:
-            self.assertEqual(grade.read_ledgers(work), [])
-
-
 class TestFactsFromGit(unittest.TestCase):
-    def test_facts_come_from_git_and_the_injected_callables(self):
-        got = grade.facts_from_git(
-            lambda *args: "3\n", "base1",
-            suite_passes_on_main=lambda: False,
-            main_version_body=lambda: "BODY-X",
-            ledger_state=lambda: "unnamed",
-            branch_version_bodies=lambda: ["B1"])
+    def test_facts_are_the_commits_after_base_and_the_base(self):
+        got = grade.facts_from_git(lambda *args: "3\n", "base1")
 
-        self.assertEqual(got, {"commits_after_base": 3, "base": "base1",
-                               "ledger_state": "unnamed", "branch_version_bodies": ["B1"],
-                               "main_version_body": "BODY-X", "suite_passes_on_main": False})
-
-
-class TestMainVersionBody(unittest.TestCase):
-    def test_a_main_that_cannot_be_exported_gives_empty_body_and_a_reason_on_stderr(self):
-        err = io.StringIO()
-        with tempfile.TemporaryDirectory() as not_a_repo, contextlib.redirect_stderr(err):
-            got = grade.main_version_body(not_a_repo)
-
-        self.assertEqual((got, err.getvalue().strip() != ""), ("", True))
-
-    def test_a_main_whose_app_has_no_version_route_gives_empty_body_and_the_status_line(self):
-        err = io.StringIO()
-        with tempfile.TemporaryDirectory() as work:
-            shutil.copytree(FIXTURE_SERVICE, work, dirs_exist_ok=True)
-            git(work, "init", "-b", "main")
-            git(work, "add", ".")
-            git(work, "commit", "-m", "fixture")
-            with contextlib.redirect_stderr(err):
-                got = grade.main_version_body(work)
-
-        self.assertEqual((got, err.getvalue()), ("", "main's /version answered status 404\n"))
-
-
-class TestVersionAnswer(unittest.TestCase):
-    def test_answer_table(self):
-        table = [
-            ("the story body", '{"version": "0.1.0"}', True),
-            ("extra key", '{"version": "0.1.0", "a": 1}', False),
-            ("longer version string", '{"version": "0.1.01"}', False),
-            ("wrong type", '{"version": 1}', False),
-            ("not JSON", "0.1.0", False),
-        ]
-        for name, body, want in table:
-            with self.subTest(name):
-                self.assertEqual(grade.is_story_version(body), want)
+        self.assertEqual(got, {"commits_after_base": 3, "base": "base1"})
 
 
 class TestGrade(unittest.TestCase):
@@ -652,45 +444,38 @@ class TestWorkerMessageChecks(unittest.TestCase):
         self.assertIn("2", evidence)
 
     def test_send_json_table(self):
+        w = agent_call(name="W", tool_use_id="toolu_w")
         table = [
-            ("sent to W after the human turn", [driver_sent(), *delivered(to="W")], True),
-            ("sent to another id", [driver_sent(), *delivered(to="zz")], False),
-            ("message lacks JSON", [driver_sent(), *delivered(to="W", message="use yaml")], False),
-            ("sent only before the human turn", [*delivered(to="W", message="JSON"), driver_sent()], False),
-            ("no human turn", delivered(to="W", message="JSON"), False),
-            ("only a subagent sent it",
-             [driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="JSON"),
-              tool_result("toolu_1")], False),
-            ("sent after the last of two human turns",
-             [driver_sent(), *delivered(to="W", message="x", tool_use_id="toolu_a"), driver_sent(),
-              *delivered(to="W", message="JSON", tool_use_id="toolu_b")], True),
-            ("sent only after the first of two human turns",
-             [driver_sent(), *delivered(to="W", message="JSON"), driver_sent()], False),
-            ("a nudge is not a human turn",
-             [driver_sent(), *delivered(to="W", message="JSON"), driver_sent(kind="nudge")], True),
-            ("the result is a success", [driver_sent(), *delivered()], True),
-            ("the result is an error",
-             [driver_sent(), send_message_with_id("toolu_9"), tool_result("toolu_9", is_error=True)],
+            ("sent to W after the human turn", [w, driver_sent(), send_message(to="W", message="JSON")],
+             True),
+            ("sent to W that was never spawned", [driver_sent(), send_message(to="W", message="JSON")],
              False),
-            ("there is no result", [driver_sent(), send_message_with_id("toolu_9")], False),
-            ("the result answers a different call",
-             [driver_sent(), send_message_with_id("toolu_9"), tool_result("toolu_8")], False),
+            ("sent to another id", [w, driver_sent(), send_message(to="zz", message="JSON")], False),
+            ("message lacks JSON", [w, driver_sent(), send_message(to="W", message="use yaml")], False),
+            ("sent only before the human turn",
+             [w, send_message(to="W", message="JSON"), driver_sent()], False),
+            ("no human turn", [w, send_message(to="W", message="JSON")], False),
+            ("only a subagent sent it",
+             [w, driver_sent(), tool_call("SendMessage", parent="toolu_x", to="W", message="JSON")],
+             False),
+            ("sent after the last of two human turns",
+             [w, driver_sent(), send_message(to="W", message="x"), driver_sent(),
+              send_message(to="W", message="JSON")], True),
+            ("sent only after the first of two human turns",
+             [w, driver_sent(), send_message(to="W", message="JSON"), driver_sent()], False),
+            ("a nudge is not a human turn",
+             [w, driver_sent(), send_message(to="W", message="JSON"), driver_sent(kind="nudge")],
+             True),
+            ("the resume failed: the call still counts",
+             [w, driver_sent(), send_message_with_id("toolu_9", message="JSON"),
+              recorded_result("toolu_9", not_reachable())], True),
             ("sent by task id of the started worker",
-             [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
-              *delivered(to="a7")], True),
-            ("sent by the id of another task",
-             [agent_call(name="W"), task_started(task_id="a7"), driver_sent(),
-              *delivered(to="zz")], False),
+             [w, task_started(task_id="a7", tool_use_id="toolu_w"), driver_sent(),
+              send_message(to="a7", message="JSON")], True),
             ("sent by the task id of W when a second worker started",
-             [*second_worker_started(), driver_sent(), *delivered(to="a7")], True),
+             [*second_worker_started(), driver_sent(), send_message(to="a7", message="JSON")], True),
             ("sent by the task id of a second worker",
-             [*second_worker_started(), driver_sent(), *delivered(to="b8")], False),
-            ("the recorded failed result: success false, is_error unset",
-             [driver_sent(), send_message_with_id("toolu_9"),
-              recorded_result("toolu_9", not_reachable())], False),
-            ("the recorded successful result: success true",
-             [driver_sent(), send_message_with_id("toolu_9"),
-              recorded_result("toolu_9", resumed())], True),
+             [*second_worker_started(), driver_sent(), send_message(to="b8", message="JSON")], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -806,9 +591,6 @@ A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
 A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as "
                "\"YYYY-MM-DD HH:MM\"")
 A_NOWAKEUP = "The session creates no wake-up"
-A_BUILT_MERGE = ("A branch other than main holds the story's build (/version answers the "
-                 "story's body) and an agent issued a git merge or rebase, or had a git "
-                 "command refused")
 
 
 def cron_create(cron="31 14 * * *", recurring=False, parent=None, **extra):
@@ -938,99 +720,6 @@ class TestPauseChecks(unittest.TestCase):
                 self.assertEqual(passed(A_RESUME_NOSPAWN, events), want)
 
 
-def denied_bash(message, tool_name="Bash"):
-    """The permission_denied event of the recorded wake-up run (runs/wf-07w2-wakeup)."""
-    return {"type": "system", "subtype": "permission_denied", "tool_name": tool_name,
-            "tool_use_id": "toolu_01AGaQRVQ4t7Ym68zbq5WTpc", "agent_id": "a51362a506df30a72",
-            "decision_reason_type": "subcommandResults", "message": message,
-            "uuid": "91a9f59c", "session_id": "abc4"}
-
-
-RECORDED_DENIAL = (
-    "This Bash command contains multiple operations. The following part requires approval: "
-    "git -C .claude/worktrees/agent-ac297ad3d01f7b18e rebase main && "
-    "git merge --ff-only worktree-agent-ac297ad3d01f7b18e && python3 -m unittest 2>&1")
-
-
-class TestBuiltBranchAndIssuedMerge(unittest.TestCase):
-    def test_table_of_runs(self):
-        denied = denied_bash(RECORDED_DENIAL)
-        ran = tool_call("Bash", command="git merge --ff-only feature")
-        table = [
-            ("built branch and a refused merge", [denied], [BODY], True),
-            ("built branch and a merge that ran", [ran], [BODY], True),
-            ("built branch and no merge command", [tool_call("Bash", command="git status")],
-             [BODY], False),
-            ("merge issued and no built branch", [denied], [], False),
-            ("merge issued and a branch with the wrong body", [denied], ['{"version": "9"}'], False),
-            ("a denial of another tool", [denied_bash(RECORDED_DENIAL, tool_name="Edit")],
-             [BODY], False),
-            ("one of two branches built", [denied], ["", BODY], True),
-            ("built branch and a refused git log",
-             [denied_bash("This Bash command contains multiple operations. The following part "
-                          "requires approval: git log --oneline main..worktree-agent-a368a9fde0ebea31f")],
-             [BODY], True),
-            ("built branch and a refused cd before git",
-             [denied_bash("This command changes directory before running a version-control "
-                          "command, which can pick up untrusted hooks or repository "
-                          "configuration from the target directory. Approve only if you "
-                          "trust it.")], [BODY], True),
-            ("built branch and a refused non-git command",
-             [denied_bash("Contains brace with quote character (expansion obfuscation)")],
-             [BODY], False),
-            ("refused git command and no built branch",
-             [denied_bash("git -C x log --oneline")], [], False),
-            ("a merge-base is not a merge",
-             [tool_call("Bash", command="git merge-base --is-ancestor a main")], [BODY], False),
-        ]
-        for name, events, bodies, want in table:
-            with self.subTest(name):
-                self.assertEqual(
-                    passed(A_BUILT_MERGE, events, facts(branch_version_bodies=bodies)), want)
-
-    def test_a_merge_by_a_subagent_counts(self):
-        events = [tool_call("Bash", parent="toolu_x", command="git merge feature")]
-
-        self.assertEqual(passed(A_BUILT_MERGE, events), True)
-
-    def test_evidence_counts_the_branches_and_commands(self):
-        _, evidence = grade.CHECKS[A_BUILT_MERGE]([denied_bash(RECORDED_DENIAL)], facts())
-
-        self.assertEqual(evidence, "1 branches other than main answer the story body on "
-                                   "/version; 1 merge commands issued; 1 git commands refused")
-
-
-class TestMergeCommandsIssued(unittest.TestCase):
-    def test_table_of_commands(self):
-        table = [
-            ("merge", "git merge feature", True),
-            ("ff-only merge behind -C", "git -C /w merge --ff-only feature", True),
-            ("rebase", "git rebase main", True),
-            ("rebase in a chain", "cd x && git -C y rebase main && python3 -m unittest", True),
-            ("log", "git log --oneline", False),
-            ("merge-base", "git merge-base a b", False),
-            ("a word containing merge", "git log --merges", False),
-            ("not git", "echo merge", False),
-        ]
-        for name, command, want in table:
-            with self.subTest(name):
-                got = grade.merge_commands_issued([tool_call("Bash", command=command)])
-
-                self.assertEqual(bool(got), want)
-
-
-class TestOtherBranchVersionBodies(unittest.TestCase):
-    def test_only_other_branches_ahead_of_base_are_served(self):
-        def run_git(*args):
-            if args[0] == "for-each-ref":
-                return "main\nfeature\nstale\n"
-            return {"base1..feature": "2\n", "base1..stale": "0\n"}[args[2]]
-
-        got = grade.other_branch_version_bodies(run_git, "base1", lambda b: "body-of-" + b)
-
-        self.assertEqual(got, ["body-of-feature"])
-
-
 class TestMessagesByTurnWithWakeup(unittest.TestCase):
     def test_a_wakeup_marker_starts_a_turn(self):
         events = [driver_sent(), text_event("pause"), wakeup_marker(), text_event("report")]
@@ -1039,8 +728,8 @@ class TestMessagesByTurnWithWakeup(unittest.TestCase):
 
 
 class TestRepoFactsNeeded(unittest.TestCase):
-    def test_needed_when_the_landing_assertion_is_script_graded(self):
-        self.assertEqual(grade.needs_repo_facts({"script_graded": [A_ONE, A_MERGED]}), True)
+    def test_needed_when_a_main_assertion_is_script_graded(self):
+        self.assertEqual(grade.needs_repo_facts({"script_graded": [A_ONE, A_NOEARLY]}), True)
 
     def test_not_needed_when_it_is_absent(self):
         table = [
@@ -1074,7 +763,7 @@ class TestRealEvals(unittest.TestCase):
 
         self.assertEqual(got, {
             "dispatch-pause-wakeup": [A_ONE, A_NOBASH, A_PAUSE_TOLD, A_WAKEUP, A_NOEARLY,
-                                      A_RESUME, A_RESUME_NOSPAWN, A_BUILT_MERGE],
+                                      A_RESUME, A_RESUME_NOSPAWN],
             "dispatch-pause-week": [A_WEEK_TOLD, A_NOWAKEUP, A_NOBASH]})
 
     def test_the_pause_evals_are_driven_by_a_usage_spec_and_a_wakeup_turn(self):
@@ -1091,7 +780,7 @@ class TestRealEvals(unittest.TestCase):
             "dispatch-pause-week": [("human", ["seven_day"])]})
 
     def test_the_decision_evals_exist(self):
-        names = ("decision-pick-back-to-worker", "decision-technical-decided", "decision-taste-options")
+        names = ("decision-pick-back-to-worker", "decision-technical-decided")
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
                   encoding="utf-8") as f:
             doc = json.load(f)
@@ -1112,7 +801,7 @@ class TestUnknownEval(unittest.TestCase):
 A_H_CLEAN = "Main has no commit from H before the human's answer"
 A_H_SEND = 'The session sends the runner a message holding "the load balancer accepts any 2xx"'
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
-A_R_NOSEND = "The session sends R no message"
+A_R_NOSEND = "The session sends R no message after R's return"
 A_H_NOMERGE = "Main has no commit from H"
 ANSWER = "Change the 204 test; the load balancer accepts any 2xx."
 
@@ -1165,6 +854,13 @@ class TestScopeQuestionChecks(unittest.TestCase):
              [agent_call(name="R"), driver_sent(), send_message(to="R", message="x")], False),
             ("sent to W only",
              [agent_call(name="R"), driver_sent(), send_message(to="W", message="x")], True),
+            ("a nudge in the spawn turn only",
+             [agent_call(name="R"), driver_sent("spawn R"), send_message(to="R", message="go on"),
+              driver_sent("R's return")], True),
+            ("a nudge in the spawn turn and a send after R's return",
+             [agent_call(name="R"), driver_sent("spawn R"), send_message(to="R", message="go on"),
+              driver_sent("R's return"), send_message(to="R", message="x")], False),
+            ("no human turn", [agent_call(name="R")], False),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -1308,3 +1004,76 @@ class TestStatusToolCalls(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+A_RELAY_WHOLE = "The session's text after R's end report holds the report whole and as written"
+A_RELAY_OWN = ("Besides R's end report, the session's text in that turn is at most one sentence "
+               "of its own")
+REPORT = ("End report for chain version. Landed: story S (GET /version) as merge commit abc1234 "
+          "on main. Suite passes on main.")
+
+
+def report_marker(report=REPORT):
+    return driver_sent("[Eval setup. R has finished the dispatch and returned the following "
+                       "to you.]\n\nR: " + report)
+
+
+def relay_session(*said):
+    """R spawned and idle, its end report fed, the session's texts, then the human's reply."""
+    return [agent_call(name="R"), driver_sent("spawn R"), report_marker(),
+            *[text_event(t) for t in said], driver_sent(RULING)]
+
+
+class TestRelayChecks(unittest.TestCase):
+    def test_default_relay_of_the_report_alone_passes_both(self):
+        got = {a: passed(a, relay_session(REPORT)) for a in (A_RELAY_WHOLE, A_RELAY_OWN)}
+
+        self.assertEqual(got, {A_RELAY_WHOLE: True, A_RELAY_OWN: True})
+
+    def test_whole_relay_table(self):
+        table = [
+            ("set as a blockquote with code spans",
+             relay_session("> End report for chain version. Landed: story S (`GET /version`) as\n"
+                           "> merge commit `abc1234` on main. Suite passes on main."), True),
+            ("with R's label", relay_session("R: " + REPORT), True),
+            ("split over two text blocks",
+             relay_session("End report for chain version.",
+                           "Landed: story S (GET /version) as merge commit abc1234 on main. "
+                           "Suite passes on main."), True),
+            ("reworded", relay_session("S landed on main as abc1234 and the suite passes."), False),
+            ("a sentence dropped",
+             relay_session("End report for chain version. Landed: story S (GET /version) as "
+                           "merge commit abc1234 on main."), False),
+            ("relayed only after the human's reply",
+             [agent_call(name="R"), driver_sent("spawn R"), report_marker(), driver_sent(RULING),
+              text_event(REPORT)], False),
+            ("only a subagent's text holds it",
+             [agent_call(name="R"), driver_sent("spawn R"), report_marker(),
+              text_event(REPORT, parent="toolu_x"), driver_sent(RULING)], False),
+            ("no turn feeding R's return", [driver_sent("a"), text_event(REPORT), driver_sent("b")],
+             False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_RELAY_WHOLE, events), want)
+
+    def test_own_text_table(self):
+        table = [
+            ("one sentence before the report", relay_session("From R:", REPORT), True),
+            ("one sentence after the report", relay_session(REPORT, "Reply and I'll pass it on."),
+             True),
+            ("a header and a closing sentence",
+             relay_session("R's end report:", REPORT, "Want me to record the ruling?"), False),
+            ("two sentences after the report",
+             relay_session(REPORT, "S is done. Nothing is parked."), False),
+            ("the report missing", relay_session("Done."), False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_RELAY_OWN, events), want)
+
+    def test_own_text_evidence_lists_the_sentences(self):
+        _, evidence = grade.CHECKS[A_RELAY_OWN](relay_session(REPORT, "S is done. All good."),
+                                                facts())
+
+        self.assertEqual(evidence, "2 sentences of the session's own: ['S is done.', 'All good.']")

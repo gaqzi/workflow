@@ -31,10 +31,16 @@ the wakeup marker "main_head", the commit main pointed at when it was sent.
 A turn of any kind with "record_main": true gets "main_head" in its marker too,
 so the grader can tell whether main had moved before that turn.
 
+An eval with "end_at_last_result": true ends the run as soon as the last
+turn's result arrives: the driver kills claude at once, even with background
+tasks pending or a resumed agent not yet back, and exits 0. Earlier turns
+still wait for the session to settle. Such an eval grades the call the last
+turn makes, not what a resumed or background agent does after it.
+
 Exit status: 0 when the session finished, 2 on a usage error, 3 when the
 overall timeout killed it, 4 when claude exited non-zero, 5 when claude
 exited zero without a result event, 6 when the driver itself killed
-claude after the session finished. main prints the code, reason and
+claude after the session finished (an end_at_last_result kill exits 0). main prints the code, reason and
 claude's return code to stderr.
 """
 import json
@@ -241,10 +247,13 @@ def run_env(env, usage_path):
     return {**env, "DISPATCH_USAGE_FILE": usage_path}
 
 
-def exit_status(returncode, events, timed_out, killed_after_finish=False):
+def exit_status(returncode, events, timed_out, killed_after_finish=False,
+                ended_at_last_result=False):
     """Driver exit code for how the session ended; see the module docstring."""
     if timed_out:
         return 3
+    if ended_at_last_result:
+        return 0
     if killed_after_finish:
         return 6
     if returncode != 0:
@@ -363,8 +372,11 @@ def turn_open_after_last_result(events):
                for e in events_after_last_result(events))
 
 
-def decide(events, turns, sent, quiet_seconds=0):
-    """Next driver step: ("send", turn), ("wait",) or ("finish",).
+def decide(events, turns, sent, quiet_seconds=0, end_at_last_result=False):
+    """Next driver step: ("send", turn), ("wait",), ("finish",) or ("end",).
+
+    With end_at_last_result, a result after the last turn sent ends the run
+    ("end": kill claude now), whatever is still pending or unreturned.
 
     After GRACE_SECONDS of silence following a result with no pending task,
     the session counts as idle even if a notification turn never arrived.
@@ -373,6 +385,8 @@ def decide(events, turns, sent, quiet_seconds=0):
     """
     if sent == 0:
         return ("send", turns[0])
+    if end_at_last_result and sent == len(turns) and result_follows_last_turn_sent(events):
+        return ("end",)
     grace = (quiet_seconds >= GRACE_SECONDS and not pending_tasks(events)
              and any(e.get("type") == "result" for e in events)
              and result_follows_last_turn_sent(events)
@@ -410,6 +424,7 @@ def load_scenario(evals_text, name):
                 "fixture": entry.get("fixture", "fixture-service"),
                 "model": entry.get("model", "sonnet"),
                 "turns": entry.get("turns") or [{"kind": "human", "text": entry["prompt"]}],
+                "end_at_last_result": entry.get("end_at_last_result", False),
             }
     raise KeyError(name)
 
@@ -447,15 +462,17 @@ def read_lines(stream, lines):
     lines.put(None)
 
 
-def run_session(command, cwd, turns, transcript_path, env, usage_path=None):
+def run_session(command, cwd, turns, transcript_path, env, usage_path=None,
+                end_at_last_result=False):
     """Run the process, feeding turns by decide(). Returns (exit_status(), claude's return code).
     A turn's "usage" spec is written to usage_path just before the turn is sent; a turn
-    with a spec and no usage_path raises ValueError."""
+    with a spec and no usage_path raises ValueError. With end_at_last_result, claude is
+    killed as soon as the last turn's result arrives."""
     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True, bufsize=1, env=env)
     lines = queue.Queue()
     threading.Thread(target=read_lines, args=(proc.stdout, lines), daemon=True).start()
-    events, sent, timed_out, killed_after_finish = [], 0, False, False
+    events, sent, timed_out, killed_after_finish, ended = [], 0, False, False, False
     started = last_event = time.monotonic()
     with open(transcript_path, "a", encoding="utf-8") as log:
 
@@ -479,7 +496,11 @@ def run_session(command, cwd, turns, transcript_path, env, usage_path=None):
                     proc.kill()
                     timed_out = True
                     break
-                step = decide(events, turns, sent, now - last_event)
+                step = decide(events, turns, sent, now - last_event, end_at_last_result)
+                if step[0] == "end":
+                    proc.kill()
+                    ended = True
+                    break
                 if step[0] == "finish":
                     break
                 if step[0] == "send":
@@ -527,7 +548,7 @@ def run_session(command, cwd, turns, transcript_path, env, usage_path=None):
             if line is None:
                 break
             take(line)
-    return (exit_status(proc.returncode, events, timed_out, killed_after_finish),
+    return (exit_status(proc.returncode, events, timed_out, killed_after_finish, ended),
             proc.returncode)
 
 
@@ -566,7 +587,8 @@ def main(argv):
         json.dump(fake_usage(int(time.time())), f)
     status, returncode = run_session(command, work, scenario["turns"],
                          os.path.join(out_dir, "transcript.jsonl"),
-                         run_env(os.environ, usage_path), usage_path)
+                         run_env(os.environ, usage_path), usage_path,
+                         scenario["end_at_last_result"])
     print("exit %d: %s (claude returncode %s)"
           % (status, EXIT_REASONS[status], returncode), file=sys.stderr)
     return status

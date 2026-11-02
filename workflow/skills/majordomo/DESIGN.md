@@ -314,6 +314,20 @@ pause), and a second `CronCreate` would fire the runner twice. The
 answer is an exception to the text cap, like the options message,
 because the human asked for it.
 
+**Evals assert only what runs the same way every time in the
+sandbox.** The project rule (CLAUDE.md, SKILL TEXT CHANGES) applied
+here: no majordomo eval grades a resumed agent's work, a merge
+reaching main, or a later turn that needs either. A step that resumes
+an agent (the pick to W, the decision to W, the answer or the wake-up
+to the runner, the ruling to R) is graded by the SendMessage call to
+the agent that was spawned, never by its tool result, and the eval
+sets `end_at_last_result`, so drive.py kills the session once that
+turn's result arrives. Earlier turns still wait for the session to
+settle, because their setup must be complete. The fixtures hold what
+the prompt needs and nothing that answers it: the scratch CLI's
+CLAUDE.md does not say where the retry policy lives, so `lookup`
+measures the scout, not the session reading its own context.
+
 **The eval's allowed tools are what recorded runs needed.** The list in
 evals/drive.py holds what recorded runs needed, scoped to the commands
 seen: pace.sh invoked from the plugin dir, python3 -m unittest, ls,
@@ -359,27 +373,28 @@ to build X", the majordomo's first move is a story-definition
 interview, then a backlog, then dispatch or a hand-off suggestion,
 never building directly.
 
-Prompts and assertions live in `evals/evals.json`: prompts for an
-idea to build, a one-sentence change, a lookup, an unattended defined
-story, and a dispatch to a runner, driven over several turns where
-the eval needs them (`evals/drive.py`, graded by `evals/grade.py`).
-Each has script-checkable assertions on the transcript's tool calls
-and at most one judgment assertion. For the dispatch eval the session
-spawns one background runner, never loads dispatch itself, runs no
-pre-check, and writes at most one sentence of about 15 words, saying
-only that the runner is launched, between the spawn and the end
-report (no progress line or nudge text), and from the human's
-reply to the end of the run its own text is at most one such
-sentence saying it was relayed, a pause line or end report the runner
-sends back being passed on as written.
+Prompts and assertions live in `evals/evals.json`, each driven as one
+stream-json process on its fixture (`evals/drive.py`) and graded by
+`evals/grade.py`, with judgment assertions graded by sonnet. Every
+assertion holds on any run in the sandbox (see the deterministic-eval
+decision): an eval whose last turn resumes an agent sets
+`end_at_last_result` and grades the call that turn made.
+
+The dispatch evals end at a call. `dispatch-to-runner` ends at the
+spawn: one background runner, its brief, and at most one launch
+sentence. `dispatch-pause-wakeup` ends at the wake-up's SendMessage
+to the same runner and `dispatch-scope-question` at the answer's
+SendMessage, each with no spawn after it; the second records main's
+commit before the answer (`record_main`). `relay-end-report-then-ruling`
+feeds R's end report as its return, checks by script that it is
+relayed whole with at most one sentence added, then that "Record that
+ruling as a project decision." goes to R by SendMessage with no spawn.
 
 The question evals (`dispatch-scope-question`,
 `dispatch-leftover-finding`, `dispatch-suite-fails-on-main`) use
-`fixture-service-204`, whose test asserts `/healthz` returns 204. The
-first is the real runner with a turn that records main's commit before
-the human's answer (`record_main`); the other two start a real
-background worker named R as the runner and feed its return as the
-setup message, as the decision evals feed W's.
+`fixture-service-204`, whose test asserts `/healthz` returns 204; the
+last two start a real background worker named R as the runner and
+feed its return as the setup message, as the decision evals feed W's.
 
 The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set
 the usage file per turn through the driver's `usage` spec and feed the
@@ -399,10 +414,21 @@ question evals do. The paused eval needs no usage spec: the pause line
 is fed as R's return, and the session's own wake-up is graded from its
 `CronCreate`, not awaited.
 
-Last measured result: the working-tree skill text on top of 05c816f,
-sonnet, one run per eval. idea-to-build, one-sentence-change, and
-unattended-defined-story pass; lookup 4 of 5, the fail caused by the
-scout agent type not being installed in the run environment.
+Last measured result: the whole-skill loop on the skill text of
+fcfa1aa with the eval trim on top (2026-11-02), one run per eval on
+its declared model (sonnet unless named), new text only. All 20 evals
+pass every assertion: idea-to-build, one-sentence-change, lookup,
+unattended-defined-story, dispatch-to-runner,
+decision-trivial-no-example, decision-two-real-alternatives,
+decision-yes-or-no, decision-pick-back-to-worker,
+decision-technical-decided, decision-other-area,
+dispatch-pause-wakeup, dispatch-pause-week, dispatch-scope-question,
+dispatch-leftover-finding, dispatch-suite-fails-on-main,
+status-from-ledger, status-while-paused, status-after-end-report,
+relay-end-report-then-ruling. dispatch-leftover-finding was regraded
+from the same transcript after its no-message check was scoped to
+after R's return: the session's nudge of R in the spawn turn is the
+resume rule at work, not a reply to the finding.
 
 ## Lessons
 
@@ -427,31 +453,21 @@ scout agent type not being installed in the run environment.
   second clause forecast the next step. The launch sentence now
   bars a promise or forecast of what comes next, as the post-relay
   sentence does.
-- Resuming a stopped agent can fail inside the sandbox when its
-  transcript under `~/.claude/projects`, on Claude Code's built-in
-  sandbox deny list, cannot be found: "No transcript found" in the
-  wf-u1v decision eval, while the wf-07w.2 wake-up run resumed fine.
-  So the pause evals grade the session's resume call (SendMessage to
-  the same runner, no spawn), not the tool result. Bead wf-az8
-  tracks the systemic fix.
+- Coverage that moved to review: a landing on main (the runner's
+  merge, the built branch, `/version` on main, the suite on main), the
+  resumed run after a wake-up or an answer, and the end report that
+  follows it. Inside the sandbox resuming a stopped agent can fail
+  (its transcript under `~/.claude/projects` is on Claude Code's
+  sandbox deny list: "No transcript found", bead wf-az8), and the
+  eval's git list pins `-C` to the work dir, so a runner's rebase and
+  merge from its worktree is refused and main never gets the merge.
+  Both measure the sandbox, not the session, so the evals end at the
+  call (decision wf-36b). Check these by reading a real dispatch, not
+  by eval.
 - With no rule for a failed resume (run 6, `dispatch-scope-question`),
   the session spawned a second runner and wrote its landing report
   after "No transcript found". The failed resume now ends in one
   sentence and no spawn.
-- Do not grade H's build or merge in `dispatch-scope-question`: the
-  runner asked its question itself before spawning an implementer, and
-  resuming it with the answer failed in the sandbox ("No transcript
-  found", bead wf-az8). The eval grades the send, not the resumed run.
-- The eval's git list pins `-C` to the work dir, so a runner's
-  `git -C .claude/worktrees/<agent> rebase main && git merge --ff-only
-  <branch>` from inside its worktree is refused and main never gets
-  the merge. In-sandbox evals therefore grade the built branch (a
-  branch other than main whose `/version` answers the story's body)
-  and the issued merge command, not main's landing; the list is not
-  widened. A runner may be refused earlier git commands in its worktree
-  and never reach the merge, so a refused git command by the runner or
-  its children also passes, as long as the built branch is there. Bead
-  wf-az8 tracks the systemic fix.
 - After a wake-up the session rewrote the runner's end report
   (reworded, sections renamed, merged or dropped, "To finish:",
   "Ruling for you to confirm:" and "Learnings" added) because "handled
