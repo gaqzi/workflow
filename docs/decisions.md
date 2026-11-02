@@ -25,6 +25,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-yiz | When resuming a dispatch implementer fails, the session spawns no replacement; it tells the human and that story waits | dispatch, majordomo |
 | wf-5zc | Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
 | wf-yhv | A dispatch runs one feature, landed on a feature branch and reviewed before main | dispatch |
+| wf-6r7 | Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop | dispatch, majordomo |
 
 ## Accepted
 
@@ -410,6 +411,30 @@ Review fixes become fixups to the story commits on the feature branch, not new s
 \## Alternatives Considered
 
 Review after the stories reach main (fixes need new stories or rewriting main); chains that mix features (cross-feature dependencies need rebasing the feature branch and a resume procedure, which drew a major finding in three reviews).
+
+### wf-6r7: Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop
+
+Areas: dispatch, majordomo
+
+\## Context
+
+The user found work slow to land. For skill text (SKILL.md, agents/*.md), dispatch's implementer / test-writer / green / reviewer loop catches nothing that script/test and the CLAUDE.md reviews do not.
+
+\## Decision
+
+Dispatch is for code only. A change to skill text is not dispatched: a majordomo worker makes it directly, validated per CLAUDE.md SKILL TEXT CHANGES (script/test, one sonnet review, an opus review for a new or changed rule). The eval-run budget in dispatch's brief (wf-6fh) is closed as obsolete, because skill-text run budgets are fixed by CLAUDE.md.
+
+\## Rationale
+
+Spend checks in proportion to what a mistake costs (tenet 1). The loop is slow, and for skill text it duplicates checks that already exist.
+
+\## Alternatives Considered
+
+Dispatching skill-text stories through the full loop (slow, no extra catches); an eval-run budget line in dispatch's brief (wf-6fh).
+
+#### How it was decided
+
+Decided by the user ("keep dispatch to code only"), 2026-11-02. Closes wf-6fh as obsolete.
 
 ## To decide
 
