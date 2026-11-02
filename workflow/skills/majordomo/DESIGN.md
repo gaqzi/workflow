@@ -294,7 +294,9 @@ continue-with-SendMessage rule would swallow it; a message that asks
 for more goes to the runner whole under the existing rules. While the
 latest end report stands (the runner not resumed since, a failed
 resume leaving it standing), that report is the record and the answer
-needs no agent, in a sentence or two in the report's own words. The
+needs no agent, in a sentence or two in the report's own words. Any
+other runner return (a relayed question, a launch word, a reply to a
+nudge) is not the state, so the scout reads the ledger. The
 session relays what the scout returned in the ledger's own words, so
 the human reads the state as the runner wrote it. A status question
 creates and deletes no wake-up: a pause line in the ledger is covered
@@ -397,8 +399,11 @@ scout agent type not being installed in the run environment.
 
 - Without "what you have seen is not the state", the session answered
   a status question from the runner's last return ("started") and
-  spawned no scout (`status-from-ledger`, sonnet). Only an end report
-  counts as a record the session already holds.
+  spawned no scout (`status-from-ledger`, sonnet). A rule naming only
+  the launch word still let the session answer from a relayed question
+  (the g1 run: "stuck on permissions"). Only an end report counts as a
+  record the session already holds; name every other return as not
+  the state.
 - Eval that last regressed: none; the suite in `evals/evals.json`
   has not been run.
 - With "say nothing after the spawn", and later with "no text in the

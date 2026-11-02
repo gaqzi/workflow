@@ -125,9 +125,9 @@ one-off questions skip the flow and go to a scout or a worker.
   state. While the latest end report stands (the runner has not been
   resumed since; a failed resume leaves it standing), the answer is in
   that report: say what it says in a sentence or two, in the report's
-  own words, and spawn no agent. Otherwise,
-  also when the runner's last return was only a launch word or a
-  nudge, what you have seen is not the state: spawn one
+  own words, and spawn no agent. Otherwise, a runner return that is
+  not the end report is not the state (a relayed question, a launch
+  word and a reply to a nudge included): spawn one
   `workflow:scout` whose prompt names
   `.dispatch/<chain-slug>/ledger.md` (the slug you gave the runner) and
   asks for each story's state and the pause state, if any. Tell the
