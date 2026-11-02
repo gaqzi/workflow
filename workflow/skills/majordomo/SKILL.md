@@ -316,8 +316,11 @@ Fast-forward merge the branch into main; if the merge is not a
 fast-forward, stop and tell the user. Then remove its worktree with
 `git worktree remove <path>` run as the bare command, with no `cd`,
 `&&` or `-C`, because the sandbox exempts only that form, and delete
-its branch with `git branch -d`. The yes to that commit covers these
-steps and nothing more: main is not pushed.
+its branch with `git branch -d`. If git refuses either because the
+harness has locked the worktree, leave the worktree and its branch,
+without forcing or unlocking, and name them to the user as open
+until "land the plane" cleans them up. The yes to that commit covers
+these steps and nothing more: main is not pushed.
 
 A commit brief states the approval: the yes for this one commit, or
 the grant as the briefing rules say. It also names

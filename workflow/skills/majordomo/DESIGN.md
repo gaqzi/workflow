@@ -234,7 +234,12 @@ merge that is not a fast-forward, the session stops and tells the
 user, since reaching the checkout with `cd` or `-C` would break the
 bare form below. `git worktree remove` is run as the bare command
 (no `cd`, `&&` or `-C`) because the project's sandbox exclusion
-matches only that form. The yes to the commit covers the merge and
+matches only that form. Claude Code locks the worktree of an agent
+it isolated, and the branch is checked out there, so the removal and
+the branch delete can fail; the session then leaves both and names
+them to the user as open, and they are cleaned up at "land the
+plane" (wf-zs6, wf-av6). Forcing or unlocking is ruled out (tenet
+6). The yes to the commit covers the merge and
 the cleanup, as a dispatch request covers dispatch's landing steps,
 and nothing more: main is not pushed. Rejected: the isolated worker
 landing itself (it cannot reach the main checkout), a second,
@@ -479,6 +484,9 @@ pass.
   back while its children run and its resume by id fails in the
   sandbox, and its reports reach the session anyway (wf-jdc; evidence
   wf-ekn, wf-8vq, wf-j4n, wf-jyb).
+- Reviewed only, check in real use: leaving a harness-locked worktree
+  after landing an isolated worker's commit. The lock shows only after
+  a real worker returns, so no single prompt reproduces it.
 - Untested, check in real use: frozen agent-written text (wf-swl)
   under a carte blanche or unattended grant, where the rule does not
   say whether the run continues while the text waits; and a worker
