@@ -103,6 +103,11 @@ SKILL.md and real use:
   alone.
 - Agreement is not recorded: after "Yes, go with that.", `/feedback`
   leaves no bead labeled `feedback`.
+- story-definition's handoff checklist: a run of the handoff loads
+  feedback and puts the counts line in the handoff message. A session
+  with a rejected scaffolding story one files one bead and reports
+  `1 filed`; one without a pushback reports `0 filed` and the open
+  count.
 
 ## Lessons
 

@@ -538,6 +538,10 @@ Across the set:
   every shared resource the parallel stories touch been settled in the
   epic?
 
+Before showing the stories, load workflow:feedback and run it over this
+session. Its counts line for story-definition goes in the message that
+shows them.
+
 Then show the stories to the user before filing. They are the ones who
 will see what the session missed.
 

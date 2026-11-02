@@ -61,6 +61,14 @@ Verification before skeleton follows the Outside-In loop: the failing
 outer test defines done, so it has to be nameable before the first
 slice is chosen.
 
+**The handoff checklist runs workflow:feedback before the stories are
+shown.** The author asked for the session's pushbacks to be recorded
+without remembering to ask, and the handoff is where story-definition's
+session ends. A step before "Then show the stories" loads the feedback
+skill, and its counts line for story-definition goes in the message
+that shows the stories, so the author sees how much correction the
+skill is waiting on, even at zero.
+
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
 agents ask the user for things the router was one grep away from
