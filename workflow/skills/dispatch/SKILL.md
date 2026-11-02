@@ -176,12 +176,23 @@ worktree under `.claude/worktrees/` in the repo.
    .claude/worktrees/feature-<feature-branch> main`. Never check the
    feature branch out in the main checkout. Record its branch and
    worktree in the chain ledger, with main's head at that moment.
-2. Create the story's worktree from the feature branch:
+2. Before each story starts, list the uncommitted changes, tracked or
+   untracked, in the main checkout with `git status --porcelain`. The
+   story's directories are those the project's instructions map the
+   story's areas to, when they keep such a map; else the directories
+   of the paths on its brief's Entry point and Existing patterns
+   lines. A change under one of them goes to the user with your
+   recommendation, and the story waits for their answer, as a parked
+   story does (see Chains), but is not asked again at the chain stop;
+   the stories that do not depend on the waiting story keep running. Any other change is reported to the
+   user in one line, with no recommendation, and the story starts. You
+   commit, stash or discard none of them.
+3. Create the story's worktree from the feature branch:
    `git worktree add -b <story-slug> .claude/worktrees/<story-slug>
    <feature-branch>`. Record its branch and worktree in the
    story ledger, and fill the brief's Worktree line with its absolute
    path and branch.
-3. Spawn `workflow:implementer` without worktree isolation, with the
+4. Spawn `workflow:implementer` without worktree isolation, with the
    brief path. It works and commits only in the brief's worktree.
 
 It returns one line: a status and a report path. Read the report, not
@@ -451,6 +462,9 @@ Only these, and always with a recommendation first:
 - An escalation packet from the arbiter or the implementer.
 - Leftover findings after round five, or a disputed finding.
 - A failing suite on main after merge.
+- An uncommitted change in the main checkout under a starting story's
+  directories, and the one line, with no recommendation, for any
+  other (see Build).
 - A squash conflict when landing the feature.
 - A story added to the chain, before its implementer is spawned.
 - A pause line.

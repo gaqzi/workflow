@@ -219,6 +219,17 @@ already excluded from git, and a fresh checkout writes
 existing checkout is refused. Story branches are deleted in the
 feature's worktree, where they are merged.
 
+**The user's uncommitted changes are raised before a story starts
+(wf-1mu.2).** Before each story's worktree is made, the coordinator
+lists the main checkout's uncommitted changes. One under the story's
+directories (its areas' directories where the project maps them, else
+those of its brief's Entry point and Existing patterns paths) goes to
+the user, and the story waits as a parked one does while independent
+stories run. Any other is told in one line and the story starts. The
+coordinator never commits, stashes or discards them: they are the
+user's work. An overlap found only at review or landing costs a
+rebase: in wf-jd3 uncommitted eval edits overlapped a bulk reformat.
+
 **Implementer commits in its worktree; coordinator merges.** The user
 prefers worktrees and wants the coordinator to merge as work finishes.
 Commit-style is preloaded into the implementer so each commit follows
@@ -496,6 +507,9 @@ defects that the close-out rules answer.
   lets the implementer commit without asking (wf-1mu.1). The defect
   showed only over a multi-turn dispatch (wf-jd3), so no single prompt
   reproduces it and it got review only.
+- Untested, checked by review only: raising uncommitted changes
+  before a story starts (wf-1mu.2). The overlap showed only over a
+  multi-turn dispatch (wf-jd3), so it got review only.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
