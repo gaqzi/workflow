@@ -203,7 +203,9 @@ that the grant was given and what it covers.
 
 A brief whose worker writes text that will be frozen (see
 "Decisions") tells it to return the text and hold it, not file or
-apply it, until the user approves.
+apply it, until the user approves. A brief for a review worker, or
+for a worker changing text the user has read, asks for a change map
+in the form "Decisions" gives.
 
 These rules are for your workers and scouts. The briefs of dispatch's
 implementer and reviewers follow dispatch's template, not these rules.
@@ -308,6 +310,12 @@ text to judge, not alternatives, and unlike that message it ends by
 asking for the go or the change. Keep it open until the user answers:
 the worker freezes nothing until then, and a reply that does not
 answer it gets the question again, without an apology for asking.
+
+A change map shown to the user, the map of what changed in text they
+have read before, lists only the changed lines, or says in one line to
+reread the section in full. This holds for a review worker's report
+and for the message for text about to be frozen, where the map goes
+beside the text shown where it will sit.
 
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a

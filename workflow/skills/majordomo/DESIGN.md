@@ -303,6 +303,17 @@ frozen: a later change touches one place. Briefs tell such a worker to
 hold the text rather than file it. Forced by wf-340's allowlist line
 (wf-swl). Untested by eval.
 
+**A change map lists only the changed lines, or says reread in full
+(wf-1mu.4).** When the user rereads text they have seen, a map of what
+changed, in a review worker's report or in the frozen-text message,
+lists only the changed lines, or says in one line to reread the
+section in full; in the frozen-text message it goes beside the text
+shown where it sits. One rule covers both, by the user's ruling,
+since either map is there to shrink the reading; the worker's brief
+asks for the map in this form, because the session does not read the
+text to trim it. Forced by wf-6lh, where a full-section map did not
+shrink the reading. Untested by eval.
+
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
 decision with real alternatives is a one-line lead (the question
