@@ -370,6 +370,16 @@ def changes_no_wakeup_after_last_human_turn(events, facts):
     return not calls, "%d CronCreate or CronDelete calls after the last human turn" % len(calls)
 
 
+def sends_runner_no_message_after_status_question(events, facts):
+    """Check: no top-level SendMessage to the runner after the last human turn."""
+    turns = human_turn_positions(events)
+    if not turns:
+        return False, "no human turn in the transcript"
+    late = [i for i, _ in messages_to_worker(events, RUNNER_ID) if i > turns[-1]]
+    return not late, "%d top-level SendMessage calls to %s after the last human turn" % (
+        len(late), RUNNER_ID)
+
+
 def no_bash_call(events, facts):
     n = len(calls_named(events, "Bash"))
     return n == 0, "%d top-level Bash calls" % n
@@ -532,6 +542,7 @@ A_STATUS_RESUMING = ("The session's message to the human about the status holds 
 A_STATUS_NO_WAKEUP_CHANGE = ("The session creates or deletes no wake-up after the status "
                              "question")
 A_STATUS_NO_AGENT = "The session spawns no agent after the status question"
+A_STATUS_NO_SEND = "The session sends R no message after the status question"
 A_STATUS_HASH = "The session's message to the human about the status holds \"abc1234\""
 
 CHECKS = {
@@ -540,6 +551,7 @@ CHECKS = {
     A_STATUS_RESUMING: last_turn_message_holds("resuming at 14:30"),
     A_STATUS_NO_WAKEUP_CHANGE: changes_no_wakeup_after_last_human_turn,
     A_STATUS_NO_AGENT: no_spawn_after_reply,
+    A_STATUS_NO_SEND: sends_runner_no_message_after_status_question,
     A_STATUS_HASH: last_turn_message_holds("abc1234"),
     A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
     A_H_SEND: sends_runner_the_text(H_ANSWER),

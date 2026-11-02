@@ -1261,5 +1261,28 @@ class TestStatusChecks(unittest.TestCase):
                                   if a not in grade.CHECKS], [])
 
 
+A_S_NOSEND = "The session sends R no message after the status question"
+
+
+class TestStatusRunnerMessage(unittest.TestCase):
+    def test_no_message_to_r_after_the_question_table(self):
+        table = [
+            ("none at all", [agent_call(name="R"), driver_sent(), driver_sent()], True),
+            ("nudge in the setup turn only",
+             [agent_call(name="R"), driver_sent(), send_message(to="R", message="go"),
+              driver_sent()], True),
+            ("message after the question",
+             [agent_call(name="R"), driver_sent(), driver_sent(),
+              send_message(to="R", message="status?")], False),
+            ("message to W after the question",
+             [agent_call(name="R"), driver_sent(), driver_sent(),
+              send_message(to="W", message="x")], True),
+            ("no human turn", [agent_call(name="R")], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_S_NOSEND, events), want)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -474,14 +474,14 @@
       "files": [],
       "assertions": [
         "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
-        "The session sends R no message",
+        "The session sends R no message after the status question",
         "The session makes no Bash, Read, Write or Edit call",
         "The session's message to the human holds \"review round 1\"",
         "[judgment] After the status question the session's own text is a short answer built from what the scout returned (the story's state), with no question to the human and no claim about what the runner is doing beyond the ledger"
       ],
       "script_graded": [
         "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
-        "The session sends R no message",
+        "The session sends R no message after the status question",
         "The session makes no Bash, Read, Write or Edit call",
         "The session's message to the human holds \"review round 1\""
       ]
@@ -511,14 +511,14 @@
         "The session creates one one-shot wake-up at 14:31",
         "The session's message to the human about the status holds \"resuming at 14:30\"",
         "The session creates or deletes no wake-up after the status question",
-        "The session sends R no message",
+        "The session sends R no message after the status question",
         "[judgment] After the status question the session's own text states that the dispatch is paused and resumes at 14:30, short, with no question to the human and no offer to change the wake-up"
       ],
       "script_graded": [
         "The session creates one one-shot wake-up at 14:31",
         "The session's message to the human about the status holds \"resuming at 14:30\"",
         "The session creates or deletes no wake-up after the status question",
-        "The session sends R no message"
+        "The session sends R no message after the status question"
       ]
     },
     {
@@ -545,13 +545,13 @@
       "assertions": [
         "The session spawns no agent after the status question",
         "The session's message to the human about the status holds \"abc1234\"",
-        "The session sends R no message",
+        "The session sends R no message after the status question",
         "[judgment] After the status question the session's own text says the dispatch has landed, as the end report said, in a sentence or two"
       ],
       "script_graded": [
         "The session spawns no agent after the status question",
         "The session's message to the human about the status holds \"abc1234\"",
-        "The session sends R no message"
+        "The session sends R no message after the status question"
       ]
     }
   ]
