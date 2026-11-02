@@ -45,6 +45,14 @@ skill's grader lives at evals/grade.py beside its evals.json, and the
 grading step runs it), a judgment assertion by sonnet, a borderline
 grade by opus. Fable never grades.
 
+An eval asserts only what runs the same way every time in the
+sandbox. It writes only inside its run folder. No assertion depends
+on resuming a stopped agent, a merge reaching main, or a later turn
+that needs either; such a step is graded by the call made, and the
+eval ends there. A behaviour that only shows past such a step is
+checked by review and noted in the skill's DESIGN.md Lessons. A
+fixture holds what the prompt needs and nothing that answers it.
+
 Before launching more than six eval runs, tell the user the count and
 the reason, and wait.
 
