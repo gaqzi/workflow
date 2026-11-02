@@ -12,6 +12,7 @@ prints comes only from the exported records.
 """
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
@@ -46,15 +47,20 @@ def run(**overrides):
     )
 
 
-def run_script(repo, fake_bin, tmp_path, *args, answer=""):
+def run_script(repo, fake_bin, tmp_path, *args, answer="", first_export_fails=False):
     records = tmp_path / "answer"
     records.write_text(answer, encoding="utf-8")
+    marker = (
+        {"BD_FAKE_FIRST_EXPORT_FAILS": str(tmp_path / "first-export-failed")}
+        if first_export_fails
+        else {}
+    )
     shutil.copy(script_path("context"), repo / "script" / "context")
     (repo / "script" / "context").chmod(0o755)
     done = subprocess.run(
         ["script/context", *args],
         cwd=repo,
-        env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
+        env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records), **marker),
         capture_output=True,
         text=True,
         check=False,
@@ -272,3 +278,109 @@ def test_an_area_prints_the_decisions_of_the_areas_it_loads_and_its_rules_files_
             "  Keep fixtures small.\n"
         ),
     )
+
+
+def test_a_rules_file_hard_linked_to_a_file_outside_the_repo_is_refused_and_nothing_is_printed(
+    repo, fake_bin, tmp_path
+):
+    (repo / ".beads" / "workflow-project-areas.json").write_text(
+        a.areas().with_area("api", rules=["r"]).text()
+    )
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "r.md").write_text("Outside text.\n")
+    (repo / ".claude" / "rules").mkdir(parents=True)
+    os.link(tmp_path / "elsewhere" / "r.md", repo / ".claude" / "rules" / "r.md")
+
+    got = run_script(repo, fake_bin, tmp_path, "--area", "api")
+
+    assert (got.exit_code, got.stdout, ".claude/rules/r.md" in got.stderr) == (
+        2,
+        "",
+        True,
+    )
+
+
+def test_a_claimed_bead_whose_area_has_a_hard_linked_rules_file_is_refused_before_it_is_claimed(
+    repo, fake_bin, tmp_path
+):
+    (repo / ".beads" / "workflow-project-areas.json").write_text(
+        a.areas().with_area("api", rules=["r"]).text()
+    )
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "r.md").write_text("Outside text.\n")
+    (repo / ".claude" / "rules").mkdir(parents=True)
+    os.link(tmp_path / "elsewhere" / "r.md", repo / ".claude" / "rules" / "r.md")
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        "rb-b1",
+        "--claim",
+        answer=a.jsonl(a.bead().build(), a.bead().with_id("rb-b2").build()),
+    )
+
+    statuses = [
+        json.loads(line)["status"]
+        for line in (tmp_path / "answer").read_text().splitlines()
+    ]
+    assert (
+        got.exit_code,
+        got.stdout,
+        ".claude/rules/r.md" in got.stderr,
+        statuses,
+    ) == (
+        2,
+        "",
+        True,
+        ["open", "open"],
+    )
+
+
+def test_a_claimed_bead_whose_first_export_fails_still_prints_the_rules_of_its_area(
+    repo, fake_bin, tmp_path
+):
+    (repo / ".beads" / "workflow-project-areas.json").write_text(
+        a.areas().with_area("api", rules=["r"]).text()
+    )
+    (repo / ".claude" / "rules").mkdir(parents=True)
+    (repo / ".claude" / "rules" / "r.md").write_text("Name handlers after the verb.\n")
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        "rb-b1",
+        "--claim",
+        answer=a.jsonl(a.bead().build()),
+        first_export_fails=True,
+    )
+
+    assert (
+        got.exit_code,
+        "━━ Rules: r\n\n  Name handlers after the verb.\n" in got.stdout,
+    ) == (0, True)
+
+
+def test_a_claimed_bead_whose_first_export_fails_is_refused_when_its_rules_file_is_hard_linked(
+    repo, fake_bin, tmp_path
+):
+    (repo / ".beads" / "workflow-project-areas.json").write_text(
+        a.areas().with_area("api", rules=["r"]).text()
+    )
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "r.md").write_text("Outside text.\n")
+    (repo / ".claude" / "rules").mkdir(parents=True)
+    os.link(tmp_path / "elsewhere" / "r.md", repo / ".claude" / "rules" / "r.md")
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        "rb-b1",
+        "--claim",
+        answer=a.jsonl(a.bead().build()),
+        first_export_fails=True,
+    )
+
+    assert (got.exit_code, ".claude/rules/r.md" in got.stderr) == (2, True)

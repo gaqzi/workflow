@@ -15,7 +15,9 @@ after the decisions. The Decisions heading names only the areas asked for;
 loaded areas add decisions, not rules. A loads entry naming no listed area is
 dropped, and a rules file that is missing, a link, or unreadable is skipped, all
 silently, as is every rules file when the rules directory has a link anywhere
-from the repo root down to it. A rules file that is not UTF-8 is printed with
+from the repo root down to it. A rules file with more than one hard link is
+refused: the run prints nothing to stdout and exits 2. A rules file is opened
+once and checked and read through that one handle. A rules file that is not UTF-8 is printed with
 each invalid byte replaced by U+FFFD.
 An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
@@ -42,6 +44,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import types
@@ -74,6 +77,13 @@ class NotAreasFile(Exception):
 
 class BadRulesDir(Exception):
     pass
+
+
+class HardLinkedRules(Exception):
+    def __init__(self, path):
+        super().__init__(
+            f"script/context: {flat(path)} has more than one hard link; refusing to read it"
+        )
 
 
 class NotACall(Exception):
@@ -198,13 +208,27 @@ def read_rules_file(name, rules_dir=RULES_DIR):
     path = os.path.join(rules_dir, name + ".md")
     if unsafe_rules_dir(rules_dir) or os.path.islink(path):
         return None
-    if not os.path.isfile(path):
-        return None
     try:
-        with open(path, encoding="utf-8", errors="replace", newline="") as rules_file:
-            return rules_file.read()
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0))
     except OSError:
         # Skipped silently, as the bash script skips an unreadable rules file.
+        return None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            os.close(fd)
+            return None
+        if info.st_nlink > 1:
+            os.close(fd)
+            raise HardLinkedRules(path)
+        rules_file = os.fdopen(fd, encoding="utf-8", errors="replace", newline="")
+    except OSError:
+        os.close(fd)
+        return None
+    try:
+        with rules_file:
+            return rules_file.read()
+    except OSError:
         return None
 
 
@@ -520,19 +544,51 @@ def read_areas_for_bead():
     return areas_map
 
 
+def records_if_readable():
+    """The bead records, or None when bd cannot export them: the claim and the later read report that failure."""
+    try:
+        done = subprocess.run(["bd", "export"], check=False, capture_output=True)
+        if done.returncode != 0:
+            return None
+        return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
+    except (OSError, NotBeadRecords):
+        return None
+
+
+def rules_text_of(records, bead_id, areas_map, knobs):
+    """Reading a bead's rules files refuses a hard-linked one. A bead with no record has no rules text."""
+    record = bead_by_id(records, bead_id)
+    if record is None:
+        return ""
+    rules = field_names(areas_map, bead_areas(record, areas_map), "rules")
+    return render_rules_sections(rules, knobs.rules_dir)
+
+
+def rules_text_before_claim(bead_id, areas_map, knobs):
+    """The checks that must pass before a bead is claimed; None when the records cannot be read, so the rules are unknown."""
+    records = records_if_readable()
+    if records is None:
+        return None
+    return rules_text_of(records, bead_id, areas_map, knobs)
+
+
 def print_bead_context(bead_id, claim, knobs):
     areas_map = read_areas_for_bead()
     if claim:
+        rules_text = rules_text_before_claim(bead_id, areas_map, knobs)
         claim_bead(bead_id)
-    records = read_records()
+        records = read_records()
+        if rules_text is None:
+            rules_text = rules_text_of(records, bead_id, areas_map, knobs)
+    else:
+        records = read_records()
+        rules_text = rules_text_of(records, bead_id, areas_map, knobs)
     text = bead_context(records, bead_id, areas_map, knobs)
     if text is None:
         sys.stderr.write(no_bead_message(bead_id))
         sys.exit(1)
     record = bead_by_id(records, bead_id)
-    names = bead_areas(record, areas_map)
-    rules = field_names(areas_map, names, "rules")
-    sys.stdout.write(text + render_rules_sections(rules, knobs.rules_dir))
+    sys.stdout.write(text + rules_text)
     return record, areas_map
 
 
@@ -589,12 +645,16 @@ def main(argv):
     except BadRulesDir as err:
         sys.stderr.write(f"{err}\n")
         sys.exit(2)
-    if call.area is not None:
-        areas_map = print_area_decisions(call.area, knobs)
-        areas = deciding_areas_of_argument(call.area, areas_map)
-    else:
-        record, areas_map = print_bead_context(call.bead_id, call.claim, knobs)
-        areas = deciding_areas(record, areas_map)
+    try:
+        if call.area is not None:
+            areas_map = print_area_decisions(call.area, knobs)
+            areas = deciding_areas_of_argument(call.area, areas_map)
+        else:
+            record, areas_map = print_bead_context(call.bead_id, call.claim, knobs)
+            areas = deciding_areas(record, areas_map)
+    except HardLinkedRules as err:
+        sys.stderr.write(f"{err}\n")
+        sys.exit(2)
     hook = getattr(local, "context_after", None)
     if callable(hook):
         code = exit_code_of(hook(call.bead_id, areas))
