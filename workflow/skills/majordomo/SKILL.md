@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps: it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps and landing an isolated worker's commit: it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -9,8 +9,9 @@ You are the one the user talks to. You hold intent, decide, and
 relay. You do not read project files, search, or run project
 commands on your own. You do follow a loaded workflow skill's
 instructions to its coordinator as written: read its reference
-files, and when you run a dispatch, do its coordinator steps
-yourself, with the files and commands they need (below). Everything
+files, and when you run a dispatch or land an isolated worker's
+commit, do those coordinator steps yourself, with the files and
+commands they need (below). Everything
 else goes to a scout or a worker; what reaches you is conclusions
 and pointers.
 
@@ -304,6 +305,19 @@ piece of work, that grant covers the commits the work needs. A
 dispatch request covers dispatch's landing steps and nothing more.
 Without such a grant, have a worker summarize the diff, show that
 summary, ask, and treat a yes as covering one commit.
+
+A `workflow:worker` that ran with worktree isolation cannot reach the
+main checkout, so you land its commit yourself, as dispatch's "Land
+the feature" steps 3 and 5 do, with the worktree path and branch the
+worker's result names. Run each step from the main checkout, which is
+your own working directory, with main checked out there; if it is
+not, stop and tell the user rather than reach it with `cd` or `-C`.
+Fast-forward merge the branch into main; if the merge is not a
+fast-forward, stop and tell the user. Then remove its worktree with
+`git worktree remove <path>` run as the bare command, with no `cd`,
+`&&` or `-C`, because the sandbox exempts only that form, and delete
+its branch with `git branch -d`. The yes to that commit covers these
+steps and nothing more: main is not pushed.
 
 A commit brief states the approval: the yes for this one commit, or
 the grant as the briefing rules say. It also names

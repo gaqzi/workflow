@@ -47,7 +47,8 @@ rule is stated as a boundary so the session does not argue itself
 into "just one file". The boundary is what a loaded workflow skill
 tells its coordinator: its reference files are read, and a dispatch's
 coordinator steps (ledger, briefs, pace.sh, the diff, the landing, the
-suite on main) are done with the files and commands they need.
+suite on main) are done with the files and commands they need, as is
+landing an isolated worker's approved commit (see Commits).
 Everything else goes to a scout or a worker.
 
 **Dispatch is coordinated from this session (decision wf-jdc).** The
@@ -220,6 +221,25 @@ or the grant and what it covers), since the talking session runs
 nothing itself. The commit brief names the paths to stage and the
 worker checks the staged hunks, because the tree may hold changes
 that are not this thread's.
+
+**The session lands an isolated worker's approved commit (wf-gq2).**
+A `workflow:worker` run with worktree isolation commits on its own
+branch but cannot touch the main checkout, so the session, from the
+main checkout, fast-forward merges that branch into main, removes the
+worktree, and deletes the branch, following dispatch's "Land the
+feature" steps 3 and 5, with the path and branch the worker's result
+names. Every step runs in the session's own working directory, which
+must be the main checkout with main checked out; otherwise, and on a
+merge that is not a fast-forward, the session stops and tells the
+user, since reaching the checkout with `cd` or `-C` would break the
+bare form below. `git worktree remove` is run as the bare command
+(no `cd`, `&&` or `-C`) because the project's sandbox exclusion
+matches only that form. The yes to the commit covers the merge and
+the cleanup, as a dispatch request covers dispatch's landing steps,
+and nothing more: main is not pushed. Rejected: the isolated worker
+landing itself (it cannot reach the main checkout), a second,
+non-isolated worker to land it (a spawn for three git commands), and
+dropping isolation for session-created worktrees.
 
 **Workers decide implementation; the user's calls go up.** A worker
 decides implementation judgment within its scope and stops only on
