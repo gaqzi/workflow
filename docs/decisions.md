@@ -15,6 +15,9 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-hik | Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing | repo |
 | wf-irj | A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten | commit-style, dispatch |
 | wf-njm | One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits | commit-style |
+| wf-3tv | Lint strictly with ruff's defaults, pinned by the lock file | repo |
+| wf-gto | Every new lint suppression is shown to the human | repo |
+| wf-nps | Dependency changes are approved by the human | repo |
 
 ## Accepted
 
@@ -221,6 +224,78 @@ abstractions.
 #### How it was decided
 
 Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its scope part. The fixup part is wf-irj.
+
+### wf-3tv: Lint strictly with ruff's defaults, pinned by the lock file
+
+Areas: repo
+
+\## Context
+
+ruff's default rules cover many rule families (UP, SIM, B, S, PLW...), not just pyflakes and pycodestyle errors.
+
+\## Decision
+
+script/fmt runs ruff's default rules plus import sorting, with no rule list in the config. Changing the ruff version in uv.lock is its own change, and it carries the fixes the new defaults require.
+
+\## Rationale
+
+ruff's defaults are a vetted standard, and pinning means an upgrade can't turn CI red without warning.
+
+\## Alternatives Considered
+
+An explicit select list (keeps us maintaining a rule list), or the old E/F-only defaults (misses likely bugs).
+
+#### How it was decided
+
+Decided by the user during wf-jd3, 2026-11-02.
+
+### wf-gto: Every new lint suppression is shown to the human
+
+Areas: repo
+
+\## Context
+
+wf-jd3 added two `# noqa: S102` comments on exec calls that run the repo's own script/local hook.
+
+\## Decision
+
+Suppress one line at a time, with the reason on that line, and never in the config. Any change that adds a `noqa` lists each one in its report, so the human can push back before it lands.
+
+\## Rationale
+
+A suppression is a judgment call, and only the human can overrule it if they see it.
+
+\## Alternatives Considered
+
+Config-level ignores (hidden), or banning suppressions outright (forces behaviour changes like replacing exec with importlib).
+
+#### How it was decided
+
+Decided by the user during wf-jd3, 2026-11-02.
+
+### wf-nps: Dependency changes are approved by the human
+
+Areas: repo
+
+\## Context
+
+wf-jd3 added ruff as a dev dependency; the user wants dependency changes to need their approval.
+
+\## Decision
+
+A story that adds or changes a dependency names it, and approving the story approves the dependency. An implementer that needs a dependency the story doesn't name stops and escalates. script/test runs `uv run --frozen`, which fails on a lock file that doesn't match pyproject.toml instead of updating it.
+
+\## Rationale
+
+A dependency is a supply-chain and maintenance commitment only the human should make.
+
+\## Alternatives Considered
+
+Letting agents add dependencies freely, or blocking all writes to the uv cache, which doesn't stop dependency edits and breaks `uv run`, since uv writes its cache lock on every run.
+
+#### How it was decided
+
+Decided by the user during wf-jd3, 2026-11-02.
 
 ## To decide
 
