@@ -80,11 +80,11 @@ Check the repo first.
   exactly `{}`, treat it as no areas (named areas count as the answer
   here; the last branch below), and say plainly, in the question, that
   the installer will overwrite that file with the answer, and only
-  after a yes. Otherwise
-  read it, show it, and after the maintainer says yes, install with
-  its content as `--areas`. If they decline, stop. Areas named in the
-  invocation do not override the file: mention them and suggest the
-  maintainer edit the file themselves if they want them.
+  after a yes. Otherwise read it, show it, and after the maintainer
+  says yes, install with its content as `--areas`. If they decline,
+  stop. Areas named in the invocation do not override the file:
+  mention them and suggest the maintainer edit the file themselves if
+  they want them.
 - No areas file and no areas named (in the invocation, as in
   `/project-setup install billing search`, or in an answer): do not
   run the installer, run nothing that writes, and write nothing to the
@@ -97,8 +97,9 @@ Check the repo first.
 
 In the no-areas branch (including a `{}` file), when areas are named,
 in the invocation or in an answer, turn each name into a key matching
-the pattern (lowercase, hyphens for spaces) and show the mapping. Ask for any directories that are not obvious,
-build the areas JSON, and show it.
+the pattern (lowercase, hyphens for spaces) and show the mapping. Ask
+for any directories that are not obvious, build the areas JSON, and
+show it.
 Run the installer only after the maintainer says yes.
 
 ## /project-setup update
