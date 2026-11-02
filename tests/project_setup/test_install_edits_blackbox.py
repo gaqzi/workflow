@@ -386,3 +386,22 @@ def test_latin_1_text_outside_an_intact_block_is_not_an_edit_even_in_a_utf_8_loc
         stamp_release(root),
         (root / "CLAUDE.md").read_bytes().endswith(LATIN_1_LINE),
     ) == Kept(0, "R3", True)
+
+
+def test_an_edited_file_on_a_repo_stamped_with_an_invalid_release_name_is_refused_as_an_unrecognised_release(
+    tmp_path,
+):
+    chain = chain_of(tmp_path)
+    root = (
+        a.repo()
+        .with_foreign_release_installed("not a release")
+        .with_file_text(CONTEXT, "echo edited\n")
+        .build(tmp_path / "repo")
+    )
+
+    ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
+
+    assert (ran.exit_code, ran.output) == (
+        1,
+        "refusing: these differ from an unrecognised release:\nscript/context\n",
+    )

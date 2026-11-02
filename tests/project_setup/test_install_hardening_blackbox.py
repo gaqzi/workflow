@@ -206,7 +206,7 @@ def test_a_stamp_release_with_control_characters_is_never_echoed_raw(tmp_path):
         0,
         0,
         spoof,
-        "install: release an unrecognised release is not on the chain to R3, refusing\n",
+        "install: an unrecognised release is not on the chain to R3, refusing\n",
     )
 
 

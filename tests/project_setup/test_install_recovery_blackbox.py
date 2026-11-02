@@ -300,7 +300,7 @@ OFF_CHAIN = [
     ),
     pytest.param(
         "R2 R3",
-        "install: release an unrecognised release is not on the chain to R3, refusing",
+        "install: an unrecognised release is not on the chain to R3, refusing",
         id="two releases' names run together",
     ),
 ]
