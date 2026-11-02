@@ -19,6 +19,7 @@ The installer makes five temp files when it upgrades. The failing-mktemp
 cases put a shim first on PATH that fails the Nth call, for each N, to prove
 every one is made before the first migration runs.
 """
+
 import json
 import os
 import shutil
@@ -90,7 +91,9 @@ def observe(root, *runs):
     last = runs[-1].output
     return Recovery(
         exits=tuple(ran.exit_code for ran in runs),
-        update_line=last.splitlines()[0] if last.startswith("updated from release ") else None,
+        update_line=last.splitlines()[0]
+        if last.startswith("updated from release ")
+        else None,
         script_context_of=release_whose_script_context_the_repo_holds(root),
         failure_line=line_holding(last, " failed, still at release "),
         refusal_line=line_holding(last, " is not on the chain to "),
@@ -108,9 +111,15 @@ def stamped_with_migrated(root, name):
     path.write_text(json.dumps({**stamp_of(root), "migrated": name}))
 
 
-def test_a_refused_fresh_install_that_is_retried_is_upgraded_when_a_later_release_becomes_current(tmp_path):
+def test_a_refused_fresh_install_that_is_retried_is_upgraded_when_a_later_release_becomes_current(
+    tmp_path,
+):
     chain = a.release_chain().with_current("R2").build(tmp_path / "releases")
-    root = a.repo().with_read_only_file(AREAS_PATH, "maintainer areas\n").build(tmp_path / "repo")
+    root = (
+        a.repo()
+        .with_read_only_file(AREAS_PATH, "maintainer areas\n")
+        .build(tmp_path / "repo")
+    )
     refused = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
     (root / AREAS_PATH).chmod(0o644)
     retried = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
@@ -119,92 +128,177 @@ def test_a_refused_fresh_install_that_is_retried_is_upgraded_when_a_later_releas
     upgraded = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     assert observe(root, refused, retried, upgraded) == recovery(
-        exits=(1, 0, 0), update_line="updated from release R2 to R3", notes=("note R3",),
-        stamp_release="R3", stamp_files_of="R3", script_context_of="R3",
+        exits=(1, 0, 0),
+        update_line="updated from release R2 to R3",
+        notes=("note R3",),
+        stamp_release="R3",
+        stamp_files_of="R3",
+        script_context_of="R3",
     )
 
 
-def test_a_migration_that_fails_midway_leaves_the_files_at_the_old_release_and_migrated_at_the_last_that_ran(tmp_path):
-    chain = a.release_chain().with_migration("R2").with_failing_migration("R3").build(tmp_path / "releases")
+def test_a_migration_that_fails_midway_leaves_the_files_at_the_old_release_and_migrated_at_the_last_that_ran(
+    tmp_path,
+):
+    chain = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_failing_migration("R3")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
 
     ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     assert observe(root, ran) == recovery(
-        exits=(1,), failure_line="migration R3 failed, still at release R1, migrations done: R2",
-        migrated="R2\n", stamp_release="R1", stamp_migrated="R2", stamp_files_of="R1", script_context_of="R1",
+        exits=(1,),
+        failure_line="migration R3 failed, still at release R1, migrations done: R2",
+        migrated="R2\n",
+        stamp_release="R1",
+        stamp_migrated="R2",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )
 
 
-def test_a_first_migration_that_fails_says_where_it_stopped_without_naming_a_migration_done(tmp_path):
-    chain = a.release_chain().with_failing_migration("R2").with_migration("R3").build(tmp_path / "releases")
+def test_a_first_migration_that_fails_says_where_it_stopped_without_naming_a_migration_done(
+    tmp_path,
+):
+    chain = (
+        a.release_chain()
+        .with_failing_migration("R2")
+        .with_migration("R3")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
 
     ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     assert observe(root, ran) == recovery(
-        exits=(1,), failure_line="migration R2 failed, still at release R1",
-        stamp_release="R1", stamp_files_of="R1", script_context_of="R1",
+        exits=(1,),
+        failure_line="migration R2 failed, still at release R1",
+        stamp_release="R1",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )
 
 
-def test_a_retry_after_the_failing_migration_is_fixed_runs_each_migration_once_and_prints_every_note(tmp_path):
-    broken = a.release_chain().with_migration("R2").with_failing_migration("R3").build(tmp_path / "broken")
-    fixed = a.release_chain().with_migration("R2").with_migration("R3").build(tmp_path / "fixed")
+def test_a_retry_after_the_failing_migration_is_fixed_runs_each_migration_once_and_prints_every_note(
+    tmp_path,
+):
+    broken = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_failing_migration("R3")
+        .build(tmp_path / "broken")
+    )
+    fixed = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_migration("R3")
+        .build(tmp_path / "fixed")
+    )
     root = a.repo().with_release_installed(broken, "R1").build(tmp_path / "repo")
     failed = run_install_on_chain(root, broken, "--areas", API_AND_WEB_AREAS)
 
     retried = run_install_on_chain(root, fixed, "--areas", API_AND_WEB_AREAS)
 
     assert observe(root, failed, retried) == recovery(
-        exits=(1, 0), update_line="updated from release R1 to R3", notes=("note R2", "note R3"),
-        migrated="R2\nR3\n", stamp_release="R3", stamp_files_of="R3", script_context_of="R3",
+        exits=(1, 0),
+        update_line="updated from release R1 to R3",
+        notes=("note R2", "note R3"),
+        migrated="R2\nR3\n",
+        stamp_release="R3",
+        stamp_files_of="R3",
+        script_context_of="R3",
     )
 
 
-def test_a_failed_run_is_finished_by_installing_the_release_whose_migration_already_ran(tmp_path):
-    chain = a.release_chain().with_migration("R2").with_failing_migration("R3").build(tmp_path / "releases")
+def test_a_failed_run_is_finished_by_installing_the_release_whose_migration_already_ran(
+    tmp_path,
+):
+    chain = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_failing_migration("R3")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
     failed = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
-    finished = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS, "--release", "R2")
+    finished = run_install_on_chain(
+        root, chain, "--areas", API_AND_WEB_AREAS, "--release", "R2"
+    )
 
     assert observe(root, failed, finished) == recovery(
-        exits=(1, 0), update_line="updated from release R1 to R2", notes=("note R2",), migrated="R2\n",
+        exits=(1, 0),
+        update_line="updated from release R1 to R2",
+        notes=("note R2",),
+        migrated="R2\n",
     )
 
 
-def test_a_migrated_release_that_is_after_the_target_is_refused_as_off_the_chain(tmp_path):
-    chain = a.release_chain().with_migration("R2").with_migration("R3").build(tmp_path / "releases")
+def test_a_migrated_release_that_is_after_the_target_is_refused_as_off_the_chain(
+    tmp_path,
+):
+    chain = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_migration("R3")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
     stamped_with_migrated(root, "R3")
 
-    ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS, "--release", "R2")
+    ran = run_install_on_chain(
+        root, chain, "--areas", API_AND_WEB_AREAS, "--release", "R2"
+    )
 
     assert observe(root, ran) == recovery(
-        exits=(1,), refusal_line="install: release R3 is not on the chain to R2, refusing",
-        stamp_release="R1", stamp_migrated="R3", stamp_files_of="R1", script_context_of="R1",
+        exits=(1,),
+        refusal_line="install: release R3 is not on the chain to R2, refusing",
+        stamp_release="R1",
+        stamp_migrated="R3",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )
 
 
-def test_a_stamp_with_migrated_is_not_already_at_its_release_so_the_same_release_is_refused_as_off_the_chain(tmp_path):
+def test_a_stamp_with_migrated_is_not_already_at_its_release_so_the_same_release_is_refused_as_off_the_chain(
+    tmp_path,
+):
     chain = a.release_chain().with_migration("R2").build(tmp_path / "releases")
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
     stamped_with_migrated(root, "R2")
 
-    ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS, "--release", "R1")
+    ran = run_install_on_chain(
+        root, chain, "--areas", API_AND_WEB_AREAS, "--release", "R1"
+    )
 
     assert observe(root, ran) == recovery(
-        exits=(1,), refusal_line="install: release R2 is not on the chain to R1, refusing",
-        stamp_release="R1", stamp_migrated="R2", stamp_files_of="R1", script_context_of="R1",
+        exits=(1,),
+        refusal_line="install: release R2 is not on the chain to R1, refusing",
+        stamp_release="R1",
+        stamp_migrated="R2",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )
 
 
 OFF_CHAIN = [
-    pytest.param("R1", "install: release R1 is not on the chain to R3, refusing", id="the stamped release itself"),
-    pytest.param("X9", "install: release X9 is not on the chain to R3, refusing", id="a release no chain names"),
     pytest.param(
-        "R2 R3", "install: release an unrecognised release is not on the chain to R3, refusing",
+        "R1",
+        "install: release R1 is not on the chain to R3, refusing",
+        id="the stamped release itself",
+    ),
+    pytest.param(
+        "X9",
+        "install: release X9 is not on the chain to R3, refusing",
+        id="a release no chain names",
+    ),
+    pytest.param(
+        "R2 R3",
+        "install: release an unrecognised release is not on the chain to R3, refusing",
         id="two releases' names run together",
     ),
 ]
@@ -212,43 +306,80 @@ OFF_CHAIN = [
 
 @pytest.mark.parametrize("name, refusal", OFF_CHAIN)
 def test_a_migrated_that_is_not_exactly_one_release_between_the_stamped_and_the_target_is_refused(
-    tmp_path, name, refusal,
+    tmp_path,
+    name,
+    refusal,
 ):
-    chain = a.release_chain().with_migration("R2").with_migration("R3").build(tmp_path / "releases")
+    chain = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_migration("R3")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
     stamped_with_migrated(root, name)
 
     ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     assert observe(root, ran) == recovery(
-        exits=(1,), refusal_line=refusal, stamp_release="R1", stamp_migrated=name, stamp_files_of="R1",
+        exits=(1,),
+        refusal_line=refusal,
+        stamp_release="R1",
+        stamp_migrated=name,
+        stamp_files_of="R1",
         script_context_of="R1",
     )
 
 
-def test_a_second_failure_after_a_partial_run_still_lists_the_migration_the_first_run_did(tmp_path):
-    chain = a.release_chain().with_migration("R2").with_failing_migration("R3").build(tmp_path / "releases")
+def test_a_second_failure_after_a_partial_run_still_lists_the_migration_the_first_run_did(
+    tmp_path,
+):
+    chain = (
+        a.release_chain()
+        .with_migration("R2")
+        .with_failing_migration("R3")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
     first = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     second = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     assert observe(root, first, second) == recovery(
-        exits=(1, 1), failure_line="migration R3 failed, still at release R1, migrations done: R2",
-        migrated="R2\n", stamp_release="R1", stamp_migrated="R2", stamp_files_of="R1", script_context_of="R1",
+        exits=(1, 1),
+        failure_line="migration R3 failed, still at release R1, migrations done: R2",
+        migrated="R2\n",
+        stamp_release="R1",
+        stamp_migrated="R2",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )
 
 
-def test_a_migration_that_cannot_get_a_temp_file_fails_the_install_before_any_migration_runs(tmp_path):
-    chain = a.release_chain().with_current("R2").with_migration("R2").build(tmp_path / "releases")
+def test_a_migration_that_cannot_get_a_temp_file_fails_the_install_before_any_migration_runs(
+    tmp_path,
+):
+    chain = (
+        a.release_chain()
+        .with_current("R2")
+        .with_migration("R2")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
 
     ran = run_install_on_chain(
-        root, chain, "--areas", API_AND_WEB_AREAS, env={"TMPDIR": str(tmp_path / "missing")},
+        root,
+        chain,
+        "--areas",
+        API_AND_WEB_AREAS,
+        env={"TMPDIR": str(tmp_path / "missing")},
     )
 
     assert observe(root, ran) == recovery(
-        exits=(1,), stamp_release="R1", stamp_files_of="R1", script_context_of="R1",
+        exits=(1,),
+        stamp_release="R1",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )
 
 
@@ -268,14 +399,28 @@ def mktemp_failing_on_call(tmp_path, n):
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 4, 5], ids=lambda n: f"the {n}th temp file")
-def test_an_upgrade_that_fails_to_make_any_one_of_its_temp_files_runs_no_migration(tmp_path, n):
-    chain = a.release_chain().with_current("R2").with_migration("R2").build(tmp_path / "releases")
+def test_an_upgrade_that_fails_to_make_any_one_of_its_temp_files_runs_no_migration(
+    tmp_path, n
+):
+    chain = (
+        a.release_chain()
+        .with_current("R2")
+        .with_migration("R2")
+        .build(tmp_path / "releases")
+    )
     root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
 
     ran = run_install_on_chain(
-        root, chain, "--areas", API_AND_WEB_AREAS, env=mktemp_failing_on_call(tmp_path, n),
+        root,
+        chain,
+        "--areas",
+        API_AND_WEB_AREAS,
+        env=mktemp_failing_on_call(tmp_path, n),
     )
 
     assert observe(root, ran) == recovery(
-        exits=(1,), stamp_release="R1", stamp_files_of="R1", script_context_of="R1",
+        exits=(1,),
+        stamp_release="R1",
+        stamp_files_of="R1",
+        script_context_of="R1",
     )

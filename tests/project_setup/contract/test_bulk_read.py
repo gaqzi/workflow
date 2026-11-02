@@ -1,4 +1,5 @@
 """The bulk read (`bd export`) answers the same record from the fake and from real bd."""
+
 import subprocess
 
 from project_setup import a
@@ -35,11 +36,18 @@ D2_AS_READ = {
     "comment_count": 0,
 }
 
-def test_the_fake_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(fake_bin, tmp_path):
+
+def test_the_fake_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(
+    fake_bin, tmp_path
+):
     d1 = a.decision().with_id("rb-d1").with_title("New decision")
     d2 = (
-        a.decision().with_id("rb-d2").with_title("Old decision").with_description("o")
-        .accepted().superseded_by("rb-d1")
+        a.decision()
+        .with_id("rb-d2")
+        .with_title("Old decision")
+        .with_description("o")
+        .accepted()
+        .superseded_by("rb-d1")
     )
     records = tmp_path / "records"
     records.write_text(a.jsonl(d1.build(), d2.build()), encoding="utf-8")
@@ -47,17 +55,40 @@ def test_the_fake_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(fa
     done = subprocess.run(
         ["bd", "export"],
         env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert done.returncode == 0
-    assert normalised(read_by_id(done.stdout, "rb-d2"), {"rb-d1": "D1", "rb-d2": "D2"}) == D2_AS_READ
+    assert (
+        normalised(read_by_id(done.stdout, "rb-d2"), {"rb-d1": "D1", "rb-d2": "D2"})
+        == D2_AS_READ
+    )
 
 
-def test_a_real_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(real_bd_dir):
+def test_a_real_bd_answers_decision_d2_closed_accepted_and_superseded_by_d1(
+    real_bd_dir,
+):
     create = ["create", "--type", "decision", "--silent"]
-    d1 = bd(real_bd_dir, *create, "New decision", "--labels", "area:api", "--description", "n").splitlines()[-1]
-    d2 = bd(real_bd_dir, *create, "Old decision", "--labels", "area:api", "--description", "o").splitlines()[-1]
+    d1 = bd(
+        real_bd_dir,
+        *create,
+        "New decision",
+        "--labels",
+        "area:api",
+        "--description",
+        "n",
+    ).splitlines()[-1]
+    d2 = bd(
+        real_bd_dir,
+        *create,
+        "Old decision",
+        "--labels",
+        "area:api",
+        "--description",
+        "o",
+    ).splitlines()[-1]
     bd(real_bd_dir, "close", d2, "--reason", "accepted")
     bd(real_bd_dir, "supersede", d2, "--with", d1)
 

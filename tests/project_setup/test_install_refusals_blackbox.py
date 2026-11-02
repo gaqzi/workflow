@@ -16,6 +16,7 @@ Each group starts with its invariant test (its default state); the tables
 hold the other rows. The release name for the --release row is read from
 releases/current.
 """
+
 import os
 from dataclasses import dataclass, replace
 
@@ -24,7 +25,11 @@ import pytest
 from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, install_with_areas, run_install
 from project_setup.readback import (
-    lines_holding, nothing_written, temp_files, text_of, written_state,
+    lines_holding,
+    nothing_written,
+    temp_files,
+    text_of,
+    written_state,
 )
 from project_setup.scripts import release_dir
 
@@ -78,20 +83,24 @@ def test_an_install_with_areas_that_is_not_json_is_refused_and_writes_nothing(tm
 
 REFUSED_ARGUMENTS = [
     pytest.param(
-        ("--areas", '{"areas":["api"]}'), "is an object",
+        ("--areas", '{"areas":["api"]}'),
+        "is an object",
         id="with --areas whose areas is not an object",
     ),
     pytest.param(
-        ("--areas", '{"areas":{"A b":{"loads":[],"rules":[],"dirs":[]}}}'), "A b",
+        ("--areas", '{"areas":{"A b":{"loads":[],"rules":[],"dirs":[]}}}'),
+        "A b",
         id="with an area key outside the allowed pattern",
     ),
     pytest.param(
-        ("--areas", '{"areas":{"":{},"\\n":{}}}'), '""',
+        ("--areas", '{"areas":{"":{},"\\n":{}}}'),
+        '""',
         id="with an empty key and a newline key",
     ),
     pytest.param((), "--areas", id="without --areas, with only --to"),
     pytest.param(
-        ("--release", CURRENT_RELEASE), "--areas",
+        ("--release", CURRENT_RELEASE),
+        "--areas",
         id="without --areas, with --to and the current --release",
     ),
 ]
@@ -99,7 +108,9 @@ REFUSED_ARGUMENTS = [
 
 @pytest.mark.parametrize("args, needle", REFUSED_ARGUMENTS)
 def test_an_install_with_arguments_it_rejects_names_the_cause_and_writes_nothing(
-    tmp_path, args, needle,
+    tmp_path,
+    args,
+    needle,
 ):
     got = refused_install(tmp_path / "repo", args, needle)
 
@@ -108,12 +119,14 @@ def test_an_install_with_arguments_it_rejects_names_the_cause_and_writes_nothing
 
 REFUSED_RELEASES = [
     pytest.param(
-        ("--areas", API_AND_WEB_AREAS, "--release"), "--release needs a release name",
+        ("--areas", API_AND_WEB_AREAS, "--release"),
+        "--release needs a release name",
         refusal(output_names_areas=False),
         id="--release without a name",
     ),
     pytest.param(
-        ("--areas", API_AND_WEB_AREAS, "--release", "nope"), "release nope not found",
+        ("--areas", API_AND_WEB_AREAS, "--release", "nope"),
+        "release nope not found",
         refusal(exit_code=1, output_names_areas=False),
         id="--release naming a release that does not exist",
     ),
@@ -122,7 +135,10 @@ REFUSED_RELEASES = [
 
 @pytest.mark.parametrize("args, needle, want", REFUSED_RELEASES)
 def test_an_install_with_a_release_argument_it_cannot_use_names_the_cause_and_writes_nothing(
-    tmp_path, args, needle, want,
+    tmp_path,
+    args,
+    needle,
+    want,
 ):
     got = refused_install(tmp_path / "repo", args, needle)
 
@@ -141,7 +157,9 @@ class FileLink:
 
 def file_link(**overrides):
     return replace(
-        FileLink(refused=True, outside_file=OUTSIDE_TEXT, claude_md=a.bd_init_claude_md()),
+        FileLink(
+            refused=True, outside_file=OUTSIDE_TEXT, claude_md=a.bd_init_claude_md()
+        ),
         **overrides,
     )
 
@@ -188,7 +206,9 @@ def install_through_dir_link(tmp_path, relative):
     )
 
 
-def test_an_install_refuses_when_script_context_is_a_symlink_to_a_file_outside_the_repo(tmp_path):
+def test_an_install_refuses_when_script_context_is_a_symlink_to_a_file_outside_the_repo(
+    tmp_path,
+):
     got = install_through_file_link(tmp_path, "script/context")
 
     assert got == file_link()
@@ -198,9 +218,15 @@ FILE_LINKS = [
     pytest.param("script/decisions", file_link(), id="script/decisions"),
     pytest.param(".beads/PRIME.md", file_link(), id=".beads/PRIME.md"),
     pytest.param(
-        ".beads/workflow-project-areas.json", file_link(), id=".beads/workflow-project-areas.json"),
+        ".beads/workflow-project-areas.json",
+        file_link(),
+        id=".beads/workflow-project-areas.json",
+    ),
     pytest.param(
-        ".beads/workflow-project-setup.json", file_link(), id=".beads/workflow-project-setup.json"),
+        ".beads/workflow-project-setup.json",
+        file_link(),
+        id=".beads/workflow-project-setup.json",
+    ),
     # CLAUDE.md is the link itself, so reading it reads the outside file
     pytest.param("CLAUDE.md", file_link(claude_md=OUTSIDE_TEXT), id="CLAUDE.md"),
 ]
@@ -208,7 +234,9 @@ FILE_LINKS = [
 
 @pytest.mark.parametrize("relative, want", FILE_LINKS)
 def test_an_install_refuses_when_a_managed_file_is_a_symlink_to_a_file_outside_the_repo(
-    tmp_path, relative, want,
+    tmp_path,
+    relative,
+    want,
 ):
     got = install_through_file_link(tmp_path, relative)
 
@@ -223,7 +251,9 @@ DIR_LINKS = [
 
 @pytest.mark.parametrize("relative, want", DIR_LINKS)
 def test_an_install_refuses_when_a_managed_directory_is_a_symlink_to_a_directory_outside_the_repo(
-    tmp_path, relative, want,
+    tmp_path,
+    relative,
+    want,
 ):
     got = install_through_dir_link(tmp_path, relative)
 
@@ -299,7 +329,9 @@ def install_unwritable(root, start):
 
 
 def test_a_read_only_claude_md_is_refused_before_anything_is_written(repo_root):
-    got = install_unwritable(repo_root, a.repo().with_script_dir().with_read_only_claude_md())
+    got = install_unwritable(
+        repo_root, a.repo().with_script_dir().with_read_only_claude_md()
+    )
 
     assert got == unwritable()
 
@@ -320,7 +352,9 @@ UNWRITABLE = [
 
 @pytest.mark.parametrize("start, want", UNWRITABLE)
 def test_an_install_that_cannot_write_claude_md_is_refused_before_its_first_write(
-    repo_root, start, want,
+    repo_root,
+    start,
+    want,
 ):
     got = install_unwritable(repo_root, start)
 
@@ -371,14 +405,18 @@ def install_over_stamp(root, start):
         output_lines_naming_stamp=lines_holding(ran.output, STAMP[1]),
         no_valid_release_line_printed=NO_VALID_RELEASE in ran.output.splitlines(),
         keys_listed="these differ" in ran.output,
-        output_ends_nothing_was_written=ran.output.rstrip().endswith("nothing was written"),
+        output_ends_nothing_was_written=ran.output.rstrip().endswith(
+            "nothing was written"
+        ),
         temp_files=temp_files(root),
         written=written_state(root),
     )
 
 
 def test_a_read_only_stamp_is_refused_before_anything_is_written(repo_root):
-    got = install_over_stamp(repo_root, a.repo().with_read_only_file(STAMP_PATH, "{}\n"))
+    got = install_over_stamp(
+        repo_root, a.repo().with_read_only_file(STAMP_PATH, "{}\n")
+    )
 
     assert got == stamp_refusal()
 
@@ -399,7 +437,9 @@ UNUSABLE_STAMPS = [
 
 @pytest.mark.parametrize("start, want", UNUSABLE_STAMPS)
 def test_an_install_over_a_stamp_that_is_not_a_usable_file_is_refused_before_its_first_write(
-    repo_root, start, want,
+    repo_root,
+    start,
+    want,
 ):
     got = install_over_stamp(repo_root, start)
 
@@ -407,14 +447,24 @@ def test_an_install_over_a_stamp_that_is_not_a_usable_file_is_refused_before_its
 
 
 NO_RELEASE_STAMPS = [
-    pytest.param(a.repo().with_file_text(STAMP_PATH, "{bad\n"), id="a stamp that is not JSON"),
-    pytest.param(a.repo().with_file_text(STAMP_PATH, '{"files": {}}\n'), id="a stamp with no release"),
-    pytest.param(a.repo().with_file_text(STAMP_PATH, '{"release": "", "files": {}}\n'), id="a stamp with an empty release"),
+    pytest.param(
+        a.repo().with_file_text(STAMP_PATH, "{bad\n"), id="a stamp that is not JSON"
+    ),
+    pytest.param(
+        a.repo().with_file_text(STAMP_PATH, '{"files": {}}\n'),
+        id="a stamp with no release",
+    ),
+    pytest.param(
+        a.repo().with_file_text(STAMP_PATH, '{"release": "", "files": {}}\n'),
+        id="a stamp with an empty release",
+    ),
 ]
 
 
 @pytest.mark.parametrize("start", NO_RELEASE_STAMPS)
-def test_a_stamp_that_exists_but_names_no_release_is_refused_and_is_not_a_fresh_install(repo_root, start):
+def test_a_stamp_that_exists_but_names_no_release_is_refused_and_is_not_a_fresh_install(
+    repo_root, start
+):
     got = install_over_stamp(repo_root, start)
 
     assert got == no_valid_release()

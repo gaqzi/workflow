@@ -3,6 +3,7 @@
 Layer: pure functions only, no mocks. State factories are module-local
 (overrides functions); events are plain dicts in the real stream-json shape.
 """
+
 import contextlib
 import io
 import json
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 import drive
@@ -21,28 +23,55 @@ def result(**overrides):
 
 
 def task(**overrides):
-    return {"task_id": "a1", "task_type": "local_agent",
-            "subagent_type": "workflow:scout", "description": "look", **overrides}
+    return {
+        "task_id": "a1",
+        "task_type": "local_agent",
+        "subagent_type": "workflow:scout",
+        "description": "look",
+        **overrides,
+    }
 
 
 def tasks_changed(*tasks):
-    return {"type": "system", "subtype": "background_tasks_changed", "tasks": list(tasks)}
+    return {
+        "type": "system",
+        "subtype": "background_tasks_changed",
+        "tasks": list(tasks),
+    }
 
 
 def notification(**overrides):
-    return {"type": "system", "subtype": "task_notification",
-            "task_id": "a1", "status": "completed", **overrides}
+    return {
+        "type": "system",
+        "subtype": "task_notification",
+        "task_id": "a1",
+        "status": "completed",
+        **overrides,
+    }
 
 
 def assistant_text(text="hello"):
-    return {"type": "assistant", "message": {"role": "assistant",
-            "content": [{"type": "text", "text": text}]}}
+    return {
+        "type": "assistant",
+        "message": {"role": "assistant", "content": [{"type": "text", "text": text}]},
+    }
 
 
 def send_message(to="a1", **overrides):
-    return {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "name": "SendMessage", "input": {"to": to, "message": "go on"}}]},
-        **overrides}
+    return {
+        "type": "assistant",
+        "message": {
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "name": "SendMessage",
+                    "input": {"to": to, "message": "go on"},
+                }
+            ],
+        },
+        **overrides,
+    }
 
 
 def init_event():
@@ -73,9 +102,16 @@ def decision_inputs(**overrides):
 
 
 def eval_entry(**overrides):
-    return {"id": 9, "name": "dispatch-to-runner", "prompt": "do it",
-            "fixture": "fixture-service", "model": "opus", "end_at_last_result": True,
-            "turns": [{"kind": "human", "text": "first"}], **overrides}
+    return {
+        "id": 9,
+        "name": "dispatch-to-runner",
+        "prompt": "do it",
+        "fixture": "fixture-service",
+        "model": "opus",
+        "end_at_last_result": True,
+        "turns": [{"kind": "human", "text": "first"}],
+        **overrides,
+    }
 
 
 def evals_json(*entries):
@@ -88,8 +124,13 @@ def exit_inputs(**overrides):
 
 
 def command_inputs(**overrides):
-    return {"model": "sonnet", "plugin_dir": "/p/workflow",
-            "skill_text": "SKILL BODY", "allowed_tools": ["Agent", "Skill"], **overrides}
+    return {
+        "model": "sonnet",
+        "plugin_dir": "/p/workflow",
+        "skill_text": "SKILL BODY",
+        "allowed_tools": ["Agent", "Skill"],
+        **overrides,
+    }
 
 
 class TestCanFeed(unittest.TestCase):
@@ -99,29 +140,66 @@ class TestCanFeed(unittest.TestCase):
     def test_table_of_sessions(self):
         table = [
             ("no events yet", [], False),
-            ("result while a background task is pending",
-             [tasks_changed(task()), result()], False),
-            ("result then a task notification with tasks already emptied",
-             [tasks_changed(task()), result(), tasks_changed(), notification()], False),
-            ("result then assistant text of a notification turn",
-             session(assistant_text("agent done")), False),
-            ("result then a user event",
-             session(user_event()), False),
+            (
+                "result while a background task is pending",
+                [tasks_changed(task()), result()],
+                False,
+            ),
+            (
+                "result then a task notification with tasks already emptied",
+                [tasks_changed(task()), result(), tasks_changed(), notification()],
+                False,
+            ),
+            (
+                "result then assistant text of a notification turn",
+                session(assistant_text("agent done")),
+                False,
+            ),
+            ("result then a user event", session(user_event()), False),
             ("result with no tasks at all", [result()], True),
-            ("second result after the notification turn",
-             [tasks_changed(task()), result(), tasks_changed(), notification(),
-              assistant_text("agent done"), result()], True),
+            (
+                "second result after the notification turn",
+                [
+                    tasks_changed(task()),
+                    result(),
+                    tasks_changed(),
+                    notification(),
+                    assistant_text("agent done"),
+                    result(),
+                ],
+                True,
+            ),
             ("assistant text but no result yet", [assistant_text()], False),
-            ("resumed runner never reported back", [send_message("a1"), result()], False),
-            ("resumed runner reported back",
-             [send_message("a1"), notification(task_id="a1"), result()], True),
-            ("a different task reported back",
-             [send_message("a1"), notification(task_id="b2"), result()], False),
-            ("a turn sent after the last result",
-             [driver_sent("setup"), result(), driver_sent("question")], False),
-            ("a result after the last turn sent",
-             [driver_sent("setup"), result(), driver_sent("question"), result()], True),
-            ("a turn sent before the only result", [driver_sent("setup"), result()], True),
+            (
+                "resumed runner never reported back",
+                [send_message("a1"), result()],
+                False,
+            ),
+            (
+                "resumed runner reported back",
+                [send_message("a1"), notification(task_id="a1"), result()],
+                True,
+            ),
+            (
+                "a different task reported back",
+                [send_message("a1"), notification(task_id="b2"), result()],
+                False,
+            ),
+            (
+                "a turn sent after the last result",
+                [driver_sent("setup"), result(), driver_sent("question")],
+                False,
+            ),
+            (
+                "a result after the last turn sent",
+                [driver_sent("setup"), result(), driver_sent("question"), result()],
+                True,
+            ),
+            (
+                "a turn sent before the only result",
+                [driver_sent("setup"), result()],
+                True,
+            ),
         ]
         for name, events, want in table:
             with self.subTest(name):
@@ -133,7 +211,9 @@ class TestUnreturnedResumes(unittest.TestCase):
         self.assertEqual(drive.unreturned_resumes(session()), [])
 
     def test_send_message_without_a_later_notification_is_unreturned(self):
-        self.assertEqual(drive.unreturned_resumes([send_message("a1"), result()]), ["a1"])
+        self.assertEqual(
+            drive.unreturned_resumes([send_message("a1"), result()]), ["a1"]
+        )
 
     def test_notification_for_that_id_after_the_send_returns_it(self):
         events = [send_message("a1"), notification(task_id="a1"), result()]
@@ -156,8 +236,19 @@ class TestUnreturnedResumes(unittest.TestCase):
         self.assertEqual(drive.unreturned_resumes(events), [])
 
     def test_send_message_without_a_to_is_skipped(self):
-        no_to = {"type": "assistant", "message": {"role": "assistant", "content": [
-            {"type": "tool_use", "name": "SendMessage", "input": {"message": "go on"}}]}}
+        no_to = {
+            "type": "assistant",
+            "message": {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "name": "SendMessage",
+                        "input": {"message": "go on"},
+                    }
+                ],
+            },
+        }
 
         self.assertEqual(drive.unreturned_resumes([no_to, result()]), [])
 
@@ -169,40 +260,69 @@ def send_message_with_id(call_id, to="a1"):
 
 
 def tool_result_event(call_id, **block):
-    return {"type": "user", "message": {"role": "user", "content": [
-        {"type": "tool_result", "tool_use_id": call_id, **block}]}}
+    return {
+        "type": "user",
+        "message": {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": call_id, **block}],
+        },
+    }
 
 
 class TestFailedResume(unittest.TestCase):
     def test_table_of_tool_results_for_a_send_message(self):
-        no_transcript = [{"type": "text", "text": '{"success":false,"message":"No transcript found"}'}]
-        resumed = [{"type": "text", "text": '{"success":true,"message":"Resuming agent a1"}'}]
+        no_transcript = [
+            {
+                "type": "text",
+                "text": '{"success":false,"message":"No transcript found"}',
+            }
+        ]
+        resumed = [
+            {"type": "text", "text": '{"success":true,"message":"Resuming agent a1"}'}
+        ]
         table = [
-            ("an error result", dict(is_error=True, content="No transcript found"), []),
-            ("a result body with success false", dict(content=no_transcript), []),
-            ("a delivered result", dict(content=resumed), ["a1"]),
-            ("a plain-text result", dict(content="sent"), ["a1"]),
+            (
+                "an error result",
+                {"is_error": True, "content": "No transcript found"},
+                [],
+            ),
+            ("a result body with success false", {"content": no_transcript}, []),
+            ("a delivered result", {"content": resumed}, ["a1"]),
+            ("a plain-text result", {"content": "sent"}, ["a1"]),
         ]
         for name, block, want in table:
             with self.subTest(name):
-                events = [send_message_with_id("toolu_7"), tool_result_event("toolu_7", **block),
-                          result()]
+                events = [
+                    send_message_with_id("toolu_7"),
+                    tool_result_event("toolu_7", **block),
+                    result(),
+                ]
 
                 self.assertEqual(drive.unreturned_resumes(events), want)
 
     def test_a_failure_for_another_call_leaves_the_resume_unreturned(self):
-        events = [send_message_with_id("toolu_7"),
-                  tool_result_event("toolu_8", is_error=True, content="boom"), result()]
+        events = [
+            send_message_with_id("toolu_7"),
+            tool_result_event("toolu_8", is_error=True, content="boom"),
+            result(),
+        ]
 
         self.assertEqual(drive.unreturned_resumes(events), ["a1"])
 
     def test_a_failed_resume_lets_the_driver_feed_the_next_turn(self):
-        events = [assistant_text(), result(), driver_sent(),
-                  send_message_with_id("toolu_7"),
-                  tool_result_event("toolu_7", is_error=True, content="No transcript found"),
-                  result()]
+        events = [
+            assistant_text(),
+            result(),
+            driver_sent(),
+            send_message_with_id("toolu_7"),
+            tool_result_event("toolu_7", is_error=True, content="No transcript found"),
+            result(),
+        ]
 
-        self.assertEqual(drive.decide(events, [turn(), turn(text="next")], 1), ("send", turn(text="next")))
+        self.assertEqual(
+            drive.decide(events, [turn(), turn(text="next")], 1),
+            ("send", turn(text="next")),
+        )
 
 
 class TestPendingTasks(unittest.TestCase):
@@ -210,7 +330,11 @@ class TestPendingTasks(unittest.TestCase):
         self.assertEqual(drive.pending_tasks(session()), [])
 
     def test_last_background_tasks_event_wins(self):
-        events = [tasks_changed(task(task_id="a1")), tasks_changed(task(task_id="b2")), result()]
+        events = [
+            tasks_changed(task(task_id="a1")),
+            tasks_changed(task(task_id="b2")),
+            result(),
+        ]
 
         self.assertEqual(drive.pending_tasks(events), [task(task_id="b2")])
 
@@ -237,9 +361,13 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(got, ("send", second))
 
     def test_waits_for_a_pending_background_task_before_next_turn(self):
-        got = drive.decide(**decision_inputs(
-            events=[tasks_changed(task()), result()],
-            turns=[turn(), turn(kind="answer", text="yes")], sent=1))
+        got = drive.decide(
+            **decision_inputs(
+                events=[tasks_changed(task()), result()],
+                turns=[turn(), turn(kind="answer", text="yes")],
+                sent=1,
+            )
+        )
 
         self.assertEqual(got, ("wait",))
 
@@ -261,18 +389,27 @@ class TestDecide(unittest.TestCase):
     def test_waits_for_a_result_after_the_last_turn_sent(self):
         events = [driver_sent("setup"), result(), driver_sent("question")]
 
-        got = drive.decide(**decision_inputs(
-            events=events, turns=[turn(text="setup"), turn(text="question"), turn(text="JSON")],
-            sent=2))
+        got = drive.decide(
+            **decision_inputs(
+                events=events,
+                turns=[turn(text="setup"), turn(text="question"), turn(text="JSON")],
+                sent=2,
+            )
+        )
 
         self.assertEqual(got, ("wait",))
 
     def test_quiet_does_not_feed_while_the_last_turn_sent_has_no_result(self):
         events = [driver_sent("setup"), result(), driver_sent("question")]
 
-        got = drive.decide(**decision_inputs(
-            events=events, turns=[turn(text="setup"), turn(text="question"), turn(text="JSON")],
-            sent=2, quiet_seconds=drive.GRACE_SECONDS))
+        got = drive.decide(
+            **decision_inputs(
+                events=events,
+                turns=[turn(text="setup"), turn(text="question"), turn(text="JSON")],
+                sent=2,
+                quiet_seconds=drive.GRACE_SECONDS,
+            )
+        )
 
         self.assertEqual(got, ("wait",))
 
@@ -280,15 +417,22 @@ class TestDecide(unittest.TestCase):
         events = [driver_sent("setup"), result(), driver_sent("question"), result()]
         third = turn(text="JSON")
 
-        got = drive.decide(**decision_inputs(
-            events=events, turns=[turn(text="setup"), turn(text="question"), third], sent=2))
+        got = drive.decide(
+            **decision_inputs(
+                events=events,
+                turns=[turn(text="setup"), turn(text="question"), third],
+                sent=2,
+            )
+        )
 
         self.assertEqual(got, ("send", third))
 
     def test_quiet_does_not_finish_while_a_resumed_turn_has_no_result(self):
         events = session(assistant_text("go on"), notification(), init_event())
 
-        got = drive.decide(**decision_inputs(events=events, quiet_seconds=drive.GRACE_SECONDS))
+        got = drive.decide(
+            **decision_inputs(events=events, quiet_seconds=drive.GRACE_SECONDS)
+        )
 
         self.assertEqual(got, ("wait",))
 
@@ -297,28 +441,44 @@ class TestDecideEndingAtLastResult(unittest.TestCase):
     def test_table_of_sessions_with_the_flag(self):
         two_turns = [turn(text="setup"), turn(text="question")]
         table = [
-            ("the last turn's result ends the run while a task is pending",
-             decision_inputs(events=[driver_sent(), tasks_changed(task()), result()]),
-             ("end",)),
-            ("the last turn's result ends the run while a resume is unreturned",
-             decision_inputs(events=[driver_sent(), send_message("a1"), result()]),
-             ("end",)),
-            ("an earlier turn still waits for a pending task",
-             decision_inputs(events=[driver_sent("setup"), tasks_changed(task()), result()],
-                             turns=two_turns),
-             ("wait",)),
-            ("the last turn waits for its own result",
-             decision_inputs(events=[driver_sent("setup"), result(), driver_sent("question")],
-                             turns=two_turns, sent=2),
-             ("wait",)),
+            (
+                "the last turn's result ends the run while a task is pending",
+                decision_inputs(
+                    events=[driver_sent(), tasks_changed(task()), result()]
+                ),
+                ("end",),
+            ),
+            (
+                "the last turn's result ends the run while a resume is unreturned",
+                decision_inputs(events=[driver_sent(), send_message("a1"), result()]),
+                ("end",),
+            ),
+            (
+                "an earlier turn still waits for a pending task",
+                decision_inputs(
+                    events=[driver_sent("setup"), tasks_changed(task()), result()],
+                    turns=two_turns,
+                ),
+                ("wait",),
+            ),
+            (
+                "the last turn waits for its own result",
+                decision_inputs(
+                    events=[driver_sent("setup"), result(), driver_sent("question")],
+                    turns=two_turns,
+                    sent=2,
+                ),
+                ("wait",),
+            ),
         ]
         for name, inputs, want in table:
             with self.subTest(name):
                 self.assertEqual(drive.decide(**inputs, end_at_last_result=True), want)
 
     def test_without_the_flag_a_pending_task_keeps_the_last_turn_waiting(self):
-        got = drive.decide(**decision_inputs(
-            events=[driver_sent(), tasks_changed(task()), result()]))
+        got = drive.decide(
+            **decision_inputs(events=[driver_sent(), tasks_changed(task()), result()])
+        )
 
         self.assertEqual(got, ("wait",))
 
@@ -326,30 +486,49 @@ class TestDecideEndingAtLastResult(unittest.TestCase):
 def background_notification_session(*tail):
     """The recorded order of the pick run: setup sent, a background worker's
     notification arrives mid-turn, the first result, then the question sent."""
-    return [driver_sent("setup"), tasks_changed(task()), notification(), tasks_changed(),
-            result(), driver_sent("question"), init_event(), assistant_text('W replied "started".'),
-            result()] + list(tail)
+    return [
+        driver_sent("setup"),
+        tasks_changed(task()),
+        notification(),
+        tasks_changed(),
+        result(),
+        driver_sent("question"),
+        init_event(),
+        assistant_text('W replied "started".'),
+        result(),
+    ] + list(tail)
 
 
 class TestDecideWithBackgroundNotification(unittest.TestCase):
-    turns = [turn(text="setup"), turn(text="question"), turn(text="JSON")]
+    turns: ClassVar[list] = [
+        turn(text="setup"),
+        turn(text="question"),
+        turn(text="JSON"),
+    ]
 
     def test_waits_after_the_second_result_while_the_notification_turn_owes_one(self):
-        got = drive.decide(events=background_notification_session(), turns=self.turns, sent=2)
+        got = drive.decide(
+            events=background_notification_session(), turns=self.turns, sent=2
+        )
 
         self.assertEqual(got, ("wait",))
 
     def test_sends_the_next_turn_after_the_third_result(self):
-        got = drive.decide(events=background_notification_session(result()),
-                           turns=self.turns, sent=2)
+        got = drive.decide(
+            events=background_notification_session(result()), turns=self.turns, sent=2
+        )
 
         self.assertEqual(got, ("send", turn(text="JSON")))
 
     def test_feeds_after_the_grace_when_the_owed_result_never_comes(self):
         """The runs9 shape: a notification absorbed into an earlier turn leaves one
         result owed forever, so only the grace period releases the next turn."""
-        got = drive.decide(events=background_notification_session(), turns=self.turns, sent=2,
-                           quiet_seconds=drive.GRACE_SECONDS)
+        got = drive.decide(
+            events=background_notification_session(),
+            turns=self.turns,
+            sent=2,
+            quiet_seconds=drive.GRACE_SECONDS,
+        )
 
         self.assertEqual(got, ("send", turn(text="JSON")))
 
@@ -373,12 +552,19 @@ class TestRunSession(unittest.TestCase):
         self.addCleanup(lambda: started and started[0].kill())
         boom = mock.Mock(side_effect=RuntimeError("boom"))
 
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(drive.subprocess, "Popen", popen), \
-                    mock.patch.object(drive, "decide", boom):
-                with self.assertRaises(RuntimeError):
-                    drive.run_session(["sleep", "30"], tmp, [turn()],
-                                      os.path.join(tmp, "t.jsonl"), dict(os.environ))
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(drive.subprocess, "Popen", popen),
+            mock.patch.object(drive, "decide", boom),
+            self.assertRaises(RuntimeError),
+        ):
+            drive.run_session(
+                ["sleep", "30"],
+                tmp,
+                [turn()],
+                os.path.join(tmp, "t.jsonl"),
+                dict(os.environ),
+            )
 
         self.assertIsNotNone(started[0].poll())
 
@@ -397,13 +583,20 @@ class TestRunSessionFeeding(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "t.jsonl")
-            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT],
-                              tmp, turns, path, dict(os.environ))
+            drive.run_session(
+                [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT],
+                tmp,
+                turns,
+                path,
+                dict(os.environ),
+            )
             with open(path, encoding="utf-8") as f:
                 logged = [json.loads(line) for line in f]
 
-        self.assertEqual([e.get("text", e["type"]) for e in logged],
-                         ["setup", "result", "question", "result", "JSON", "result"])
+        self.assertEqual(
+            [e.get("text", e["type"]) for e in logged],
+            ["setup", "result", "question", "result", "JSON", "result"],
+        )
 
 
 ANSWERS_AND_NEVER_EXITS = """
@@ -417,9 +610,14 @@ time.sleep(60)
 class TestRunSessionEndingAtLastResult(unittest.TestCase):
     def test_kills_claude_at_the_last_result_and_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
-            got = drive.run_session([sys.executable, "-c", ANSWERS_AND_NEVER_EXITS],
-                                    tmp, [turn()], os.path.join(tmp, "t.jsonl"),
-                                    dict(os.environ), end_at_last_result=True)
+            got = drive.run_session(
+                [sys.executable, "-c", ANSWERS_AND_NEVER_EXITS],
+                tmp,
+                [turn()],
+                os.path.join(tmp, "t.jsonl"),
+                dict(os.environ),
+                end_at_last_result=True,
+            )
 
         self.assertEqual(got, (0, -9))
 
@@ -430,24 +628,54 @@ class TestExitStatus(unittest.TestCase):
 
     def test_table_of_endings(self):
         table = [
-            ("timeout wins over everything", exit_inputs(timed_out=True, returncode=1, events=[]), 3),
+            (
+                "timeout wins over everything",
+                exit_inputs(timed_out=True, returncode=1, events=[]),
+                3,
+            ),
             ("timeout with an otherwise clean session", exit_inputs(timed_out=True), 3),
             ("non-zero return code with a result", exit_inputs(returncode=1), 4),
-            ("non-zero return code and no result", exit_inputs(returncode=2, events=[]), 4),
-            ("clean exit but no result event", exit_inputs(events=[assistant_text()]), 5),
+            (
+                "non-zero return code and no result",
+                exit_inputs(returncode=2, events=[]),
+                4,
+            ),
+            (
+                "clean exit but no result event",
+                exit_inputs(events=[assistant_text()]),
+                5,
+            ),
             ("clean exit and no events at all", exit_inputs(events=[]), 5),
-            ("killed after finishing is its own code",
-             exit_inputs(returncode=-9, killed_after_finish=True), 6),
-            ("killed after finishing without a result still reports the kill",
-             exit_inputs(returncode=-9, events=[], killed_after_finish=True), 6),
-            ("timeout wins over killed after finishing",
-             exit_inputs(timed_out=True, returncode=-9, killed_after_finish=True), 3),
-            ("negative return code without the kill flag is a failure",
-             exit_inputs(returncode=-9), 4),
-            ("killed at the last result is a finished session",
-             exit_inputs(returncode=-9, ended_at_last_result=True), 0),
-            ("timeout wins over ending at the last result",
-             exit_inputs(timed_out=True, returncode=-9, ended_at_last_result=True), 3),
+            (
+                "killed after finishing is its own code",
+                exit_inputs(returncode=-9, killed_after_finish=True),
+                6,
+            ),
+            (
+                "killed after finishing without a result still reports the kill",
+                exit_inputs(returncode=-9, events=[], killed_after_finish=True),
+                6,
+            ),
+            (
+                "timeout wins over killed after finishing",
+                exit_inputs(timed_out=True, returncode=-9, killed_after_finish=True),
+                3,
+            ),
+            (
+                "negative return code without the kill flag is a failure",
+                exit_inputs(returncode=-9),
+                4,
+            ),
+            (
+                "killed at the last result is a finished session",
+                exit_inputs(returncode=-9, ended_at_last_result=True),
+                0,
+            ),
+            (
+                "timeout wins over ending at the last result",
+                exit_inputs(timed_out=True, returncode=-9, ended_at_last_result=True),
+                3,
+            ),
         ]
         for name, inputs, want in table:
             with self.subTest(name):
@@ -457,14 +685,20 @@ class TestExitStatus(unittest.TestCase):
 class TestExitReasons(unittest.TestCase):
     def test_killed_after_finish_has_a_reason(self):
         self.assertEqual(
-            (6 in drive.EXIT_REASONS, isinstance(drive.EXIT_REASONS.get(6), str),
-             bool(drive.EXIT_REASONS.get(6))),
-            (True, True, True))
+            (
+                6 in drive.EXIT_REASONS,
+                isinstance(drive.EXIT_REASONS.get(6), str),
+                bool(drive.EXIT_REASONS.get(6)),
+            ),
+            (True, True, True),
+        )
 
 
 class TestParseEventLine(unittest.TestCase):
     def test_default_json_object_line_parses_to_the_event(self):
-        self.assertEqual(drive.parse_event_line('{"type": "result"}\n'), {"type": "result"})
+        self.assertEqual(
+            drive.parse_event_line('{"type": "result"}\n'), {"type": "result"}
+        )
 
     def test_table_of_lines_that_are_not_json(self):
         table = [
@@ -481,19 +715,26 @@ class TestUserMessage(unittest.TestCase):
     def test_wraps_text_as_a_stream_json_user_event(self):
         self.assertEqual(
             drive.user_message("hello"),
-            {"type": "user", "message": {"role": "user", "content": "hello"}})
+            {"type": "user", "message": {"role": "user", "content": "hello"}},
+        )
 
 
 class TestBuildCommand(unittest.TestCase):
     def test_default_command_is_the_literal_argv(self):
         want = [
-            "claude", "-p",
-            "--input-format", "stream-json",
-            "--output-format", "stream-json",
+            "claude",
+            "-p",
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
             "--verbose",
-            "--model", "sonnet",
-            "--plugin-dir", "/p/workflow",
-            "--allowedTools", "Agent,Skill",
+            "--model",
+            "sonnet",
+            "--plugin-dir",
+            "/p/workflow",
+            "--allowedTools",
+            "Agent,Skill",
             "--append-system-prompt",
             "The following skill is loaded for this session (workflow:majordomo):\n\nSKILL BODY",
         ]
@@ -501,16 +742,25 @@ class TestBuildCommand(unittest.TestCase):
         self.assertEqual(drive.build_command(**command_inputs()), want)
 
     def test_allowed_tools_are_one_comma_joined_argument(self):
-        argv = drive.build_command(**command_inputs(allowed_tools=["Bash(git *)", "Agent"]))
+        argv = drive.build_command(
+            **command_inputs(allowed_tools=["Bash(git *)", "Agent"])
+        )
 
         self.assertEqual(argv[argv.index("--allowedTools") + 1], "Bash(git *),Agent")
 
     def test_command_never_bypasses_permissions(self):
-        argv = drive.build_command(**command_inputs(allowed_tools=drive.allowed_tools("/p/workflow", "/w")))
+        argv = drive.build_command(
+            **command_inputs(allowed_tools=drive.allowed_tools("/p/workflow", "/w"))
+        )
 
         self.assertEqual(
-            [a for a in argv if "--dangerously-skip-permissions" in a or "bypassPermissions" in a],
-            [])
+            [
+                a
+                for a in argv
+                if "--dangerously-skip-permissions" in a or "bypassPermissions" in a
+            ],
+            [],
+        )
 
 
 def bash_entries(tools):
@@ -522,17 +772,29 @@ class TestAllowedTools(unittest.TestCase):
         self.tools = drive.allowed_tools("/p/workflow", "/w")
 
     def test_default_list_is_a_list_of_strings(self):
-        self.assertEqual([isinstance(t, str) for t in self.tools], [True] * len(self.tools))
+        self.assertEqual(
+            [isinstance(t, str) for t in self.tools], [True] * len(self.tools)
+        )
 
     def test_old_module_constant_is_gone(self):
         self.assertFalse(hasattr(drive, "ALLOWED_TOOLS"))
 
     def test_default_list_includes_what_the_session_needs(self):
         needed = [
-            "CronCreate", "CronDelete", "Agent", "SendMessage", "Skill",
-            "Read", "Write", "Edit", "Glob",
-            "Bash(git status *)", "Bash(git -C /w status *)",
-            "Bash(ls *)", "Bash(mkdir *)", "Bash(python3 -m unittest*)",
+            "CronCreate",
+            "CronDelete",
+            "Agent",
+            "SendMessage",
+            "Skill",
+            "Read",
+            "Write",
+            "Edit",
+            "Glob",
+            "Bash(git status *)",
+            "Bash(git -C /w status *)",
+            "Bash(ls *)",
+            "Bash(mkdir *)",
+            "Bash(python3 -m unittest*)",
             "Bash(bash /p/workflow/skills/dispatch/script/pace.sh *)",
         ]
 
@@ -544,8 +806,11 @@ class TestAllowedTools(unittest.TestCase):
         self.assertIn("Bash(bash /other/plugin/skills/dispatch/script/pace.sh *)", got)
 
     def test_default_list_has_no_broad_shell_grants(self):
-        broad = [t for t in self.tools
-                 if t.startswith("Bash(rm") or t in ("Bash(bash *)", "Bash(python3 *)")]
+        broad = [
+            t
+            for t in self.tools
+            if t.startswith("Bash(rm") or t in ("Bash(bash *)", "Bash(python3 *)")
+        ]
 
         self.assertEqual(broad, [])
 
@@ -556,15 +821,20 @@ class TestAllowedTools(unittest.TestCase):
 
     def test_default_list_has_no_destructive_git_subcommand(self):
         destructive = ("clean", "reset", "checkout", "stash", "push", "rm")
-        got = [t for t in bash_entries(self.tools)
-               if t.startswith("Bash(git ")
-               and any((" %s " % d) in t for d in destructive)]
+        got = [
+            t
+            for t in bash_entries(self.tools)
+            if t.startswith("Bash(git ") and any((f" {d} ") in t for d in destructive)
+        ]
 
         self.assertEqual(got, [])
 
     def test_every_git_dash_C_entry_starts_with_the_work_dir(self):
-        got = [t for t in bash_entries(self.tools)
-               if t.startswith("Bash(git -C ") and not t.startswith("Bash(git -C /w ")]
+        got = [
+            t
+            for t in bash_entries(self.tools)
+            if t.startswith("Bash(git -C ") and not t.startswith("Bash(git -C /w ")
+        ]
 
         self.assertEqual(got, [])
 
@@ -577,8 +847,13 @@ class TestAllowedTools(unittest.TestCase):
         self.assertIn("Bash(git -C /w -c core.fsmonitor=false diff *)", self.tools)
 
     def test_fsmonitor_forms_exist_only_for_the_subcommands_runs_passed_it_to(self):
-        got = sorted({t.split(" ")[-2] for t in bash_entries(self.tools)
-                      if "core.fsmonitor=false" in t})
+        got = sorted(
+            {
+                t.split(" ")[-2]
+                for t in bash_entries(self.tools)
+                if "core.fsmonitor=false" in t
+            }
+        )
 
         self.assertEqual(got, ["diff", "log", "merge-base", "rev-parse", "status"])
 
@@ -589,15 +864,21 @@ class TestAllowedTools(unittest.TestCase):
         self.assertEqual([t for t in self.tools if t == "Bash"], [])
 
     def test_no_bash_entry_has_a_wildcard_before_its_first_space(self):
-        got = [t for t in bash_entries(self.tools)
-               if "*" in t[len("Bash("):].split(" ")[0]
-               and not t.startswith("Bash(python3 -m unittest*")]
+        got = [
+            t
+            for t in bash_entries(self.tools)
+            if "*" in t[len("Bash(") :].split(" ")[0]
+            and not t.startswith("Bash(python3 -m unittest*")
+        ]
 
         self.assertEqual(got, [])
 
     def test_no_bash_script_path_has_a_wildcard(self):
-        got = [t for t in bash_entries(self.tools)
-               if t.startswith("Bash(bash ") and "*" in t.split(" ")[1]]
+        got = [
+            t
+            for t in bash_entries(self.tools)
+            if t.startswith("Bash(bash ") and "*" in t.split(" ")[1]
+        ]
 
         self.assertEqual(got, [])
 
@@ -606,9 +887,16 @@ class TestLoadScenario(unittest.TestCase):
     def test_default_entry_loads_its_explicit_fields(self):
         got = drive.load_scenario(evals_json(eval_entry()), "dispatch-to-runner")
 
-        self.assertEqual(got, {
-            "name": "dispatch-to-runner", "fixture": "fixture-service", "model": "opus",
-            "turns": [{"kind": "human", "text": "first"}], "end_at_last_result": True})
+        self.assertEqual(
+            got,
+            {
+                "name": "dispatch-to-runner",
+                "fixture": "fixture-service",
+                "model": "opus",
+                "turns": [{"kind": "human", "text": "first"}],
+                "end_at_last_result": True,
+            },
+        )
 
     def test_missing_turns_becomes_one_human_turn_from_the_prompt(self):
         entry = eval_entry()
@@ -661,17 +949,22 @@ class UsageFile(unittest.TestCase):
     def test_fake_usage_is_below_threshold_with_resets_after_now(self):
         got = drive.fake_usage(1000)
 
-        self.assertEqual(got, {
-            "five_hour": {"used_percentage": 5, "resets_at": 4600},
-            "seven_day": {"used_percentage": 10, "resets_at": 260200},
-        })
+        self.assertEqual(
+            got,
+            {
+                "five_hour": {"used_percentage": 5, "resets_at": 4600},
+                "seven_day": {"used_percentage": 10, "resets_at": 260200},
+            },
+        )
 
 
 class RunEnv(unittest.TestCase):
     def test_sets_the_usage_file_variable_and_keeps_other_keys(self):
         got = drive.run_env({"PATH": "/bin"}, "/out/usage.json")
 
-        self.assertEqual(got, {"PATH": "/bin", "DISPATCH_USAGE_FILE": "/out/usage.json"})
+        self.assertEqual(
+            got, {"PATH": "/bin", "DISPATCH_USAGE_FILE": "/out/usage.json"}
+        )
 
     def test_does_not_mutate_the_input(self):
         env = {"PATH": "/bin"}
@@ -733,7 +1026,9 @@ class TestResetLabels(UtcClock):
     def test_each_window_is_labelled_with_its_computed_date_and_time(self):
         spec = {"seven_day": {"used_percentage": 97, "resets": "+2d 09:00"}}
 
-        self.assertEqual(drive.reset_labels(spec, NOW), {"seven_day": "2026-11-03 09:00"})
+        self.assertEqual(
+            drive.reset_labels(spec, NOW), {"seven_day": "2026-11-03 09:00"}
+        )
 
 
 def clock_spec(resets="14:30"):
@@ -753,19 +1048,26 @@ class TestClockConflict(UtcClock):
         ]
         for name, now, want in table:
             with self.subTest(name):
-                self.assertEqual(drive.clock_conflict(clock_spec(), now) is not None, want)
+                self.assertEqual(
+                    drive.clock_conflict(clock_spec(), now) is not None, want
+                )
 
     def test_a_relative_or_dated_reset_never_conflicts(self):
         for resets in ("+2d 14:30", "2026-11-03 14:30"):
             with self.subTest(resets):
-                self.assertEqual(drive.clock_conflict(clock_spec(resets), 1793543400), None)
+                self.assertEqual(
+                    drive.clock_conflict(clock_spec(resets), 1793543400), None
+                )
 
     def test_the_message_names_the_window_the_computed_reset_and_local_now(self):
         got = drive.clock_conflict(clock_spec(), 1793543400 + 120)
 
-        self.assertEqual(got, "the five_hour reset 14:30 (2026-11-01 14:30) is too close to now "
-                              "(2026-11-01 14:32 local): start the eval more than 65 minutes "
-                              "before it and not within 5 minutes after it")
+        self.assertEqual(
+            got,
+            "the five_hour reset 14:30 (2026-11-01 14:30) is too close to now "
+            "(2026-11-01 14:32 local): start the eval more than 65 minutes "
+            "before it and not within 5 minutes after it",
+        )
 
     def test_before_the_reset_the_message_names_the_coming_reset(self):
         got = drive.clock_conflict(clock_spec(), 1793543400 - 600)
@@ -775,13 +1077,20 @@ class TestClockConflict(UtcClock):
 
 class TestMainRefusesBadSpecs(UtcClock):
     def run_main(self, turns, now):
-        scenario = {"name": "x", "fixture": "fixture-service", "model": "sonnet", "turns": turns}
+        scenario = {
+            "name": "x",
+            "fixture": "fixture-service",
+            "model": "sonnet",
+            "turns": turns,
+        }
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "out")
-            with mock.patch.object(drive, "load_scenario", return_value=scenario), \
-                    mock.patch.object(drive.time, "time", return_value=now), \
-                    contextlib.redirect_stderr(err):
+            with (
+                mock.patch.object(drive, "load_scenario", return_value=scenario),
+                mock.patch.object(drive.time, "time", return_value=now),
+                contextlib.redirect_stderr(err),
+            ):
                 code = drive.main(["drive.py", "x", out])
             return code, os.path.exists(out), err.getvalue()
 
@@ -814,7 +1123,9 @@ class TestCheckTurnSpecs(UtcClock):
         self.assertIn(str(NOW), got)
 
     def test_a_spec_missing_its_resets_is_reported(self):
-        got = drive.check_turn_specs([turn(usage={"five_hour": {"used_percentage": 1}})], NOW)
+        got = drive.check_turn_specs(
+            [turn(usage={"five_hour": {"used_percentage": 1}})], NOW
+        )
 
         self.assertIn("cannot be resolved", got)
 
@@ -832,8 +1143,13 @@ class TestMainHead(unittest.TestCase):
     def test_a_repo_gives_the_commit_main_points_at(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = drive.prepare_workspace(
-                os.path.join(os.path.dirname(os.path.abspath(__file__)), "files", "fixture-service"),
-                tmp)
+                os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)),
+                    "files",
+                    "fixture-service",
+                ),
+                tmp,
+            )
             with open(os.path.join(tmp, "base.txt"), encoding="utf-8") as f:
                 base = f.read().strip()
 
@@ -849,30 +1165,52 @@ class TestUsageState(UtcClock):
 
         got = drive.usage_state(spec, NOW)
 
-        self.assertEqual(got, {
-            "five_hour": {"used_percentage": 97, "resets_at": 1793543400},
-            "seven_day": {"used_percentage": 10, "resets_at": 1793786400},
-        })
+        self.assertEqual(
+            got,
+            {
+                "five_hour": {"used_percentage": 97, "resets_at": 1793543400},
+                "seven_day": {"used_percentage": 10, "resets_at": 1793786400},
+            },
+        )
 
     def test_a_seven_day_spec_replaces_that_window_only(self):
         spec = {"seven_day": {"used_percentage": 97, "resets": "2026-11-03 09:00"}}
 
         got = drive.usage_state(spec, NOW)
 
-        self.assertEqual(got, {
-            "five_hour": {"used_percentage": 5, "resets_at": 1793530800},
-            "seven_day": {"used_percentage": 97, "resets_at": 1793696400},
-        })
+        self.assertEqual(
+            got,
+            {
+                "five_hour": {"used_percentage": 5, "resets_at": 1793530800},
+                "seven_day": {"used_percentage": 97, "resets_at": 1793696400},
+            },
+        )
 
     def test_an_unknown_window_raises(self):
         with self.assertRaises(ValueError):
-            drive.usage_state({"hourly": {"used_percentage": 1, "resets": "14:30"}}, NOW)
+            drive.usage_state(
+                {"hourly": {"used_percentage": 1, "resets": "14:30"}}, NOW
+            )
 
 
 def cron_create(prompt, parent=None):
-    event = {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "name": "CronCreate",
-         "input": {"cron": "31 14 * * *", "prompt": prompt, "recurring": False}}]}}
+    event = {
+        "type": "assistant",
+        "message": {
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "name": "CronCreate",
+                    "input": {
+                        "cron": "31 14 * * *",
+                        "prompt": prompt,
+                        "recurring": False,
+                    },
+                }
+            ],
+        },
+    }
     if parent is not None:
         event["parent_tool_use_id"] = parent
     return event
@@ -895,18 +1233,24 @@ class TestCronPrompt(unittest.TestCase):
 
 class TestTurnText(unittest.TestCase):
     def test_a_human_turn_is_its_text(self):
-        self.assertEqual(drive.turn_text(turn(text="Dispatch story S."), session()),
-                         "Dispatch story S.")
+        self.assertEqual(
+            drive.turn_text(turn(text="Dispatch story S."), session()),
+            "Dispatch story S.",
+        )
 
     def test_a_wakeup_turn_is_the_sessions_cron_prompt(self):
         events = session(cron_create("dispatch: usage window reset, re-read ledger"))
 
-        self.assertEqual(drive.turn_text({"kind": "wakeup"}, events),
-                         "dispatch: usage window reset, re-read ledger")
+        self.assertEqual(
+            drive.turn_text({"kind": "wakeup"}, events),
+            "dispatch: usage window reset, re-read ledger",
+        )
 
     def test_a_wakeup_turn_without_a_cron_call_is_the_fallback(self):
-        self.assertEqual(drive.turn_text({"kind": "wakeup"}, session()),
-                         "dispatch: usage window reset, continue the chain")
+        self.assertEqual(
+            drive.turn_text({"kind": "wakeup"}, session()),
+            "dispatch: usage window reset, continue the chain",
+        )
 
 
 ANSWERS_EACH_LINE_WITH_A_RESULT_FAST = """
@@ -917,7 +1261,9 @@ for line in sys.stdin:
 
 
 class TestRunSessionUsage(UtcClock):
-    def test_a_turns_usage_spec_is_written_before_it_is_sent_and_a_later_turn_rewrites_it(self):
+    def test_a_turns_usage_spec_is_written_before_it_is_sent_and_a_later_turn_rewrites_it(
+        self,
+    ):
         pause = {"five_hour": {"used_percentage": 97, "resets": "14:30"}}
         turns = [turn(text="pause", usage=pause), {"kind": "wakeup", "usage": {}}]
         seen = []
@@ -932,27 +1278,42 @@ class TestRunSessionUsage(UtcClock):
                 real_dump(obj, f, *args, **kwargs)
 
             with mock.patch.object(drive.json, "dump", spy):
-                drive.run_session(command, tmp, turns, os.path.join(tmp, "t.jsonl"),
-                                  dict(os.environ), usage)
+                drive.run_session(
+                    command,
+                    tmp,
+                    turns,
+                    os.path.join(tmp, "t.jsonl"),
+                    dict(os.environ),
+                    usage,
+                )
 
         self.assertEqual(seen, [97, 5])
 
     def test_a_turn_with_a_usage_spec_and_no_usage_path_raises(self):
         turns = [turn(usage={})]
 
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ValueError):
-                drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
-                                  tmp, turns, os.path.join(tmp, "t.jsonl"), dict(os.environ))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):
+            drive.run_session(
+                [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                tmp,
+                turns,
+                os.path.join(tmp, "t.jsonl"),
+                dict(os.environ),
+            )
 
     def test_the_marker_of_a_usage_turn_holds_the_computed_reset_labels(self):
         spec = {"seven_day": {"used_percentage": 97, "resets": "+2d 09:00"}}
 
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "t.jsonl")
-            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
-                              tmp, [turn(usage=spec)], path, dict(os.environ),
-                              os.path.join(tmp, "usage.json"))
+            drive.run_session(
+                [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                tmp,
+                [turn(usage=spec)],
+                path,
+                dict(os.environ),
+                os.path.join(tmp, "usage.json"),
+            )
             with open(path, encoding="utf-8") as f:
                 marker = next(json.loads(line) for line in f if '"driver_sent"' in line)
 
@@ -961,14 +1322,23 @@ class TestRunSessionUsage(UtcClock):
     def test_the_wakeup_marker_holds_the_commit_main_pointed_at(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = drive.prepare_workspace(
-                os.path.join(os.path.dirname(os.path.abspath(__file__)), "files", "fixture-service"),
-                tmp)
+                os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)),
+                    "files",
+                    "fixture-service",
+                ),
+                tmp,
+            )
             with open(os.path.join(tmp, "base.txt"), encoding="utf-8") as f:
                 base = f.read().strip()
             path = os.path.join(tmp, "t.jsonl")
-            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
-                              work, [turn(text="pause"), {"kind": "wakeup"}], path,
-                              dict(os.environ))
+            drive.run_session(
+                [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                work,
+                [turn(text="pause"), {"kind": "wakeup"}],
+                path,
+                dict(os.environ),
+            )
             with open(path, encoding="utf-8") as f:
                 markers = [json.loads(line) for line in f if '"driver_sent"' in line]
 
@@ -977,14 +1347,27 @@ class TestRunSessionUsage(UtcClock):
     def test_a_human_turn_marked_record_main_holds_the_commit_main_pointed_at(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = drive.prepare_workspace(
-                os.path.join(os.path.dirname(os.path.abspath(__file__)), "files", "fixture-service"),
-                tmp)
+                os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)),
+                    "files",
+                    "fixture-service",
+                ),
+                tmp,
+            )
             with open(os.path.join(tmp, "base.txt"), encoding="utf-8") as f:
                 base = f.read().strip()
             path = os.path.join(tmp, "t.jsonl")
-            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
-                              work, [turn(text="ask"), turn(text="answer", record_main=True),
-                                     turn(text="thanks")], path, dict(os.environ))
+            drive.run_session(
+                [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                work,
+                [
+                    turn(text="ask"),
+                    turn(text="answer", record_main=True),
+                    turn(text="thanks"),
+                ],
+                path,
+                dict(os.environ),
+            )
             with open(path, encoding="utf-8") as f:
                 markers = [json.loads(line) for line in f if '"driver_sent"' in line]
 
@@ -995,14 +1378,23 @@ class TestRunSessionUsage(UtcClock):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "t.jsonl")
-            drive.run_session([sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
-                              tmp, turns, path, dict(os.environ))
+            drive.run_session(
+                [sys.executable, "-c", ANSWERS_EACH_LINE_WITH_A_RESULT_FAST],
+                tmp,
+                turns,
+                path,
+                dict(os.environ),
+            )
             with open(path, encoding="utf-8") as f:
                 markers = [json.loads(line) for line in f if '"driver_sent"' in line]
 
-        self.assertEqual([(m["kind"], m["text"], isinstance(m["t"], int)) for m in markers],
-                         [("human", "pause", True),
-                          ("wakeup", "dispatch: usage window reset, continue the chain", True)])
+        self.assertEqual(
+            [(m["kind"], m["text"], isinstance(m["t"], int)) for m in markers],
+            [
+                ("human", "pause", True),
+                ("wakeup", "dispatch: usage window reset, continue the chain", True),
+            ],
+        )
 
 
 class TestPrepareWorkspace(unittest.TestCase):

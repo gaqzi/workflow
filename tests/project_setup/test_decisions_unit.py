@@ -65,7 +65,12 @@ def entry(**overrides):
 
 
 def row(**overrides):
-    fields = {"id": "rb-d1", "title": "Amounts are stored in cents", "areas": "api", **overrides}
+    fields = {
+        "id": "rb-d1",
+        "title": "Amounts are stored in cents",
+        "areas": "api",
+        **overrides,
+    }
     return f"| {fields['id']} | {fields['title']} | {fields['areas']} |\n"
 
 
@@ -82,9 +87,13 @@ def index(**overrides):
         return f"## {heading}\n" + "".join("\n" + e for e in entries)
 
     return (
-        TABLE_HEAD + "".join(fields["rows"]) + "\n"
-        + section("Accepted", fields["accepted"]) + "\n"
-        + section("To decide", fields["to_decide"]) + "\n"
+        TABLE_HEAD
+        + "".join(fields["rows"])
+        + "\n"
+        + section("Accepted", fields["accepted"])
+        + "\n"
+        + section("To decide", fields["to_decide"])
+        + "\n"
         + section("Superseded or withdrawn", fields["superseded"])
     )
 
@@ -136,7 +145,9 @@ def test_parse_bulk_read_accepts(answer, want):
     "answer",
     [
         pytest.param("not json", id="text_that_is_not_json_is_refused"),
-        pytest.param('{"error": "no database"}', id="an_object_without_an_id_is_refused"),
+        pytest.param(
+            '{"error": "no database"}', id="an_object_without_an_id_is_refused"
+        ),
         pytest.param('{"id": 7}', id="an_object_whose_id_is_not_a_string_is_refused"),
         pytest.param("7", id="a_number_is_refused"),
         pytest.param(
@@ -155,7 +166,9 @@ def test_parse_bulk_read_refuses(answer):
     [
         pytest.param("not json", 1, "not json", id="the_first_line_is_numbered_1"),
         pytest.param(
-            a.jsonl(record()) + '"x"\n', 2, '"x"',
+            a.jsonl(record()) + '"x"\n',
+            2,
+            '"x"',
             id="a_string_line_after_a_record_is_line_2",
         ),
         pytest.param("7", 1, "7", id="a_number_is_quoted_as_it_stands"),
@@ -197,12 +210,17 @@ def test_the_index_of_the_default_decision_lists_it_as_accepted():
     "d2_as_read, want",
     [
         pytest.param(
-            d2().with_title("Amounts are stored as floats").accepted().superseded_by("rb-d1").build(),
+            d2()
+            .with_title("Amounts are stored as floats")
+            .accepted()
+            .superseded_by("rb-d1")
+            .build(),
             index(
                 rows=[row(), row(id="rb-d2", title="Amounts are stored as floats")],
                 superseded=[
                     entry(
-                        id="rb-d2", title="Amounts are stored as floats",
+                        id="rb-d2",
+                        title="Amounts are stored as floats",
                         closed="  \nClosed: accepted  \nSuperseded by: rb-d1",
                     )
                 ],
@@ -210,12 +228,16 @@ def test_the_index_of_the_default_decision_lists_it_as_accepted():
             id="accepted_and_superseded_is_superseded_with_what_replaced_it",
         ),
         pytest.param(
-            d2().with_title("Amounts are stored in euros").closed_as("rejected").build(),
+            d2()
+            .with_title("Amounts are stored in euros")
+            .closed_as("rejected")
+            .build(),
             index(
                 rows=[row(), row(id="rb-d2", title="Amounts are stored in euros")],
                 superseded=[
                     entry(
-                        id="rb-d2", title="Amounts are stored in euros",
+                        id="rb-d2",
+                        title="Amounts are stored in euros",
                         closed="  \nClosed: rejected",
                     )
                 ],
@@ -223,12 +245,16 @@ def test_the_index_of_the_default_decision_lists_it_as_accepted():
             id="closed_as_rejected_is_superseded_or_withdrawn",
         ),
         pytest.param(
-            d2().with_title("Amounts are stored as strings").closed_as("withdrawn").build(),
+            d2()
+            .with_title("Amounts are stored as strings")
+            .closed_as("withdrawn")
+            .build(),
             index(
                 rows=[row(), row(id="rb-d2", title="Amounts are stored as strings")],
                 superseded=[
                     entry(
-                        id="rb-d2", title="Amounts are stored as strings",
+                        id="rb-d2",
+                        title="Amounts are stored as strings",
                         closed="  \nClosed: withdrawn",
                     )
                 ],
@@ -252,9 +278,16 @@ def test_the_index_of_the_default_decision_lists_it_as_accepted():
             id="in_progress_is_to_decide",
         ),
         pytest.param(
-            d2().with_title("Pages render on the server").with_labels("area:web").accepted().build(),
+            d2()
+            .with_title("Pages render on the server")
+            .with_labels("area:web")
+            .accepted()
+            .build(),
             index(
-                rows=[row(), row(id="rb-d2", title="Pages render on the server", areas="web")],
+                rows=[
+                    row(),
+                    row(id="rb-d2", title="Pages render on the server", areas="web"),
+                ],
                 accepted=[
                     entry(),
                     entry(id="rb-d2", title="Pages render on the server", areas="web"),
@@ -273,8 +306,10 @@ def test_a_decision_is_listed_under_the_state_it_is_in(d2_as_read, want):
 def test_an_entry_carries_the_description_and_how_it_was_decided():
     got = decisions.render_index(
         [
-            d1().with_description("Floats lose cents in sums.")
-            .with_notes("Decided in review.").build()
+            d1()
+            .with_description("Floats lose cents in sums.")
+            .with_notes("Decided in review.")
+            .build()
         ]
     )
 
@@ -295,9 +330,7 @@ def test_an_entry_with_empty_notes_has_no_how_it_was_decided_heading():
 
 
 def test_areas_are_listed_sorted_in_the_row_and_the_entry():
-    got = decisions.render_index(
-        [d1().with_labels("area:web", "area:api").build()]
-    )
+    got = decisions.render_index([d1().with_labels("area:web", "area:api").build()])
 
     assert got == index(
         rows=[row(areas="api, web")],
@@ -308,9 +341,21 @@ def test_areas_are_listed_sorted_in_the_row_and_the_entry():
 def test_rows_and_entries_are_in_order_of_creation_then_id():
     got = decisions.render_index(
         [
-            a.decision().with_id("rb-c").with_title("Third by id").with_created_at("2026-11-01T09:00:00Z").build(),
-            a.decision().with_id("rb-a").with_title("Created last").with_created_at("2026-11-01T10:00:00Z").build(),
-            a.decision().with_id("rb-b").with_title("Second by id").with_created_at("2026-11-01T09:00:00Z").build(),
+            a.decision()
+            .with_id("rb-c")
+            .with_title("Third by id")
+            .with_created_at("2026-11-01T09:00:00Z")
+            .build(),
+            a.decision()
+            .with_id("rb-a")
+            .with_title("Created last")
+            .with_created_at("2026-11-01T10:00:00Z")
+            .build(),
+            a.decision()
+            .with_id("rb-b")
+            .with_title("Second by id")
+            .with_created_at("2026-11-01T09:00:00Z")
+            .build(),
         ]
     )
 
@@ -332,15 +377,29 @@ def test_rows_and_entries_are_in_order_of_creation_then_id():
 @pytest.mark.parametrize(
     "keys, want",
     [
-        pytest.param(["web", "api"], ["api", "web"], id="well_formed_names_are_listed_in_sorted_key_order"),
-        pytest.param(["api", "Bad Name", "UPPER"], ["api"], id="a_name_with_a_space_or_capitals_is_not_listed"),
-        pytest.param(["-x", "_x", "api"], ["api"], id="a_name_starting_with_a_hyphen_or_underscore_is_not_listed"),
         pytest.param(
-            ["a1", "a_b", "a-b", "9z"], ["9z", "a-b", "a1", "a_b"],
+            ["web", "api"],
+            ["api", "web"],
+            id="well_formed_names_are_listed_in_sorted_key_order",
+        ),
+        pytest.param(
+            ["api", "Bad Name", "UPPER"],
+            ["api"],
+            id="a_name_with_a_space_or_capitals_is_not_listed",
+        ),
+        pytest.param(
+            ["-x", "_x", "api"],
+            ["api"],
+            id="a_name_starting_with_a_hyphen_or_underscore_is_not_listed",
+        ),
+        pytest.param(
+            ["a1", "a_b", "a-b", "9z"],
+            ["9z", "a-b", "a1", "a_b"],
             id="digits_underscores_and_hyphens_after_the_first_character_are_listed",
         ),
         pytest.param(
-            ["api", "bad name", "a.b"], ["api"],
+            ["api", "bad name", "a.b"],
+            ["api"],
             id="a_name_that_starts_well_then_has_a_space_or_dot_is_not_listed",
         ),
         pytest.param([], [], id="no_keys_lists_no_areas"),
@@ -358,10 +417,20 @@ def test_listed_areas(keys, want):
         pytest.param("not json", id="text_that_is_not_json_is_not_an_areas_file"),
         pytest.param("[]", id="a_json_list_is_not_an_areas_file"),
         pytest.param("{}", id="an_object_without_an_areas_key_is_not_an_areas_file"),
-        pytest.param('{"areas": null}', id="an_areas_value_of_null_is_not_an_areas_file"),
-        pytest.param('{"areas": "web"}', id="an_areas_value_that_is_a_string_is_not_an_areas_file"),
-        pytest.param('{"areas": ["api","web"]}', id="an_areas_value_that_is_a_list_is_not_an_areas_file"),
-        pytest.param("[" * 100000, id="a_document_nested_too_deep_to_parse_is_not_an_areas_file"),
+        pytest.param(
+            '{"areas": null}', id="an_areas_value_of_null_is_not_an_areas_file"
+        ),
+        pytest.param(
+            '{"areas": "web"}',
+            id="an_areas_value_that_is_a_string_is_not_an_areas_file",
+        ),
+        pytest.param(
+            '{"areas": ["api","web"]}',
+            id="an_areas_value_that_is_a_list_is_not_an_areas_file",
+        ),
+        pytest.param(
+            "[" * 100000, id="a_document_nested_too_deep_to_parse_is_not_an_areas_file"
+        ),
     ],
 )
 def test_listed_areas_refuses_text_that_is_not_an_areas_file(areas_text):
@@ -373,32 +442,38 @@ def test_listed_areas_refuses_text_that_is_not_an_areas_file(areas_text):
     "decision_list, listed, want",
     [
         pytest.param(
-            [a.decision().with_id("rb-d5").with_labels().build()], ["api"],
+            [a.decision().with_id("rb-d5").with_labels().build()],
+            ["api"],
             ["rb-d5: no valid area label"],
             id="a_decision_with_no_labels_has_no_valid_area_label",
         ),
         pytest.param(
-            [a.decision().with_labels("kind:x").build()], ["api"],
+            [a.decision().with_labels("kind:x").build()],
+            ["api"],
             ["rb-d1: no valid area label"],
             id="a_non_area_label_does_not_count_as_an_area_label",
         ),
         pytest.param(
-            [a.decision().with_labels("area:billing").build()], ["api"],
+            [a.decision().with_labels("area:billing").build()],
+            ["api"],
             ["rb-d1: unknown area label area:billing"],
             id="an_area_label_not_listed_is_unknown",
         ),
         pytest.param(
-            [a.decision().with_labels("area:api", "area:billing").build()], ["api"],
+            [a.decision().with_labels("area:api", "area:billing").build()],
+            ["api"],
             ["rb-d1: unknown area label area:billing"],
             id="only_the_unlisted_one_of_two_area_labels_is_flagged",
         ),
         pytest.param(
-            [a.decision().with_labels("area:api").build()], ["api"],
+            [a.decision().with_labels("area:api").build()],
+            ["api"],
             [],
             id="a_listed_area_has_no_problem",
         ),
         pytest.param(
-            [a.decision().with_labels("kind:x", "area:api").build()], ["api"],
+            [a.decision().with_labels("kind:x", "area:api").build()],
+            ["api"],
             [],
             id="a_non_area_label_beside_a_listed_area_has_no_problem",
         ),

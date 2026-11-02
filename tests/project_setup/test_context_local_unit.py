@@ -9,6 +9,7 @@ what context_after returned into the exit code. The reading of the file and
 the calling of the hook are proved in test_context_local_inprocess.py and
 test_context_local_blackbox.py.
 """
+
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -43,28 +44,70 @@ def test_a_local_module_setting_nothing_leaves_every_knob_at_its_default():
 @pytest.mark.parametrize(
     "attribute, value, want",
     [
-        pytest.param("CONTEXT_ALL_DECISIONS", 1, {"all_decisions": True}, id="all_decisions_set_to_1"),
-        pytest.param("CONTEXT_ALL_DECISIONS", True, {"all_decisions": True}, id="all_decisions_set_to_true"),
-        pytest.param("CONTEXT_ALL_DECISIONS", 0, {}, id="all_decisions_set_to_0_stays_off"),
-        pytest.param("CONTEXT_ALL_DECISIONS", "", {}, id="all_decisions_set_to_an_empty_string_stays_off"),
-        pytest.param("CONTEXT_EPIC_DESIGN", 0, {"epic_design": False}, id="epic_design_set_to_0"),
-        pytest.param("CONTEXT_EPIC_DESIGN", "", {"epic_design": False}, id="epic_design_set_to_an_empty_string"),
-        pytest.param("CONTEXT_EPIC_DESIGN", False, {"epic_design": False}, id="epic_design_set_to_false"),
+        pytest.param(
+            "CONTEXT_ALL_DECISIONS",
+            1,
+            {"all_decisions": True},
+            id="all_decisions_set_to_1",
+        ),
+        pytest.param(
+            "CONTEXT_ALL_DECISIONS",
+            True,
+            {"all_decisions": True},
+            id="all_decisions_set_to_true",
+        ),
+        pytest.param(
+            "CONTEXT_ALL_DECISIONS", 0, {}, id="all_decisions_set_to_0_stays_off"
+        ),
+        pytest.param(
+            "CONTEXT_ALL_DECISIONS",
+            "",
+            {},
+            id="all_decisions_set_to_an_empty_string_stays_off",
+        ),
+        pytest.param(
+            "CONTEXT_EPIC_DESIGN", 0, {"epic_design": False}, id="epic_design_set_to_0"
+        ),
+        pytest.param(
+            "CONTEXT_EPIC_DESIGN",
+            "",
+            {"epic_design": False},
+            id="epic_design_set_to_an_empty_string",
+        ),
+        pytest.param(
+            "CONTEXT_EPIC_DESIGN",
+            False,
+            {"epic_design": False},
+            id="epic_design_set_to_false",
+        ),
         pytest.param("CONTEXT_EPIC_DESIGN", 1, {}, id="epic_design_set_to_1_stays_on"),
         pytest.param(
-            "CONTEXT_RULES_DIR", ".claude/agent-rules", {"rules_dir": ".claude/agent-rules"},
+            "CONTEXT_RULES_DIR",
+            ".claude/agent-rules",
+            {"rules_dir": ".claude/agent-rules"},
             id="rules_dir_set_to_another_directory",
         ),
         pytest.param(
-            "CONTEXT_RULES_DIR", Path(".claude/agent-rules"), {"rules_dir": ".claude/agent-rules"},
+            "CONTEXT_RULES_DIR",
+            Path(".claude/agent-rules"),
+            {"rules_dir": ".claude/agent-rules"},
             id="rules_dir_set_to_a_pathlib_path_works_like_its_string",
         ),
         pytest.param("CONTEXT_RULES_DIR", 0, {}, id="rules_dir_set_to_0_stays_default"),
-        pytest.param("CONTEXT_RULES_DIR", "", {}, id="rules_dir_set_to_an_empty_string_stays_default"),
-        pytest.param("CONTEXT_RULES_DIR", None, {}, id="rules_dir_set_to_none_stays_default"),
+        pytest.param(
+            "CONTEXT_RULES_DIR",
+            "",
+            {},
+            id="rules_dir_set_to_an_empty_string_stays_default",
+        ),
+        pytest.param(
+            "CONTEXT_RULES_DIR", None, {}, id="rules_dir_set_to_none_stays_default"
+        ),
     ],
 )
-def test_a_local_module_setting_one_knob_changes_that_knob_alone(attribute, value, want):
+def test_a_local_module_setting_one_knob_changes_that_knob_alone(
+    attribute, value, want
+):
     assert context.knobs_of(SimpleNamespace(**{attribute: value})) == knobs(**want)
 
 
@@ -74,7 +117,11 @@ def decision_of_web(id, title):
 
 RECORDS = [
     decision_of_web("rb-d3", "Pages render on the server").accepted().build(),
-    a.decision().with_id("rb-d1").with_title("Handlers return typed errors").accepted().build(),
+    a.decision()
+    .with_id("rb-d1")
+    .with_title("Handlers return typed errors")
+    .accepted()
+    .build(),
     decision_of_web("rb-d4", "Pages are cached").closed_as("rejected").build(),
 ]
 
@@ -84,7 +131,9 @@ def titles(decisions):
 
 
 def test_current_decisions_of_the_given_areas_are_only_those_of_the_given_areas():
-    assert titles(context.current_decisions(RECORDS, ["api"])) == ["Handlers return typed errors"]
+    assert titles(context.current_decisions(RECORDS, ["api"])) == [
+        "Handlers return typed errors"
+    ]
 
 
 def test_current_decisions_of_every_area_are_the_current_decisions_of_all_areas_sorted_by_id():
@@ -94,14 +143,27 @@ def test_current_decisions_of_every_area_are_the_current_decisions_of_all_areas_
 
 
 def test_current_decisions_of_every_area_still_leave_out_a_decision_that_is_superseded():
-    superseded = decision_of_web("rb-d5", "Pages render in the browser").accepted().superseded_by("rb-d3")
+    superseded = (
+        decision_of_web("rb-d5", "Pages render in the browser")
+        .accepted()
+        .superseded_by("rb-d3")
+    )
 
-    got = context.current_decisions([*RECORDS, superseded.build()], ["api"], every_area=True)
+    got = context.current_decisions(
+        [*RECORDS, superseded.build()], ["api"], every_area=True
+    )
 
     assert titles(got) == ["Handlers return typed errors", "Pages render on the server"]
 
 
-EPIC = a.bead().with_id("rb-e1").epic().with_title("Orders").with_design("Orders are append-only.").build()
+EPIC = (
+    a.bead()
+    .with_id("rb-e1")
+    .epic()
+    .with_title("Orders")
+    .with_design("Orders are append-only.")
+    .build()
+)
 UNDER_EPIC = a.bead().with_parent("rb-e1").build()
 
 
@@ -112,7 +174,10 @@ def test_the_epic_section_of_a_bead_under_an_epic_holds_the_epics_design():
 
 
 def test_the_epic_section_with_the_design_switched_off_is_empty():
-    assert context.render_epic_section(UNDER_EPIC, [UNDER_EPIC, EPIC], with_design=False) == ""
+    assert (
+        context.render_epic_section(UNDER_EPIC, [UNDER_EPIC, EPIC], with_design=False)
+        == ""
+    )
 
 
 def rules_file_in(tmp_path, monkeypatch, directory, name, text):
@@ -124,40 +189,66 @@ def rules_file_in(tmp_path, monkeypatch, directory, name, text):
 AGENT_RULES = os.path.join(".claude", "agent-rules")
 
 
-def test_the_rules_are_read_from_the_default_directory_when_none_is_given(tmp_path, monkeypatch):
-    rules_file_in(tmp_path, monkeypatch, ".claude/rules", "api", "Default rules text.\n")
+def test_the_rules_are_read_from_the_default_directory_when_none_is_given(
+    tmp_path, monkeypatch
+):
+    rules_file_in(
+        tmp_path, monkeypatch, ".claude/rules", "api", "Default rules text.\n"
+    )
 
-    assert context.render_rules_sections(["api"]) == "\n━━ Rules: api\n\n  Default rules text.\n"
+    assert (
+        context.render_rules_sections(["api"])
+        == "\n━━ Rules: api\n\n  Default rules text.\n"
+    )
 
 
 def test_the_rules_are_read_from_the_given_directory(tmp_path, monkeypatch):
-    rules_file_in(tmp_path, monkeypatch, ".claude/agent-rules", "api", "Call the API through the client.\n")
+    rules_file_in(
+        tmp_path,
+        monkeypatch,
+        ".claude/agent-rules",
+        "api",
+        "Call the API through the client.\n",
+    )
 
     got = context.render_rules_sections(["api"], rules_dir=AGENT_RULES)
 
     assert got == "\n━━ Rules: api\n\n  Call the API through the client.\n"
 
 
-def test_the_rules_of_the_default_directory_are_not_read_when_another_directory_is_given(tmp_path, monkeypatch):
-    rules_file_in(tmp_path, monkeypatch, ".claude/rules", "api", "Default rules text.\n")
+def test_the_rules_of_the_default_directory_are_not_read_when_another_directory_is_given(
+    tmp_path, monkeypatch
+):
+    rules_file_in(
+        tmp_path, monkeypatch, ".claude/rules", "api", "Default rules text.\n"
+    )
 
     assert context.render_rules_sections(["api"], rules_dir=AGENT_RULES) == ""
 
 
-def test_a_rules_file_that_is_a_link_in_the_given_directory_is_skipped(tmp_path, monkeypatch):
-    rules_file_in(tmp_path, monkeypatch, ".claude/agent-rules", "real", "Linked text.\n")
+def test_a_rules_file_that_is_a_link_in_the_given_directory_is_skipped(
+    tmp_path, monkeypatch
+):
+    rules_file_in(
+        tmp_path, monkeypatch, ".claude/agent-rules", "real", "Linked text.\n"
+    )
     (tmp_path / ".claude" / "agent-rules" / "api.md").symlink_to("real.md")
 
     assert context.render_rules_sections(["api"], rules_dir=AGENT_RULES) == ""
 
 
-def test_the_rules_are_skipped_for_a_directory_below_a_linked_ancestor(tmp_path, monkeypatch):
+def test_the_rules_are_skipped_for_a_directory_below_a_linked_ancestor(
+    tmp_path, monkeypatch
+):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "real" / "rules").mkdir(parents=True)
     (tmp_path / "real" / "rules" / "api.md").write_text("Linked text.\n")
     (tmp_path / "agent").symlink_to(tmp_path / "real")
 
-    assert context.render_rules_sections(["api"], rules_dir=os.path.join("agent", "rules")) == ""
+    assert (
+        context.render_rules_sections(["api"], rules_dir=os.path.join("agent", "rules"))
+        == ""
+    )
 
 
 @pytest.mark.parametrize(
@@ -196,7 +287,13 @@ def test_a_relative_rules_directory_without_a_parent_component_is_kept_as_given(
 
 
 RECORD = a.bead().with_labels("area:api", "area:web", "area:billing").build()
-AREAS_MAP = a.areas().with_area("api", loads=["core", "nowhere"]).with_area("core").with_area("web").build()
+AREAS_MAP = (
+    a.areas()
+    .with_area("api", loads=["core", "nowhere"])
+    .with_area("core")
+    .with_area("web")
+    .build()
+)
 
 
 @pytest.mark.parametrize(
@@ -204,7 +301,11 @@ AREAS_MAP = a.areas().with_area("api", loads=["core", "nowhere"]).with_area("cor
     [
         pytest.param(None, [], id="an unreadable areas file decides on no area"),
         pytest.param({}, [], id="an areas file listing nothing"),
-        pytest.param(AREAS_MAP, ["api", "core", "web"], id="listed labels with their loads, sorted and unique"),
+        pytest.param(
+            AREAS_MAP,
+            ["api", "core", "web"],
+            id="listed labels with their loads, sorted and unique",
+        ),
     ],
 )
 def test_deciding_areas(areas_map, want):
@@ -219,5 +320,7 @@ def test_deciding_areas(areas_map, want):
         pytest.param(0, 0, id="a_hook_returning_0_exits_0"),
     ],
 )
-def test_the_exit_code_is_what_the_hook_returned_and_0_when_it_returned_nothing(returned, want):
+def test_the_exit_code_is_what_the_hook_returned_and_0_when_it_returned_nothing(
+    returned, want
+):
     assert context.exit_code_of(returned) == want

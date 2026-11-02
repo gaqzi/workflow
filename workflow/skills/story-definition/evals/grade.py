@@ -36,15 +36,15 @@ FIELDS = ("acceptance", "constraints", "depends on", "notes", "out of scope")
 FIELD_RE = re.compile(
     r"^\s*(#{1,6}\s+)?(\*\*)?(acceptance|constraints|depends on|notes|out of scope)"
     r"(\*\*)?\s*(:)?\s*(\*\*)?\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 TITLE_RE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?Title:(?:\*\*)?\s*(.+?)\s*$")
 STORY_HEADING_RE = re.compile(
-    r"^(#{1,6})\s+(?:\*\*)?Story\b[^:—–]*[:—–]\s*(.+?)(?:\*\*)?\s*$", re.I
+    r"^(#{1,6})\s+(?:\*\*)?Story\b[^:—–]*[:—–]\s*(.+?)(?:\*\*)?\s*$", re.IGNORECASE
 )
-BLACKBOX_RE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?black[- ]box\b", re.I)
-SCENARIO_RE = re.compile(r"^\s*(?:\*\*)?Scenario( Outline)?\b", re.I)
+BLACKBOX_RE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?black[- ]box\b", re.IGNORECASE)
+SCENARIO_RE = re.compile(r"^\s*(?:\*\*)?Scenario( Outline)?\b", re.IGNORECASE)
 LIST_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
@@ -88,9 +88,12 @@ def parse(text):
         j = i + 1
         while j < end:
             h = HEADING_RE.match(lines[j])
-            if h and not field_label(lines[j]):
-                if level is None or len(h.group(1)) <= level:
-                    break
+            if (
+                h
+                and not field_label(lines[j])
+                and (level is None or len(h.group(1)) <= level)
+            ):
+                break
             j += 1
         for k in range(i, j):
             s.lines.append((k + 1, lines[k]))
@@ -116,7 +119,9 @@ def parse(text):
                 scen = [(no, l)]
                 s.scenarios.append(scen)
             elif scen is not None:
-                if l.strip() and (FENCE_RE.match(l) or LIST_RE.match(l) or BLACKBOX_RE.match(l)):
+                if l.strip() and (
+                    FENCE_RE.match(l) or LIST_RE.match(l) or BLACKBOX_RE.match(l)
+                ):
                     scen = None
                 else:
                     scen.append((no, l))
@@ -124,12 +129,12 @@ def parse(text):
 
 
 def hits(pairs, pattern):
-    rx = re.compile(pattern, re.I)
+    rx = re.compile(pattern, re.IGNORECASE)
     return [(no, l.strip()) for no, l in pairs if rx.search(l)]
 
 
 def show(found, limit=4):
-    return "; ".join("line %d: %s" % (no, t[:90]) for no, t in found[:limit])
+    return "; ".join(f"line {no}: {t[:90]}" for no, t in found[:limit])
 
 
 def scenario_lines(stories):
@@ -140,21 +145,25 @@ def count_check(op, n):
     def check(stories, epic):
         c = len(stories)
         ok = {"lt": c < n, "le": c <= n, "eq": c == n}[op]
-        return ok, "%d stories: %s" % (c, "; ".join(repr(s.title) for s in stories))
+        return ok, "{} stories: {}".format(c, "; ".join(repr(s.title) for s in stories))
+
     return check
 
 
 def no_and_in_titles(stories, epic):
-    bad = [s for s in stories if re.search(r"\band\b", s.title, re.I)]
+    bad = [s for s in stories if re.search(r"\band\b", s.title, re.IGNORECASE)]
     if bad:
         return False, "titles with 'and': " + "; ".join(repr(s.title) for s in bad)
-    return True, "%d titles, none holds 'and'" % len(stories)
+    return True, f"{len(stories)} titles, none holds 'and'"
 
 
 def assumptions_heading(stories, epic):
     rx = re.compile(r"^\s*(#{1,6}\s+.*|\*\*[^*]*\*\*:?|[^.]{0,60}:)\s*$")
-    found = [(no, l) for no, l in epic + [p for s in stories for p in s.lines]
-             if re.search(r"\bassumptions?\b", l, re.I) and rx.match(l)]
+    found = [
+        (no, l)
+        for no, l in epic + [p for s in stories for p in s.lines]
+        if re.search(r"\bassumptions?\b", l, re.IGNORECASE) and rx.match(l)
+    ]
     if found:
         return True, show(found, 1)
     return False, "no heading or label naming assumptions"
@@ -172,11 +181,16 @@ ACCEPTANCE_MECHANICS = (
 def acceptance_free_of_mechanics(stories, epic):
     found = []
     for s in stories:
-        acc = [p for p in s.sections.get("acceptance", []) if not BLACKBOX_RE.match(p[1])]
+        acc = [
+            p for p in s.sections.get("acceptance", []) if not BLACKBOX_RE.match(p[1])
+        ]
         found += hits(acc, ACCEPTANCE_MECHANICS)
     if found:
         return False, show(found)
-    return True, "no layer, run count, harness, fake, fixture or test name outside the black-box line"
+    return (
+        True,
+        "no layer, run count, harness, fake, fixture or test name outside the black-box line",
+    )
 
 
 HARNESS = r"harness|recorded[- ]conversation|\breplay"
@@ -215,7 +229,10 @@ def requirements_under_constraints(stories, epic):
         return False, "outside Constraints: " + show(bad)
     if good:
         return True, "under Constraints: " + show(good, 2)
-    return True, "no concurrency, transaction, locking or storage wording found (vacuous)"
+    return (
+        True,
+        "no concurrency, transaction, locking or storage wording found (vacuous)",
+    )
 
 
 IMPERATIVE = r"^(update|add|write|document|describe|explain|extend|mention|change|edit|ensure|make|include|amend)\b"
@@ -227,23 +244,28 @@ def deliverables_as_checklist(stories, epic):
         items = []
         for s in stories:
             for no, l in s.sections.get("acceptance", []):
-                if LIST_RE.match(l) and re.search(rx, l, re.I):
+                if LIST_RE.match(l) and re.search(rx, l, re.IGNORECASE):
                     items.append((no, l))
         in_notes = [p for s in stories for p in hits(s.sections.get("notes", []), rx)]
         if not items:
             ok = False
-            ev.append("%s: no checklist item in the acceptance" % thing)
+            ev.append(f"{thing}: no checklist item in the acceptance")
             continue
-        orders = [(no, l) for no, l in items
-                  if re.match(IMPERATIVE, re.sub(LIST_RE, "", l).lstrip("[] x").strip(), re.I)]
+        orders = [
+            (no, l)
+            for no, l in items
+            if re.match(
+                IMPERATIVE, re.sub(LIST_RE, "", l).lstrip("[] x").strip(), re.IGNORECASE
+            )
+        ]
         if orders:
             ok = False
-            ev.append("%s: written as an instruction: %s" % (thing, show(orders, 1)))
+            ev.append(f"{thing}: written as an instruction: {show(orders, 1)}")
         else:
-            ev.append("%s: %s" % (thing, show(items, 1)))
+            ev.append(f"{thing}: {show(items, 1)}")
         if in_notes:
             ok = False
-            ev.append("%s also in Notes: %s" % (thing, show(in_notes, 1)))
+            ev.append(f"{thing} also in Notes: {show(in_notes, 1)}")
     return ok, " | ".join(ev)
 
 
@@ -251,18 +273,27 @@ def one_blackbox_at_end(stories, epic):
     ev, ok = [], True
     for s in stories:
         bb = [(no, l) for no, l in s.lines if BLACKBOX_RE.match(l)]
-        acc = [(no, l) for no, l in s.sections.get("acceptance", [])
-               if l.strip() and not FENCE_RE.match(l)]
+        acc = [
+            (no, l)
+            for no, l in s.sections.get("acceptance", [])
+            if l.strip() and not FENCE_RE.match(l)
+        ]
         if len(bb) != 1:
             ok = False
-            ev.append("%r: %d black-box lines" % (s.title, len(bb)))
+            ev.append(f"{s.title!r}: {len(bb)} black-box lines")
         elif not acc or acc[-1][0] != bb[0][0]:
             ok = False
-            last = "line %d: %s" % (acc[-1][0], acc[-1][1].strip()[:60]) if acc else "no acceptance"
-            ev.append("%r: black-box line %d is not the end of the acceptance, which ends at %s"
-                      % (s.title, bb[0][0], last))
+            last = (
+                f"line {acc[-1][0]}: {acc[-1][1].strip()[:60]}"
+                if acc
+                else "no acceptance"
+            )
+            ev.append(
+                f"{s.title!r}: black-box line {bb[0][0]} is not the end of the acceptance, "
+                f"which ends at {last}"
+            )
         else:
-            ev.append("%r: one, at line %d" % (s.title, bb[0][0]))
+            ev.append(f"{s.title!r}: one, at line {bb[0][0]}")
     return ok, " | ".join(ev)
 
 
@@ -290,7 +321,7 @@ def main(argv):
             print(USAGE, file=sys.stderr)
             return 2
         out = args[k + 1]
-        del args[k:k + 2]
+        del args[k : k + 2]
     if len(args) != 2:
         print(USAGE, file=sys.stderr)
         return 2
@@ -298,29 +329,38 @@ def main(argv):
     with open(EVALS, encoding="utf-8") as f:
         evals = {e["name"]: e for e in json.load(f)["evals"]}
     if name not in evals:
-        print("unknown eval %r; known: %s" % (name, ", ".join(evals)), file=sys.stderr)
+        print(
+            "unknown eval {!r}; known: {}".format(name, ", ".join(evals)),
+            file=sys.stderr,
+        )
         return 2
     ev = evals[name]
     scripted = ev.get("script_graded", [])
     missing = [a for a in scripted if a not in CHECKS or a not in ev["assertions"]]
     if missing:
-        print("script_graded assertion with no check or not in assertions: %r" % missing,
-              file=sys.stderr)
+        print(
+            f"script_graded assertion with no check or not in assertions: {missing!r}",
+            file=sys.stderr,
+        )
         return 2
     with open(path, encoding="utf-8") as f:
         stories, epic = parse(f.read())
     if not stories:
-        print("no story recognised in %s (expected 'Title:' lines or 'Story <n>: ' headings)"
-              % path, file=sys.stderr)
+        print(
+            f"no story recognised in {path} (expected 'Title:' lines or 'Story <n>: ' headings)",
+            file=sys.stderr,
+        )
         return 2
     results = []
     for a in ev["assertions"]:
         if a not in scripted:
-            print("JUDGMENT  %s" % a)
+            print(f"JUDGMENT  {a}")
             continue
         passed, evidence = CHECKS[a](stories, epic)
         results.append({"text": a, "passed": passed, "evidence": evidence})
-        print("%s      %s\n          %s" % ("PASS" if passed else "FAIL", a, evidence))
+        print(
+            "{}      {}\n          {}".format("PASS" if passed else "FAIL", a, evidence)
+        )
     if out:
         with open(out, "w", encoding="utf-8") as f:
             json.dump({"expectations": results}, f, indent=2, ensure_ascii=False)

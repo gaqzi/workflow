@@ -9,6 +9,7 @@ the real entry point in test_decisions_local_blackbox.py.
 output_refusal reads the filesystem, so its cases build a shape under a
 tmp_path, as test_decisions_output_unit.py does.
 """
+
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -29,7 +30,9 @@ def test_a_local_module_that_sets_no_knob_writes_the_index_to_docs_decisions_md(
     "local, want",
     [
         pytest.param(None, DEFAULT_OUT, id="no local module"),
-        pytest.param(SimpleNamespace(DECISIONS_OUT=""), DEFAULT_OUT, id="an empty path"),
+        pytest.param(
+            SimpleNamespace(DECISIONS_OUT=""), DEFAULT_OUT, id="an empty path"
+        ),
         pytest.param(SimpleNamespace(DECISIONS_OUT=0), DEFAULT_OUT, id="a zero"),
         pytest.param(SimpleNamespace(DECISIONS_OUT=None), DEFAULT_OUT, id="None"),
         pytest.param(
@@ -81,14 +84,25 @@ def top_directory_linked_three_levels_up(root):
 @pytest.mark.parametrize(
     "layout, out, want_refused",
     [
-        pytest.param(nothing_yet, "docs/adr/decisions.md", False, id="no directory exists yet"),
-        pytest.param(real_directories, "docs/adr/decisions.md", False, id="real directories all the way"),
         pytest.param(
-            docs_linked_above_a_real_adr, "docs/adr/decisions.md", True,
+            nothing_yet, "docs/adr/decisions.md", False, id="no directory exists yet"
+        ),
+        pytest.param(
+            real_directories,
+            "docs/adr/decisions.md",
+            False,
+            id="real directories all the way",
+        ),
+        pytest.param(
+            docs_linked_above_a_real_adr,
+            "docs/adr/decisions.md",
+            True,
             id="the grandparent is a link",
         ),
         pytest.param(
-            top_directory_linked_three_levels_up, "a/b/c/decisions.md", True,
+            top_directory_linked_three_levels_up,
+            "a/b/c/decisions.md",
+            True,
             id="the top directory three levels up is a link",
         ),
     ],
@@ -108,11 +122,18 @@ def test_output_refusal_looks_at_every_directory_above_the_path(
     "out",
     [
         pytest.param("/srv/index/decisions.md", id="an absolute path"),
-        pytest.param("../index/decisions.md", id="a path that starts by leaving the repo"),
-        pytest.param("docs/../../index/decisions.md", id="a path that leaves the repo after a directory"),
+        pytest.param(
+            "../index/decisions.md", id="a path that starts by leaving the repo"
+        ),
+        pytest.param(
+            "docs/../../index/decisions.md",
+            id="a path that leaves the repo after a directory",
+        ),
     ],
 )
-def test_output_refusal_refuses_a_path_outside_the_repo_and_names_it(out, monkeypatch, tmp_path):
+def test_output_refusal_refuses_a_path_outside_the_repo_and_names_it(
+    out, monkeypatch, tmp_path
+):
     monkeypatch.chdir(tmp_path)
 
     assert out in str(decisions.output_refusal(out))
@@ -130,18 +151,22 @@ def test_output_refusal_does_not_mistake_a_name_starting_with_dots_for_a_parent_
     "layout, out, want",
     [
         pytest.param(
-            docs_linked_above_a_real_adr, "docs/adr/decisions.md",
+            docs_linked_above_a_real_adr,
+            "docs/adr/decisions.md",
             "script/decisions: docs is a symlink; refusing to write through it",
             id="only the grandparent is a link",
         ),
         pytest.param(
-            top_directory_linked_three_levels_up, "a/b/c/decisions.md",
+            top_directory_linked_three_levels_up,
+            "a/b/c/decisions.md",
             "script/decisions: a is a symlink; refusing to write through it",
             id="only the top directory three levels up is a link",
         ),
     ],
 )
-def test_output_refusal_names_the_directory_that_is_the_link(layout, out, want, monkeypatch, tmp_path):
+def test_output_refusal_names_the_directory_that_is_the_link(
+    layout, out, want, monkeypatch, tmp_path
+):
     monkeypatch.chdir(tmp_path)
     layout(tmp_path)
 

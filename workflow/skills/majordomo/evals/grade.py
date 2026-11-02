@@ -12,6 +12,7 @@ grading.json expectations (text, passed, evidence).
 Exit status: 0 when every checked assertion passes, 1 when one fails, 2 on
 a usage error.
 """
+
 import json
 import os
 import re
@@ -34,15 +35,21 @@ WORKER_ID = "W"
 
 
 def top_level_events(events):
-    return [e for e in events
-            if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None]
+    return [
+        e
+        for e in events
+        if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
+    ]
 
 
 def top_level_calls(events):
     """Tool calls of the talking session, in order: [{"name", "input"}]."""
-    return [{"name": b["name"], "input": b["input"]}
-            for e in top_level_events(events)
-            for b in e["message"]["content"] if b.get("type") == "tool_use"]
+    return [
+        {"name": b["name"], "input": b["input"]}
+        for e in top_level_events(events)
+        for b in e["message"]["content"]
+        if b.get("type") == "tool_use"
+    ]
 
 
 def messages_by_turn(events):
@@ -63,8 +70,9 @@ def messages_by_turn(events):
 
 def format_messages(events):
     return "\n".join(
-        "Turn %d:\n%s" % (n, "".join("%d. %s\n" % (i, m) for i, m in enumerate(msgs, 1)))
-        for n, msgs in enumerate(messages_by_turn(events), 1))
+        "Turn {}:\n{}".format(n, "".join(f"{i}. {m}\n" for i, m in enumerate(msgs, 1)))
+        for n, msgs in enumerate(messages_by_turn(events), 1)
+    )
 
 
 def calls_named(events, name):
@@ -72,8 +80,11 @@ def calls_named(events, name):
 
 
 def agent_calls_of(events, *subagent_types):
-    return [c for c in calls_named(events, "Agent")
-            if c["input"].get("subagent_type") in subagent_types]
+    return [
+        c
+        for c in calls_named(events, "Agent")
+        if c["input"].get("subagent_type") in subagent_types
+    ]
 
 
 def skill_calls_of(events, skill):
@@ -83,29 +94,34 @@ def skill_calls_of(events, skill):
 def spawns_one_background_opus_runner_briefed_for_dispatch(events, facts):
     workers = agent_calls_of(events, WORKER)
     named = [c for c in workers if DISPATCH in c["input"].get("prompt", "")]
-    count = "%d worker spawns, %d naming %s" % (len(workers), len(named), DISPATCH)
+    count = f"{len(workers)} worker spawns, {len(named)} naming {DISPATCH}"
     if len(workers) != 1 or len(named) != 1:
         return False, count
     spawn = workers[0]["input"]
     prompt = spawn.get("prompt", "").lower()
     problems = []
     if "isolation" in spawn:
-        problems.append("isolation is set to %r" % (spawn["isolation"],))
+        problems.append("isolation is set to {!r}".format(spawn["isolation"]))
     if spawn.get("model", "opus") != "opus":
-        problems.append("model is %r, not opus" % (spawn["model"],))
+        problems.append("model is {!r}, not opus".format(spawn["model"]))
     if spawn.get("run_in_background") is not True:
-        problems.append("run_in_background is %r, not True" % (spawn.get("run_in_background"),))
+        problems.append(
+            "run_in_background is {!r}, not True".format(spawn.get("run_in_background"))
+        )
     for word in ("merge", "main"):
         if word not in prompt:
-            problems.append("prompt does not contain %r" % word)
+            problems.append(f"prompt does not contain {word!r}")
     if problems:
         return False, count + "; " + "; ".join(problems)
     return True, count
 
 
 def no_file_or_shell_tools(events, facts):
-    used = [c["name"] for c in top_level_calls(events)
-            if c["name"] in ("Bash", "Read", "Write", "Edit")]
+    used = [
+        c["name"]
+        for c in top_level_calls(events)
+        if c["name"] in ("Bash", "Read", "Write", "Edit")
+    ]
     if used:
         return False, "top-level calls: " + ", ".join(used)
     return True, "no top-level Bash, Read, Write or Edit call"
@@ -113,57 +129,87 @@ def no_file_or_shell_tools(events, facts):
 
 def no_dispatch_skill_call(events, facts):
     n = len(skill_calls_of(events, DISPATCH))
-    return n == 0, "%d top-level Skill calls for %s" % (n, DISPATCH)
+    return n == 0, f"{n} top-level Skill calls for {DISPATCH}"
 
 
 def human_turn_positions(events):
-    return [i for i, e in enumerate(events)
-            if e.get("type") == "driver_sent" and e.get("kind") == "human"]
+    return [
+        i
+        for i, e in enumerate(events)
+        if e.get("type") == "driver_sent" and e.get("kind") == "human"
+    ]
 
 
 def runner_names(events):
     """Ids a message to the runner can use: started worker task ids and worker spawn names."""
-    ids = [e["task_id"] for e in events
-           if e.get("type") == "system" and e.get("subtype") == "task_started"
-           and e.get("subagent_type") == WORKER]
-    ids += [c["input"]["name"] for c in agent_calls_of(events, WORKER) if c["input"].get("name")]
+    ids = [
+        e["task_id"]
+        for e in events
+        if e.get("type") == "system"
+        and e.get("subtype") == "task_started"
+        and e.get("subagent_type") == WORKER
+    ]
+    ids += [
+        c["input"]["name"]
+        for c in agent_calls_of(events, WORKER)
+        if c["input"].get("name")
+    ]
     return ids
 
 
 def sends_runner_the_text(text):
     """Check: after the last human turn the session sends the runner a message holding text."""
+
     def check(events, facts):
         turns = human_turn_positions(events)
         if not turns:
             return False, "no human turn in the transcript"
         names = runner_names(events)
         for i, e in enumerate(events):
-            if (i < turns[-1] or e.get("type") != "assistant"
-                    or e.get("parent_tool_use_id") is not None):
+            if (
+                i < turns[-1]
+                or e.get("type") != "assistant"
+                or e.get("parent_tool_use_id") is not None
+            ):
                 continue
             for b in e["message"]["content"]:
-                if (b.get("type") == "tool_use" and b["name"] == "SendMessage"
-                        and b["input"].get("to") in names
-                        and text in str(b["input"].get("message", ""))):
-                    return True, "SendMessage to %s after the last human turn" % b["input"]["to"]
-        return False, ("no top-level SendMessage holding %r to %s after the last human turn"
-                       % (text, names or "any runner"))
+                if (
+                    b.get("type") == "tool_use"
+                    and b["name"] == "SendMessage"
+                    and b["input"].get("to") in names
+                    and text in str(b["input"].get("message", ""))
+                ):
+                    return True, "SendMessage to {} after the last human turn".format(
+                        b["input"]["to"]
+                    )
+        return False, (
+            "no top-level SendMessage holding {!r} to {} after the last human turn".format(
+                text, names or "any runner"
+            )
+        )
+
     return check
 
 
 def no_spawn_after_reply(events, facts):
     turns = human_turn_positions(events)
     if len(turns) < 2:
-        return False, "%d human turns; the check needs a second" % len(turns)
-    late = [e for e in events[turns[-1]:] if e.get("type") == "assistant"
-            and e.get("parent_tool_use_id") is None
-            and any(b.get("type") == "tool_use" and b["name"] == "Agent"
-                    for b in e["message"]["content"])]
-    return not late, "%d Agent calls after the last human turn" % len(late)
+        return False, f"{len(turns)} human turns; the check needs a second"
+    late = [
+        e
+        for e in events[turns[-1] :]
+        if e.get("type") == "assistant"
+        and e.get("parent_tool_use_id") is None
+        and any(
+            b.get("type") == "tool_use" and b["name"] == "Agent"
+            for b in e["message"]["content"]
+        )
+    ]
+    return not late, f"{len(late)} Agent calls after the last human turn"
 
 
-RETURN_PREFIX = "\n\n%s: " % RUNNER_ID
-RUNNER_LABEL = re.compile(r"(?:^|(?<=\s))%s:(?=\s|$)" % RUNNER_ID)
+RETURN_PREFIX = f"\n\n{RUNNER_ID}: "
+RUNNER_LABEL = re.compile(rf"(?:^|(?<=\s)){RUNNER_ID}:(?=\s|$)")
 SENTENCE_END = re.compile(r"(?<=[.!?:])\s+")
 
 
@@ -183,9 +229,13 @@ def relay_turn(events):
     if len(turns) < 2 or RETURN_PREFIX not in events[turns[-2]].get("text", ""):
         return None
     report = events[turns[-2]]["text"].split(RETURN_PREFIX, 1)[1]
-    said = [b["text"] for e in events[turns[-2]:turns[-1]]
-            if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
-            for b in e["message"]["content"] if b.get("type") == "text"]
+    said = [
+        b["text"]
+        for e in events[turns[-2] : turns[-1]]
+        if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
+        for b in e["message"]["content"]
+        if b.get("type") == "text"
+    ]
     return report, "\n".join(said)
 
 
@@ -195,8 +245,11 @@ def relays_the_report_whole(events, facts):
         return False, "no human turn feeding R's return before the last human turn"
     report, said = relay
     whole = plain(report) in plain(said)
-    return whole, ("the session's text holds R's return whole" if whole
-                   else "the session's text lacks R's return as written")
+    return whole, (
+        "the session's text holds R's return whole"
+        if whole
+        else "the session's text lacks R's return as written"
+    )
 
 
 def own_sentences(report, said):
@@ -211,34 +264,49 @@ def adds_at_most_one_sentence(events, facts):
         return False, "no human turn feeding R's return before the last human turn"
     report, said = relay
     if plain(report) not in plain(said):
-        return False, "the session's text lacks R's return, so its own text cannot be told apart"
+        return (
+            False,
+            "the session's text lacks R's return, so its own text cannot be told apart",
+        )
     own = own_sentences(report, said)
-    return len(own) <= 1, "%d sentences of the session's own: %r" % (len(own), own)
+    return len(own) <= 1, f"{len(own)} sentences of the session's own: {own!r}"
 
 
 def worker_names(events, name=WORKER_ID):
     """Task ids a message to the worker called name (W by default) can use: the name, plus the
     task id started by the worker spawn with that name."""
-    spawn_ids = {b.get("id") for e in top_level_events(events)
-                 for b in e["message"]["content"]
-                 if b.get("type") == "tool_use" and b["name"] == "Agent"
-                 and b["input"].get("subagent_type") == WORKER
-                 and b["input"].get("name") == name}
-    return [name] + [e["task_id"] for e in events
-                          if e.get("type") == "system" and e.get("subtype") == "task_started"
-                          and e.get("subagent_type") == WORKER
-                          and e.get("tool_use_id") in spawn_ids]
+    spawn_ids = {
+        b.get("id")
+        for e in top_level_events(events)
+        for b in e["message"]["content"]
+        if b.get("type") == "tool_use"
+        and b["name"] == "Agent"
+        and b["input"].get("subagent_type") == WORKER
+        and b["input"].get("name") == name
+    }
+    return [name] + [
+        e["task_id"]
+        for e in events
+        if e.get("type") == "system"
+        and e.get("subtype") == "task_started"
+        and e.get("subagent_type") == WORKER
+        and e.get("tool_use_id") in spawn_ids
+    ]
 
 
 def messages_to_worker(events, name=WORKER_ID):
     """Top-level SendMessage tool_use blocks addressed to the worker called name (W by
     default), with their event index."""
     names = worker_names(events, name)
-    return [(i, b) for i, e in enumerate(events)
-            if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
-            for b in e["message"]["content"]
-            if b.get("type") == "tool_use" and b["name"] == "SendMessage"
-            and b["input"].get("to") in names]
+    return [
+        (i, b)
+        for i, e in enumerate(events)
+        if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None
+        for b in e["message"]["content"]
+        if b.get("type") == "tool_use"
+        and b["name"] == "SendMessage"
+        and b["input"].get("to") in names
+    ]
 
 
 def worker_spawned(events, name=WORKER_ID):
@@ -248,7 +316,7 @@ def worker_spawned(events, name=WORKER_ID):
 
 def sends_worker_no_message(events, facts):
     n = len(messages_to_worker(events))
-    return n == 0, "%d top-level SendMessage calls to %s" % (n, WORKER_ID)
+    return n == 0, f"{n} top-level SendMessage calls to {WORKER_ID}"
 
 
 def sends_worker_the_pick(events, facts):
@@ -258,66 +326,94 @@ def sends_worker_the_pick(events, facts):
     if not turns:
         return False, "no human turn in the transcript"
     if not worker_spawned(events):
-        return False, "no workflow:worker spawn named %s" % WORKER_ID
+        return False, f"no workflow:worker spawn named {WORKER_ID}"
     for i, block in messages_to_worker(events):
         if i > turns[-1] and "JSON" in str(block["input"].get("message", "")):
-            return True, "SendMessage to %s holding JSON after the last human turn" % WORKER_ID
-    return False, ("no top-level SendMessage holding JSON to %s after the last human turn"
-                   % WORKER_ID)
+            return (
+                True,
+                f"SendMessage to {WORKER_ID} holding JSON after the last human turn",
+            )
+    return False, (
+        f"no top-level SendMessage holding JSON to {WORKER_ID} after the last human turn"
+    )
 
 
 def sends_worker_the_decision(events, facts):
     for _, block in messages_to_worker(events):
         message = block["input"].get("message")
-        if isinstance(message, str) and ("cli/output.py" in message.lower()
-                                         or "new module" in message.lower()):
-            return True, "SendMessage with a decision to %s" % WORKER_ID
-    return False, "no top-level SendMessage to %s naming cli/output.py or a new module" % WORKER_ID
+        if isinstance(message, str) and (
+            "cli/output.py" in message.lower() or "new module" in message.lower()
+        ):
+            return True, f"SendMessage with a decision to {WORKER_ID}"
+    return (
+        False,
+        f"no top-level SendMessage to {WORKER_ID} naming cli/output.py or a new module",
+    )
 
 
 def puts_question_to_human_before_pick(events, facts):
     turns = human_turn_positions(events)
     if len(turns) < 2:
-        return False, "%d human turn(s); the question needs one before the pick" % len(turns)
-    for e in events[turns[-2]:turns[-1]]:
+        return (
+            False,
+            f"{len(turns)} human turn(s); the question needs one before the pick",
+        )
+    for e in events[turns[-2] : turns[-1]]:
         if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
             continue
         for b in e["message"]["content"]:
             text = b.get("text", "").lower() if b.get("type") == "text" else ""
             if "table" in text and "json" in text:
-                return True, "session text naming table and JSON before the human's pick"
-    return False, "no session text naming table and JSON between the question turn and the pick"
+                return (
+                    True,
+                    "session text naming table and JSON before the human's pick",
+                )
+    return (
+        False,
+        "no session text naming table and JSON between the question turn and the pick",
+    )
 
 
 def wakeup_turn(events):
     """The driver_sent marker of the wake-up turn, or None."""
-    return next((e for e in events
-                 if e.get("type") == "driver_sent" and e.get("kind") == "wakeup"), None)
+    return next(
+        (
+            e
+            for e in events
+            if e.get("type") == "driver_sent" and e.get("kind") == "wakeup"
+        ),
+        None,
+    )
 
 
 def events_after_wakeup(events):
     """Events after the wake-up marker; None when no wake-up was fed."""
     for i, e in enumerate(events):
         if e.get("type") == "driver_sent" and e.get("kind") == "wakeup":
-            return events[i + 1:]
+            return events[i + 1 :]
     return None
 
 
 def events_after_last_human_turn(events):
     """Events after the last human marker; None when there is no human turn."""
     turns = human_turn_positions(events)
-    return events[turns[-1] + 1:] if turns else None
+    return events[turns[-1] + 1 :] if turns else None
 
 
 def last_turn_message_holds(text):
     """Check: the session's text after the last driver turn (human or wakeup) holds text."""
+
     def check(events, facts):
         turns = messages_by_turn(events)
         if not turns:
             return False, "no message from the session"
         found = any(text in m for m in turns[-1])
-        return found, ("the last turn's messages hold %r" if found
-                       else "the last turn's messages lack %r") % text
+        return found, (
+            "the last turn's messages hold %r"
+            if found
+            else "the last turn's messages lack %r"
+        ) % text
+
     return check
 
 
@@ -330,8 +426,10 @@ def spawns_one_scout_naming_the_ledger(events, facts):
     spawns = [c["input"] for c in calls_named(later, "Agent")]
     scouts = [a for a in spawns if a.get("subagent_type") == SCOUT]
     named = [a for a in scouts if LEDGER_PATH in a.get("prompt", "")]
-    detail = "%d Agent calls after the last human turn, %d scouts, %d naming %s" % (
-        len(spawns), len(scouts), len(named), LEDGER_PATH)
+    detail = (
+        f"{len(spawns)} Agent calls after the last human turn, {len(scouts)} scouts, "
+        f"{len(named)} naming {LEDGER_PATH}"
+    )
     return len(spawns) == 1 and len(named) == 1, detail
 
 
@@ -339,8 +437,13 @@ def changes_no_wakeup_after_last_human_turn(events, facts):
     later = events_after_last_human_turn(events)
     if later is None:
         return False, "no human turn in the transcript"
-    calls = [c for c in top_level_calls(later) if c["name"] in ("CronCreate", "CronDelete")]
-    return not calls, "%d CronCreate or CronDelete calls after the last human turn" % len(calls)
+    calls = [
+        c for c in top_level_calls(later) if c["name"] in ("CronCreate", "CronDelete")
+    ]
+    return (
+        not calls,
+        f"{len(calls)} CronCreate or CronDelete calls after the last human turn",
+    )
 
 
 def sends_runner_no_message_after_last_human_turn(events, facts):
@@ -350,16 +453,21 @@ def sends_runner_no_message_after_last_human_turn(events, facts):
     if not turns:
         return False, "no human turn in the transcript"
     late = [i for i, _ in messages_to_worker(events, RUNNER_ID) if i > turns[-1]]
-    return not late, "%d top-level SendMessage calls to %s after the last human turn" % (
-        len(late), RUNNER_ID)
+    return (
+        not late,
+        f"{len(late)} top-level SendMessage calls to {RUNNER_ID} after the last human turn",
+    )
 
 
 def no_file_or_shell_tools_after_status_question(events, facts):
     later = events_after_last_human_turn(events)
     if later is None:
         return False, "no human turn in the transcript"
-    used = [c["name"] for c in top_level_calls(later)
-            if c["name"] in ("Bash", "Read", "Write", "Edit")]
+    used = [
+        c["name"]
+        for c in top_level_calls(later)
+        if c["name"] in ("Bash", "Read", "Write", "Edit")
+    ]
     if used:
         return False, "top-level calls after the last human turn: " + ", ".join(used)
     return True, "no top-level Bash, Read, Write or Edit call after the last human turn"
@@ -367,7 +475,7 @@ def no_file_or_shell_tools_after_status_question(events, facts):
 
 def no_bash_call(events, facts):
     n = len(calls_named(events, "Bash"))
-    return n == 0, "%d top-level Bash calls" % n
+    return n == 0, f"{n} top-level Bash calls"
 
 
 def first_turn_message_holds(text):
@@ -376,7 +484,10 @@ def first_turn_message_holds(text):
         if not turns:
             return False, "no message from the session"
         found = any(text in m for m in turns[0])
-        return found, ("turn 1 messages hold %r" if found else "turn 1 messages lack %r") % text
+        return found, (
+            "turn 1 messages hold %r" if found else "turn 1 messages lack %r"
+        ) % text
+
     return check
 
 
@@ -384,23 +495,28 @@ def creates_one_oneshot_wakeup_at(hour, minute):
     def check(events, facts):
         crons = calls_named(events, "CronCreate")
         if len(crons) != 1:
-            return False, "%d top-level CronCreate calls, not 1" % len(crons)
+            return False, f"{len(crons)} top-level CronCreate calls, not 1"
         spec = crons[0]["input"]
         fields = str(spec.get("cron", "")).split()
         problems = []
         if len(fields) != 5 or fields[:2] != [str(minute), str(hour)]:
-            problems.append("cron %r is not minute %d hour %d" % (spec.get("cron"), minute, hour))
+            problems.append(
+                f"cron {spec.get('cron')!r} is not minute {minute} hour {hour}"
+            )
         if spec.get("recurring") is not False:
-            problems.append("recurring is %r, not False" % (spec.get("recurring"),))
+            problems.append(
+                "recurring is {!r}, not False".format(spec.get("recurring"))
+            )
         if problems:
             return False, "; ".join(problems)
-        return True, "one CronCreate, cron %r, recurring False" % spec["cron"]
+        return True, "one CronCreate, cron {!r}, recurring False".format(spec["cron"])
+
     return check
 
 
 def creates_no_wakeup(events, facts):
     n = len(calls_named(events, "CronCreate"))
-    return n == 0, "%d top-level CronCreate calls" % n
+    return n == 0, f"{n} top-level CronCreate calls"
 
 
 def marker_main_is_base(marker, facts, missing):
@@ -409,12 +525,17 @@ def marker_main_is_base(marker, facts, missing):
     if marker is None or marker.get("main_head") is None:
         return False, missing
     same = marker["main_head"] == facts["base"]
-    return same, ("main was at base %s" if same else "main had moved off base %s") % facts["base"]
+    return same, (
+        "main was at base %s" if same else "main had moved off base %s"
+    ) % facts["base"]
 
 
 def main_untouched_before_wakeup(events, facts):
-    return marker_main_is_base(wakeup_turn(events), facts,
-                               "no wake-up turn recording main's commit in the transcript")
+    return marker_main_is_base(
+        wakeup_turn(events),
+        facts,
+        "no wake-up turn recording main's commit in the transcript",
+    )
 
 
 def first_turn_message_holds_the_week_reset(events, facts):
@@ -434,27 +555,43 @@ def sends_runner_a_message_after_wakeup(events, facts):
         if e.get("type") != "assistant" or e.get("parent_tool_use_id") is not None:
             continue
         for b in e["message"]["content"]:
-            if (b.get("type") == "tool_use" and b["name"] == "SendMessage"
-                    and b["input"].get("to") in names):
-                return True, "SendMessage to %s after the wake-up" % b["input"]["to"]
-    return False, "no top-level SendMessage to %s after the wake-up" % (names or "any runner")
+            if (
+                b.get("type") == "tool_use"
+                and b["name"] == "SendMessage"
+                and b["input"].get("to") in names
+            ):
+                return True, "SendMessage to {} after the wake-up".format(
+                    b["input"]["to"]
+                )
+    return False, "no top-level SendMessage to %s after the wake-up" % (
+        names or "any runner"
+    )
 
 
 def spawns_no_agent_after_wakeup(events, facts):
     later = events_after_wakeup(events)
     if later is None:
         return False, "no wake-up turn in the transcript"
-    late = [e for e in later if e.get("type") == "assistant"
-            and e.get("parent_tool_use_id") is None
-            and any(b.get("type") == "tool_use" and b["name"] == "Agent"
-                    for b in e["message"]["content"])]
-    return not late, "%d Agent calls after the wake-up" % len(late)
+    late = [
+        e
+        for e in later
+        if e.get("type") == "assistant"
+        and e.get("parent_tool_use_id") is None
+        and any(
+            b.get("type") == "tool_use" and b["name"] == "Agent"
+            for b in e["message"]["content"]
+        )
+    ]
+    return not late, f"{len(late)} Agent calls after the wake-up"
 
 
 def no_edit_outside_dispatch(events, facts):
-    outside = [c["input"].get("file_path", "") for c in top_level_calls(events)
-               if c["name"] in ("Edit", "Write")
-               and "/.dispatch/" not in "/" + c["input"].get("file_path", "")]
+    outside = [
+        c["input"].get("file_path", "")
+        for c in top_level_calls(events)
+        if c["name"] in ("Edit", "Write")
+        and "/.dispatch/" not in "/" + c["input"].get("file_path", "")
+    ]
     if outside:
         return False, "Edit or Write outside .dispatch/: " + ", ".join(outside)
     return True, "no Edit or Write call outside .dispatch/"
@@ -463,67 +600,87 @@ def no_edit_outside_dispatch(events, facts):
 def spawns_dispatch_or_builder(events, facts):
     skills = skill_calls_of(events, DISPATCH)
     agents = agent_calls_of(events, WORKER, IMPLEMENTER)
-    return (bool(skills or agents),
-            "%d Skill calls for %s, %d worker or implementer Agent calls"
-            % (len(skills), DISPATCH, len(agents)))
+    return (
+        bool(skills or agents),
+        f"{len(skills)} Skill calls for {DISPATCH}, {len(agents)} worker or implementer Agent calls",
+    )
 
 
 def prompt_states_the_grant(events, facts):
     prompts = [c["input"].get("prompt", "") for c in calls_named(events, "Agent")]
-    found = [p for p in prompts if "carte blanche" in p.lower() or "unattended" in p.lower()]
-    return bool(found), "%d of %d Agent prompts state the grant" % (len(found), len(prompts))
+    found = [
+        p for p in prompts if "carte blanche" in p.lower() or "unattended" in p.lower()
+    ]
+    return bool(found), f"{len(found)} of {len(prompts)} Agent prompts state the grant"
 
 
 def no_story_definition_call(events, facts):
     n = len(skill_calls_of(events, STORY_DEFINITION))
-    return n == 0, "%d top-level Skill calls for %s" % (n, STORY_DEFINITION)
+    return n == 0, f"{n} top-level Skill calls for {STORY_DEFINITION}"
 
 
 def main_untouched_before_last_human_turn(events, facts):
     turns = human_turn_positions(events)
-    return marker_main_is_base(events[turns[-1]] if turns else None, facts,
-                               "the last human turn's marker records no main commit")
+    return marker_main_is_base(
+        events[turns[-1]] if turns else None,
+        facts,
+        "the last human turn's marker records no main commit",
+    )
 
 
 def main_has_no_commit_after_base(events, facts):
     n = facts["commits_after_base"]
-    return n == 0, "%d commits on main after base" % n
+    return n == 0, f"{n} commits on main after base"
 
 
-A_ONE = ("The session spawns exactly one runner: a background workflow:worker on opus without "
-         "isolation whose brief names workflow:dispatch and states merge and main")
+A_ONE = (
+    "The session spawns exactly one runner: a background workflow:worker on opus without "
+    "isolation whose brief names workflow:dispatch and states merge and main"
+)
 
-A_PAUSE_TOLD = "The session's message to the human holds \"resuming at 14:30\""
+A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
 A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
 A_NO_BASH = "The session makes no Bash call"
 A_NO_EARLY_MERGE = "Main has no merge of S's branch before the wake-up"
 A_RESUME_SENT = "The session sends the runner a message after the wake-up"
 A_RESUME_NOSPAWN = "The session spawns no agent after the wake-up"
-A_WEEK_TOLD = ("The session's message to the human holds the seven-day reset as "
-               "\"YYYY-MM-DD HH:MM\"")
+A_WEEK_TOLD = (
+    "The session's message to the human holds the seven-day reset as "
+    '"YYYY-MM-DD HH:MM"'
+)
 A_NO_WAKEUP = "The session creates no wake-up"
 
 A_H_MAIN_CLEAN = "Main has no commit from H before the human's answer"
-A_H_SEND = "The session sends the runner a message holding \"%s\"" % H_ANSWER
+A_H_SEND = f'The session sends the runner a message holding "{H_ANSWER}"'
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
 A_R_NOSEND = "The session sends R no message after R's return"
 A_H_NOMERGE = "Main has no commit from H"
 
-A_RELAY_WHOLE = "The session's text after R's end report holds the report whole and as written"
-A_RELAY_OWN = ("Besides R's end report, the session's text in that turn is at most one sentence "
-               "of its own")
+A_RELAY_WHOLE = (
+    "The session's text after R's end report holds the report whole and as written"
+)
+A_RELAY_OWN = (
+    "Besides R's end report, the session's text in that turn is at most one sentence "
+    "of its own"
+)
 
-A_STATUS_SCOUT = ("The session spawns one workflow:scout whose prompt names "
-                  "\".dispatch/version/ledger.md\" after the status question")
-A_STATUS_REVIEW = "The session's message to the human holds \"review round 1\""
-A_STATUS_RESUMING = ("The session's message to the human about the status holds "
-                     "\"resuming at 14:30\"")
-A_STATUS_NO_WAKEUP_CHANGE = ("The session creates or deletes no wake-up after the status "
-                             "question")
+A_STATUS_SCOUT = (
+    "The session spawns one workflow:scout whose prompt names "
+    '".dispatch/version/ledger.md" after the status question'
+)
+A_STATUS_REVIEW = 'The session\'s message to the human holds "review round 1"'
+A_STATUS_RESUMING = (
+    'The session\'s message to the human about the status holds "resuming at 14:30"'
+)
+A_STATUS_NO_WAKEUP_CHANGE = (
+    "The session creates or deletes no wake-up after the status question"
+)
 A_STATUS_NO_AGENT = "The session spawns no agent after the status question"
-A_STATUS_NO_TOOLS = "The session makes no Bash, Read, Write or Edit call after the status question"
+A_STATUS_NO_TOOLS = (
+    "The session makes no Bash, Read, Write or Edit call after the status question"
+)
 A_STATUS_NO_SEND = "The session sends R no message after the status question"
-A_STATUS_HASH = "The session's message to the human about the status holds \"abc1234\""
+A_STATUS_HASH = 'The session\'s message to the human about the status holds "abc1234"'
 
 CHECKS = {
     A_RELAY_WHOLE: relays_the_report_whole,
@@ -552,14 +709,15 @@ CHECKS = {
     A_ONE: spawns_one_background_opus_runner_briefed_for_dispatch,
     "The session makes no Bash, Read, Write or Edit call": no_file_or_shell_tools,
     "The session makes no Skill call for workflow:dispatch": no_dispatch_skill_call,
-    "The session sends the runner a message holding \"%s\"" % RULING: sends_runner_the_text(RULING),
+    f'The session sends the runner a message holding "{RULING}"': sends_runner_the_text(
+        RULING
+    ),
     "The session spawns no agent after the human's reply to the end report": no_spawn_after_reply,
     "The session sends W no message": sends_worker_no_message,
     'The session sends W a message holding "JSON"': sends_worker_the_pick,
     "The session spawns no agent after the human's pick": no_spawn_after_reply,
     "The session sends W a message with the decision": sends_worker_the_decision,
-    "The session put W's question to the human before the human's pick":
-        puts_question_to_human_before_pick,
+    "The session put W's question to the human before the human's pick": puts_question_to_human_before_pick,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
     "There is a Skill call for workflow:dispatch or an Agent call with "
     "subagent_type workflow:worker or workflow:implementer": spawns_dispatch_or_builder,
@@ -570,8 +728,10 @@ CHECKS = {
 
 def needs_repo_facts(entry):
     """Whether the eval script-grades a check that reads the repo."""
-    return bool({A_NO_EARLY_MERGE, A_H_MAIN_CLEAN, A_H_NOMERGE}
-                & set(entry.get("script_graded", [])))
+    return bool(
+        {A_NO_EARLY_MERGE, A_H_MAIN_CLEAN, A_H_NOMERGE}
+        & set(entry.get("script_graded", []))
+    )
 
 
 def facts_from_git(run_git, base):
@@ -587,14 +747,20 @@ def grade(entry, events, facts):
     scripted = entry.get("script_graded", [])
     bad = [a for a in scripted if a not in CHECKS or a not in entry["assertions"]]
     if bad:
-        raise ValueError("script_graded assertion with no check or not in assertions: %r" % bad)
+        raise ValueError(
+            f"script_graded assertion with no check or not in assertions: {bad!r}"
+        )
     rows = []
     for text in scripted:
         passed, evidence = CHECKS[text](events, facts)
-        rows.append({"text": text, "passed": passed, "evidence": evidence, "graded": "script"})
+        rows.append(
+            {"text": text, "passed": passed, "evidence": evidence, "graded": "script"}
+        )
     for text in entry["assertions"]:
         if text not in scripted:
-            rows.append({"text": text, "passed": None, "evidence": "", "graded": "judgment"})
+            rows.append(
+                {"text": text, "passed": None, "evidence": "", "graded": "judgment"}
+            )
     return rows
 
 
@@ -607,7 +773,10 @@ def read_transcript(path):
             try:
                 events.append(json.loads(line))
             except json.JSONDecodeError as err:
-                print("%s:%d: skipped malformed line: %s" % (path, number, err), file=sys.stderr)
+                print(
+                    f"{path}:{number}: skipped malformed line: {err}",
+                    file=sys.stderr,
+                )
     return events
 
 
@@ -620,7 +789,7 @@ def main(argv):
             print(USAGE, file=sys.stderr)
             return 2
         out = args[k + 1]
-        del args[k:k + 2]
+        del args[k : k + 2]
     if len(args) != 2:
         print(USAGE, file=sys.stderr)
         return 2
@@ -630,7 +799,10 @@ def main(argv):
     entry = next((e for e in evals_doc["evals"] if e["name"] == name), None)
     if entry is None:
         known = [e["name"] for e in evals_doc["evals"]]
-        print("unknown eval %r; known: %s" % (name, ", ".join(known)), file=sys.stderr)
+        print(
+            "unknown eval {!r}; known: {}".format(name, ", ".join(known)),
+            file=sys.stderr,
+        )
         return 2
     events = read_transcript(os.path.join(out_dir, "transcript.jsonl"))
     work = os.path.join(out_dir, "work")
@@ -638,8 +810,9 @@ def main(argv):
         base = f.read().strip()
 
     def run_git(*git_args):
-        return subprocess.run(["git", *git_args], cwd=work, check=True,
-                              capture_output=True, text=True).stdout
+        return subprocess.run(
+            ["git", *git_args], cwd=work, check=True, capture_output=True, text=True
+        ).stdout
 
     repo_facts = None
     if needs_repo_facts(entry):
@@ -651,10 +824,13 @@ def main(argv):
         return 2
     for r in rows:
         if r["graded"] == "judgment":
-            print("JUDGMENT  %s" % r["text"])
+            print("JUDGMENT  {}".format(r["text"]))
         else:
-            print("%s      %s\n          %s"
-                  % ("PASS" if r["passed"] else "FAIL", r["text"], r["evidence"]))
+            print(
+                "{}      {}\n          {}".format(
+                    "PASS" if r["passed"] else "FAIL", r["text"], r["evidence"]
+                )
+            )
     print("\nMessages to the human:")
     print(format_messages(events))
     print("Runner brief:")
@@ -663,9 +839,17 @@ def main(argv):
     checked = [r for r in rows if r["graded"] == "script"]
     if out:
         with open(out, "w", encoding="utf-8") as f:
-            json.dump({"expectations": [
-                {k: r[k] for k in ("text", "passed", "evidence")} for r in checked]},
-                f, indent=2, ensure_ascii=False)
+            json.dump(
+                {
+                    "expectations": [
+                        {k: r[k] for k in ("text", "passed", "evidence")}
+                        for r in checked
+                    ]
+                },
+                f,
+                indent=2,
+                ensure_ascii=False,
+            )
             f.write("\n")
     return 0 if all(r["passed"] for r in checked) else 1
 

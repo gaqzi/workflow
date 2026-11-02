@@ -1,4 +1,5 @@
 """A claimed bead reads back in_progress with its claimant and lease, from the fake and from real bd."""
+
 import subprocess
 
 from project_setup import a
@@ -28,15 +29,26 @@ B1_AS_CLAIMED = {
 }
 
 
-def test_the_fake_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(fake_bin, tmp_path):
+def test_the_fake_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(
+    fake_bin, tmp_path
+):
     records = tmp_path / "records"
-    records.write_text(a.jsonl(a.bead().with_id("rb-b1").build(), a.bead().with_id("rb-b2").build()), encoding="utf-8")
+    records.write_text(
+        a.jsonl(a.bead().with_id("rb-b1").build(), a.bead().with_id("rb-b2").build()),
+        encoding="utf-8",
+    )
     env = env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records))
 
     claim = subprocess.run(
-        ["bd", "update", "--claim", "--", "rb-b1"], env=env, capture_output=True, text=True,
+        ["bd", "update", "--claim", "--", "rb-b1"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    done = subprocess.run(["bd", "export"], env=env, capture_output=True, text=True)
+    done = subprocess.run(
+        ["bd", "export"], env=env, capture_output=True, text=True, check=False
+    )
 
     assert claim.returncode == 0
     assert (
@@ -45,10 +57,20 @@ def test_the_fake_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_leas
     ) == (B1_AS_CLAIMED, "open")
 
 
-def test_a_real_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(real_bd_dir):
+def test_a_real_bd_reads_a_claimed_bead_in_progress_with_its_claimant_and_lease(
+    real_bd_dir,
+):
     b1 = bd(
-        real_bd_dir, "create", "--type", "task", "--silent", "Export one order",
-        "--labels", "area:api", "--description", "Write one order as JSON.",
+        real_bd_dir,
+        "create",
+        "--type",
+        "task",
+        "--silent",
+        "Export one order",
+        "--labels",
+        "area:api",
+        "--description",
+        "Write one order as JSON.",
     ).splitlines()[-1]
     bd(real_bd_dir, "update", "--claim", "--", b1)
 

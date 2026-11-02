@@ -5,6 +5,7 @@ names its release, so a test can tell which release wrote a file. A
 migration is a `migrate` sh file in the release dir; it appends the
 release's name to .beads/migrated, or exits 1 when it is the failing one.
 """
+
 import hashlib
 import json
 
@@ -63,9 +64,13 @@ def _write_release(release, name, parent, migrate):
     (release / "files" / "script" / "decisions").write_text(decisions_of(name))
     (release / "files" / "PRIME.md.block").write_text(prime_block_of(name))
     (release / "files" / "CLAUDE.md.block").write_text(claude_block_of(name))
-    (release / "release.json").write_text(json.dumps(
-        {"from": parent, "files": files_of(name), "note": note_of(name)}, indent=2,
-    ) + "\n")
+    (release / "release.json").write_text(
+        json.dumps(
+            {"from": parent, "files": files_of(name), "note": note_of(name)},
+            indent=2,
+        )
+        + "\n"
+    )
     if migrate is not None:
         (release / "migrate").write_text(migrate)
 
@@ -78,7 +83,9 @@ class ReleaseChainBuilder:
         self._outside = False
 
     def with_migration(self, name):
-        return self.with_migration_body(name, f"mkdir -p .beads\necho {name} >> .beads/migrated\n")
+        return self.with_migration_body(
+            name, f"mkdir -p .beads\necho {name} >> .beads/migrated\n"
+        )
 
     def with_migration_body(self, name, body):
         self._migrations[name] = body
@@ -109,9 +116,13 @@ class ReleaseChainBuilder:
         root.mkdir(parents=True)
         (root / "current").write_text(self._current + "\n")
         for name in NAMES:
-            _write_release(root / name, name, self._parents[name], self._migrations.get(name))
+            _write_release(
+                root / name, name, self._parents[name], self._migrations.get(name)
+            )
         if self._outside:
-            _write_release(root.parent / OUTSIDE, OUTSIDE, "R1", f"echo x > ../{OUTSIDE_MARKER}\n")
+            _write_release(
+                root.parent / OUTSIDE, OUTSIDE, "R1", f"echo x > ../{OUTSIDE_MARKER}\n"
+            )
         return root
 
 

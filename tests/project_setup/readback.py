@@ -1,4 +1,5 @@
 """What a test reads back from a repo around an installer run."""
+
 import json
 import os
 import stat
@@ -25,7 +26,9 @@ def migrated(root):
 
 
 def stamp_release(root):
-    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())["release"]
+    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())[
+        "release"
+    ]
 
 
 def lines_equal(text, line):
@@ -41,16 +44,16 @@ def block_between_markers(text):
     lines = (text or "").splitlines(keepends=True)
     if OPEN_MARKER + "\n" not in lines:
         return ""
-    after_open = lines[lines.index(OPEN_MARKER + "\n") + 1:]
+    after_open = lines[lines.index(OPEN_MARKER + "\n") + 1 :]
     if CLOSE_MARKER + "\n" not in after_open:
         return ""
-    return "".join(after_open[:after_open.index(CLOSE_MARKER + "\n")])
+    return "".join(after_open[: after_open.index(CLOSE_MARKER + "\n")])
 
 
 def refusal_keys(output, heading):
     """The sorted keys an install named under the refusal line `heading`; () when it printed none."""
     lines = output.splitlines()
-    named = lines[lines.index(heading) + 1:] if heading in lines else []
+    named = lines[lines.index(heading) + 1 :] if heading in lines else []
     return tuple(sorted(line.strip() for line in named if line.strip()))
 
 
@@ -66,6 +69,7 @@ def area_keys(root):
 
 def managed_snapshot(root):
     """(files, entries): files maps each managed file to its (mtime_ns, inode), None where absent; entries are the names in TMPDIR (the repo's parent) other than the repo itself."""
+
     def identity(path):
         return (path.stat().st_mtime_ns, path.stat().st_ino) if path.exists() else None
 
@@ -80,7 +84,11 @@ def snapshot_drift(before, after):
     files_before, entries_before = before
     files_after, entries_after = after
     return (
-        tuple(sorted(path for path in files_before if files_before[path] != files_after[path])),
+        tuple(
+            sorted(
+                path for path in files_before if files_before[path] != files_after[path]
+            )
+        ),
         tuple(sorted(entries_after - entries_before)),
     )
 
@@ -88,13 +96,18 @@ def snapshot_drift(before, after):
 def git_status(root):
     """`git status --porcelain` of the repo: the empty string when the tree is clean."""
     return subprocess.run(
-        ["git", "status", "--porcelain"], cwd=root, check=True, capture_output=True, text=True,
+        ["git", "status", "--porcelain"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
 
 
 @dataclass(frozen=True)
 class SettingsState:
     """kind is "file", "fifo" or "absent"; text is the file's text, None unless kind is "file"."""
+
     kind: str
     text: object
 
@@ -111,6 +124,7 @@ def settings_state(root):
 @dataclass(frozen=True)
 class WrittenState:
     """Everything an install may write; text is None, and a flag False, where nothing is."""
+
     script_context: bool
     areas_file: bool
     stamp_file: bool

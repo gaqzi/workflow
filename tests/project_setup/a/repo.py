@@ -1,20 +1,30 @@
 """A project repo as an install finds it: what bd init left, plus whatever a test changes."""
+
 import json
 import os
 import shutil
 import subprocess
 
-from project_setup.a.release_chain import (
-    claude_block_of, context_of, decisions_of, marked, prime_block_of, sha256_of,
-)
 from project_setup.a.areas import areas_file
 from project_setup.a.beads_init import bd_init_claude_md, bd_init_settings
+from project_setup.a.release_chain import (
+    claude_block_of,
+    context_of,
+    decisions_of,
+    marked,
+    prime_block_of,
+    sha256_of,
+)
 
 TEXT, ABSENT, FIFO, DIRECTORY = "text", "absent", "fifo", "directory"
 
 MANAGED_FILES = (
-    "script/context", "script/decisions", ".beads/PRIME.md", "CLAUDE.md",
-    ".beads/workflow-project-areas.json", ".beads/workflow-project-setup.json",
+    "script/context",
+    "script/decisions",
+    ".beads/PRIME.md",
+    "CLAUDE.md",
+    ".beads/workflow-project-areas.json",
+    ".beads/workflow-project-setup.json",
 )
 LONG_AGO = 1_000_000_000
 INSTALLED_AREAS = areas_file("api", "web")
@@ -91,10 +101,12 @@ class RepoBuilder:
 
     def with_read_only_script_dir_holding(self, relative, text):
         """script/ is a directory this user cannot add files to, holding relative with exactly this text."""
+
         def place(root):
             (root / "script").mkdir(exist_ok=True)
             (root / relative).write_text(text)
             (root / "script").chmod(0o555)
+
         self._steps.append(place)
         return self
 
@@ -104,54 +116,79 @@ class RepoBuilder:
             path.parent.mkdir(parents=True, exist_ok=True)
             _replace(path)
             path.symlink_to(target)
+
         self._steps.append(link)
         return self
 
     def with_committed_install(self):
         """Installed at the current release with areas api and web, then git init and one commit."""
+
         def install_and_commit(root):
             # installer.py imports project_setup.a at load, so a top-level import here is circular
             from project_setup.installer import install_with_areas
+
             installed = install_with_areas(root)
             if installed.exit_code != 0:
-                raise RuntimeError(f"install exited {installed.exit_code}: {installed.output}")
+                raise RuntimeError(
+                    f"install exited {installed.exit_code}: {installed.output}"
+                )
             env = {
                 **os.environ,
-                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_GLOBAL": "/dev/null",
+                "GIT_CONFIG_NOSYSTEM": "1",
                 "GIT_CONFIG_COUNT": "3",
-                "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "Test Author",
-                "GIT_CONFIG_KEY_1": "user.email", "GIT_CONFIG_VALUE_1": "author@example.com",
-                "GIT_CONFIG_KEY_2": "commit.gpgsign", "GIT_CONFIG_VALUE_2": "false",
+                "GIT_CONFIG_KEY_0": "user.name",
+                "GIT_CONFIG_VALUE_0": "Test Author",
+                "GIT_CONFIG_KEY_1": "user.email",
+                "GIT_CONFIG_VALUE_1": "author@example.com",
+                "GIT_CONFIG_KEY_2": "commit.gpgsign",
+                "GIT_CONFIG_VALUE_2": "false",
             }
-            for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "install"]):
-                subprocess.run(["git", *argv], cwd=root, env=env, check=True, capture_output=True)
+            for argv in (
+                ["init", "-q"],
+                ["add", "-A"],
+                ["commit", "-q", "-m", "install"],
+            ):
+                subprocess.run(
+                    ["git", *argv], cwd=root, env=env, check=True, capture_output=True
+                )
             _age_managed_files(root)
+
         self._steps.append(install_and_commit)
         return self
 
     def with_stamped_release(self, name):
         """After the install, the stamp names another release."""
+
         def restamp(root):
             path = root / ".beads" / "workflow-project-setup.json"
             stamp = json.loads(path.read_text())
             stamp["release"] = name
             path.write_text(json.dumps(stamp, indent=2) + "\n")
             _age_managed_files(root)
+
         self._steps.append(restamp)
         return self
 
     def with_release_installed(self, chain_root, name):
         """Stamped at a release of the chain without running the installer: its scripts, its blocks, areas api and web."""
+
         def place(root):
-            for script, body in (("context", context_of(name)), ("decisions", decisions_of(name))):
+            for script, body in (
+                ("context", context_of(name)),
+                ("decisions", decisions_of(name)),
+            ):
                 path = root / "script" / script
                 path.parent.mkdir(exist_ok=True)
                 path.write_text(body)
                 path.chmod(0o755)
             self._place_blocks(root, prime_block_of(name), claude_block_of(name))
-            (root / ".beads" / "workflow-project-areas.json").write_text(INSTALLED_AREAS)
+            (root / ".beads" / "workflow-project-areas.json").write_text(
+                INSTALLED_AREAS
+            )
             manifest = json.loads((chain_root / name / "release.json").read_text())
             self._write_stamp(root, name, manifest["files"])
+
         self._steps.append(place)
         return self
 
@@ -161,59 +198,75 @@ class RepoBuilder:
 
     def with_file_bytes(self, relative, data):
         """After the steps before it, the file holds exactly these bytes."""
+
         def write(root):
             path = root / relative
             _replace(path)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+
         self._steps.append(write)
         return self
 
     def with_fifo(self, relative):
         """After the steps before it, relative is a FIFO, so reading it blocks."""
+
         def replace_with_fifo(root):
             path = root / relative
             _replace(path)
             path.parent.mkdir(parents=True, exist_ok=True)
             os.mkfifo(path)
+
         self._steps.append(replace_with_fifo)
         return self
 
     def with_read_only_file(self, relative, text):
         """After the steps before it, the file holds exactly this text and this user cannot write it."""
+
         def write(root):
             path = root / relative
             _replace(path)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
             path.chmod(0o444)
+
         self._steps.append(write)
         return self
 
     def with_directory(self, relative):
         """After the steps before it, relative is a directory."""
+
         def replace_with_directory(root):
             path = root / relative
             _replace(path)
             path.mkdir(parents=True)
+
         self._steps.append(replace_with_directory)
         return self
 
     def with_foreign_release_installed(self, name):
         """Stamped at a release no chain knows, and consistent with that stamp: its own script/context,
         a decisions script, both marked blocks and the areas file, hashed into the stamp's files."""
+
         def place(root):
             (root / "script").mkdir(exist_ok=True)
             (root / "script" / "context").write_text(FOREIGN_CONTEXT)
             (root / "script" / "decisions").write_text(decisions_of(name))
             self._place_blocks(root, prime_block_of(name), claude_block_of(name))
-            (root / ".beads" / "workflow-project-areas.json").write_text(INSTALLED_AREAS)
-            self._write_stamp(root, name, {
-                "script/context": sha256_of(FOREIGN_CONTEXT),
-                "script/decisions": sha256_of(decisions_of(name)),
-                ".beads/PRIME.md#block": sha256_of(prime_block_of(name)),
-                "CLAUDE.md#block": sha256_of(claude_block_of(name)),
-            })
+            (root / ".beads" / "workflow-project-areas.json").write_text(
+                INSTALLED_AREAS
+            )
+            self._write_stamp(
+                root,
+                name,
+                {
+                    "script/context": sha256_of(FOREIGN_CONTEXT),
+                    "script/decisions": sha256_of(decisions_of(name)),
+                    ".beads/PRIME.md#block": sha256_of(prime_block_of(name)),
+                    "CLAUDE.md#block": sha256_of(claude_block_of(name)),
+                },
+            )
+
         self._steps.append(place)
         return self
 
@@ -226,7 +279,9 @@ class RepoBuilder:
     @staticmethod
     def _write_stamp(root, name, files):
         stamp = {"release": name, "files": files}
-        (root / ".beads" / "workflow-project-setup.json").write_text(json.dumps(stamp, indent=2) + "\n")
+        (root / ".beads" / "workflow-project-setup.json").write_text(
+            json.dumps(stamp, indent=2) + "\n"
+        )
 
     def without_file(self, relative):
         """After the steps before it, relative does not exist."""

@@ -6,6 +6,7 @@ returned. Every other row of the local-module story (the knobs, the --area
 hook, the refused call, the comment-only invariant) is proved in-process in
 test_context_local_inprocess.py, which is why this file is small.
 """
+
 import shutil
 import subprocess
 
@@ -13,9 +14,15 @@ from project_setup import a
 from project_setup.scripts import env_with_first_on_path, script_path
 
 
-def test_the_entry_point_runs_the_local_hook_last_and_exits_with_what_it_returned(repo, fake_bin, tmp_path):
+def test_the_entry_point_runs_the_local_hook_last_and_exits_with_what_it_returned(
+    repo, fake_bin, tmp_path
+):
     (repo / ".beads" / "workflow-project-areas.json").write_text(
-        a.areas().with_area("api", loads=["core"]).with_area("core").with_area("web").text()
+        a.areas()
+        .with_area("api", loads=["core"])
+        .with_area("core")
+        .with_area("web")
+        .text()
     )
     (repo / "script" / "local").mkdir()
     (repo / "script" / "local" / "context.py").write_text(
@@ -30,8 +37,14 @@ def test_the_entry_point_runs_the_local_hook_last_and_exits_with_what_it_returne
 
     done = subprocess.run(
         ["script/context", "rb-b1"],
-        cwd=repo, env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        cwd=repo,
+        env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
-    assert (done.returncode, done.stdout.splitlines()[-1]) == (3, "after rb-b1 api core")
+    assert (done.returncode, done.stdout.splitlines()[-1]) == (
+        3,
+        "after rb-b1 api core",
+    )

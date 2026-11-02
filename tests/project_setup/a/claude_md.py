@@ -1,12 +1,13 @@
 """A project's CLAUDE.md as it stands before an install: what bd init wrote, plus an old section."""
+
 from project_setup.a.beads_init import BEADS_BEGIN, bd_init_claude_md
 
-OLD_SECTION_IN_MIDDLE = "\n## BEADS WITH DECISIONS\nOld text.\n\n## Build\nBuild with make.\n"
+OLD_SECTION_IN_MIDDLE = (
+    "\n## BEADS WITH DECISIONS\nOld text.\n\n## Build\nBuild with make.\n"
+)
 OLD_SECTION_LAST = "\n## BEADS WITH DECISIONS\nOld text.\n"
 ONLY_BUILD_SECTION = "\n## Build\nBuild with make.\n"
-OLD_SECTION_WITH_FENCE = (
-    "\n## BEADS WITH DECISIONS\n```\n# comment\n```\nOld text.\n\n## Build\nBuild with make.\n"
-)
+OLD_SECTION_WITH_FENCE = "\n## BEADS WITH DECISIONS\n```\n# comment\n```\nOld text.\n\n## Build\nBuild with make.\n"
 
 
 class ClaudeMdBuilder:
@@ -30,7 +31,9 @@ class ClaudeMdBuilder:
     def old_section_just_before_beads_markers(self):
         start = self._text.index(BEADS_BEGIN)
         self._text = (
-            self._text[:start] + "## BEADS WITH DECISIONS\nOld text.\n\n" + self._text[start:]
+            self._text[:start]
+            + "## BEADS WITH DECISIONS\nOld text.\n\n"
+            + self._text[start:]
         )
         return self
 

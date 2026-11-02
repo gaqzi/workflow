@@ -1,4 +1,5 @@
 """The bulk read (`bd export`) carries a decision's notes under `notes`."""
+
 import subprocess
 
 from project_setup import a
@@ -27,7 +28,10 @@ D1_AS_READ = {
 
 def test_the_fake_bd_answers_a_decision_with_notes(fake_bin, tmp_path):
     d1 = (
-        a.decision().with_id("rb-d1").with_title("New decision").with_description("n")
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("New decision")
+        .with_description("n")
         .with_notes("Decided in review.")
     )
     records = tmp_path / "records"
@@ -36,7 +40,9 @@ def test_the_fake_bd_answers_a_decision_with_notes(fake_bin, tmp_path):
     done = subprocess.run(
         ["bd", "export"],
         env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert done.returncode == 0
@@ -45,8 +51,18 @@ def test_the_fake_bd_answers_a_decision_with_notes(fake_bin, tmp_path):
 
 def test_a_real_bd_answers_a_decision_with_notes(real_bd_dir):
     d1 = bd(
-        real_bd_dir, "create", "--type", "decision", "--silent", "New decision",
-        "--labels", "area:api", "--description", "n", "--notes", "Decided in review.",
+        real_bd_dir,
+        "create",
+        "--type",
+        "decision",
+        "--silent",
+        "New decision",
+        "--labels",
+        "area:api",
+        "--description",
+        "n",
+        "--notes",
+        "Decided in review.",
     ).splitlines()[-1]
 
     answer = bd(real_bd_dir, "export")

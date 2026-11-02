@@ -6,6 +6,7 @@ stop proving the real thing; the literals are then updated from the failure.
 They read the files the real_bd_template fixture's single `bd init` already
 wrote, read-only, and run no second init.
 """
+
 import json
 from dataclasses import dataclass
 
@@ -38,13 +39,19 @@ def session_start(settings_json):
     return SessionStart(hooks=hooks, runs_bd_prime=HOOK_COMMAND in commands)
 
 
-def test_the_beads_section_bd_init_writes_is_the_one_the_installer_tests_start_from(real_bd_template):
+def test_the_beads_section_bd_init_writes_is_the_one_the_installer_tests_start_from(
+    real_bd_template,
+):
     real = (real_bd_template / "CLAUDE.md").read_text()
 
-    assert read_beads_section(real) == BeadsSection(heading_present=True, text=a.BEADS_SECTION)
+    assert read_beads_section(real) == BeadsSection(
+        heading_present=True, text=a.BEADS_SECTION
+    )
 
 
-def test_the_session_start_hook_bd_init_writes_is_the_one_the_installer_tests_start_from(real_bd_template):
+def test_the_session_start_hook_bd_init_writes_is_the_one_the_installer_tests_start_from(
+    real_bd_template,
+):
     real = (real_bd_template / ".claude" / "settings.json").read_text()
 
     hooks = json.loads(a.bd_init_settings())["hooks"]["SessionStart"]

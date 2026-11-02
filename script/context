@@ -36,13 +36,16 @@ context_after(bead_id, areas), called last after the output is written. It gets
 None as bead_id under --area, and the labelled or asked-for areas with the
 areas they load. Its return value is the exit code; None exits 0.
 """
+
+from __future__ import annotations
+
 import json
 import os
 import re
 import subprocess
 import sys
 import types
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 EXCERPT_LIMIT = 200
 AREAS_PATH = os.path.join(".beads", "workflow-project-areas.json")
@@ -80,9 +83,9 @@ class NotACall(Exception):
 
 
 class Call(NamedTuple):
-    bead_id: Optional[str]
+    bead_id: str | None
     claim: bool
-    area: Optional[str]
+    area: str | None
 
 
 class Knobs(NamedTuple):
@@ -91,13 +94,18 @@ class Knobs(NamedTuple):
     epic_design: bool = True
 
 
+DEFAULT_KNOBS = Knobs()
+
+
 def parse_areas(areas_text):
     try:
         parsed = json.loads(areas_text)
     except (ValueError, RecursionError) as err:
         raise NotAreasFile(f"not JSON: {err}") from err
     if not isinstance(parsed, dict) or not isinstance(parsed.get("areas"), dict):
-        raise NotAreasFile(f"expected an object with an \"areas\" object, got {areas_text[:80]!r}")
+        raise NotAreasFile(
+            f'expected an object with an "areas" object, got {areas_text[:80]!r}'
+        )
     return parsed["areas"]
 
 
@@ -131,7 +139,9 @@ def field_names(areas_map, names, field):
         area = areas_map.get(name)
         entries = area.get(field) if isinstance(area, dict) else None
         if isinstance(entries, list):
-            found.update(e for e in entries if isinstance(e, str) and AREA_NAME.fullmatch(e))
+            found.update(
+                e for e in entries if isinstance(e, str) and AREA_NAME.fullmatch(e)
+            )
     return sorted(found)
 
 
@@ -168,7 +178,7 @@ def indented(lines):
 def rules_body(text):
     lines = lines_of(text)
     if lines and lines[0] == "---" and "---" in lines[1:]:
-        lines = lines[lines.index("---", 1) + 1:]
+        lines = lines[lines.index("---", 1) + 1 :]
     return indented(lines)
 
 
@@ -179,7 +189,9 @@ def render_rules(name, text):
 def unsafe_rules_dir(rules_dir):
     """True for a directory that has a link from the repo root down to it."""
     parts = [p for p in rules_dir.split(os.sep) if p]
-    return any(os.path.islink(os.path.join(*parts[:i])) for i in range(1, len(parts) + 1))
+    return any(
+        os.path.islink(os.path.join(*parts[:i])) for i in range(1, len(parts) + 1)
+    )
 
 
 def read_rules_file(name, rules_dir=RULES_DIR):
@@ -204,8 +216,7 @@ def render_rules_sections(names, rules_dir=RULES_DIR):
 def unlisted_refusal(names, listed):
     unlisted = [n for n in names if n not in listed]
     return "".join(
-        f"{flat(n)} is not listed; valid areas: {', '.join(listed)}\n"
-        for n in unlisted
+        f"{flat(n)} is not listed; valid areas: {', '.join(listed)}\n" for n in unlisted
     )
 
 
@@ -213,8 +224,7 @@ def unlisted_notices(area_names, keys):
     if keys is None:
         return ""
     return "".join(
-        f"{flat('area:' + name)} is not listed; "
-        f"valid areas: {flat(', '.join(keys))}\n"
+        f"{flat('area:' + name)} is not listed; valid areas: {flat(', '.join(keys))}\n"
         for name in area_names
         if name not in keys
     )
@@ -246,7 +256,7 @@ def decisions_of(records):
 
 def area_labels(decision):
     labels = decision.get("labels") or []
-    return [l[len("area:"):] for l in labels if l.startswith("area:")]
+    return [l[len("area:") :] for l in labels if l.startswith("area:")]
 
 
 def superseded_by(decision):
@@ -267,7 +277,8 @@ def is_current(decision):
 
 def current_decisions(records, areas, every_area=False):
     in_areas = [
-        d for d in decisions_of(records)
+        d
+        for d in decisions_of(records)
         if every_area or set(areas) & set(area_labels(d))
     ]
     return sorted((d for d in in_areas if is_current(d)), key=lambda d: d["id"])
@@ -380,7 +391,7 @@ def render_context(record, records, areas, decisions, notices="", with_design=Tr
 
 def read_records():
     try:
-        done = subprocess.run(["bd", "export"], capture_output=True)
+        done = subprocess.run(["bd", "export"], capture_output=True, check=False)
     except OSError as err:
         sys.exit(f"script/context: cannot run bd: {err}")
     if done.returncode != 0:
@@ -391,7 +402,9 @@ def read_records():
     try:
         return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
     except NotBeadRecords as err:
-        sys.exit(f"script/context: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}")
+        sys.exit(
+            f"script/context: bd did not return bead records: line {err.line_number}: {flat(err.excerpt)}"
+        )
 
 
 def read_areas():
@@ -439,7 +452,7 @@ def deciding_areas(record, areas_map):
     return with_loaded(areas_map, areas) if areas_map else areas
 
 
-def bead_context(records, bead_id, areas_map, knobs=Knobs()):
+def bead_context(records, bead_id, areas_map, knobs=DEFAULT_KNOBS):
     # areas_map=None: the areas file could not be read (no decisions, no notices); {}: it lists nothing.
     record = bead_by_id(records, bead_id)
     if record is None:
@@ -471,7 +484,9 @@ def parse_call(args):
         else:
             # An empty argument counts as no id until an id is held, then as a second id, as the bash does.
             if bead_id:
-                raise NotACall([f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"])
+                raise NotACall(
+                    [f"script/context: more than one id: {flat(bead_id)} {flat(arg)}"]
+                )
             bead_id = arg
     if area is not None:
         if bead_id or claim:
@@ -488,7 +503,7 @@ def claim_command(bead_id):
 
 def claim_bead(bead_id):
     try:
-        done = subprocess.run(claim_command(bead_id), capture_output=True)
+        done = subprocess.run(claim_command(bead_id), capture_output=True, check=False)
     except OSError as err:
         sys.exit(f"script/context: cannot run bd: {err}")
     if done.returncode != 0:
@@ -526,7 +541,9 @@ def rules_dir_of(value):
     if not value:
         return RULES_DIR
     if not isinstance(value, (str, os.PathLike)):
-        raise BadRulesDir(f"script/context: CONTEXT_RULES_DIR is not a path: {flat(repr(value))}")
+        raise BadRulesDir(
+            f"script/context: CONTEXT_RULES_DIR is not a path: {flat(repr(value))}"
+        )
     rules_dir = os.fspath(value)
     if os.path.isabs(rules_dir) or ".." in rules_dir.split(os.sep):
         raise BadRulesDir(
@@ -555,7 +572,7 @@ def load_local_module():
     module = types.ModuleType("context_local")
     module.__file__ = LOCAL_PATH
     # A module that fails to import is not handled: its exception ends the run with a traceback.
-    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)
+    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)  # noqa: S102 - deliberate: runs the repo's script/local hook
     return module
 
 

@@ -4,6 +4,7 @@ The rule is about the filesystem, so each case builds the shape under a
 tmp_path (the current directory for the test) and passes the output path as
 an argument: the same path a configurable output will pass later.
 """
+
 import os
 from dataclasses import dataclass, replace
 
@@ -69,7 +70,9 @@ class Refused:
     refusal: str
     docs_is_link: bool
     index_is_link: bool
-    index_entries: tuple  # names inside docs/decisions.md when it is a directory, else ()
+    index_entries: (
+        tuple  # names inside docs/decisions.md when it is a directory, else ()
+    )
     outside: tuple  # (name, text) pairs held by the outside directory
 
 
@@ -92,8 +95,12 @@ def refused_after(layout, monkeypatch, tmp_path):
         refusal=refusal,
         docs_is_link=(tmp_path / "docs").is_symlink(),
         index_is_link=index.is_symlink(),
-        index_entries=tuple(sorted(p.name for p in index.iterdir())) if index.is_dir() else (),
-        outside=tuple(sorted((p.name, p.read_text()) for p in (tmp_path / "outside").iterdir())),
+        index_entries=tuple(sorted(p.name for p in index.iterdir()))
+        if index.is_dir()
+        else (),
+        outside=tuple(
+            sorted((p.name, p.read_text()) for p in (tmp_path / "outside").iterdir())
+        ),
     )
 
 

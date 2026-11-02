@@ -12,6 +12,7 @@ ID matches any one argument and hands it to the call. Any other call, and a
 claim of an id the records file lacks, exits 97 and names itself on stderr
 without touching the records file.
 """
+
 import json
 import os
 import sys
@@ -35,8 +36,11 @@ class NotCovered(Exception):
 def claimed(record):
     return {
         **record,
-        "assignee": "Author", "status": "in_progress", "updated_at": CLAIMED_AT,
-        "started_at": CLAIMED_AT, "lease_expires_at": LEASE_ENDS_AT,
+        "assignee": "Author",
+        "status": "in_progress",
+        "updated_at": CLAIMED_AT,
+        "started_at": CLAIMED_AT,
+        "lease_expires_at": LEASE_ENDS_AT,
         "heartbeat_at": CLAIMED_AT,
     }
 
@@ -44,7 +48,9 @@ def claimed(record):
 def claim(bead_id):
     path = os.environ["BD_FAKE_RECORDS"]
     with open(path) as answer:
-        records = [json.loads(line) for line in answer.read().splitlines() if line.strip()]
+        records = [
+            json.loads(line) for line in answer.read().splitlines() if line.strip()
+        ]
     if bead_id not in [r["id"] for r in records]:
         raise NotCovered
     rewritten = [claimed(r) if r["id"] == bead_id else r for r in records]
@@ -61,14 +67,18 @@ COVERED = {
 
 def covered_call(argv):
     for pattern, call in COVERED.items():
-        if len(pattern) == len(argv) and all(p in ("ID", x) for p, x in zip(pattern, argv)):
+        if len(pattern) == len(argv) and all(
+            p in ("ID", x) for p, x in zip(pattern, argv)
+        ):
             ids = [x for p, x in zip(pattern, argv) if p == "ID"]
             return lambda: call(*ids)
     return None
 
 
 def refuse(argv):
-    sys.stderr.write("fake bd: call not covered by the contract: " + " ".join(argv) + "\n")
+    sys.stderr.write(
+        "fake bd: call not covered by the contract: " + " ".join(argv) + "\n"
+    )
     return 97
 
 

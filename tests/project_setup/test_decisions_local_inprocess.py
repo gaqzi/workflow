@@ -7,7 +7,7 @@ scenario (test_decisions_local_blackbox.py). The pure rules beneath it
 (the DECISIONS_OUT knob, the exit code from the hook's return, links above
 the path) are pinned in test_decisions_local_unit.py.
 """
-import os
+
 from dataclasses import dataclass, field, replace
 
 import pytest
@@ -26,11 +26,18 @@ class Ran:
     stdout: str
     index: object  # text of the file at the output path (links followed), None when there is none
     outside: tuple  # (name, text) pairs held by the outside directory
-    stderr: str = field(default="", compare=False)  # read by the cases that check a message, not part of the state
+    stderr: str = field(
+        default="", compare=False
+    )  # read by the cases that check a message, not part of the state
 
 
 def ran(overrides=None):
-    default = Ran(exit_code=0, stdout="wrote docs/decisions.md\n", index=a.empty_index(), outside=())
+    default = Ran(
+        exit_code=0,
+        stdout="wrote docs/decisions.md\n",
+        index=a.empty_index(),
+        outside=(),
+    )
     return replace(default, **(overrides or {}))
 
 
@@ -42,7 +49,9 @@ def exit_code_of_main():
     return 0 if returned is None else returned
 
 
-def main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out="docs/decisions.md", fail=None):
+def main_run_in(
+    repo, monkeypatch, capsys, fake_bin, tmp_path, out="docs/decisions.md", fail=None
+):
     extra = {} if fail is None else {"BD_FAKE_FAIL": fail}
     for name, value in env_with_first_on_path(fake_bin, **extra).items():
         monkeypatch.setenv(name, value)
@@ -56,9 +65,11 @@ def main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out="docs/decisio
         exit_code=exit_code,
         stdout=captured.out,
         index=(repo / out).read_text() if (repo / out).exists() else None,
-        outside=tuple(sorted(
-            (p.name, p.read_text()) for p in (tmp_path / "outside").iterdir()
-        )) if (tmp_path / "outside").exists() else (),
+        outside=tuple(
+            sorted((p.name, p.read_text()) for p in (tmp_path / "outside").iterdir())
+        )
+        if (tmp_path / "outside").exists()
+        else (),
         stderr=captured.err,
     )
 
@@ -85,7 +96,9 @@ def test_a_local_module_of_only_comments_changes_nothing(
     "local, want",
     [
         pytest.param(
-            a.local_decisions().with_hook_printing("'hook done'").with_hook_returning(4),
+            a.local_decisions()
+            .with_hook_printing("'hook done'")
+            .with_hook_returning(4),
             ran({"exit_code": 4, "stdout": "wrote docs/decisions.md\nhook done\n"}),
             id="a hook that returns 4 sets the exit code",
         ),
@@ -137,17 +150,20 @@ def refused(overrides):
     "layout, fail, want",
     [
         pytest.param(
-            stale_index_and_a_failing_bd, "bd: database is locked",
+            stale_index_and_a_failing_bd,
+            "bd: database is locked",
             refused({"index": "Stale content"}),
             id="bd fails and the index stays as it was",
         ),
         pytest.param(
-            adr_linked_to_an_outside_directory, None,
+            adr_linked_to_an_outside_directory,
+            None,
             refused({"index": None, "outside": ()}),
             id="the output directory is a link and the directory outside stays empty",
         ),
         pytest.param(
-            index_linked_to_an_outside_file, None,
+            index_linked_to_an_outside_file,
+            None,
             refused({"index": "OUTSIDE", "outside": (("file", "OUTSIDE"),)}),
             id="the index is a link and the file outside stays as it was",
         ),
@@ -156,10 +172,20 @@ def refused(overrides):
 def test_a_refused_render_does_not_run_the_hook(
     layout, fail, want, repo, monkeypatch, fake_bin, tmp_path, capsys
 ):
-    a.local_decisions().with_out("docs/adr/decisions.md").with_hook_printing("'hook ran'").write(repo)
+    a.local_decisions().with_out("docs/adr/decisions.md").with_hook_printing(
+        "'hook ran'"
+    ).write(repo)
     layout(repo, tmp_path)
 
-    got = main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out="docs/adr/decisions.md", fail=fail)
+    got = main_run_in(
+        repo,
+        monkeypatch,
+        capsys,
+        fake_bin,
+        tmp_path,
+        out="docs/adr/decisions.md",
+        fail=fail,
+    )
 
     assert got == want
 
@@ -199,7 +225,9 @@ def test_an_output_outside_the_repo_or_not_a_path_writes_nothing_and_does_not_ru
     value = out(tmp_path)
     a.local_decisions().with_out(value).with_hook_printing("'hook ran'").write(repo)
 
-    got = main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out=index_read_for(value))
+    got = main_run_in(
+        repo, monkeypatch, capsys, fake_bin, tmp_path, out=index_read_for(value)
+    )
 
     assert got == refused({"index": None})
 
@@ -208,7 +236,11 @@ def test_an_output_outside_the_repo_or_not_a_path_writes_nothing_and_does_not_ru
     "out, shown",
     [
         pytest.param(absolute_outside, absolute_outside, id="an absolute path"),
-        pytest.param(leaving_the_repo, leaving_the_repo, id="a path with a parent-directory component"),
+        pytest.param(
+            leaving_the_repo,
+            leaving_the_repo,
+            id="a path with a parent-directory component",
+        ),
         pytest.param(a_number, lambda tmp_path: "5", id="a number"),
         pytest.param(a_list, lambda tmp_path: "['x']", id="a list"),
     ],
@@ -219,6 +251,8 @@ def test_the_refusal_of_an_output_outside_the_repo_or_not_a_path_names_the_value
     value = out(tmp_path)
     a.local_decisions().with_out(value).write(repo)
 
-    got = main_run_in(repo, monkeypatch, capsys, fake_bin, tmp_path, out=index_read_for(value))
+    got = main_run_in(
+        repo, monkeypatch, capsys, fake_bin, tmp_path, out=index_read_for(value)
+    )
 
     assert shown(tmp_path) in got.stderr

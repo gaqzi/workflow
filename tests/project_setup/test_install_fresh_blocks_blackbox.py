@@ -18,6 +18,7 @@ proven as one check over two keys.
 The release's own blocks are read from the shipped release: those files are
 the oracle the replaced block is compared against.
 """
+
 from dataclasses import dataclass, replace
 
 import pytest
@@ -79,8 +80,15 @@ def blocks(**overrides):
 def refused(**overrides):
     """A fresh repo after an install that refused the file's markers: nothing written, the file as it was."""
     return blocks(
-        exit_code=1, refused_with_install_line=True, block_is_the_releases=False, old_body_kept=True,
-        file_unchanged=True, script_context=False, areas_file=False, stamp_file=False, **overrides,
+        exit_code=1,
+        refused_with_install_line=True,
+        block_is_the_releases=False,
+        old_body_kept=True,
+        file_unchanged=True,
+        script_context=False,
+        areas_file=False,
+        stamp_file=False,
+        **overrides,
     )
 
 
@@ -100,7 +108,8 @@ def observe(root, key):
     return Blocks(
         exit_code=ran.exit_code,
         refused_with_install_line=any(
-            line.startswith("install:") and line.endswith(NOTHING_WRITTEN) for line in ran.output.splitlines()
+            line.startswith("install:") and line.endswith(NOTHING_WRITTEN)
+            for line in ran.output.splitlines()
         ),
         open_markers=lines_equal(after, OPEN_MARKER),
         close_markers=lines_equal(after, CLOSE_MARKER),
@@ -115,16 +124,28 @@ def observe(root, key):
     )
 
 
-def test_a_prime_md_holding_one_well_formed_block_has_it_replaced_with_the_releases_and_its_text_kept(tmp_path):
-    root = a.repo().with_file_text(PRIME, around(PRIME, marked(OLD_BODY))).build(tmp_path / "repo")
+def test_a_prime_md_holding_one_well_formed_block_has_it_replaced_with_the_releases_and_its_text_kept(
+    tmp_path,
+):
+    root = (
+        a.repo()
+        .with_file_text(PRIME, around(PRIME, marked(OLD_BODY)))
+        .build(tmp_path / "repo")
+    )
 
     got = observe(root, PRIME)
 
     assert got == blocks()
 
 
-def test_a_claude_md_holding_one_well_formed_block_has_it_replaced_with_the_releases_and_its_text_kept(tmp_path):
-    root = a.repo().with_file_text(CLAUDE, around(CLAUDE, marked(OLD_BODY))).build(tmp_path / "repo")
+def test_a_claude_md_holding_one_well_formed_block_has_it_replaced_with_the_releases_and_its_text_kept(
+    tmp_path,
+):
+    root = (
+        a.repo()
+        .with_file_text(CLAUDE, around(CLAUDE, marked(OLD_BODY)))
+        .build(tmp_path / "repo")
+    )
 
     got = observe(root, CLAUDE)
 
@@ -132,11 +153,23 @@ def test_a_claude_md_holding_one_well_formed_block_has_it_replaced_with_the_rele
 
 
 MALFORMED = {
-    "two openings": (f"{OPEN_MARKER}\n{OLD_BODY}{OPEN_MARKER}\n{OLD_BODY}{CLOSE_MARKER}\n", 2, 1),
-    "a closing before the opening": (f"{CLOSE_MARKER}\n{OLD_BODY}{OPEN_MARKER}\n{OLD_BODY}", 1, 1),
+    "two openings": (
+        f"{OPEN_MARKER}\n{OLD_BODY}{OPEN_MARKER}\n{OLD_BODY}{CLOSE_MARKER}\n",
+        2,
+        1,
+    ),
+    "a closing before the opening": (
+        f"{CLOSE_MARKER}\n{OLD_BODY}{OPEN_MARKER}\n{OLD_BODY}",
+        1,
+        1,
+    ),
     "an opening without a closing": (f"{OPEN_MARKER}\n{OLD_BODY}", 1, 0),
     "a closing without an opening": (f"{OLD_BODY}{CLOSE_MARKER}\n", 0, 1),
-    "a NUL byte inside one pair": (f"{OPEN_MARKER}\n{OLD_BODY}\x00\n{CLOSE_MARKER}\n", 1, 1),
+    "a NUL byte inside one pair": (
+        f"{OPEN_MARKER}\n{OLD_BODY}\x00\n{CLOSE_MARKER}\n",
+        1,
+        1,
+    ),
     "a NUL byte and no marker": (f"{OLD_BODY}\x00\n", 0, 0),
 }
 
@@ -145,12 +178,17 @@ def malformed_rows():
     for key in (PRIME, CLAUDE):
         for name, (text, opens, closes) in MALFORMED.items():
             yield pytest.param(
-                key, text, refused(open_markers=opens, close_markers=closes), id=f"{key} with {name}",
+                key,
+                text,
+                refused(open_markers=opens, close_markers=closes),
+                id=f"{key} with {name}",
             )
 
 
 @pytest.mark.parametrize("key, text, want", malformed_rows())
-def test_a_malformed_or_duplicated_pair_refuses_the_install_and_writes_nothing(tmp_path, key, text, want):
+def test_a_malformed_or_duplicated_pair_refuses_the_install_and_writes_nothing(
+    tmp_path, key, text, want
+):
     root = a.repo().with_file_text(key, around(key, text)).build(tmp_path / "repo")
 
     got = observe(root, key)

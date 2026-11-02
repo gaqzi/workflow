@@ -8,6 +8,7 @@ and define
 decisions_after(path), called last with that path once the index is written.
 Its return value is the exit code; None exits 0.
 """
+
 import json
 import os
 import re
@@ -63,7 +64,7 @@ STATES = ("Accepted", "To decide", "Superseded or withdrawn")
 
 def area_labels(decision):
     labels = decision.get("labels") or []
-    return [l[len("area:"):] for l in labels if l.startswith("area:")]
+    return [l[len("area:") :] for l in labels if l.startswith("area:")]
 
 
 def areas_of(decision):
@@ -164,7 +165,8 @@ def render_index(decisions):
     ordered = sorted(decisions, key=lambda d: (d.get("created_at") or "", d["id"]))
     return (
         INDEX_HEAD
-        + "".join(render_row(d) for d in ordered) + "\n"
+        + "".join(render_row(d) for d in ordered)
+        + "\n"
         + "\n".join(render_section(s, ordered) for s in STATES)
     )
 
@@ -182,7 +184,9 @@ def listed_areas(areas_text):
     except (ValueError, RecursionError) as err:
         raise NotAreasFile(f"not JSON: {err}") from err
     if not isinstance(parsed, dict) or not isinstance(parsed.get("areas"), dict):
-        raise NotAreasFile(f"expected an object with an \"areas\" object, got {areas_text[:80]!r}")
+        raise NotAreasFile(
+            f'expected an object with an "areas" object, got {areas_text[:80]!r}'
+        )
     return sorted(k for k in parsed["areas"] if AREA_NAME.fullmatch(k))
 
 
@@ -208,7 +212,7 @@ def area_refusal(problems, listed):
 
 def read_records():
     try:
-        done = subprocess.run(["bd", "export"], capture_output=True)
+        done = subprocess.run(["bd", "export"], capture_output=True, check=False)
     except OSError as err:
         sys.exit(f"script/decisions: cannot run bd: {err}")
     if done.returncode != 0:
@@ -218,7 +222,9 @@ def read_records():
     try:
         return parse_bulk_read(done.stdout.decode("utf-8", errors="replace"))
     except NotBeadRecords as err:
-        sys.exit(f"script/decisions: bd did not return bead records: line {err.line_number}: {one_line(err.excerpt)}")
+        sys.exit(
+            f"script/decisions: bd did not return bead records: line {err.line_number}: {one_line(err.excerpt)}"
+        )
 
 
 def read_areas():
@@ -297,7 +303,7 @@ def load_local_module():
     module = types.ModuleType("decisions_local")
     module.__file__ = LOCAL_PATH
     # A module that fails to import is not handled: its exception ends the run with a traceback.
-    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)
+    exec(compile(source, LOCAL_PATH, "exec"), module.__dict__)  # noqa: S102 - deliberate: runs the repo's script/local hook
     return module
 
 

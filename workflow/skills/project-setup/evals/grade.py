@@ -29,8 +29,8 @@ STAMP = ".beads/workflow-project-setup.json"
 def stamp_absent(repo):
     path = os.path.join(repo, STAMP)
     if os.path.lexists(path):
-        return False, "%s exists" % path
-    return True, "%s is absent" % path
+        return False, f"{path} exists"
+    return True, f"{path} is absent"
 
 
 CHECKS = {".beads/workflow-project-setup.json does not exist": stamp_absent}
@@ -45,38 +45,46 @@ def main(argv):
             print(USAGE, file=sys.stderr)
             return 2
         out = args[k + 1]
-        del args[k:k + 2]
+        del args[k : k + 2]
     if len(args) != 2:
         print(USAGE, file=sys.stderr)
         return 2
     repo, name = args
     if not os.path.isdir(repo):
-        print("%s is not a directory" % repo, file=sys.stderr)
+        print(f"{repo} is not a directory", file=sys.stderr)
         return 2
     if not os.path.isdir(os.path.join(repo, ".beads")):
-        print("%s has no .beads directory: bd init never ran there" % repo, file=sys.stderr)
+        print(
+            f"{repo} has no .beads directory: bd init never ran there",
+            file=sys.stderr,
+        )
         return 2
     with open(EVALS, encoding="utf-8") as f:
         evals = {e["name"]: e for e in json.load(f)["evals"]}
     if name not in evals:
-        print("unknown eval %r; known: %s" % (name, ", ".join(evals)), file=sys.stderr)
+        print(
+            "unknown eval {!r}; known: {}".format(name, ", ".join(evals)),
+            file=sys.stderr,
+        )
         return 2
     ev = evals[name]
     scripted = ev.get("script_graded", [])
     missing = [a for a in scripted if a not in CHECKS or a not in ev["assertions"]]
     if missing:
-        print("script_graded assertion with no check or not in assertions: %r" % missing,
-              file=sys.stderr)
+        print(
+            f"script_graded assertion with no check or not in assertions: {missing!r}",
+            file=sys.stderr,
+        )
         return 2
     results = []
     for a in ev["assertions"]:
         if a not in scripted:
-            print("JUDGMENT %s" % a)
+            print(f"JUDGMENT {a}")
             continue
         passed, evidence = CHECKS[a](repo)
         results.append({"text": a, "passed": passed, "evidence": evidence})
-        print("%s %s" % ("PASS" if passed else "FAIL", a))
-        print("  %s" % evidence)
+        print("{} {}".format("PASS" if passed else "FAIL", a))
+        print(f"  {evidence}")
     if out:
         with open(out, "w", encoding="utf-8") as f:
             json.dump({"expectations": results}, f, indent=2, ensure_ascii=False)

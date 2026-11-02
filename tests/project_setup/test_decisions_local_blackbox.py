@@ -8,6 +8,7 @@ The hook rows, the refusals that skip the hook, and the comment-only module
 run in-process in test_decisions_local_inprocess.py; the rules beneath
 them are unit-tested in test_decisions_local_unit.py.
 """
+
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
@@ -39,25 +40,41 @@ def run_script(repo, fake_bin, out="docs/decisions.md"):
     (repo / "script" / "decisions").chmod(0o755)
 
     done = subprocess.run(
-        ["script/decisions"], cwd=repo, env=env_with_first_on_path(fake_bin),
-        capture_output=True, text=True,
+        ["script/decisions"],
+        cwd=repo,
+        env=env_with_first_on_path(fake_bin),
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     index = repo / out
     return Run(
         exit_code=done.returncode,
         stdout=done.stdout,
-        docs=tuple(sorted(str(p.relative_to(repo / "docs")) for p in (repo / "docs").rglob("*") if p.is_file())),
+        docs=tuple(
+            sorted(
+                str(p.relative_to(repo / "docs"))
+                for p in (repo / "docs").rglob("*")
+                if p.is_file()
+            )
+        ),
         index_title=index.read_text().splitlines()[0] if index.exists() else None,
     )
 
 
-def test_a_local_module_moves_the_index_and_its_hook_runs_after_the_write(repo, fake_bin):
-    a.local_decisions().with_out("docs/adr/decisions.md").with_hook_printing("'rendered', path").write(repo)
+def test_a_local_module_moves_the_index_and_its_hook_runs_after_the_write(
+    repo, fake_bin
+):
+    a.local_decisions().with_out("docs/adr/decisions.md").with_hook_printing(
+        "'rendered', path"
+    ).write(repo)
 
     got = run_script(repo, fake_bin, out="docs/adr/decisions.md")
 
-    assert got == run({
-        "stdout": "wrote docs/adr/decisions.md\nrendered docs/adr/decisions.md\n",
-        "docs": ("adr/decisions.md",),
-    })
+    assert got == run(
+        {
+            "stdout": "wrote docs/adr/decisions.md\nrendered docs/adr/decisions.md\n",
+            "docs": ("adr/decisions.md",),
+        }
+    )

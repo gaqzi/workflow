@@ -1,4 +1,5 @@
 """A task bead as `bd export` writes it."""
+
 import copy
 
 CLEAN = {
@@ -103,10 +104,13 @@ class BeadBuilder:
         record = copy.deepcopy(self._record)
         if self._dependencies:
             record["dependencies"] = [
-                dependency(record["id"], target, type) for target, type in self._dependencies
+                dependency(record["id"], target, type)
+                for target, type in self._dependencies
             ]
             # bd counts only the blockers, not the parent
-            record["dependency_count"] = sum(1 for _, type in self._dependencies if type == "blocks")
+            record["dependency_count"] = sum(
+                1 for _, type in self._dependencies if type == "blocks"
+            )
         return record
 
 

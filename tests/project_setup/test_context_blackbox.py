@@ -10,13 +10,14 @@ wiring gets a row here; rules are proved in unit tests of the script's pure func
 superseded by another proves the script reads `bd export`: the line it
 prints comes only from the exported records.
 """
+
 import json
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
 
 from project_setup import a
-from project_setup.scripts import script_path, env_with_first_on_path
+from project_setup.scripts import env_with_first_on_path, script_path
 
 
 @dataclass(frozen=True)
@@ -48,8 +49,11 @@ def run_script(repo, fake_bin, tmp_path, *args, answer=""):
     (repo / "script" / "context").chmod(0o755)
     done = subprocess.run(
         ["script/context", *args],
-        cwd=repo, env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        cwd=repo,
+        env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return Run(exit_code=done.returncode, stdout=done.stdout, stderr=done.stderr)
 
@@ -65,14 +69,26 @@ def test_an_area_with_no_decisions_prints_the_decisions_heading_and_how_to_read_
 def test_a_decision_superseded_by_another_is_left_out_of_the_areas_decisions(
     repo, fake_bin, tmp_path
 ):
-    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+    d1 = (
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("Amounts are stored in cents")
+        .accepted()
+    )
     d2 = (
-        a.decision().with_id("rb-d2").with_title("Amounts are stored as floats")
-        .accepted().superseded_by("rb-d1")
+        a.decision()
+        .with_id("rb-d2")
+        .with_title("Amounts are stored as floats")
+        .accepted()
+        .superseded_by("rb-d1")
     )
 
     got = run_script(
-        repo, fake_bin, tmp_path, "--area", "api",
+        repo,
+        fake_bin,
+        tmp_path,
+        "--area",
+        "api",
         answer=a.jsonl(d1.build(), d2.build()),
     )
 
@@ -90,10 +106,19 @@ def test_a_decision_superseded_by_another_is_left_out_of_the_areas_decisions(
 def test_an_area_the_areas_file_does_not_list_is_refused_and_no_decision_is_printed(
     repo, fake_bin, tmp_path
 ):
-    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+    d1 = (
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("Amounts are stored in cents")
+        .accepted()
+    )
 
     got = run_script(
-        repo, fake_bin, tmp_path, "--area", "billing",
+        repo,
+        fake_bin,
+        tmp_path,
+        "--area",
+        "billing",
         answer=a.jsonl(d1.build()),
     )
 
@@ -107,14 +132,25 @@ def test_an_area_the_areas_file_does_not_list_is_refused_and_no_decision_is_prin
 def test_a_bead_id_prints_the_bead_and_only_the_current_decisions_of_its_area(
     repo, fake_bin, tmp_path
 ):
-    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+    d1 = (
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("Amounts are stored in cents")
+        .accepted()
+    )
     d3 = (
-        a.decision().with_id("rb-d3").with_title("Pages render on the server")
-        .with_labels("area:web").accepted()
+        a.decision()
+        .with_id("rb-d3")
+        .with_title("Pages render on the server")
+        .with_labels("area:web")
+        .accepted()
     )
 
     got = run_script(
-        repo, fake_bin, tmp_path, "rb-b1",
+        repo,
+        fake_bin,
+        tmp_path,
+        "rb-b1",
         answer=a.jsonl(d1.build(), d3.build(), a.bead().build()),
     )
 
@@ -143,7 +179,10 @@ def test_a_bead_id_that_bd_does_not_export_is_refused_with_exit_1_and_prints_not
     repo, fake_bin, tmp_path
 ):
     got = run_script(
-        repo, fake_bin, tmp_path, "wf-zzz",
+        repo,
+        fake_bin,
+        tmp_path,
+        "wf-zzz",
         answer=a.jsonl(a.bead().build()),
     )
 
@@ -154,36 +193,58 @@ def test_a_bead_id_with_claim_claims_the_bead_before_printing_it_in_progress(
     repo, fake_bin, tmp_path
 ):
     got = run_script(
-        repo, fake_bin, tmp_path, "rb-b1", "--claim",
+        repo,
+        fake_bin,
+        tmp_path,
+        "rb-b1",
+        "--claim",
         answer=a.jsonl(a.bead().build(), a.bead().with_id("rb-b2").build()),
     )
 
-    statuses = [json.loads(line)["status"] for line in (tmp_path / "answer").read_text().splitlines()]
+    statuses = [
+        json.loads(line)["status"]
+        for line in (tmp_path / "answer").read_text().splitlines()
+    ]
     assert (statuses, got.stdout.splitlines()[0]) == (
-        ["in_progress", "open"], "rb-b1 [IN_PROGRESS] Export one order",
+        ["in_progress", "open"],
+        "rb-b1 [IN_PROGRESS] Export one order",
     )
 
 
 def test_an_area_prints_the_decisions_of_the_areas_it_loads_and_its_rules_files_without_frontmatter(
     repo, fake_bin, tmp_path
 ):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(a.areas().layered().text())
+    (repo / ".beads" / "workflow-project-areas.json").write_text(
+        a.areas().layered().text()
+    )
     (repo / ".claude" / "rules").mkdir(parents=True)
     (repo / ".claude" / "rules" / "testing.md").write_text(
         "---\npaths: src/api/**\n---\nTests drive the public entry point.\n---\nKeep fixtures small."
     )
-    (repo / ".claude" / "rules" / "style.md").write_text("Name handlers after the verb.\n")
+    (repo / ".claude" / "rules" / "style.md").write_text(
+        "Name handlers after the verb.\n"
+    )
     flags = (
-        a.decision().with_id("rb-d1").with_title("Every change ships behind a flag")
-        .with_labels("area:core").accepted()
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("Every change ships behind a flag")
+        .with_labels("area:core")
+        .accepted()
     )
     errors = (
-        a.decision().with_id("rb-d2").with_title("Handlers return typed errors")
-        .with_labels("area:api").accepted()
+        a.decision()
+        .with_id("rb-d2")
+        .with_title("Handlers return typed errors")
+        .with_labels("area:api")
+        .accepted()
     )
 
     got = run_script(
-        repo, fake_bin, tmp_path, "--area", "api",
+        repo,
+        fake_bin,
+        tmp_path,
+        "--area",
+        "api",
         answer=a.jsonl(flags.build(), errors.build()),
     )
 

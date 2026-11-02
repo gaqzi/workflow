@@ -1,4 +1,5 @@
 """A project's .claude/settings.json as it stands before an install."""
+
 from project_setup.a.beads_init import bd_init_settings
 
 HOOKLESS = (
@@ -28,7 +29,7 @@ class SettingsBuilder:
         return self
 
     def hook_text_in_other_fields(self):
-        """"bd prime --hook-json" appears in matcher and description, not in command."""
+        """ "bd prime --hook-json" appears in matcher and description, not in command."""
         self._text = HOOK_TEXT_IN_OTHER_FIELDS
         return self
 

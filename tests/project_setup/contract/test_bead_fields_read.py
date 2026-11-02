@@ -1,4 +1,5 @@
 """The bulk read (`bd export`) carries a task's description, design, acceptance criteria and notes."""
+
 import subprocess
 
 from project_setup import a
@@ -27,10 +28,15 @@ B1_AS_READ = {
 }
 
 
-def test_the_fake_bd_answers_a_task_with_design_acceptance_and_notes(fake_bin, tmp_path):
+def test_the_fake_bd_answers_a_task_with_design_acceptance_and_notes(
+    fake_bin, tmp_path
+):
     b1 = (
-        a.bead().with_id("rb-b1").with_design("Stream the rows.")
-        .with_acceptance_criteria("One order per line.").with_notes("Agreed in review.")
+        a.bead()
+        .with_id("rb-b1")
+        .with_design("Stream the rows.")
+        .with_acceptance_criteria("One order per line.")
+        .with_notes("Agreed in review.")
     )
     records = tmp_path / "records"
     records.write_text(a.jsonl(b1.build()), encoding="utf-8")
@@ -38,7 +44,9 @@ def test_the_fake_bd_answers_a_task_with_design_acceptance_and_notes(fake_bin, t
     done = subprocess.run(
         ["bd", "export"],
         env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert done.returncode == 0
@@ -47,10 +55,22 @@ def test_the_fake_bd_answers_a_task_with_design_acceptance_and_notes(fake_bin, t
 
 def test_a_real_bd_answers_a_task_with_design_acceptance_and_notes(real_bd_dir):
     b1 = bd(
-        real_bd_dir, "create", "--type", "task", "--silent", "Export one order",
-        "--labels", "area:api", "--description", "Write one order as JSON.",
-        "--design", "Stream the rows.", "--acceptance", "One order per line.",
-        "--notes", "Agreed in review.",
+        real_bd_dir,
+        "create",
+        "--type",
+        "task",
+        "--silent",
+        "Export one order",
+        "--labels",
+        "area:api",
+        "--description",
+        "Write one order as JSON.",
+        "--design",
+        "Stream the rows.",
+        "--acceptance",
+        "One order per line.",
+        "--notes",
+        "Agreed in review.",
     ).splitlines()[-1]
 
     answer = bd(real_bd_dir, "export")

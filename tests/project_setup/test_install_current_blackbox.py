@@ -14,12 +14,20 @@ read from releases/current, the independent oracle the installer's own
 output is compared against. Rows where the first line is not under test
 compare with it blanked, so the message wording stays free.
 """
+
 import os
 from dataclasses import dataclass, replace
 
 from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, run_install
-from project_setup.readback import area_keys, git_status, managed_snapshot, snapshot_drift, stamp_release, temp_files
+from project_setup.readback import (
+    area_keys,
+    git_status,
+    managed_snapshot,
+    snapshot_drift,
+    stamp_release,
+    temp_files,
+)
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir().name
@@ -105,7 +113,10 @@ def not_current(**overrides):
     """A stamp that differs after character 12: refused as off the chain, the stamp kept."""
     return replace(
         NotCurrent(
-            exit_code=1, holds=(OFF_CHAIN,), starts_with_install=False, stamp_release=OTHER_RELEASE,
+            exit_code=1,
+            holds=(OFF_CHAIN,),
+            starts_with_install=False,
+            stamp_release=OTHER_RELEASE,
         ),
         **overrides,
     )
@@ -123,7 +134,12 @@ def observe_not_current(root):
 
 
 def test_a_stamp_differing_after_character_12_is_refused_as_off_the_chain(tmp_path):
-    root = a.repo().with_committed_install().with_stamped_release(OTHER_RELEASE).build(tmp_path / "repo")
+    root = (
+        a.repo()
+        .with_committed_install()
+        .with_stamped_release(OTHER_RELEASE)
+        .build(tmp_path / "repo")
+    )
 
     got = observe_not_current(root)
 
@@ -131,11 +147,18 @@ def test_a_stamp_differing_after_character_12_is_refused_as_off_the_chain(tmp_pa
 
 
 def test_a_missing_stamp_installs_the_current_release_and_writes_the_stamp(tmp_path):
-    root = a.repo().with_committed_install().without_file(".beads/workflow-project-setup.json").build(tmp_path / "repo")
+    root = (
+        a.repo()
+        .with_committed_install()
+        .without_file(".beads/workflow-project-setup.json")
+        .build(tmp_path / "repo")
+    )
 
     got = observe_not_current(root)
 
-    assert got == not_current(exit_code=0, holds=(), starts_with_install=True, stamp_release=RELEASE)
+    assert got == not_current(
+        exit_code=0, holds=(), starts_with_install=True, stamp_release=RELEASE
+    )
 
 
 def test_a_malformed_areas_argument_is_refused_and_writes_nothing(tmp_path):
@@ -146,10 +169,17 @@ def test_a_malformed_areas_argument_is_refused_and_writes_nothing(tmp_path):
     assert blank_first_line(got) == blank_first_line(second_install(exit_code=2))
 
 
-def test_a_managed_path_symlinked_outside_is_refused_and_the_outside_file_kept(tmp_path):
+def test_a_managed_path_symlinked_outside_is_refused_and_the_outside_file_kept(
+    tmp_path,
+):
     outside = tmp_path / "outside"
     outside.write_text("untouched\n")
-    root = a.repo().with_committed_install().with_symlink("script/context", outside).build(tmp_path / "repo")
+    root = (
+        a.repo()
+        .with_committed_install()
+        .with_symlink("script/context", outside)
+        .build(tmp_path / "repo")
+    )
 
     got = observe(root, "--areas", API_AND_WEB_AREAS)
 

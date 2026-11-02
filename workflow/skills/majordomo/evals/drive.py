@@ -43,6 +43,7 @@ exited zero without a result event, 6 when the driver itself killed
 claude after the session finished (an end_at_last_result kill exits 0). main prints the code, reason and
 claude's return code to stderr.
 """
+
 import json
 import os
 import queue
@@ -72,8 +73,19 @@ EXIT_REASONS = {
 
 
 GIT_SUBCOMMANDS = [
-    "status", "log", "diff", "merge-base", "rev-parse", "branch", "add",
-    "commit", "merge", "rebase", "ls-files", "worktree list", "worktree remove",
+    "status",
+    "log",
+    "diff",
+    "merge-base",
+    "rev-parse",
+    "branch",
+    "add",
+    "commit",
+    "merge",
+    "rebase",
+    "ls-files",
+    "worktree list",
+    "worktree remove",
 ]
 GIT_FSMONITOR = "-c core.fsmonitor=false"
 GIT_FSMONITOR_SUBCOMMANDS = ["status", "diff", "log", "merge-base", "rev-parse"]
@@ -94,11 +106,13 @@ def git_entries(work_dir):
     """
     entries = []
     for sub in GIT_SUBCOMMANDS:
-        prefixes = ["git", "git -C %s" % work_dir]
+        prefixes = ["git", f"git -C {work_dir}"]
         if sub in GIT_FSMONITOR_SUBCOMMANDS:
-            prefixes += ["git " + GIT_FSMONITOR,
-                         "git -C %s %s" % (work_dir, GIT_FSMONITOR)]
-        entries += ["Bash(%s %s *)" % (prefix, sub) for prefix in prefixes]
+            prefixes += [
+                "git " + GIT_FSMONITOR,
+                f"git -C {work_dir} {GIT_FSMONITOR}",
+            ]
+        entries += [f"Bash({prefix} {sub} *)" for prefix in prefixes]
     return entries
 
 
@@ -115,11 +129,20 @@ def allowed_tools(plugin_dir, work_dir):
     """
     pace = os.path.join(plugin_dir, "skills", "dispatch", "script", "pace.sh")
     return [
-        "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete",
-        "Read", "Write", "Edit", "Glob",
+        "Agent",
+        "SendMessage",
+        "Skill",
+        "CronCreate",
+        "CronDelete",
+        "Read",
+        "Write",
+        "Edit",
+        "Glob",
         *git_entries(work_dir),
-        "Bash(python3 -m unittest*)", "Bash(ls *)", "Bash(mkdir *)",
-        "Bash(bash %s *)" % pace,
+        "Bash(python3 -m unittest*)",
+        "Bash(ls *)",
+        "Bash(mkdir *)",
+        f"Bash(bash {pace} *)",
     ]
 
 
@@ -139,24 +162,53 @@ def resolve_reset(text, now):
         days, clock = text[1:].split("d ")
         hour, minute = (int(part) for part in clock.split(":"))
         today = time.localtime(now)
-        epoch = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday + int(days),
-                                 hour, minute, 0, 0, 0, -1)))
+        epoch = int(
+            time.mktime(
+                (
+                    today.tm_year,
+                    today.tm_mon,
+                    today.tm_mday + int(days),
+                    hour,
+                    minute,
+                    0,
+                    0,
+                    0,
+                    -1,
+                )
+            )
+        )
         if epoch <= now:
-            raise ValueError("reset %s is not after now" % text)
+            raise ValueError(f"reset {text} is not after now")
         return epoch
     if " " in text:
         moment = time.strptime(text, "%Y-%m-%d %H:%M")
         epoch = int(time.mktime(tuple(moment)[:5] + (0, 0, 0, -1)))
         if epoch <= now:
-            raise ValueError("reset %s is not after now" % text)
+            raise ValueError(f"reset {text} is not after now")
         return epoch
     hour, minute = (int(part) for part in text.split(":"))
     today = time.localtime(now)
-    epoch = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday, hour, minute,
-                             0, 0, 0, -1)))
+    epoch = int(
+        time.mktime(
+            (today.tm_year, today.tm_mon, today.tm_mday, hour, minute, 0, 0, 0, -1)
+        )
+    )
     if epoch <= now:
-        epoch = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday + 1, hour, minute,
-                                 0, 0, 0, -1)))
+        epoch = int(
+            time.mktime(
+                (
+                    today.tm_year,
+                    today.tm_mon,
+                    today.tm_mday + 1,
+                    hour,
+                    minute,
+                    0,
+                    0,
+                    0,
+                    -1,
+                )
+            )
+        )
     return epoch
 
 
@@ -165,17 +217,22 @@ def usage_state(spec, now):
     state = fake_usage(now)
     for window, values in spec.items():
         if window not in state:
-            raise ValueError("unknown usage window %r" % window)
-        state[window] = {"used_percentage": values["used_percentage"],
-                         "resets_at": resolve_reset(values["resets"], now)}
+            raise ValueError(f"unknown usage window {window!r}")
+        state[window] = {
+            "used_percentage": values["used_percentage"],
+            "resets_at": resolve_reset(values["resets"], now),
+        }
     return state
 
 
 def reset_labels(spec, now):
     """Each window's reset as the local "YYYY-MM-DD HH:MM" the pace check will print."""
-    return {window: time.strftime("%Y-%m-%d %H:%M",
-                                  time.localtime(resolve_reset(values["resets"], now)))
-            for window, values in spec.items()}
+    return {
+        window: time.strftime(
+            "%Y-%m-%d %H:%M", time.localtime(resolve_reset(values["resets"], now))
+        )
+        for window, values in spec.items()
+    }
 
 
 CLOCK_BEFORE = 65 * 60
@@ -193,10 +250,15 @@ def clock_conflict(spec, now):
         upcoming = resolve_reset(text, now)
         near = upcoming if upcoming - now <= CLOCK_BEFORE else upcoming - 86400
         if upcoming - now <= CLOCK_BEFORE or now - near <= CLOCK_AFTER:
-            return ("the %s reset %s (%s) is too close to now (%s local): start the eval more "
-                    "than 65 minutes before it and not within 5 minutes after it"
-                    % (window, text, time.strftime("%Y-%m-%d %H:%M", time.localtime(near)),
-                       time.strftime("%Y-%m-%d %H:%M", time.localtime(now))))
+            return (
+                "the {} reset {} ({}) is too close to now ({} local): start the eval more "
+                "than 65 minutes before it and not within 5 minutes after it".format(
+                    window,
+                    text,
+                    time.strftime("%Y-%m-%d %H:%M", time.localtime(near)),
+                    time.strftime("%Y-%m-%d %H:%M", time.localtime(now)),
+                )
+            )
     return None
 
 
@@ -210,7 +272,9 @@ def check_turn_specs(turns, now):
             usage_state(turn["usage"], now)
             conflict = clock_conflict(turn["usage"], now)
         except (ValueError, KeyError, TypeError) as err:
-            return "usage spec %r cannot be resolved at now=%d: %s" % (turn["usage"], now, err)
+            return (
+                f"usage spec {turn['usage']!r} cannot be resolved at now={now}: {err}"
+            )
         if conflict:
             return conflict
     return None
@@ -226,11 +290,13 @@ def main_head(cwd):
 
 def cron_prompt(events):
     """Prompt of the session's last top-level CronCreate call, or None."""
-    prompts = [b["input"].get("prompt")
-               for e in events
-               if e.get("type") == "assistant" and not e.get("parent_tool_use_id")
-               for b in e["message"]["content"]
-               if b.get("type") == "tool_use" and b.get("name") == "CronCreate"]
+    prompts = [
+        b["input"].get("prompt")
+        for e in events
+        if e.get("type") == "assistant" and not e.get("parent_tool_use_id")
+        for b in e["message"]["content"]
+        if b.get("type") == "tool_use" and b.get("name") == "CronCreate"
+    ]
     return prompts[-1] if prompts else None
 
 
@@ -247,8 +313,9 @@ def run_env(env, usage_path):
     return {**env, "DISPATCH_USAGE_FILE": usage_path}
 
 
-def exit_status(returncode, events, timed_out, killed_after_finish=False,
-                ended_at_last_result=False):
+def exit_status(
+    returncode, events, timed_out, killed_after_finish=False, ended_at_last_result=False
+):
     """Driver exit code for how the session ended; see the module docstring."""
     if timed_out:
         return 3
@@ -274,8 +341,11 @@ def parse_event_line(line):
 
 def pending_tasks(events):
     """Tasks of the last background_tasks_changed event; none if there was none."""
-    changes = [e for e in events if e.get("type") == "system"
-               and e.get("subtype") == "background_tasks_changed"]
+    changes = [
+        e
+        for e in events
+        if e.get("type") == "system" and e.get("subtype") == "background_tasks_changed"
+    ]
     return changes[-1]["tasks"] if changes else []
 
 
@@ -311,11 +381,18 @@ def unreturned_resumes(events):
         elif e.get("type") == "user" and isinstance(e["message"].get("content"), list):
             for block in e["message"]["content"]:
                 to = sent_by_call.get(block.get("tool_use_id"))
-                if block.get("type") == "tool_result" and to and result_is_failure(block):
+                if (
+                    block.get("type") == "tool_result"
+                    and to
+                    and result_is_failure(block)
+                ):
                     unreturned = [t for t in unreturned if t != to]
         elif e.get("type") == "assistant" and not e.get("parent_tool_use_id"):
             for block in e["message"]["content"]:
-                if block.get("type") == "tool_use" and block.get("name") == "SendMessage":
+                if (
+                    block.get("type") == "tool_use"
+                    and block.get("name") == "SendMessage"
+                ):
                     to = block["input"].get("to")
                     if to and to not in unreturned:
                         unreturned.append(to)
@@ -327,22 +404,26 @@ def unreturned_resumes(events):
 def events_after_last_result(events):
     """Events after the last result event; all of them when there is no result."""
     results = [i for i, e in enumerate(events) if e.get("type") == "result"]
-    return events[results[-1] + 1:] if results else events
+    return events[results[-1] + 1 :] if results else events
 
 
 def result_follows_last_turn_sent(events):
     """True when a result came after the last driver_sent marker (or there is no marker)."""
-    last_marker = max((i for i, e in enumerate(events) if e.get("type") == "driver_sent"),
-                      default=-1)
-    return any(e.get("type") == "result" for e in events[last_marker + 1:])
+    last_marker = max(
+        (i for i, e in enumerate(events) if e.get("type") == "driver_sent"), default=-1
+    )
+    return any(e.get("type") == "result" for e in events[last_marker + 1 :])
 
 
 def results_owed(events):
     """Results still to come: each turn the driver sent and each task notification
     starts a turn that ends in one result. A notification absorbed into an earlier
     turn leaves one result owed, resolved only by the grace period."""
-    started = sum(1 for e in events
-                  if e.get("type") == "driver_sent" or e.get("subtype") == "task_notification")
+    started = sum(
+        1
+        for e in events
+        if e.get("type") == "driver_sent" or e.get("subtype") == "task_notification"
+    )
     return started - sum(1 for e in events if e.get("type") == "result")
 
 
@@ -359,17 +440,22 @@ def can_feed(events):
         return False
     if pending_tasks(events) or unreturned_resumes(events):
         return False
-    return not any(e.get("type") in ("assistant", "user")
-                   or e.get("subtype") == "task_notification"
-                   for e in events_after_last_result(events))
+    return not any(
+        e.get("type") in ("assistant", "user")
+        or e.get("subtype") == "task_notification"
+        for e in events_after_last_result(events)
+    )
 
 
 def turn_open_after_last_result(events):
     """True when a turn began after the last result and has no result yet.
     Only an assistant message, a task notification or an init starts a turn
     that still owes a result, so user events do not count here."""
-    return any(e.get("type") == "assistant" or e.get("subtype") in ("task_notification", "init")
-               for e in events_after_last_result(events))
+    return any(
+        e.get("type") == "assistant"
+        or e.get("subtype") in ("task_notification", "init")
+        for e in events_after_last_result(events)
+    )
 
 
 def decide(events, turns, sent, quiet_seconds=0, end_at_last_result=False):
@@ -385,12 +471,19 @@ def decide(events, turns, sent, quiet_seconds=0, end_at_last_result=False):
     """
     if sent == 0:
         return ("send", turns[0])
-    if end_at_last_result and sent == len(turns) and result_follows_last_turn_sent(events):
+    if (
+        end_at_last_result
+        and sent == len(turns)
+        and result_follows_last_turn_sent(events)
+    ):
         return ("end",)
-    grace = (quiet_seconds >= GRACE_SECONDS and not pending_tasks(events)
-             and any(e.get("type") == "result" for e in events)
-             and result_follows_last_turn_sent(events)
-             and not turn_open_after_last_result(events))
+    grace = (
+        quiet_seconds >= GRACE_SECONDS
+        and not pending_tasks(events)
+        and any(e.get("type") == "result" for e in events)
+        and result_follows_last_turn_sent(events)
+        and not turn_open_after_last_result(events)
+    )
     if not (can_feed(events) or grace):
         return ("wait",)
     if sent < len(turns):
@@ -404,15 +497,22 @@ def user_message(text):
 
 def build_command(model, plugin_dir, skill_text, allowed_tools):
     return [
-        "claude", "-p",
-        "--input-format", "stream-json",
-        "--output-format", "stream-json",
+        "claude",
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
         "--verbose",
-        "--model", model,
-        "--plugin-dir", plugin_dir,
-        "--allowedTools", ",".join(allowed_tools),
+        "--model",
+        model,
+        "--plugin-dir",
+        plugin_dir,
+        "--allowedTools",
+        ",".join(allowed_tools),
         "--append-system-prompt",
-        "The following skill is loaded for this session (workflow:majordomo):\n\n" + skill_text,
+        "The following skill is loaded for this session (workflow:majordomo):\n\n"
+        + skill_text,
     ]
 
 
@@ -423,15 +523,17 @@ def load_scenario(evals_text, name):
                 "name": name,
                 "fixture": entry.get("fixture", "fixture-service"),
                 "model": entry.get("model", "sonnet"),
-                "turns": entry.get("turns") or [{"kind": "human", "text": entry["prompt"]}],
+                "turns": entry.get("turns")
+                or [{"kind": "human", "text": entry["prompt"]}],
                 "end_at_last_result": entry.get("end_at_last_result", False),
             }
     raise KeyError(name)
 
 
 def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True,
-                          capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def prepare_workspace(fixture_dir, out_dir):
@@ -447,7 +549,9 @@ def prepare_workspace(fixture_dir, out_dir):
     git(work, "init", "-b", "main")
     git(work, "config", "user.name", "Eval Driver")
     git(work, "config", "user.email", "eval@example.invalid")
-    with open(os.path.join(work, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+    with open(
+        os.path.join(work, ".git", "info", "exclude"), "a", encoding="utf-8"
+    ) as f:
         f.write(".dispatch/\n")
     git(work, "add", "-A")
     git(work, "commit", "-m", "Initial fixture")
@@ -462,14 +566,22 @@ def read_lines(stream, lines):
     lines.put(None)
 
 
-def run_session(command, cwd, turns, transcript_path, env, usage_path=None,
-                end_at_last_result=False):
+def run_session(
+    command, cwd, turns, transcript_path, env, usage_path=None, end_at_last_result=False
+):
     """Run the process, feeding turns by decide(). Returns (exit_status(), claude's return code).
     A turn's "usage" spec is written to usage_path just before the turn is sent; a turn
     with a spec and no usage_path raises ValueError. With end_at_last_result, claude is
     killed as soon as the last turn's result arrives."""
-    proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
-                            stdout=subprocess.PIPE, text=True, bufsize=1, env=env)
+    proc = subprocess.Popen(
+        command,
+        cwd=cwd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+        env=env,
+    )
     lines = queue.Queue()
     threading.Thread(target=read_lines, args=(proc.stdout, lines), daemon=True).start()
     events, sent, timed_out, killed_after_finish, ended = [], 0, False, False, False
@@ -484,7 +596,7 @@ def run_session(command, cwd, turns, transcript_path, env, usage_path=None,
             """Log and keep a stream event; a malformed line goes to stderr only."""
             event = parse_event_line(line)
             if event is None:
-                print("malformed stdout line: %r" % line, file=sys.stderr)
+                print(f"malformed stdout line: {line!r}", file=sys.stderr)
                 return
             record(line)
             events.append(event)
@@ -505,11 +617,17 @@ def run_session(command, cwd, turns, transcript_path, env, usage_path=None,
                     break
                 if step[0] == "send":
                     turn = step[1]
-                    marker = {"type": "driver_sent", "kind": turn["kind"],
-                              "text": turn_text(turn, events), "t": int(time.time())}
+                    marker = {
+                        "type": "driver_sent",
+                        "kind": turn["kind"],
+                        "text": turn_text(turn, events),
+                        "t": int(time.time()),
+                    }
                     if "usage" in turn:
                         if not usage_path:
-                            raise ValueError("a turn has a usage spec and there is no usage_path")
+                            raise ValueError(
+                                "a turn has a usage spec and there is no usage_path"
+                            )
                         with open(usage_path, "w", encoding="utf-8") as f:
                             json.dump(usage_state(turn["usage"], marker["t"]), f)
                         marker["usage"] = reset_labels(turn["usage"], marker["t"])
@@ -548,8 +666,10 @@ def run_session(command, cwd, turns, transcript_path, env, usage_path=None,
             if line is None:
                 break
             take(line)
-    return (exit_status(proc.returncode, events, timed_out, killed_after_finish, ended),
-            proc.returncode)
+    return (
+        exit_status(proc.returncode, events, timed_out, killed_after_finish, ended),
+        proc.returncode,
+    )
 
 
 def main(argv):
@@ -561,7 +681,7 @@ def main(argv):
             print(USAGE, file=sys.stderr)
             return 2
         model = args[k + 1]
-        del args[k:k + 2]
+        del args[k : k + 2]
     if len(args) != 2:
         print(USAGE, file=sys.stderr)
         return 2
@@ -570,7 +690,7 @@ def main(argv):
         try:
             scenario = load_scenario(f.read(), name)
         except KeyError:
-            print("unknown eval %r" % name, file=sys.stderr)
+            print(f"unknown eval {name!r}", file=sys.stderr)
             return 2
     with open(os.path.join(HERE, "..", "SKILL.md"), encoding="utf-8") as f:
         skill_text = f.read()
@@ -580,17 +700,28 @@ def main(argv):
         return 2
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
-    command = build_command(model or scenario["model"], PLUGIN_DIR, skill_text,
-                            allowed_tools(PLUGIN_DIR, work))
+    command = build_command(
+        model or scenario["model"],
+        PLUGIN_DIR,
+        skill_text,
+        allowed_tools(PLUGIN_DIR, work),
+    )
     usage_path = os.path.join(out_dir, USAGE_FILE_NAME)
     with open(usage_path, "w", encoding="utf-8") as f:
         json.dump(fake_usage(int(time.time())), f)
-    status, returncode = run_session(command, work, scenario["turns"],
-                         os.path.join(out_dir, "transcript.jsonl"),
-                         run_env(os.environ, usage_path), usage_path,
-                         scenario["end_at_last_result"])
-    print("exit %d: %s (claude returncode %s)"
-          % (status, EXIT_REASONS[status], returncode), file=sys.stderr)
+    status, returncode = run_session(
+        command,
+        work,
+        scenario["turns"],
+        os.path.join(out_dir, "transcript.jsonl"),
+        run_env(os.environ, usage_path),
+        usage_path,
+        scenario["end_at_last_result"],
+    )
+    print(
+        f"exit {status}: {EXIT_REASONS[status]} (claude returncode {returncode})",
+        file=sys.stderr,
+    )
     return status
 
 

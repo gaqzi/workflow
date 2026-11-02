@@ -7,6 +7,7 @@ test_decisions_output_unit.py does for output_refusal. A skipped file is None
 and prints nothing, which is how it stays silent. The real entry point is
 proved in test_context_blackbox.py.
 """
+
 import os
 import signal
 
@@ -24,44 +25,55 @@ STYLE = "Name handlers after the verb.\n"
     "text, want",
     [
         pytest.param(
-            "Name handlers after the verb.\n", "  Name handlers after the verb.\n",
+            "Name handlers after the verb.\n",
+            "  Name handlers after the verb.\n",
             id="a_file_without_frontmatter_prints_whole_indented",
         ),
         pytest.param(
-            "First.\nSecond.", "  First.\n  Second.\n",
+            "First.\nSecond.",
+            "  First.\n  Second.\n",
             id="a_last_line_without_a_newline_still_ends_in_one",
         ),
         pytest.param(
-            TESTING, "  Tests drive the public entry point.\n  ---\n  Keep fixtures small.\n",
+            TESTING,
+            "  Tests drive the public entry point.\n  ---\n  Keep fixtures small.\n",
             id="a_leading_frontmatter_block_is_stripped_and_later_dashes_print",
         ),
         pytest.param(
-            "---\nTitle.\n", "  ---\n  Title.\n",
+            "---\nTitle.\n",
+            "  ---\n  Title.\n",
             id="an_opening_line_with_no_closing_line_is_not_frontmatter",
         ),
         pytest.param(
-            "Intro.\n---\npaths: x\n---\nBody.\n", "  Intro.\n  ---\n  paths: x\n  ---\n  Body.\n",
+            "Intro.\n---\npaths: x\n---\nBody.\n",
+            "  Intro.\n  ---\n  paths: x\n  ---\n  Body.\n",
             id="dashes_after_the_first_line_do_not_open_frontmatter",
         ),
         pytest.param(
-            "--- \nkept: yes\n---\nBody.\n", "  --- \n  kept: yes\n  ---\n  Body.\n",
+            "--- \nkept: yes\n---\nBody.\n",
+            "  --- \n  kept: yes\n  ---\n  Body.\n",
             id="an_opening_line_that_is_not_exactly_three_dashes_is_not_frontmatter",
         ),
         pytest.param(
-            "---\npaths: x\n--- \nstill: front\n---\nBody.\n", "  Body.\n",
+            "---\npaths: x\n--- \nstill: front\n---\nBody.\n",
+            "  Body.\n",
             id="a_closing_line_must_be_exactly_three_dashes",
         ),
         pytest.param(
-            "One.\n\nTwo.\n", "  One.\n  \n  Two.\n",
+            "One.\n\nTwo.\n",
+            "  One.\n  \n  Two.\n",
             id="a_blank_line_is_indented_like_any_other",
         ),
         pytest.param(
-            "---\npaths: x\n---\n", "",
+            "---\npaths: x\n---\n",
+            "",
             id="a_file_that_is_only_frontmatter_prints_no_lines",
         ),
     ],
 )
-def test_the_body_of_a_rules_file_loses_a_leading_frontmatter_block_and_indents_each_line(text, want):
+def test_the_body_of_a_rules_file_loses_a_leading_frontmatter_block_and_indents_each_line(
+    text, want
+):
     assert context.rules_body(text) == want
 
 
@@ -88,7 +100,9 @@ def regular_rules(root):
 
 def file_that_is_not_utf8(root):
     (root / ".claude" / "rules").mkdir(parents=True)
-    (root / ".claude" / "rules" / "testing.md").write_bytes(b"Keep\xff fixtures small.\n")
+    (root / ".claude" / "rules" / "testing.md").write_bytes(
+        b"Keep\xff fixtures small.\n"
+    )
 
 
 def nothing_yet(root):
@@ -146,22 +160,38 @@ def read_after(layout, monkeypatch, tmp_path):
     return context.read_rules_file("testing")
 
 
-def test_a_regular_rules_file_under_real_directories_is_read_as_written(monkeypatch, tmp_path):
+def test_a_regular_rules_file_under_real_directories_is_read_as_written(
+    monkeypatch, tmp_path
+):
     assert read_after(regular_rules, monkeypatch, tmp_path) == TESTING
 
 
-def test_a_rules_file_that_is_not_utf8_is_read_with_each_invalid_byte_replaced(monkeypatch, tmp_path):
-    assert read_after(file_that_is_not_utf8, monkeypatch, tmp_path) == "Keep\ufffd fixtures small.\n"
+def test_a_rules_file_that_is_not_utf8_is_read_with_each_invalid_byte_replaced(
+    monkeypatch, tmp_path
+):
+    assert (
+        read_after(file_that_is_not_utf8, monkeypatch, tmp_path)
+        == "Keep\ufffd fixtures small.\n"
+    )
 
 
 @pytest.mark.parametrize(
     "layout",
     [
         pytest.param(nothing_yet, id="the_file_is_missing"),
-        pytest.param(file_linked_outside, id="the_file_is_a_link_to_a_file_outside_the_repo"),
-        pytest.param(file_linked_to_a_root_file, id="the_file_is_a_link_to_a_file_in_the_repo_root"),
-        pytest.param(rules_directory_linked_outside, id="the_rules_directory_is_a_link"),
-        pytest.param(claude_directory_linked_outside, id="the_claude_directory_is_a_link"),
+        pytest.param(
+            file_linked_outside, id="the_file_is_a_link_to_a_file_outside_the_repo"
+        ),
+        pytest.param(
+            file_linked_to_a_root_file,
+            id="the_file_is_a_link_to_a_file_in_the_repo_root",
+        ),
+        pytest.param(
+            rules_directory_linked_outside, id="the_rules_directory_is_a_link"
+        ),
+        pytest.param(
+            claude_directory_linked_outside, id="the_claude_directory_is_a_link"
+        ),
         pytest.param(file_that_is_a_fifo, id="the_file_is_a_fifo"),
     ],
 )
@@ -201,11 +231,22 @@ def test_rules_files_print_as_sections_in_the_order_given(monkeypatch, tmp_path)
 @pytest.mark.parametrize(
     "names",
     [
-        pytest.param(["style", "testing"], id="the_skipped_file_comes_after_the_readable_one"),
-        pytest.param(["testing", "style"], id="the_skipped_file_comes_before_the_readable_one"),
+        pytest.param(
+            ["style", "testing"], id="the_skipped_file_comes_after_the_readable_one"
+        ),
+        pytest.param(
+            ["testing", "style"], id="the_skipped_file_comes_before_the_readable_one"
+        ),
     ],
 )
-def test_a_skipped_rules_file_does_not_stop_its_sibling_and_says_nothing(names, monkeypatch, tmp_path, capsys):
-    sections = sections_after(both_rules_with_testing_linked, names, monkeypatch, tmp_path)
+def test_a_skipped_rules_file_does_not_stop_its_sibling_and_says_nothing(
+    names, monkeypatch, tmp_path, capsys
+):
+    sections = sections_after(
+        both_rules_with_testing_linked, names, monkeypatch, tmp_path
+    )
 
-    assert (sections, capsys.readouterr().err) == ("\n━━ Rules: style\n\n  Name handlers after the verb.\n", "")
+    assert (sections, capsys.readouterr().err) == (
+        "\n━━ Rules: style\n\n  Name handlers after the verb.\n",
+        "",
+    )

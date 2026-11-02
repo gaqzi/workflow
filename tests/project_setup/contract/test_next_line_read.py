@@ -5,6 +5,7 @@ with it cuts a record in two. Both answers go through context.parse_bulk_read
 and meet one literal: the answer holds the raw character, and the record's
 title comes back whole.
 """
+
 import subprocess
 
 from project_setup import a
@@ -17,17 +18,25 @@ TITLE = "Define\x85schema"
 
 
 def raw_and_read(answer):
-    return "\x85" in answer, [record["title"] for record in context.parse_bulk_read(answer)]
+    return "\x85" in answer, [
+        record["title"] for record in context.parse_bulk_read(answer)
+    ]
 
 
-def test_the_fake_bd_answers_a_title_holding_a_next_line_character_raw(fake_bin, tmp_path):
+def test_the_fake_bd_answers_a_title_holding_a_next_line_character_raw(
+    fake_bin, tmp_path
+):
     records = tmp_path / "records"
-    records.write_text(a.jsonl(a.bead().with_id("rb-t1").with_title(TITLE).build()), encoding="utf-8")
+    records.write_text(
+        a.jsonl(a.bead().with_id("rb-t1").with_title(TITLE).build()), encoding="utf-8"
+    )
 
     done = subprocess.run(
         ["bd", "export"],
         env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert raw_and_read(done.stdout) == (True, [TITLE])

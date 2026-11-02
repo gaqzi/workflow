@@ -123,7 +123,7 @@ def beads_section(text):
     lines = (text or "").splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line.startswith(BEADS_BEGIN)]
     ends = [i for i, line in enumerate(lines) if line.startswith(BEADS_END)]
-    return "".join(lines[starts[0]:ends[0] + 1]) if starts and ends else ""
+    return "".join(lines[starts[0] : ends[0] + 1]) if starts and ends else ""
 
 
 def bd_init_claude_md():

@@ -12,6 +12,7 @@ A new install behaviour gets its own test_install_<behaviour>_blackbox.py
 (a dataclass for the observed state, a factory, a table of rows); start
 states go on a.repo() (RepoBuilder), not into the test file.
 """
+
 import os
 import signal
 import subprocess
@@ -42,9 +43,15 @@ def _run(argv, cwd, tmpdir, env):
     """Runs argv in cwd with TMPDIR set, both inside the test's tmp dir; env is merged over the base."""
     base = {**env_without_beads(), "TMPDIR": str(tmpdir), **(env or {})}
     process = subprocess.Popen(
-        argv, cwd=cwd, env=base, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, errors="replace", start_new_session=True,
+        argv,
+        cwd=cwd,
+        env=base,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+        start_new_session=True,
     )
     try:
         output, _ = process.communicate(timeout=LIMIT_SECONDS)
@@ -58,7 +65,9 @@ def _run(argv, cwd, tmpdir, env):
 def run_install(repo, *args, env=None):
     """script/install --to <repo> <args>, started in the repo's parent (the test's tmp dir)."""
     tmp = repo.parent
-    return _run([str(INSTALL), "--to", str(repo), *args], cwd=str(tmp), tmpdir=tmp, env=env)
+    return _run(
+        [str(INSTALL), "--to", str(repo), *args], cwd=str(tmp), tmpdir=tmp, env=env
+    )
 
 
 def run_install_from(cwd, *args, env=None):
@@ -68,7 +77,9 @@ def run_install_from(cwd, *args, env=None):
 
 def run_install_on_chain(root, chain, *args, env=None):
     """script/install --to <root> <args> against the release chain at chain (a path or a name)."""
-    return run_install(root, *args, env={**(env or {}), "PROJECT_SETUP_RELEASES": str(chain)})
+    return run_install(
+        root, *args, env={**(env or {}), "PROJECT_SETUP_RELEASES": str(chain)}
+    )
 
 
 def install_with_areas(repo):

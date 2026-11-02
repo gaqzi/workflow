@@ -9,6 +9,7 @@ and an epic with no design has no "design" key. The bead render and the
 decisions section are pinned in test_context_bead_unit.py, so every case
 here has no decision and the same decisions tail.
 """
+
 import pytest
 
 from project_setup import a
@@ -49,8 +50,7 @@ def test_a_bead_with_no_epic_and_no_blockers_has_no_epic_section_and_no_dependen
         "\n"
         "━━ Dependencies\n"
         "\n"
-        "(none)\n"
-        + NO_DECISIONS
+        "(none)\n" + NO_DECISIONS
     )
 
 
@@ -75,8 +75,7 @@ def test_a_bead_under_an_epic_and_blocked_by_a_bead_prints_that_epics_design_and
         "\n"
         "━━ Dependencies\n"
         "\n"
-        "rb-x1 [open] Define the order schema\n"
-        + NO_DECISIONS
+        "rb-x1 [open] Define the order schema\n" + NO_DECISIONS
     )
 
 
@@ -96,8 +95,7 @@ def test_an_epic_with_no_design_prints_no_design_under_its_heading():
         "\n"
         "━━ Dependencies\n"
         "\n"
-        "(none)\n"
-        + NO_DECISIONS
+        "(none)\n" + NO_DECISIONS
     )
 
 
@@ -117,8 +115,7 @@ def test_an_epic_missing_from_the_records_prints_that_it_was_not_found_in_place_
         "\n"
         "━━ Dependencies\n"
         "\n"
-        "(none)\n"
-        + NO_DECISIONS
+        "(none)\n" + NO_DECISIONS
     )
 
 
@@ -137,8 +134,7 @@ def test_an_epic_missing_from_the_records_prints_that_it_was_not_found_in_place_
         ),
         pytest.param(
             blocker("rb-y1", "Pick the export format").closed_as("JSON chosen"),
-            "rb-y1 [closed] Pick the export format\n"
-            "  closed: JSON chosen\n",
+            "rb-y1 [closed] Pick the export format\n  closed: JSON chosen\n",
             id="a_closed_blocker_prints_its_close_reason_on_the_next_line",
         ),
     ],
@@ -157,9 +153,7 @@ def test_each_blocker_prints_one_line_with_its_status_and_a_closed_one_adds_its_
         "  Write one order as JSON.\n"
         "\n"
         "━━ Dependencies\n"
-        "\n"
-        + want_lines
-        + NO_DECISIONS
+        "\n" + want_lines + NO_DECISIONS
     )
 
 
@@ -183,8 +177,7 @@ def test_a_dependency_of_a_type_other_than_blocks_prints_like_a_blocker(type):
         "\n"
         "━━ Dependencies\n"
         "\n"
-        "rb-x1 [open] Define the order schema\n"
-        + NO_DECISIONS
+        "rb-x1 [open] Define the order schema\n" + NO_DECISIONS
     )
 
 
@@ -200,8 +193,7 @@ def test_a_blocker_missing_from_the_records_prints_that_it_was_not_found_in_plac
         "\n"
         "━━ Dependencies\n"
         "\n"
-        "rb-x1 (not found among records)\n"
-        + NO_DECISIONS
+        "rb-x1 (not found among records)\n" + NO_DECISIONS
     )
 
 
@@ -228,6 +220,5 @@ def test_a_missing_dependency_keeps_its_position_among_the_dependencies_that_are
         "rb-x1 [open] Define the order schema\n"
         "rb-y1 (not found among records)\n"
         "rb-z1 [closed] Pick the export format\n"
-        "  closed: JSON chosen\n"
-        + NO_DECISIONS
+        "  closed: JSON chosen\n" + NO_DECISIONS
     )

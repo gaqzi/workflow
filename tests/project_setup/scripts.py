@@ -1,4 +1,5 @@
 """Where the project-setup scripts live, and how tests reach them."""
+
 import importlib.machinery
 import importlib.util
 import os
@@ -28,12 +29,16 @@ def real_bd_env(directory):
     # an empty HOME has no ~/.gitconfig, and bd takes a bead's owner from the user.email of git
     identity = {
         "GIT_CONFIG_COUNT": "2",
-        "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "Test Author",
-        "GIT_CONFIG_KEY_1": "user.email", "GIT_CONFIG_VALUE_1": "author@example.com",
+        "GIT_CONFIG_KEY_0": "user.name",
+        "GIT_CONFIG_VALUE_0": "Test Author",
+        "GIT_CONFIG_KEY_1": "user.email",
+        "GIT_CONFIG_VALUE_1": "author@example.com",
     }
     return {
-        **env_without_beads(), **identity,
-        "HOME": str(home), "BEADS_DOLT_SHARED_SERVER": "false",
+        **env_without_beads(),
+        **identity,
+        "HOME": str(home),
+        "BEADS_DOLT_SHARED_SERVER": "false",
         # in an empty HOME bd writes a config with metrics on and sends usage events
         "BD_DISABLE_METRICS": "1",
     }
@@ -41,7 +46,9 @@ def real_bd_env(directory):
 
 def load_script(name):
     path = script_path(name)
-    loader = importlib.machinery.SourceFileLoader(f"project_setup_script_{name}", str(path))
+    loader = importlib.machinery.SourceFileLoader(
+        f"project_setup_script_{name}", str(path)
+    )
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

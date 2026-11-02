@@ -1,4 +1,5 @@
 """The fake bd refuses any call the contract suite does not cover."""
+
 import subprocess
 from dataclasses import dataclass
 
@@ -16,8 +17,11 @@ class Refusal:
 
 def test_the_fake_bd_exits_97_and_names_a_call_no_contract_case_covers(fake_bin):
     done = subprocess.run(
-        ["bd", "list", "--json"], env=env_with_first_on_path(fake_bin),
-        capture_output=True, text=True,
+        ["bd", "list", "--json"],
+        env=env_with_first_on_path(fake_bin),
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert Refusal(done.returncode, done.stderr) == Refusal(
@@ -40,8 +44,11 @@ def test_the_fake_bd_refuses_a_claim_it_does_not_cover_and_names_the_call(
     records.write_text(a.jsonl(a.bead().with_id("rb-b1").build()), encoding="utf-8")
 
     done = subprocess.run(
-        ["bd", *argv], env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
-        capture_output=True, text=True,
+        ["bd", *argv],
+        env=env_with_first_on_path(fake_bin, BD_FAKE_RECORDS=str(records)),
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert Refusal(done.returncode, done.stderr) == Refusal(

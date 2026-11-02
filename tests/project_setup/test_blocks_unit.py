@@ -6,6 +6,7 @@ must satisfy. The shipped file is the proof for each rule;
 the one pure function with a branch (which lines count as the CLAUDE.md
 block's lines) also has a test over an inline literal.
 """
+
 import re
 from dataclasses import dataclass
 
@@ -41,8 +42,12 @@ def prime_block(text):
     return PrimeBlock(
         headings=[line for line in lines if line.startswith("## ")],
         fewer_than_60_lines=text.count("\n") < 60,
-        area_lines_marked_read_only=len([line for line in area_lines if "read-only" in line]),
-        commit_decisions_mentions=" ".join(text.split()).count("commit `docs/decisions.md`"),
+        area_lines_marked_read_only=len(
+            [line for line in area_lines if "read-only" in line]
+        ),
+        commit_decisions_mentions=" ".join(text.split()).count(
+            "commit `docs/decisions.md`"
+        ),
     )
 
 
@@ -72,9 +77,15 @@ def claude_words(text):
     lines = text.split("\n")
     return ClaudeWords(
         at_least_one=len([line for line in lines if "at least one" in line]),
-        lines_with_the_word_commit=len([line for line in lines if re.search(r"\bcommit\b", line, re.I)]),
+        lines_with_the_word_commit=len(
+            [line for line in lines if re.search(r"\bcommit\b", line, re.IGNORECASE)]
+        ),
         lines_naming_release_stamp_or_sha=len(
-            [line for line in lines if re.search("release|stamp|sha", line, re.I)]
+            [
+                line
+                for line in lines
+                if re.search("release|stamp|sha", line, re.IGNORECASE)
+            ]
         ),
     )
 
@@ -89,7 +100,12 @@ def test_the_prime_block_has_its_sections_size_and_read_only_area_line():
     got = prime_block(prime_text())
 
     assert got == PrimeBlock(
-        headings=["## Starting work", "## Recording work", "## Decisions", "## Ending a session"],
+        headings=[
+            "## Starting work",
+            "## Recording work",
+            "## Decisions",
+            "## Ending a session",
+        ],
         fewer_than_60_lines=True,
         area_lines_marked_read_only=1,
         commit_decisions_mentions=0,
@@ -105,10 +121,16 @@ def test_the_claude_block_is_its_heading_and_three_lines():
 @pytest.mark.parametrize(
     "line, needle",
     [
-        pytest.param(1, "script/context <id> --claim", id="line 1 names the claim form"),
-        pytest.param(1, "script/context --area <area>", id="line 1 names the area form"),
+        pytest.param(
+            1, "script/context <id> --claim", id="line 1 names the claim form"
+        ),
+        pytest.param(
+            1, "script/context --area <area>", id="line 1 names the area form"
+        ),
         pytest.param(1, "decisions", id="line 1 says decisions for the area form"),
-        pytest.param(2, ".beads/workflow-project-areas.json", id="line 2 names the areas file"),
+        pytest.param(
+            2, ".beads/workflow-project-areas.json", id="line 2 names the areas file"
+        ),
         pytest.param(3, "script/decisions", id="line 3 names the decisions script"),
         pytest.param(3, "docs/decisions.md", id="line 3 names the decisions file"),
     ],

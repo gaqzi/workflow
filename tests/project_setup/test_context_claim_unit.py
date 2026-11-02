@@ -4,6 +4,7 @@ claim_command is the argv of the one write, with the id after `--` so an
 id can never be read as a flag. Reading the arguments is tested in
 test_context_call_unit.py.
 """
+
 from project_setup.scripts import load_script
 
 context = load_script("context")

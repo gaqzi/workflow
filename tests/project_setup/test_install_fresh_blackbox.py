@@ -15,6 +15,7 @@ The first two tests are a fresh install, read in full as one Installed
 state, and the same install with CLAUDE.md at mode 640. The last test runs
 the installer as the skill runs it, from the repo with no --to.
 """
+
 import hashlib
 import json
 import os
@@ -22,9 +23,19 @@ import re
 from dataclasses import dataclass, replace
 
 from project_setup import a
-from project_setup.installer import API_AND_WEB_AREAS, install_with_areas, run_install_from
 from project_setup.a.beads_init import beads_section
-from project_setup.readback import block_between_markers, lines_equal, mode_of, temp_files, text_of
+from project_setup.installer import (
+    API_AND_WEB_AREAS,
+    install_with_areas,
+    run_install_from,
+)
+from project_setup.readback import (
+    block_between_markers,
+    lines_equal,
+    mode_of,
+    temp_files,
+    text_of,
+)
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir()
@@ -70,7 +81,10 @@ def installed(**overrides):
             stamp_release=RELEASE.name,
             stamp_files=MANIFEST,
             stamp_file_keys=(
-                "script/context", "script/decisions", ".beads/PRIME.md#block", "CLAUDE.md#block",
+                "script/context",
+                "script/decisions",
+                ".beads/PRIME.md#block",
+                "CLAUDE.md#block",
             ),
             stamp_hashes_are_64_hex=True,
             script_context_is_the_releases=True,
@@ -81,7 +95,10 @@ def installed(**overrides):
             prime_block_is_the_releases=True,
             prime_block_sha256=MANIFEST[".beads/PRIME.md#block"],
             prime_block_headings=(
-                "## Starting work", "## Recording work", "## Decisions", "## Ending a session",
+                "## Starting work",
+                "## Recording work",
+                "## Decisions",
+                "## Ending a session",
             ),
             prime_block_names_context_id=True,
             claude_block_is_the_releases=True,
@@ -117,7 +134,9 @@ def install_and_observe(root, start):
     claude_block = block_between_markers(claude)
     areas = json.loads((root / ".beads" / "workflow-project-areas.json").read_text())
     return Installed(
-        beads_headings_before=lines_equal(beads_section(claude_before), "## Beads Issue Tracker"),
+        beads_headings_before=lines_equal(
+            beads_section(claude_before), "## Beads Issue Tracker"
+        ),
         claude_mode_before=mode_before,
         exit_code=ran.exit_code,
         output_starts_with_installed_release=ran.output.startswith("installed release"),
@@ -126,21 +145,33 @@ def install_and_observe(root, start):
         stamp_file_keys=tuple(stamp["files"]),
         stamp_hashes_are_64_hex=all(
             re.fullmatch("[0-9a-f]{64}", stamp["files"][key])
-            for key in ("script/context", "script/decisions", ".beads/PRIME.md#block", "CLAUDE.md#block")
+            for key in (
+                "script/context",
+                "script/decisions",
+                ".beads/PRIME.md#block",
+                "CLAUDE.md#block",
+            )
         ),
         script_context_is_the_releases=same_bytes(
-            root / "script" / "context", SHIPPED / "script" / "context"),
+            root / "script" / "context", SHIPPED / "script" / "context"
+        ),
         script_context_sha256=sha256((root / "script" / "context").read_text()),
         script_decisions_is_the_releases=same_bytes(
-            root / "script" / "decisions", SHIPPED / "script" / "decisions"),
+            root / "script" / "decisions", SHIPPED / "script" / "decisions"
+        ),
         script_decisions_sha256=sha256((root / "script" / "decisions").read_text()),
-        script_decisions_is_executable=os.access(root / "script" / "decisions", os.X_OK),
-        prime_block_is_the_releases=prime_block == (SHIPPED / "PRIME.md.block").read_text(),
+        script_decisions_is_executable=os.access(
+            root / "script" / "decisions", os.X_OK
+        ),
+        prime_block_is_the_releases=prime_block
+        == (SHIPPED / "PRIME.md.block").read_text(),
         prime_block_sha256=sha256(prime_block),
         prime_block_headings=tuple(
-            line for line in prime_block.splitlines() if line.startswith("## ")),
+            line for line in prime_block.splitlines() if line.startswith("## ")
+        ),
         prime_block_names_context_id="script/context <id>" in prime_block,
-        claude_block_is_the_releases=claude_block == (SHIPPED / "CLAUDE.md.block").read_text(),
+        claude_block_is_the_releases=claude_block
+        == (SHIPPED / "CLAUDE.md.block").read_text(),
         claude_block_sha256=sha256(claude_block),
         claude_block_first_line=claude_block.splitlines()[0],
         beads_section_unchanged=beads_section(claude) == beads_section(claude_before),
@@ -159,7 +190,9 @@ def test_a_fresh_install_writes_the_release_and_stamps_it(tmp_path):
 def test_an_install_keeps_the_mode_of_a_claude_md_at_640(tmp_path):
     got = install_and_observe(tmp_path / "repo", a.repo().with_claude_md_mode(0o640))
 
-    assert got == installed(claude_mode_before="-rw-r-----", claude_mode_after="-rw-r-----")
+    assert got == installed(
+        claude_mode_before="-rw-r-----", claude_mode_after="-rw-r-----"
+    )
 
 
 @dataclass(frozen=True)
@@ -187,7 +220,8 @@ def root_install(**overrides):
 
 
 def test_an_install_without_to_installs_into_the_working_directory_and_not_where_the_test_runs(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     root = a.repo().build(tmp_path / "repo")
     launch = tmp_path / "launch"
@@ -205,7 +239,10 @@ def test_an_install_without_to_installs_into_the_working_directory_and_not_where
         exit_code=ran.exit_code,
         repo_stamp_release=json.loads(stamp.read_text())["release"],
         area_keys=tuple(
-            json.loads((root / ".beads" / "workflow-project-areas.json").read_text())["areas"]),
+            json.loads((root / ".beads" / "workflow-project-areas.json").read_text())[
+                "areas"
+            ]
+        ),
         launch_stamp_before=launch_stamp_before,
         launch_stamp_after=text_of(launch_stamp),
     )

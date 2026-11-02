@@ -1,4 +1,5 @@
 """A decision bead as `bd export` writes it."""
+
 import copy
 import json
 

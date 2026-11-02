@@ -18,6 +18,7 @@ refusals (unknown label, malformed areas-file key) and escaping are
 proved in unit tests of the pure functions: each is a literal in and a
 literal out, and a subprocess per row would only re-prove them slowly.
 """
+
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
@@ -25,7 +26,7 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.scripts import script_path, env_with_first_on_path
+from project_setup.scripts import env_with_first_on_path, script_path
 
 
 @dataclass(frozen=True)
@@ -63,8 +64,15 @@ def index_left_as_it_was(**overrides):
 
 
 def run_script(
-    repo, fake_bin, tmp_path, stale=None, answer=None, answer_bytes=None, fail=None,
-    areas_file_present=True, index_link_to_outside_file=False,
+    repo,
+    fake_bin,
+    tmp_path,
+    stale=None,
+    answer=None,
+    answer_bytes=None,
+    fail=None,
+    areas_file_present=True,
+    index_link_to_outside_file=False,
 ):
     shutil.copy(script_path("decisions"), repo / "script" / "decisions")
     (repo / "script" / "decisions").chmod(0o755)
@@ -92,8 +100,11 @@ def run_script(
         extra["BD_FAKE_FAIL"] = fail
     done = subprocess.run(
         ["script/decisions"],
-        cwd=repo, env=env_with_first_on_path(fake_bin, **extra),
-        capture_output=True, text=True,
+        cwd=repo,
+        env=env_with_first_on_path(fake_bin, **extra),
+        capture_output=True,
+        text=True,
+        check=False,
     )
     docs = repo / "docs"
     index = docs / "decisions.md"
@@ -105,7 +116,9 @@ def run_script(
         docs=tuple(sorted(p.name for p in docs.iterdir())) if docs.exists() else (),
         index_is_link=index.is_symlink(),
         outside_file=(outside / "file").read_text() if outside.exists() else None,
-        outside_dir=tuple(sorted(p.name for p in outside.iterdir())) if outside.exists() else None,
+        outside_dir=tuple(sorted(p.name for p in outside.iterdir()))
+        if outside.exists()
+        else None,
     )
 
 
@@ -118,14 +131,25 @@ def test_a_repo_with_no_decisions_gets_the_empty_index(repo, fake_bin, tmp_path)
 def test_a_decision_superseded_by_another_is_listed_with_what_replaced_it(
     repo, fake_bin, tmp_path
 ):
-    d1 = a.decision().with_id("rb-d1").with_title("Amounts are stored in cents").accepted()
+    d1 = (
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("Amounts are stored in cents")
+        .accepted()
+    )
     d2 = (
-        a.decision().with_id("rb-d2").with_title("Amounts are stored as floats")
-        .accepted().superseded_by("rb-d1")
+        a.decision()
+        .with_id("rb-d2")
+        .with_title("Amounts are stored as floats")
+        .accepted()
+        .superseded_by("rb-d1")
     )
 
     got = run_script(
-        repo, fake_bin, tmp_path, answer=a.jsonl(d1.build(), d2.build()),
+        repo,
+        fake_bin,
+        tmp_path,
+        answer=a.jsonl(d1.build(), d2.build()),
     )
 
     assert replace(got, stderr=None) == run(
@@ -172,7 +196,9 @@ def test_an_invalid_byte_in_a_record_is_decoded_to_the_replacement_character_and
     d1 = a.decision().with_id("rb-d1").with_title("Define?schema").accepted()
 
     got = run_script(
-        repo, fake_bin, tmp_path,
+        repo,
+        fake_bin,
+        tmp_path,
         answer_bytes=a.jsonl(d1.build()).encode("utf-8").replace(b"?", b"\xff"),
     )
 
@@ -205,8 +231,11 @@ d
 
 def test_a_bd_that_fails_leaves_the_index_as_it_was(repo, fake_bin, tmp_path):
     got = run_script(
-        repo, fake_bin, tmp_path,
-        stale="Stale content", fail="bd: database is locked",
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        fail="bd: database is locked",
     )
 
     assert replace(got, stderr=None) == index_left_as_it_was()
@@ -217,7 +246,9 @@ def test_a_bd_that_fails_leaves_the_index_as_it_was(repo, fake_bin, tmp_path):
     "answer",
     [
         pytest.param("not json\n", id="the string not json"),
-        pytest.param('{"error": "no database"}\n', id="a JSON object that is not a bead"),
+        pytest.param(
+            '{"error": "no database"}\n', id="a JSON object that is not a bead"
+        ),
         pytest.param("7\n", id="the JSON number 7"),
         pytest.param(
             a.jsonl(a.decision().build()) + '"x"\n',
@@ -229,8 +260,11 @@ def test_an_answer_that_is_not_bead_records_leaves_the_index_as_it_was(
     repo, fake_bin, tmp_path, answer
 ):
     got = run_script(
-        repo, fake_bin, tmp_path,
-        stale="Stale content", answer=answer,
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer=answer,
     )
 
     assert replace(got, stderr=None) == index_left_as_it_was()
@@ -243,8 +277,11 @@ def test_an_answer_that_is_not_bead_records_names_the_line_and_not_the_records_b
     first = a.decision().with_title("Use a distinctive queue").build()
 
     got = run_script(
-        repo, fake_bin, tmp_path,
-        stale="Stale content", answer=a.jsonl(first) + '"x"\n',
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer=a.jsonl(first) + '"x"\n',
     )
 
     assert 'line 2: "x"' in got.stderr
@@ -255,11 +292,17 @@ def test_an_answer_that_is_not_bead_records_prints_its_excerpt_on_one_line_free_
     repo, fake_bin, tmp_path
 ):
     got = run_script(
-        repo, fake_bin, tmp_path,
-        stale="Stale content", answer="<html>not json\x1b[2J\r\n",
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer="<html>not json\x1b[2J\r\n",
     )
 
-    assert got.stderr == "script/decisions: bd did not return bead records: line 1: <html>not json [2J \n"
+    assert (
+        got.stderr
+        == "script/decisions: bd did not return bead records: line 1: <html>not json [2J \n"
+    )
 
 
 def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which_decision(
@@ -268,8 +311,11 @@ def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which
     d5 = a.decision().with_id("rb-d5").with_title("Retry exports twice").with_labels()
 
     got = run_script(
-        repo, fake_bin, tmp_path,
-        stale="Stale content", answer=a.jsonl(d5.build()),
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer=a.jsonl(d5.build()),
     )
 
     assert replace(got, stderr=None) == index_left_as_it_was()
@@ -284,8 +330,11 @@ def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
     repo, fake_bin, tmp_path
 ):
     got = run_script(
-        repo, fake_bin, tmp_path,
-        stale="Stale content", areas_file_present=False,
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        areas_file_present=False,
     )
 
     assert replace(got, stderr=None) == index_left_as_it_was()
@@ -300,13 +349,21 @@ def test_a_decisions_file_that_is_a_link_out_of_the_repo_is_refused_and_nothing_
     repo, fake_bin, tmp_path
 ):
     got = run_script(
-        repo, fake_bin, tmp_path, index_link_to_outside_file=True,
-        fail="bd: database is locked", areas_file_present=False,
+        repo,
+        fake_bin,
+        tmp_path,
+        index_link_to_outside_file=True,
+        fail="bd: database is locked",
+        areas_file_present=False,
     )
 
     assert replace(got, stderr=None) == run(
-        exit_code=1, stdout="", index="OUTSIDE", index_is_link=True,
-        outside_file="OUTSIDE", outside_dir=("file",),
+        exit_code=1,
+        stdout="",
+        index="OUTSIDE",
+        index_is_link=True,
+        outside_file="OUTSIDE",
+        outside_dir=("file",),
     )
     assert got.stderr == (
         "script/decisions: docs or docs/decisions.md is a symlink; "

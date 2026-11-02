@@ -11,6 +11,7 @@ that test compares against. Everything else is a literal. The rule
 before the hash so an empty current or a missing file fails) is a pure
 function tested over small inline literals where it has a branch.
 """
+
 import hashlib
 import json
 from dataclasses import dataclass
@@ -43,7 +44,9 @@ def shipped(keys, read):
     """read(path) returns the file's bytes, or None when it is missing."""
     contents = [read(shipped_path(key)) for key in keys]
     present = [c for c in contents if c is not None]
-    return Shipped(len(keys), len(present), hashlib.sha256(b"".join(present)).hexdigest())
+    return Shipped(
+        len(keys), len(present), hashlib.sha256(b"".join(present)).hexdigest()
+    )
 
 
 def release_manifest():
@@ -80,8 +83,16 @@ def manifest_state(manifest, migrate_exists):
 @pytest.mark.parametrize(
     "key, want",
     [
-        pytest.param("script/context", "files/script/context", id="a plain key is the file under files"),
-        pytest.param(".beads/PRIME.md#block", "files/PRIME.md.block", id="a block key is the basename with .block"),
+        pytest.param(
+            "script/context",
+            "files/script/context",
+            id="a plain key is the file under files",
+        ),
+        pytest.param(
+            ".beads/PRIME.md#block",
+            "files/PRIME.md.block",
+            id="a block key is the basename with .block",
+        ),
     ],
 )
 def test_shipped_path_maps_a_key_to_its_file(key, want):
