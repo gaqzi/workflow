@@ -357,15 +357,22 @@ feature.
    feature branch.
 6. Run the full test command on main. A failure here stops everything:
    report it with the output and wait. Never revert on your own.
-7. From the main checkout, without `-C`, remove the feature's
+7. Once that suite passes, close every story of the epic in the
+   project's tracker, then the epic, the way the project's
+   instructions say to close work, each with a reason naming main's
+   new head. A story with no epic is closed alone. Write a close the
+   tracker refuses to the chain ledger as open, leave the epic open
+   if a story's close was refused, and carry on landing. A project
+   whose instructions name no tracker gets no close.
+8. From the main checkout, without `-C`, remove the feature's
    worktree with `git worktree remove` and its branch with
    `git branch -d`; a denial is handled as Cleanup the sandbox denies
    says. Record main's new head in the chain ledger.
-8. Close out.
+9. Close out.
 
-Pushing, opening a pull request, and closing tickets are the project's
-business and happen on the user's instruction or the project's
-instructions, not by default.
+Pushing and opening a pull request are the project's business and
+happen on the user's instruction or the project's instructions, not by
+default.
 
 ## Cleanup the sandbox denies
 
@@ -409,7 +416,8 @@ ledger back and do four things.
 **Name the unmerged.** A feature that has not reached main when the
 chain ends (a parked story, the feature review open, a squash
 conflict or an unfixed rebase at landing, the week's pause) is named
-in the final report by its branch, with the stories landed on it and
+in the final report by its branch, with the stories landed on it
+named as still in progress until the feature reaches main, and
 whether its feature review ran. Its branch and worktree stay; picking
 it up later is a new dispatch the user starts.
 
@@ -462,7 +470,8 @@ the feature's branch if it has not reached main, what is parked and
 why, the rulings with their suggested records (an agent's ruling also
 awaits agreement, and a deferred or rejected finding appears here
 once, as a ruling), the promoted learnings with their suggested
-fixes, and the cleanup lines not yet run, each in full.
+fixes, the cleanup lines not yet run, each in full, and any close
+the tracker refused at landing.
 
 ## What reaches the user
 

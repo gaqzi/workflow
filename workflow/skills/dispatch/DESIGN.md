@@ -45,7 +45,7 @@ Non-goals:
   a log, a file); the skill asks the project's instructions, and when
   nothing says, the final report is the record.
 - Parallel waves across stories. Chains are serial.
-- Pushing, pull requests, ticket closing. Project business.
+- Pushing and pull requests. Project business.
 
 ## Design (how)
 
@@ -140,9 +140,10 @@ no epic uses its own id), with no `feature/` prefix, and the ledger
 directory takes the same name, so a later dispatch of the epic finds
 both by the epic id and continues them instead of starting new ones. A
 story is open while the tracker lists it open or claimed and the ledger
-does not record it landed, since landed stories stay open in the tracker
-until the user closes them. A chain that ends with the feature unmerged
-(the week's pause, a declined ruling) keeps the chain ledger's branch,
+does not record it landed, since landed stories stay claimed in the
+tracker until the feature reaches main and the coordinator closes them.
+A chain that ends with the feature unmerged (the week's pause, a
+declined ruling) keeps the chain ledger's branch,
 worktree and main head at close-out, so the next dispatch can continue
 and the feature review's main check has its reference. A chain that
 finishes while its epic has open stories leaves the branch, worktree and
@@ -203,6 +204,21 @@ user says they will not rule now on one of: the parked stories; the
 feature fix round's `NEEDS_DECISION`, `BLOCKED`, round-five leftovers
 or failed resume (a failed resume waits for the user, per wf-yiz), a
 landing fix included; a squash conflict at landing. Story wf-mid.3.
+
+**A feature's stories and its epic close when the feature reaches
+main.** After main's full suite passes at landing, the coordinator
+closes every story of the epic and then the epic in the project's
+tracker, the way the project's instructions say, each with a reason
+naming main's new head. Closing only after that suite means a failing
+merge leaves every bead in progress, so the tracker says done only for
+what main holds; closing a story when it lands on the feature branch
+would mark done code main does not have. A close the tracker refuses
+goes to the chain ledger and the final report as open, keeps the epic
+open, and does not stop landing, since main already holds the
+feature. A project with no tracker gets no close. This
+replaces leaving ticket closing to the user, under which landed
+stories stayed open after the feature reached main. The human's
+ruling, 2026-11-03. wf-e4h.
 
 **The coordinator makes the worktrees.** Each story's worktree is made
 from the feature branch, and the feature's from main, with a plain `git
@@ -531,6 +547,9 @@ defects that the close-out rules answer.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
+- Untested, checked by review only: closing a feature's stories and
+  epic at landing (wf-e4h). The close shows only at the end of a
+  multi-turn dispatch, so no single prompt reproduces it.
 - A fix round is re-reviewed only by the lenses whose findings were
   selected, so a quality fix that removes a guard as dead code gets
   no spec look. Seen once (wf-47m: the feature quality review called
