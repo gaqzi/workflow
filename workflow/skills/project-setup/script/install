@@ -118,6 +118,19 @@ require_managed_files_writable() {
   done
 }
 
+# Refuses, before anything is written, when the areas file or PRIME.md exists
+# and is not a regular file this user can read and write. A PRIME.md this
+# user cannot write is left to require_managed_files_writable, which names
+# it so, as it did before this check existed.
+require_fresh_files_regular() {
+  for key in .beads/workflow-project-areas.json .beads/PRIME.md; do
+    if [ -e "$to/$key" ] && { [ ! -f "$to/$key" ] || { [ ! -r "$to/$key" ] && [ -w "$to/$key" ]; } || { [ ! -w "$to/$key" ] && [ "$key" != .beads/PRIME.md ]; }; }; then
+      echo "install: $(printf '%s' "$to/$key" | tr -d '\n\r') must be a regular file this user can read and write; nothing was written" >&2
+      exit 1
+    fi
+  done
+}
+
 # Replaces the lines of file between the markers (inclusive) with block.
 replace_marked_block() {
   awk -v block="$2" '
@@ -194,6 +207,7 @@ if [ -n "$stamped" ]; then
 else
   # The order differs between the paths and is kept from before: a fresh
   # install reports an unwritable managed file before a differing script.
+  require_fresh_files_regular
   require_managed_files_writable
   unlike=$(scripts_unlike_release)
   if [ -n "$unlike" ]; then

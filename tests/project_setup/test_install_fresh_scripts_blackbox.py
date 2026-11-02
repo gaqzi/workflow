@@ -25,7 +25,8 @@ import pytest
 
 from project_setup import a
 from project_setup.installer import install_with_areas
-from project_setup.readback import refusal_keys, text_of
+from project_setup.a.repo import MANAGED_FILES
+from project_setup.readback import managed_snapshot, refusal_keys, snapshot_drift, text_of
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir()
@@ -34,6 +35,7 @@ SHIPPED_DECISIONS = (RELEASE / "files" / "script" / "decisions").read_text()
 HEADING = f"refusing: these already exist and differ from release {RELEASE.name[:12]}:"
 MINE = "echo mine"
 CONTEXT, DECISIONS = "script/context", "script/decisions"
+ALL_MANAGED = tuple(sorted(MANAGED_FILES))
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,9 @@ class Fresh:
     named: tuple
     output_echoes_the_scripts: bool
     must_be_writable_said: bool
+    nothing_written_said: bool
+    rewritten: tuple
+    new_tmp_entries: tuple
     stamp_file: bool
     areas_file: bool
     prime_md: bool
@@ -60,6 +65,9 @@ def fresh(**overrides):
             named=(CONTEXT,),
             output_echoes_the_scripts=False,
             must_be_writable_said=False,
+            nothing_written_said=False,
+            rewritten=(),
+            new_tmp_entries=(),
             stamp_file=False,
             areas_file=False,
             prime_md=False,
@@ -74,7 +82,7 @@ def fresh(**overrides):
 def installed_over(**overrides):
     """A fresh repo after an install that went ahead: the release's scripts, stamp, areas and PRIME.md written."""
     return fresh(
-        exit_code=0, refusal_printed=False, named=(), stamp_file=True, areas_file=True, prime_md=True,
+        exit_code=0, refusal_printed=False, named=(), rewritten=ALL_MANAGED, stamp_file=True, areas_file=True, prime_md=True,
         claude_md_unchanged=False, script_context=SHIPPED_CONTEXT, script_decisions=SHIPPED_DECISIONS,
         **overrides,
     )
@@ -82,15 +90,20 @@ def installed_over(**overrides):
 
 def observe(root):
     claude_before = text_of(root / "CLAUDE.md")
+    before = managed_snapshot(root)
 
     ran = install_with_areas(root)
 
+    rewritten, new_tmp_entries = snapshot_drift(before, managed_snapshot(root))
     return Fresh(
         exit_code=ran.exit_code,
         refusal_printed=HEADING in ran.output.splitlines(),
         named=refusal_keys(ran.output, HEADING),
         output_echoes_the_scripts=MINE in ran.output,
         must_be_writable_said="must be writable by this user; nothing was written" in ran.output,
+        nothing_written_said="; nothing was written" in ran.output,
+        rewritten=rewritten,
+        new_tmp_entries=new_tmp_entries,
         stamp_file=(root / ".beads" / "workflow-project-setup.json").exists(),
         areas_file=(root / ".beads" / "workflow-project-areas.json").exists(),
         prime_md=(root / ".beads" / "PRIME.md").exists(),
@@ -132,7 +145,7 @@ CASES = [
     ),
     pytest.param(
         [holds(CONTEXT, MINE), holds_read_only(".beads/PRIME.md", "maintainer text\n")],
-        fresh(refusal_printed=False, named=(), prime_md=True, must_be_writable_said=True),
+        fresh(refusal_printed=False, named=(), prime_md=True, must_be_writable_said=True, nothing_written_said=True),
         id="a differing script/context and a read-only PRIME.md are refused as unwritable, not as differing",
     ),
     pytest.param(
@@ -142,6 +155,26 @@ CASES = [
     pytest.param(
         [is_a_fifo(CONTEXT)], fresh(script_context=None),
         id="script/context is a FIFO, which must not be read",
+    ),
+    pytest.param(
+        [holds_read_only(".beads/workflow-project-areas.json", "maintainer areas\n")],
+        fresh(refusal_printed=False, named=(), areas_file=True, nothing_written_said=True, script_context=None),
+        id="the areas file is read-only",
+    ),
+    pytest.param(
+        [is_a_directory(".beads/workflow-project-areas.json")],
+        fresh(refusal_printed=False, named=(), areas_file=True, nothing_written_said=True, script_context=None),
+        id="the areas file is a directory",
+    ),
+    pytest.param(
+        [is_a_directory(".beads/PRIME.md")],
+        fresh(refusal_printed=False, named=(), prime_md=True, nothing_written_said=True, script_context=None),
+        id="PRIME.md is a directory",
+    ),
+    pytest.param(
+        [is_a_fifo(".beads/PRIME.md")],
+        fresh(refusal_printed=False, named=(), prime_md=True, nothing_written_said=True, script_context=None),
+        id="PRIME.md is a FIFO, which must not be opened",
     ),
     pytest.param(
         [holds(CONTEXT, SHIPPED_CONTEXT)], installed_over(),
@@ -162,6 +195,18 @@ def test_an_existing_script_that_differs_from_the_release_refuses_the_install_an
     got = observe(root)
 
     assert got == want
+
+
+def test_an_unreadable_and_unwritable_prime_md_is_refused_as_unwritable_with_nothing_written(tmp_path):
+    root = a.repo().with_file_text(".beads/PRIME.md", "maintainer text\n").build(tmp_path / "repo")
+    (root / ".beads" / "PRIME.md").chmod(0o000)
+
+    got = observe(root)
+
+    assert got == fresh(
+        refusal_printed=False, named=(), prime_md=True, must_be_writable_said=True, nothing_written_said=True,
+        script_context=None,
+    )
 
 
 @dataclass(frozen=True)
