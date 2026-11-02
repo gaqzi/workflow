@@ -491,6 +491,11 @@ defects that the close-out rules answer.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
+- A fix round is re-reviewed only by the lenses whose findings were
+  selected, so a quality fix that removes a guard as dead code gets
+  no spec look. Seen once (wf-47m: the feature quality review called
+  guards unreachable; spec caught it only because the fix ran as
+  story wf-5gs.18). A rule waits for a second case.
 - Eval that last regressed: none; there is no eval suite, so the
   ladder's regression run is skipped for this skill.
 - Learnings written as the incident cannot be generalised later; write
