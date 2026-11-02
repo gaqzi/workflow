@@ -110,6 +110,28 @@ class RepoBuilder:
         self._steps.append(place)
         return self
 
+    def with_read_only_directory(self, relative):
+        """After the steps before it, relative is a directory this user cannot add files to."""
+
+        def place(root):
+            path = root / relative
+            path.mkdir(parents=True, exist_ok=True)
+            path.chmod(0o555)
+
+        self._steps.append(place)
+        return self
+
+    def with_unsearchable_directory(self, relative):
+        """After the steps before it, relative is a directory this user can write to but not search."""
+
+        def place(root):
+            path = root / relative
+            path.mkdir(parents=True, exist_ok=True)
+            path.chmod(0o600)
+
+        self._steps.append(place)
+        return self
+
     def with_symlink(self, relative, target):
         def link(root):
             path = root / relative

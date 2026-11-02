@@ -7,7 +7,9 @@
 # (.beads/workflow-project-setup.json):
 #   - Stamp absent: a fresh install. It first refuses, before writing
 #     anything, when script/context or script/decisions already exists and
-#     is not a regular file byte-identical to the release's.
+#     is not a regular file byte-identical to the release's, or when
+#     .beads/ or script/ is not writable (or, if absent, cannot be created
+#     because the repo root is not writable).
 #   - Stamp present: it first refuses unless the four files it manages
 #     (script/context, script/decisions and the marked blocks of
 #     .beads/PRIME.md and CLAUDE.md) still hash to the stamp's values, then
@@ -179,6 +181,28 @@ claude=$to/CLAUDE.md
 if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$claude" ]; }; then
   echo "install: $claude must be a regular file this user can read and write; nothing was written" >&2
   exit 1
+fi
+
+# Refuses a fresh install, before anything is written, when .beads/ or
+# script/ exists as a directory this user cannot write to and search, or is
+# absent while the repo root is not writable. An entry that is not a
+# directory is left to the checks that name it.
+require_dirs_writable() {
+  for dir in .beads script; do
+    if [ -d "$to/$dir" ]; then
+      if [ ! -w "$to/$dir" ] || [ ! -x "$to/$dir" ]; then
+        echo "install: $dir/ is not writable and searchable by this user; nothing was written" >&2
+        exit 1
+      fi
+    elif [ ! -e "$to/$dir" ] && [ ! -w "$to" ]; then
+      echo "install: $dir/ cannot be created, repo root is not writable; nothing was written" >&2
+      exit 1
+    fi
+  done
+}
+
+if [ ! -e "$stamp" ]; then
+  require_dirs_writable
 fi
 
 if [ ! -w "$to" ]; then

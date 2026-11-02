@@ -93,6 +93,30 @@ def snapshot_drift(before, after):
     )
 
 
+def tree_snapshot(root):
+    """Every path under the repo and every entry beside it, relative to the repo's parent, mapped to what a rewrite or a new mode would change: (mtime_ns, inode) for a file, the mode for a directory."""
+
+    def identity(path):
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            return stat.filemode(info.st_mode)
+        return (info.st_mtime_ns, info.st_ino)
+
+    paths = [*root.parent.iterdir(), *root.rglob("*")]
+    return {str(p.relative_to(root.parent)): identity(p) for p in paths}
+
+
+def tree_drift(before, after):
+    """The paths added, removed or changed between two tree snapshots, sorted."""
+    return tuple(
+        sorted(
+            path
+            for path in before.keys() | after.keys()
+            if before.get(path) != after.get(path)
+        )
+    )
+
+
 def git_status(root):
     """`git status --porcelain` of the repo: the empty string when the tree is clean."""
     return subprocess.run(
@@ -134,7 +158,8 @@ class WrittenState:
 
 def written_state(root):
     return WrittenState(
-        script_context=(root / "script" / "context").exists(),
+        # os.path.exists, because Path.exists raises inside a directory this user cannot search
+        script_context=os.path.exists(root / "script" / "context"),
         areas_file=(root / ".beads" / "workflow-project-areas.json").exists(),
         stamp_file=(root / ".beads" / "workflow-project-setup.json").exists(),
         prime_md=text_of(root / ".beads" / "PRIME.md"),
