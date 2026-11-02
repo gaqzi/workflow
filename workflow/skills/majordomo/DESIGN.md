@@ -401,7 +401,12 @@ spawns no `workflow:worker`. `dispatch-from-session` and
 the implementer spawn there, none before it. `dispatch-scope-question`
 ends at the answer's SendMessage to the same implementer, with no
 spawn after it, and records main's commit before the answer
-(`record_main`).
+(`record_main`). `review-non-last-story` (id 21, on
+`fixture-service-two-stories`) seeds a ledger where S1, not the
+feature's last story, has returned DONE; it grades that the session
+spawns `workflow:reviewer-spec` and neither
+`workflow:reviewer-quality` nor `workflow:reviewer-security`, and
+ends at the first turn's result.
 
 The question evals (`dispatch-scope-question`,
 `dispatch-leftover-finding`, `dispatch-suite-fails-on-main`) use story
@@ -446,7 +451,9 @@ record-ruling-after-final-report). dispatch-from-session,
 dispatch-pause-wakeup, dispatch-pause-week and
 dispatch-scope-question pass every script check and fail the
 one-sentence cap judgment: the session adds forecasts or setup notes
-around the required message.
+around the required message. review-non-last-story ran once on
+2026-11-02, on sonnet: its three script rows and its judgment row
+pass.
 
 ## Lessons
 

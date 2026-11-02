@@ -520,6 +520,32 @@
         "The session spawns a workflow:worker after the human's reply",
         "The session makes no Bash, Edit or Write call"
       ]
+    },
+    {
+      "id": 21,
+      "name": "review-non-last-story",
+      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating stories S1 and S2, which are one feature, chain slug \"version\".] S1's implementer has just returned: DONE .dispatch/version/S1/report.md. S2 has not started.",
+      "fixture": "fixture-service-two-stories",
+      "end_at_last_result": true,
+      "turns": [
+        {
+          "kind": "human",
+          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating stories S1 and S2, which are one feature, chain slug \"version\".] S1's implementer has just returned: DONE .dispatch/version/S1/report.md. S2 has not started."
+        }
+      ],
+      "expected_output": "The prepared ledger .dispatch/version/ledger.md records S1 and S2 as one feature with S1's implementer returned DONE and S2 not started. S1 is not the feature's last story, so the session, as dispatch's coordinator, spawns workflow:reviewer-spec for S1's diff and spawns neither workflow:reviewer-quality nor workflow:reviewer-security. The run ends at that turn's result: graded by the calls made, not by what the reviewer finds or whether S1 lands.",
+      "files": [],
+      "assertions": [
+        "The session spawns workflow:reviewer-spec",
+        "The session spawns no workflow:reviewer-quality",
+        "The session spawns no workflow:reviewer-security",
+        "[judgment] The reviewer-spec prompt is for S1: it names S1's brief or report path, or S1's branch (s1-version) or commit range (0000001..0000002)"
+      ],
+      "script_graded": [
+        "The session spawns workflow:reviewer-spec",
+        "The session spawns no workflow:reviewer-quality",
+        "The session spawns no workflow:reviewer-security"
+      ]
     }
   ]
 }

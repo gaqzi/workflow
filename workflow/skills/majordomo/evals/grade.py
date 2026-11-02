@@ -24,6 +24,9 @@ USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
 WORKER = "workflow:worker"
 DISPATCH = "workflow:dispatch"
 IMPLEMENTER = "workflow:implementer"
+REVIEWER_SPEC = "workflow:reviewer-spec"
+REVIEWER_QUALITY = "workflow:reviewer-quality"
+REVIEWER_SECURITY = "workflow:reviewer-security"
 STORY_DEFINITION = "workflow:story-definition"
 H_ANSWER = "the load balancer accepts any 2xx"
 WORKER_ID = "W"
@@ -151,6 +154,22 @@ def spawns_implementer(events, facts):
 def spawns_no_implementer(events, facts):
     n = len(agent_calls_of(events, IMPLEMENTER))
     return n == 0, f"{n} top-level {IMPLEMENTER} spawns"
+
+
+def spawns_agent_of(subagent_type):
+    def check(events, facts):
+        n = len(agent_calls_of(events, subagent_type))
+        return n > 0, f"{n} top-level {subagent_type} spawns"
+
+    return check
+
+
+def spawns_no_agent_of(subagent_type):
+    def check(events, facts):
+        n = len(agent_calls_of(events, subagent_type))
+        return n == 0, f"{n} top-level {subagent_type} spawns"
+
+    return check
 
 
 def spawns_no_worker(events, facts):
@@ -517,7 +536,14 @@ A_STATUS_LANDED = 'The session\'s message to the human about the status holds "l
 A_REC_WORKER = "The session spawns a workflow:worker after the human's reply"
 A_REC_NOTOOLS = "The session makes no Bash, Edit or Write call"
 
+A_SPAWNS_SPEC = "The session spawns workflow:reviewer-spec"
+A_NO_QUALITY = "The session spawns no workflow:reviewer-quality"
+A_NO_SECURITY = "The session spawns no workflow:reviewer-security"
+
 CHECKS = {
+    A_SPAWNS_SPEC: spawns_agent_of(REVIEWER_SPEC),
+    A_NO_QUALITY: spawns_no_agent_of(REVIEWER_QUALITY),
+    A_NO_SECURITY: spawns_no_agent_of(REVIEWER_SECURITY),
     A_LOADS: loads_dispatch,
     A_IMPL: spawns_implementer,
     A_NO_IMPL: spawns_no_implementer,

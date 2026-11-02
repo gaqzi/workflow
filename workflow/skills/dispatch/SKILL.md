@@ -73,6 +73,8 @@ not join the chain and is not dispatched here.
    chain of one. The ledger exists so you can lose this session's
    context to compaction and pick up where you were; everything you
    would otherwise have to remember goes in it, and nothing else does.
+   The chain ledger records each story's epic; the story ledger records
+   its merge base and merge commit once landed.
 2. Write each story's `brief.md` using the template in
    `references/code-profile.md`. Point at existing code; do not paste
    it.
@@ -82,11 +84,12 @@ not join the chain and is not dispatched here.
    | Situation | Override |
    |---|---|
    | Mechanical, one or two files, no design | implementer `haiku` |
-   | Touches auth, money, deletion, or data of other users | reviewers `fable`, effort `xhigh` |
+   | Touches auth, money, deletion, or data of other users | that story's reviewer-spec, and the feature's quality and security reviewers: `fable`, effort `xhigh` |
    | Round four of fixes | implementer `opus` |
    | Arbiter on a story with a long epic | effort `xhigh` |
 
-   Record the choices in the story ledger.
+   Record the choices in the story ledger; the feature reviewers'
+   choice goes in the chain ledger.
 4. Record the pacing state once in the chain ledger: the threshold and
    whether the usage file was present.
 
@@ -139,7 +142,7 @@ transcript. Note the worktree path and branch from the result in the
 story ledger.
 
 - `DONE` or `DONE_WITH_CONCERNS`: continue to review. Carry the
-  concerns into the reviewers' prompts.
+  concerns into the reviewer's prompt.
 - `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
   park the story (see Chains). For a single story, put the packet to
   the user as written, recommendation first. Whenever the user rules on
@@ -156,18 +159,19 @@ having done either, treat the story as not reviewed.
 
 ## Review
 
-Compute the diff from the branch point to the branch head. Spawn the
-three reviewers in parallel, each with the brief path, the report path,
-and the diff: `workflow:reviewer-spec`, `workflow:reviewer-quality`,
-`workflow:reviewer-security`. Each returns findings with severity or
-`NO_FINDINGS`.
+Compute the diff from the branch point to the branch head. Spawn
+`workflow:reviewer-spec` with the brief path, the report path, and the
+diff. It returns findings with severity or `NO_FINDINGS`. A story is
+never reviewed for quality or security on its own; those lenses run
+once per feature (see Feature review), except on a fix story from
+Feature review findings.
 
-Triage before any fix. Order is spec, then security, then quality. Every
-`must` is selected. A `should` is selected when it is cheap and in the
-diff, or when two reviewers flagged the same place; otherwise it goes in
-the story ledger as deferred with a line saying why. Do not forward
-everything: rounds converge on edge cases, and an implementer handed
-twelve findings fixes the easy nine.
+Triage before any fix. Take findings by lens: spec, then security,
+then quality. Every `must` is selected. A `should` is selected when it
+is cheap and in the diff, or when two findings flag the same place;
+otherwise it goes in the story ledger as deferred with a line saying
+why. Do not forward everything: rounds converge on edge cases, and an
+implementer handed twelve findings fixes the easy nine.
 
 ## Fix rounds
 
@@ -200,13 +204,39 @@ When review is clean:
 2. In the main checkout, fast-forward merge the branch.
 3. Run the full test command on main. A failure here stops everything:
    report it with the output and wait. Never revert on your own.
-4. Remove the worktree and the branch. Record the merge commit in the
-   story ledger.
-5. In a chain, start the next story. Otherwise close out.
+4. Remove the worktree and the branch. Record in the story ledger the
+   merge base (main's head just before step 2's merge) and the merge
+   commit.
+5. In a chain, start the next story. After the feature's last story,
+   run the Feature review. Otherwise close out.
 
 Pushing, opening a pull request, and closing tickets are the project's
 business and happen on the user's instruction or the project's
 instructions, not by default.
+
+## Feature review
+
+A feature is the stories of the chain that share an epic; a story with
+no epic is a feature of its own. Its last story is the last of them to
+land, a story added to the chain during the dispatch included. After
+each landing, check whether any story of that feature is still unbuilt,
+unreviewed, or parked; if one is, there is no feature review yet.
+
+When the last has landed, build the feature diff from the ledger's
+records: each of the feature's stories, by its merge base and merge
+commit, so stories of other epics landed in between stay out. Spawn
+`workflow:reviewer-quality` and `workflow:reviewer-security` in
+parallel, one run each, with every story's brief and report path and
+that diff. Triage their findings as in Review, security before quality.
+
+Selected findings become a fix story added to the chain; the user's go
+is needed as Chains says for an added story. It is built like any
+other, then reviewed on its own diff by `workflow:reviewer-spec` plus
+only the feature lens or lenses whose findings were selected. It is not
+the feature's last story and does not start the feature review again.
+Its rounds are its own, counted per Fix rounds. A feature closes when
+its feature review was clean, or its fix story has landed with a
+clean review, or the user has ruled on what is left.
 
 ## Closing out
 
@@ -215,7 +245,15 @@ The chain ends when every story has landed, when the user says they
 will not rule on the parked stories now, or when the week's pause
 closes it. A chain stop that puts parked packets to the user is not an
 end: the ledgers stay until the user rules or declines. When the chain
-ends, read every ledger back and do three things.
+ends, read every ledger back and do four things.
+
+**Name the unreviewed.** A feature whose feature review did not run
+when the chain ends, whatever the reason (a parked story, an unbuilt
+one, the week's pause), is named in the final report with its landed
+stories and their merge commits, as not reviewed for quality or
+security. A feature whose review ran but whose findings are still
+open (fix story unbuilt, parked, paused, or in fix rounds) is named
+as "reviewed, findings open", with the open findings.
 
 **Raise the rulings.** Two kinds of decision were made during the
 work, and the ledger is the only place either was written. Agents

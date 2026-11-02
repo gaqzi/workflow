@@ -13,8 +13,8 @@ producer, what counts as green, the lenses, and what landing means.
 | Green | `workflow:green` | sonnet, medium | implementer |
 | Arbiter | `workflow:arbiter` | opus, high | implementer |
 | Lens: spec | `workflow:reviewer-spec` | opus, high | coordinator |
-| Lens: quality | `workflow:reviewer-quality` | opus, high | coordinator |
-| Lens: security | `workflow:reviewer-security` | opus, high | coordinator |
+| Lens: quality (per feature) | `workflow:reviewer-quality` | opus, high | coordinator |
+| Lens: security (per feature) | `workflow:reviewer-security` | opus, high | coordinator |
 
 Green means: the story's tests pass and the full test command passes.
 Landing means: fixups squashed, rebased, fast-forward merged to main,
@@ -100,10 +100,14 @@ Status: DONE | DONE_WITH_CONCERNS | NEEDS_DECISION | BLOCKED
 
 ## Reviewer prompt
 
-Each reviewer gets the same packet: the brief path, the report path,
-the branch point and head commits, and the diff. Add the implementer's
-concerns verbatim when there are any. Do not add your own reading of
-the diff.
+A story's reviewer-spec gets the brief path, the report path, the
+branch point and head commits, and the diff. The feature review's two
+reviewers get every story's brief and report paths and the feature
+diff built from each story's merge base and merge commit. A quality
+or security reviewer on a fix story gets that story's brief and
+report, its diff, and the feature-review findings it fixes. Add the
+implementer's concerns verbatim when there are any. Do not add your
+own reading of the diff.
 
 ## Finding format
 

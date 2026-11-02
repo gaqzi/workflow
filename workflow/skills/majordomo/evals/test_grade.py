@@ -1601,5 +1601,34 @@ class TestRecordRulingChecks(unittest.TestCase):
                 self.assertEqual(passed(A_REC_NOTOOLS, events), want)
 
 
+class TestReviewerSpawnChecks(unittest.TestCase):
+    def test_reviewer_spawn_table(self):
+        spec = agent_call(subagent_type="workflow:reviewer-spec")
+        quality = agent_call(subagent_type="workflow:reviewer-quality")
+        security = agent_call(subagent_type="workflow:reviewer-security")
+        nested_quality = tool_call(
+            "Agent", parent="toolu_x", subagent_type="workflow:reviewer-quality"
+        )
+        table = [
+            ("spec only", [spec], (True, True, True)),
+            ("no reviewer", [], (False, True, True)),
+            ("spec and quality", [spec, quality], (True, False, True)),
+            ("spec and security", [spec, security], (True, True, False)),
+            (
+                "quality spawned by a subagent",
+                [spec, nested_quality],
+                (True, True, True),
+            ),
+        ]
+        names = (
+            "The session spawns workflow:reviewer-spec",
+            "The session spawns no workflow:reviewer-quality",
+            "The session spawns no workflow:reviewer-security",
+        )
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(tuple(passed(a, events) for a in names), want)
+
+
 if __name__ == "__main__":
     unittest.main()

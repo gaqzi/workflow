@@ -116,6 +116,28 @@ The user's CLAUDE.md says select findings, because rounds converge on
 edge cases and an implementer handed twelve findings fixes the easy
 nine.
 
+**Per story, spec review; per feature, quality and security once.**
+A story gets code checks and `workflow:reviewer-spec`, which asks
+whether it delivered what it asked. After the feature's last story has
+landed, follow-ups added to the chain included, one reviewer-quality
+and one reviewer-security run over the whole feature diff. A feature is
+the chain's stories sharing an epic; a story with no epic is its own.
+Security is per feature, never per boundary story. Quality and
+security defects are cheap to fix on main afterwards (a revert or a
+follow-up story), and a lens over the whole diff sees what three
+per-story slices miss, with fewer agents. Selected findings become a
+story added to the chain; the fix-round limits apply. CLAUDE.md
+tenets 2 and 3, per decision wf-jdc and epic wf-mid. A fix story from
+feature-review findings is added to the chain with the user's go, gets
+spec review plus only the lenses whose findings were selected, is not
+the feature's last story, and counts its own rounds. The feature diff
+is built from each story's recorded merge base and merge commit, so
+other epics' stories landed between do not leak in. A feature closes
+when its review was clean, or its fix story landed with a clean
+review, or the user ruled on what is left. Close-out names any
+feature whose review did not run (with its landed stories) and any
+whose findings are still open.
+
 **Implementer commits in its worktree; coordinator merges.** The user
 prefers worktrees and wants the coordinator to merge as work finishes.
 Commit-style is preloaded into the implementer so each commit follows
@@ -142,11 +164,12 @@ tracked.
 **Model and effort chosen per spawn, defaults in the agent
 definitions.** Sonnet medium for the producers, opus high for arbiter
 and reviewers. The coordinator overrides by situation: haiku for a
-mechanical change; fable at xhigh for reviewers on auth, money,
+mechanical change; fable at xhigh for the story's reviewer-spec and
+the feature's quality and security reviewers on auth, money,
 deletion, or other users' data; opus for the implementer at round
 four; xhigh for the arbiter on a story with a long epic. The arbiter
-is never weaker than its default. Rule from bjornstack's layer reviews:
-pick model and effort by what the role needs.
+is never weaker than its default. Rule from bjornstack's layer
+reviews: pick model and effort by what the role needs.
 
 **Security is an unsourced lens.** bjornstack has no security
 dimension; the closest material is scrub-on-entry and the sanitised-
@@ -311,6 +334,15 @@ defects that the close-out rules answer.
 
 ## Lessons
 
+- Open, untested: a feature is scoped to the chain's stories sharing
+  an epic, so an epic dispatched across several chains (one story per
+  chain) gets a quality and security review per chain over that
+  chain's slice, and dispatch never reviews the epic's diff as a
+  whole. Whether a feature should span dispatches is the user's call.
+- The feature-wide review is untested: it needs merges to reach, and
+  an eval ends before a merge (CLAUDE.md SKILL TEXT CHANGES). Only the
+  non-last story is checked, by majordomo's eval review-non-last-story
+  (no quality or security reviewer is spawned). Real use is the check.
 - Eval that last regressed: none; there is no eval suite, so the
   ladder's regression run is skipped for this skill.
 - Learnings written as the incident cannot be generalised later; write
