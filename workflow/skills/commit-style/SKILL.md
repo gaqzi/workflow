@@ -11,8 +11,76 @@ Follow this style for every commit message you write. This is not optional — i
 
 A commit is one change a reviewer can read as a whole: the behavior,
 its wiring, and its tests land together, not as one commit per layer.
-Refactors and other structural moves go in their own commits, so they
-review as pure moves. If the subject needs "and", it is two commits.
+Structural changes go in their own commits. A structural change is a
+refactor: it leaves behaviour unchanged, so the tests assert the same
+behaviour and nothing a user sees changes. It may move code or
+introduce new classes and abstractions. Kept apart, it reviews as a
+change that alters no behaviour. If the subject needs "and", it is two
+commits.
+
+## Correcting an unpushed commit
+
+A commit is pushed when `git branch -r --contains <sha>` prints a
+branch, and released when `git tag --contains <sha>` prints a tag. A
+pushed or released commit is never rewritten; a correction to it is a
+normal commit with its own message, not a fixup.
+
+A correction to an unpushed commit, whether it comes from review, a
+failing test, or your own second look, goes into the commit it
+corrects, not on top of it:
+
+- Commit it with `git commit --fixup=<sha>`, where `<sha>` is the
+  original commit's, one fixup per commit it corrects, touching only
+  that commit's files. A fix and its test in two commits' files are
+  two fixups. A correction that needs a file no commit touched joins
+  the fixup of the commit whose change it corrects.
+
+- A fix that adds behaviour or proof no commit had is not a
+  correction. It is a new change and gets its own commit, per Scope.
+
+### Squashing the fixups
+
+Squash before the commits leave the branch (a push, a merge, a
+release), unless your brief or role names someone else as the one who
+squashes. Shell variables do not carry between commands: each step
+prints the hashes it finds, and later steps use the printed values.
+
+1. The tree is clean: `git status --porcelain` prints nothing. Ignored
+   build output does not show and does not count. Otherwise commit, or
+   stash with `git stash -u`, first; never squash a dirty tree.
+
+2. Print the base, the merge-base with where the commits are going:
+   `git merge-base HEAD @{upstream}`, or
+   `git merge-base HEAD <default branch>` when the branch has no
+   upstream. The default branch is main unless the project says
+   otherwise.
+
+3. Print the oldest commit after the base, the first line of
+   `git rev-list --reverse <base>..HEAD`, and the oldest unpushed one,
+   the first line of
+   `git rev-list --reverse <base>..HEAD --not --remotes --tags`. If the
+   second list is empty, there is nothing to squash. If the two differ,
+   something after the base is pushed or released: the base becomes
+   the oldest unpushed commit's parent, `git rev-parse '<sha>^'`.
+
+4. Print the head and its tree: `git rev-parse HEAD 'HEAD^{tree}'`.
+   Quote `'HEAD^{tree}'` so the shell leaves the braces alone.
+
+5. Squash without an editor:
+   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`
+
+6. `git rev-parse 'HEAD^{tree}'` prints the tree from step 4.
+
+To stop: `git rebase --abort` if a rebase is in progress,
+`git reset --hard <head>` with the head from step 4, and report what
+failed.
+
+- A fixup conflicts: resolve it inside the rebase so the target commit
+  takes the fixup's intent, `git add` the files, and
+  `GIT_EDITOR=true git rebase --continue`. Step 6 catches a bad
+  resolution. If you cannot resolve it, stop.
+
+- Step 6 prints a different tree: stop.
 
 ## Subject Line
 
@@ -105,5 +173,5 @@ When the user runs `/commit-style install` or `/commit-style update`, manage the
 ```markdown
 ## COMMIT STYLE
 
-Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural moves in their own commits. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
+Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural changes (refactors that leave behaviour unchanged) in their own commits. Fix unpushed commits with --fixup; autosquash before they leave the branch; never rewrite pushed commits. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
 ```

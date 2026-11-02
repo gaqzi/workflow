@@ -13,6 +13,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-ml0 | The fast loop stays fast: default script/test under 15 s; slow tests and checks only under --full | repo |
 | wf-gck | Test only what code cannot check: evals for agent behaviour only, no unit tests in stories, mutation testing only for critical rules | repo |
 | wf-hik | Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing | repo |
+| wf-irj | A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten | commit-style, dispatch |
+| wf-njm | One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits | commit-style |
 
 ## Accepted
 
@@ -134,9 +136,101 @@ Mutation testing every rule; evals for behaviour a script could check.
 
 Decided by the user as a repo-wide tenet, 2026-11-02.
 
+### wf-irj: A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten
+
+Areas: commit-style, dispatch
+
+\## Context
+
+Review-fix commits stacked on top of a story buried its change in git log
+(wf-tzm: wf-5gs.6 landed 1 behavioural commit and 8 from fix rounds).
+wf-hik limited fixups to review fixes and lived only in the beads:
+implementers loaded commit-style yet got the fixup rule only from briefs,
+and autosquash conflicted when fixups touched other commits' files
+(wf-5gs.8, wf-5gs.18).
+
+\## Decision
+
+Any correction to a commit not yet pushed or released, from review or
+otherwise, is a git commit --fixup to that commit's original sha,
+touching only its files. A fix that adds behaviour or proof no commit had
+is a new commit, not a fixup. Fixups are autosquashed before the commits
+leave the branch (a push, a merge, a release), from a clean tree, with a
+check that the tree is identical before and after. A conflict is resolved
+inside the rebase, or the rebase is aborted, the branch reset to its old
+head, and the failure reported. A pushed or released commit is never
+rewritten; a correction to it is a normal commit.
+
+commit-style owns the mechanics and works without dispatch. dispatch owns
+who and when: implementers only create fixups; the coordinator squashes at
+landing, after the last re-review and before the rebase onto main, and a
+conflict there goes back to the implementer as a fix round.
+
+\## Rationale
+
+Each landed commit reads as one reviewable change and stays bisectable;
+reviewers still see the fix diff before the squash. Putting the mechanics
+in commit-style reaches every agent that commits, not only dispatched
+ones.
+
+\## Alternatives Considered
+
+Stacking fix commits on top; amending in place (reviewers lose the fix
+diff); fixups for review fixes only (wf-hik: other corrections still
+stacked); running the tests on each commit during the squash (declined:
+commit-style never ran tests).
+
+#### How it was decided
+
+Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its fixup part. The scope part is wf-njm.
+
+### wf-njm: One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits
+
+Areas: commit-style
+
+\## Context
+
+wf-hik bundled this rule with the fixup rule; split out when wf-tzm
+broadened the fixup rule. Its wording leaned on moving code, which is too
+narrow.
+
+\## Decision
+
+A commit is one change a reviewer can read as a whole: the behaviour, its
+wiring and its tests land together. Structural changes go in their own
+commits, never mixed with behaviour. A structural change is a refactor:
+it leaves behaviour unchanged, so the tests assert the same behaviour and
+nothing a user sees changes. It may move code or introduce new classes and
+abstractions.
+
+\## Rationale
+
+Each landed commit reads as one reviewable change and stays bisectable.
+"Make the change easy, then make the easy change" (Kent Beck): a refactor
+reshapes the code so the behaviour change fits it. The structural commit
+is safe to review because no test changes; the behavioural commit is
+where tests change, and it is focused on the behaviour alone.
+
+\## Alternatives Considered
+
+One commit per layer (tests apart from code): a reviewer cannot read the
+change as a whole. Mixing refactors with behaviour hides the behaviour.
+Defining structural as moving code: misses refactors that introduce new
+abstractions.
+
+#### How it was decided
+
+Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its scope part. The fixup part is wf-irj.
+
+## To decide
+
+## Superseded or withdrawn
+
 ### wf-hik: Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing
 
-Areas: repo
+Areas: repo  
+Closed: accepted  
+Superseded by: wf-irj, wf-njm
 
 \## Context
 Review-fix commits stacked on top of a story buried its change in git log (wf-tzm: wf-5gs.6 landed 1 behavioural commit and 8 from fix rounds).
@@ -153,7 +247,3 @@ Stacking fix commits on top; amending in place (reviewers lose the fix diff).
 #### How it was decided
 
 Decided by the user as a repo-wide tenet, 2026-11-02.
-
-## To decide
-
-## Superseded or withdrawn
