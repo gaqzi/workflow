@@ -7,22 +7,22 @@ test's tmp dir, builds a repo stamped at one release of it without using
 the installer, runs the installer against the chain through
 PROJECT_SETUP_RELEASES, and reads the repo back as one Upgrade.
 
-Four scenarios, so four individual tests and no table. The default
-state is the first scenario (two releases behind, both migrations run);
-the others override what differs. The fourth, `install --release` on an
-unstamped repo, shares the Upgrade state, so it lives here. The failure cases blank `notes`: the
-story does not say whether a refused run prints release notes.
+Six scenarios, so six individual tests and no table. The default state
+is the first scenario (two releases behind, both migrations run); the
+others override what differs. Two migrations that remove PRIME.md or
+CLAUDE.md pin that the install still writes the block and stamps. The last,
+`install --release` on an unstamped repo, shares the Upgrade state, so it
+lives here. The failure cases blank `notes`: the story does not say whether
+a refused run prints release notes.
 """
 import json
 from dataclasses import dataclass, replace
 
 from project_setup import a
-from project_setup.a.release_chain import context_of, claude_block_of, note_of, prime_block_of
+from project_setup.a.release_chain import OPEN_MARKER, context_of, claude_block_of, note_of, prime_block_of
 from project_setup.a.repo import FOREIGN_CONTEXT, INSTALLED_AREAS
-from project_setup.installer import API_AND_WEB_AREAS, run_install
-from project_setup.readback import (
-    OPEN_MARKER, block_between_markers, lines_equal, migrated, stamp_release, text_of,
-)
+from project_setup.installer import API_AND_WEB_AREAS, run_install_on_chain
+from project_setup.readback import block_between_markers, lines_equal, migrated, stamp_release, text_of
 
 UPDATED = "updated from release R1 to R3"
 OFF_CHAIN = "release X is not on the chain to R3"
@@ -77,7 +77,7 @@ def parsed(text):
 
 
 def observe(root, chain_root, *args):
-    ran = run_install(root, *args, env={"PROJECT_SETUP_RELEASES": str(chain_root)})
+    ran = run_install_on_chain(root, chain_root, *args)
 
     prime = text_of(root / ".beads" / "PRIME.md")
     claude = text_of(root / "CLAUDE.md")
@@ -106,6 +106,24 @@ def test_a_repo_two_releases_behind_is_migrated_in_order_and_brought_to_current(
     got = observe(root, chain, "--areas", with_ops)
 
     assert got == upgrade()
+
+
+def test_a_migration_that_removes_prime_md_still_ends_with_the_block_written_and_the_repo_stamped(tmp_path):
+    chain = a.release_chain().with_migration_body("R2", "rm .beads/PRIME.md\n").build(tmp_path / "releases")
+    root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
+
+    got = observe(root, chain, "--areas", API_AND_WEB_AREAS)
+
+    assert got == upgrade(migrated=None)
+
+
+def test_a_migration_that_removes_claude_md_still_ends_with_the_block_written_and_the_repo_stamped(tmp_path):
+    chain = a.release_chain().with_migration_body("R2", "rm CLAUDE.md\n").build(tmp_path / "releases")
+    root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
+
+    got = observe(root, chain, "--areas", API_AND_WEB_AREAS)
+
+    assert got == upgrade(migrated=None)
 
 
 def test_a_stamp_off_the_chain_is_refused_and_nothing_is_written(tmp_path):

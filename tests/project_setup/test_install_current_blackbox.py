@@ -6,13 +6,13 @@ case builds a repo installed at the current release and committed, runs the
 installer a second time as a subprocess with the arguments the test shows,
 and reads the repo back.
 
-The two stamps that are not current are individual tests that pin what
-the install does then at the surface (refused as off the chain, or a fresh
-install that stamps the current release); the walk itself is
-test_install_upgrade_blackbox.py. The other cases are individual tests too. The expected release name is read from
-releases/current, the independent oracle the installer's own output is
-compared against. Rows where the first line is not under test compare with
-it blanked, so the message wording stays free.
+The seven tests are individual, with no table. Two pin what the install
+does at the surface when the stamp is not current (refused as off the
+chain, or a fresh install that stamps the current release); the walk
+itself is test_install_upgrade_blackbox.py. The expected release name is
+read from releases/current, the independent oracle the installer's own
+output is compared against. Rows where the first line is not under test
+compare with it blanked, so the message wording stays free.
 """
 import os
 from dataclasses import dataclass, replace
@@ -131,7 +131,7 @@ def test_a_stamp_differing_after_character_12_is_refused_as_off_the_chain(tmp_pa
 
 
 def test_a_missing_stamp_installs_the_current_release_and_writes_the_stamp(tmp_path):
-    root = a.repo().with_committed_install().without_stamp().build(tmp_path / "repo")
+    root = a.repo().with_committed_install().without_file(".beads/workflow-project-setup.json").build(tmp_path / "repo")
 
     got = observe_not_current(root)
 

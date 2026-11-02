@@ -15,6 +15,11 @@ OPEN_MARKER = "<!-- workflow:project-setup -->"
 CLOSE_MARKER = "<!-- /workflow:project-setup -->"
 
 
+def marked(body):
+    """body between the install's marker lines; body ends in a newline."""
+    return f"{OPEN_MARKER}\n{body}{CLOSE_MARKER}\n"
+
+
 def context_of(name):
     return f"#!/bin/sh\n# script/context of {name}\n"
 

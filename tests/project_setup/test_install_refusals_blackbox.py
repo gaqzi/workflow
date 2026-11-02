@@ -29,7 +29,8 @@ from project_setup.readback import (
 from project_setup.scripts import release_dir
 
 CURRENT_RELEASE = release_dir().name
-STAMP = (".beads", "workflow-project-setup.json")
+STAMP_PATH = ".beads/workflow-project-setup.json"
+STAMP = tuple(STAMP_PATH.split("/"))
 
 
 @dataclass(frozen=True)
@@ -377,19 +378,19 @@ def install_over_stamp(root, start):
 
 
 def test_a_read_only_stamp_is_refused_before_anything_is_written(repo_root):
-    got = install_over_stamp(repo_root, a.repo().with_read_only_stamp())
+    got = install_over_stamp(repo_root, a.repo().with_read_only_file(STAMP_PATH, "{}\n"))
 
     assert got == stamp_refusal()
 
 
 UNUSABLE_STAMPS = [
     pytest.param(
-        a.repo().with_fifo_stamp(),
+        a.repo().with_fifo(STAMP_PATH),
         stamp_refusal(),
         id="a stamp that is a FIFO is refused without reading it",
     ),
     pytest.param(
-        a.repo().with_stamp_directory(),
+        a.repo().with_directory(STAMP_PATH),
         stamp_refusal(),
         id="a stamp that is a directory is refused before anything is written",
     ),
@@ -406,9 +407,9 @@ def test_an_install_over_a_stamp_that_is_not_a_usable_file_is_refused_before_its
 
 
 NO_RELEASE_STAMPS = [
-    pytest.param(a.repo().with_stamp_text("{bad\n"), id="a stamp that is not JSON"),
-    pytest.param(a.repo().with_stamp_text('{"files": {}}\n'), id="a stamp with no release"),
-    pytest.param(a.repo().with_stamp_text('{"release": "", "files": {}}\n'), id="a stamp with an empty release"),
+    pytest.param(a.repo().with_file_text(STAMP_PATH, "{bad\n"), id="a stamp that is not JSON"),
+    pytest.param(a.repo().with_file_text(STAMP_PATH, '{"files": {}}\n'), id="a stamp with no release"),
+    pytest.param(a.repo().with_file_text(STAMP_PATH, '{"release": "", "files": {}}\n'), id="a stamp with an empty release"),
 ]
 
 

@@ -5,7 +5,8 @@ result has exit code 124, so a hang (a FIFO read, a jq waiting on input)
 fails the case with a clear result instead of hanging the suite.
 
 `env` on run_install and run_install_from is a dict merged over the base
-environment (for example PROJECT_SETUP_RELEASES).
+environment (for example PROJECT_SETUP_RELEASES). run_install_on_chain sets
+PROJECT_SETUP_RELEASES to a release chain for the run.
 
 A new install behaviour gets its own test_install_<behaviour>_blackbox.py
 (a dataclass for the observed state, a factory, a table of rows); start
@@ -63,6 +64,11 @@ def run_install(repo, *args, env=None):
 def run_install_from(cwd, *args, env=None):
     """script/install <args> with no --to, started in cwd; TMPDIR is cwd's parent."""
     return _run([str(INSTALL), *args], cwd=str(cwd), tmpdir=cwd.parent, env=env)
+
+
+def run_install_on_chain(root, chain, *args, env=None):
+    """script/install --to <root> <args> against the release chain at chain (a path or a name)."""
+    return run_install(root, *args, env={**(env or {}), "PROJECT_SETUP_RELEASES": str(chain)})
 
 
 def install_with_areas(repo):

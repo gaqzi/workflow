@@ -10,7 +10,10 @@ On an unstamped repo an existing script that differs from the release's is
 the maintainer's, so the installer refuses before it writes anything, naming
 the keys. An existing script identical to the release's is allowed. The
 cases are a table over which scripts differ plus the identical one: the rule
-is one check over two keys, a row per combination.
+is one check over two keys, a row per combination. Two individual tests
+follow: an install whose copy of a script fails leaves no stamp, because the
+stamp is written last, and a read-only PRIME.md on a fresh repo is refused
+before any script is written.
 
 The release's own script text is read from the shipped release, not written
 here: that file is the oracle the identical case is compared against.
@@ -22,7 +25,7 @@ import pytest
 
 from project_setup import a
 from project_setup.installer import install_with_areas
-from project_setup.readback import text_of
+from project_setup.readback import refusal_keys, text_of
 from project_setup.scripts import release_dir
 
 RELEASE = release_dir()
@@ -39,6 +42,7 @@ class Fresh:
     refusal_printed: bool
     named: tuple
     output_echoes_the_scripts: bool
+    must_be_writable_said: bool
     stamp_file: bool
     areas_file: bool
     prime_md: bool
@@ -55,6 +59,7 @@ def fresh(**overrides):
             refusal_printed=True,
             named=(CONTEXT,),
             output_echoes_the_scripts=False,
+            must_be_writable_said=False,
             stamp_file=False,
             areas_file=False,
             prime_md=False,
@@ -75,12 +80,6 @@ def installed_over(**overrides):
     )
 
 
-def named_keys(output):
-    lines = output.splitlines()
-    named = lines[lines.index(HEADING) + 1:] if HEADING in lines else []
-    return tuple(sorted(line.strip() for line in named if line.strip()))
-
-
 def observe(root):
     claude_before = text_of(root / "CLAUDE.md")
 
@@ -89,8 +88,9 @@ def observe(root):
     return Fresh(
         exit_code=ran.exit_code,
         refusal_printed=HEADING in ran.output.splitlines(),
-        named=named_keys(ran.output),
+        named=refusal_keys(ran.output, HEADING),
         output_echoes_the_scripts=MINE in ran.output,
+        must_be_writable_said="must be writable by this user; nothing was written" in ran.output,
         stamp_file=(root / ".beads" / "workflow-project-setup.json").exists(),
         areas_file=(root / ".beads" / "workflow-project-areas.json").exists(),
         prime_md=(root / ".beads" / "PRIME.md").exists(),
@@ -102,6 +102,10 @@ def observe(root):
 
 def holds(key, text):
     return lambda start: start.with_file_text(key, text)
+
+
+def holds_read_only(key, text):
+    return lambda start: start.with_read_only_file(key, text)
 
 
 def is_a_directory(key):
@@ -125,6 +129,11 @@ CASES = [
         [holds(CONTEXT, MINE), holds(DECISIONS, MINE)],
         fresh(named=(CONTEXT, DECISIONS), script_decisions=MINE),
         id="both scripts hold the maintainer's text",
+    ),
+    pytest.param(
+        [holds(CONTEXT, MINE), holds_read_only(".beads/PRIME.md", "maintainer text\n")],
+        fresh(refusal_printed=False, named=(), prime_md=True, must_be_writable_said=True),
+        id="a differing script/context and a read-only PRIME.md are refused as unwritable, not as differing",
     ),
     pytest.param(
         [is_a_directory(CONTEXT)], fresh(script_context=None),

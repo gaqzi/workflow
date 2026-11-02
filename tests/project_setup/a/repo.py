@@ -5,7 +5,7 @@ import shutil
 import subprocess
 
 from project_setup.a.release_chain import (
-    CLOSE_MARKER, OPEN_MARKER, claude_block_of, context_of, decisions_of, prime_block_of, sha256_of,
+    claude_block_of, context_of, decisions_of, marked, prime_block_of, sha256_of,
 )
 from project_setup.a.areas import areas_file
 from project_setup.a.beads_init import bd_init_claude_md, bd_init_settings
@@ -34,6 +34,16 @@ def _replace(path):
         path.unlink()
     elif path.is_dir():
         shutil.rmtree(path)
+
+
+def prime_md_around(body):
+    """A PRIME.md that holds only the install's marked block around body."""
+    return marked(body)
+
+
+def claude_md_around(body):
+    """The bd init CLAUDE.md with the install's marked block around body added after it."""
+    return bd_init_claude_md() + "\n" + marked(body)
 
 
 class RepoBuilder:
@@ -147,10 +157,15 @@ class RepoBuilder:
 
     def with_file_text(self, relative, text):
         """After the steps before it, the file holds exactly this text."""
+        return self.with_file_bytes(relative, text.encode())
+
+    def with_file_bytes(self, relative, data):
+        """After the steps before it, the file holds exactly these bytes."""
         def write(root):
             path = root / relative
             _replace(path)
-            path.write_text(text)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
         self._steps.append(write)
         return self
 
@@ -184,15 +199,6 @@ class RepoBuilder:
         self._steps.append(replace_with_directory)
         return self
 
-    def with_prime_md_directory(self):
-        """After the steps before it, .beads/PRIME.md is a directory."""
-        def replace_with_directory(root):
-            path = root / ".beads" / "PRIME.md"
-            _replace(path)
-            path.mkdir()
-        self._steps.append(replace_with_directory)
-        return self
-
     def with_foreign_release_installed(self, name):
         """Stamped at a release no chain knows, and consistent with that stamp: its own script/context,
         a decisions script, both marked blocks and the areas file, hashed into the stamp's files."""
@@ -213,8 +219,6 @@ class RepoBuilder:
 
     @staticmethod
     def _place_blocks(root, prime_body, claude_body):
-        def marked(body):
-            return f"{OPEN_MARKER}\n{body}{CLOSE_MARKER}\n"
         (root / ".beads" / "PRIME.md").write_text(marked(prime_body))
         with (root / "CLAUDE.md").open("a") as claude:
             claude.write("\n" + marked(claude_body))
@@ -224,33 +228,10 @@ class RepoBuilder:
         stamp = {"release": name, "files": files}
         (root / ".beads" / "workflow-project-setup.json").write_text(json.dumps(stamp, indent=2) + "\n")
 
-    def without_stamp(self):
-        """After the install, the stamp file is gone."""
-        self._steps.append(lambda root: (root / ".beads" / "workflow-project-setup.json").unlink())
+    def without_file(self, relative):
+        """After the steps before it, relative does not exist."""
+        self._steps.append(lambda root: (root / relative).unlink())
         return self
-
-    def _with_stamp(self, make):
-        def place(root):
-            path = root / ".beads" / "workflow-project-setup.json"
-            _replace(path)
-            make(path)
-        self._steps.append(place)
-        return self
-
-    def with_stamp_text(self, text):
-        """The stamp is a regular file holding exactly this text."""
-        return self._with_stamp(lambda path: path.write_text(text))
-
-    def with_fifo_stamp(self):
-        """The stamp is a FIFO, so reading it blocks."""
-        return self._with_stamp(os.mkfifo)
-
-    def with_stamp_directory(self):
-        return self._with_stamp(lambda path: path.mkdir())
-
-    def with_read_only_stamp(self):
-        """The stamp is a readable file this user cannot write."""
-        return self._with_stamp(lambda path: (path.write_text("{}\n"), path.chmod(0o444)))
 
     def with_read_only_root(self):
         self._root_mode = 0o555

@@ -6,10 +6,8 @@ import subprocess
 from dataclasses import dataclass, replace
 
 from project_setup import a
+from project_setup.a.release_chain import CLOSE_MARKER, OPEN_MARKER
 from project_setup.a.repo import MANAGED_FILES
-
-OPEN_MARKER = "<!-- workflow:project-setup -->"
-CLOSE_MARKER = "<!-- /workflow:project-setup -->"
 
 
 def text_of(path):
@@ -47,10 +45,9 @@ def block_between_markers(text):
     return "".join(after_open[:after_open.index(CLOSE_MARKER + "\n")])
 
 
-def refusal_keys(output, release):
-    """The sorted keys an install named under its "refusing: these differ from release <release>:" line; () when it printed none."""
+def refusal_keys(output, heading):
+    """The sorted keys an install named under the refusal line `heading`; () when it printed none."""
     lines = output.splitlines()
-    heading = f"refusing: these differ from release {release}:"
     named = lines[lines.index(heading) + 1:] if heading in lines else []
     return tuple(sorted(line.strip() for line in named if line.strip()))
 

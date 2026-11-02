@@ -19,9 +19,8 @@ import pytest
 from project_setup import a
 from project_setup.installer import install_with_areas
 from project_setup.a.beads_init import BEADS_BEGIN, beads_section
-from project_setup.readback import (
-    CLOSE_MARKER, OPEN_MARKER, block_between_markers, lines_equal, lines_holding, text_of,
-)
+from project_setup.a.release_chain import CLOSE_MARKER, OPEN_MARKER
+from project_setup.readback import block_between_markers, lines_equal, lines_holding, text_of
 from project_setup.scripts import release_dir
 
 SHIPPED_BLOCK = (release_dir() / "files" / "CLAUDE.md.block").read_text()

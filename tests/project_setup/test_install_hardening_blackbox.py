@@ -6,25 +6,27 @@ case writes a release chain into the test's tmp dir, builds a repo stamped
 at R1 without using the installer, runs the installer against the chain
 through PROJECT_SETUP_RELEASES, and reads the repo back.
 
-Five groups, each with its own state. A relative PROJECT_SETUP_RELEASES is
+Seven groups, each with its own state. A relative PROJECT_SETUP_RELEASES is
 resolved against the working directory once (an individual test). Release
 names that could leave the chain, and block markers that are not exactly
 one opening and one closing line, are refused with nothing written (one
 table each, over the Refused state). A stamp release with control
 characters is never echoed raw (an individual test). A PRIME.md that is a
-directory is refused with the stamp left at its release (an individual test).
-A managed file this user cannot write is refused before the walk (a table).
-Every write is checked before the first one happens, so the stamp is not
-the only thing that keeps a refused install clean. That the stamp is written
-last is proven in test_install_fresh_scripts_blackbox.py, by an install whose
-copy of a script fails midway.
+directory is refused with the stamp left at its release (an individual
+test). A managed file this user cannot write is refused before the walk (a
+table). An edited script outranks a read-only PRIME.md in what is reported
+(an individual test). Every write is checked before the first one happens,
+so the stamp is not the only thing that keeps a refused install clean. That
+the stamp is written last is proven in
+test_install_fresh_scripts_blackbox.py, by an install whose copy of a script
+fails midway.
 
-A refusal prints a line holding "install:" or "refusing:", which every refusal of
-the script does. A broken marker pair is one of the differences the hash check
-names (it is a mismatch of that block's key), so its rows expect the
-"refusing: these differ" output naming the key. The release `evil` sits beside the chain root and its migrate
-writes a marker file outside the repo; the decoy in the first group writes
-.beads/pwned.
+A refusal prints a line holding "install:" or "refusing:", which every
+refusal of the script does. A broken marker pair is one of the differences
+the hash check names (it is a mismatch of that block's key), so its rows
+expect the "refusing: these differ" output naming the key. The release
+`evil` sits beside the chain root and its migrate writes a marker file
+outside the repo; the decoy in the first group writes .beads/pwned.
 """
 from dataclasses import dataclass, replace
 
@@ -32,14 +34,16 @@ import pytest
 
 from project_setup import a
 from project_setup.a.release_chain import (
-    CLOSE_MARKER, OPEN_MARKER, OUTSIDE_MARKER, claude_block_of, context_of, prime_block_of,
+    CLOSE_MARKER, OPEN_MARKER, OUTSIDE_MARKER, claude_block_of, context_of, decisions_of, prime_block_of,
 )
-from project_setup.installer import run_install
+from project_setup.a.repo import claude_md_around, prime_md_around
+from project_setup.installer import run_install_on_chain
 from project_setup.readback import migrated, refusal_keys, stamp_release, text_of
 
 REFUSALS = ("install:", "refusing:")
-PRIME_R1 = f"{OPEN_MARKER}\n{prime_block_of('R1')}{CLOSE_MARKER}\n"
-CLAUDE_R1 = a.bd_init_claude_md() + f"\n{OPEN_MARKER}\n{claude_block_of('R1')}{CLOSE_MARKER}\n"
+DIFFER_HEADING = "refusing: these differ from release R1:"
+PRIME_R1 = prime_md_around(prime_block_of("R1"))
+CLAUDE_R1 = claude_md_around(claude_block_of("R1"))
 AREAS = a.areas().with_area("api").with_area("web").text()
 
 
@@ -87,12 +91,12 @@ def planted(root):
 
 
 def observe(root, chain, *args):
-    ran = run_install(root, "--areas", AREAS, *args, env={"PROJECT_SETUP_RELEASES": str(chain)})
+    ran = run_install_on_chain(root, chain, "--areas", AREAS, *args)
 
     return Refused(
         exit_code=ran.exit_code,
         refusal_printed=any(phrase in ran.output for phrase in REFUSALS),
-        differing=refusal_keys(ran.output, "R1"),
+        differing=refusal_keys(ran.output, DIFFER_HEADING),
         stamp_release=stamp_release(root),
         script_context=text_of(root / "script" / "context"),
         migrated=migrated(root),
@@ -116,7 +120,7 @@ def test_a_relative_releases_path_is_resolved_against_the_working_directory_not_
     decoy = a.release_chain().with_migration_body("R2", "mkdir -p .beads\necho x > .beads/pwned\n")
     decoy.build(root / "releases")
 
-    run_install(root, "--areas", AREAS, env={"PROJECT_SETUP_RELEASES": "releases"})
+    run_install_on_chain(root, "releases", "--areas", AREAS)
 
     assert Resolved(stamp_release(root), migrated(root), planted(root)) == Resolved("R3", "R2\n", ())
 
@@ -163,7 +167,7 @@ def test_a_stamp_release_with_control_characters_is_never_echoed_raw(tmp_path):
     chain = a.release_chain().build(tmp_path / "releases")
     root = a.repo().with_foreign_release_installed(spoof).build(tmp_path / "repo")
 
-    ran = run_install(root, "--areas", AREAS, env={"PROJECT_SETUP_RELEASES": str(chain)})
+    ran = run_install_on_chain(root, chain, "--areas", AREAS)
 
     assert SpoofedStamp(
         ran.exit_code,
@@ -213,6 +217,22 @@ def test_a_file_whose_markers_are_not_one_opening_then_one_closing_is_refused_be
     assert got == want
 
 
+def test_an_edited_script_and_a_read_only_prime_md_are_refused_as_edited_before_writability_is_checked(tmp_path):
+    chain = a.release_chain().with_migration("R2").build(tmp_path / "releases")
+    edited = context_of("R1") + "echo local\n"
+    root = (
+        a.repo()
+        .with_release_installed(chain, "R1")
+        .with_file_text("script/context", edited)
+        .with_read_only_file(".beads/PRIME.md", PRIME_R1)
+        .build(tmp_path / "repo")
+    )
+
+    got = observe(root, chain)
+
+    assert got == refused(differing=("script/context",), script_context=edited)
+
+
 @dataclass(frozen=True)
 class FailedUpgrade:
     failed: bool
@@ -221,29 +241,24 @@ class FailedUpgrade:
 
 def test_a_prime_md_that_is_a_directory_is_refused_and_the_stamp_stays_at_its_release(tmp_path):
     chain = a.release_chain().build(tmp_path / "releases")
-    root = a.repo().with_release_installed(chain, "R1").with_prime_md_directory().build(tmp_path / "repo")
+    root = a.repo().with_release_installed(chain, "R1").with_directory(".beads/PRIME.md").build(tmp_path / "repo")
 
-    ran = run_install(root, "--areas", AREAS, env={"PROJECT_SETUP_RELEASES": str(chain)})
+    ran = run_install_on_chain(root, chain, "--areas", AREAS)
 
     assert FailedUpgrade(ran.exit_code != 0, stamp_release(root)) == FailedUpgrade(True, "R1")
 
 
-def read_only(relative):
-    return lambda root: (root / relative).chmod(0o444)
-
-
 READ_ONLY = [
-    pytest.param(".beads/PRIME.md", id="PRIME.md cannot be written"),
-    pytest.param("script/context", id="script/context cannot be written"),
-    pytest.param("script/decisions", id="script/decisions cannot be written"),
+    pytest.param(".beads/PRIME.md", PRIME_R1, id="PRIME.md cannot be written"),
+    pytest.param("script/context", context_of("R1"), id="script/context cannot be written"),
+    pytest.param("script/decisions", decisions_of("R1"), id="script/decisions cannot be written"),
 ]
 
 
-@pytest.mark.parametrize("relative", READ_ONLY)
-def test_a_managed_file_this_user_cannot_write_is_refused_before_the_walk_and_nothing_runs(tmp_path, relative):
+@pytest.mark.parametrize("relative, text", READ_ONLY)
+def test_a_managed_file_this_user_cannot_write_is_refused_before_the_walk_and_nothing_runs(tmp_path, relative, text):
     chain = a.release_chain().with_migration("R2").build(tmp_path / "releases")
-    root = a.repo().with_release_installed(chain, "R1").build(tmp_path / "repo")
-    read_only(relative)(root)
+    root = a.repo().with_release_installed(chain, "R1").with_read_only_file(relative, text).build(tmp_path / "repo")
 
     got = observe(root, chain)
 
