@@ -95,6 +95,18 @@ cookie, Opus ten for the ledger. A later reading of "a rule is a
 threshold, a permission..." as "each validator is a rule" split the
 contact form into seven; the rule-versus-instance paragraph answers it.
 
+**Every story is checked for one rule and a thin slice, the skeleton
+included.** A handoff item asks whether each mechanism, file or
+deliverable a story builds is needed by its one rule: for the rule's
+scenarios to pass, or as a fact the checklist observes about the
+rule. The test is the rule, not whether an acceptance line exists,
+because any part can be given a checklist line. A part another rule
+needs goes to that rule's story; a step the repo asks of every change
+(design record, manifest) is listed nowhere. The skeleton's "every
+layer" means the tiers its scenario's path crosses, not the files the
+feature ships. Forced by a skeleton story that bundled every file of
+a plugin feature and a second rule's scenario.
+
 **A story describes the end state, not the delta.** A story says what
 holds after it lands for the behaviour its one rule governs, as its
 actor's actions exercise it; Then lines that already hold stay, and
@@ -461,6 +473,9 @@ The run split the requested one story into two, one per rule.
   it and no test proves it" without the thing-to-observe carve-out
   (fits every deliverable); the black-box line anywhere but last; a
   "this scenario" black-box trailer.
+- Untested by a run, review only: the thin-slice handoff item. Its
+  defect showed over a multi-turn session, which no single stored
+  prompt reproduces.
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the

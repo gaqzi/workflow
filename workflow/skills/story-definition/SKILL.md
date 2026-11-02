@@ -466,6 +466,14 @@ Per story:
 
 - What would an agent have to ask the user to implement this? Answer
   it, or record it as an open decision for the user.
+- Does the story, the skeleton included, build only what its one rule
+  needs? Each mechanism, file or deliverable it builds is needed for
+  that rule's scenarios to pass, or is a fact its checklist observes
+  about that rule, like the README section stating the permit limit.
+  A part another rule needs goes to that rule's story, whatever
+  acceptance line could be written for it here; a step the repo's
+  conventions ask of every change, a design record or a manifest, is
+  listed in no story.
 - Is every noun in the scenarios defined in the story, the epic, or the
   codebase? Check the codebase, don't assume.
 - Does the story say which entry point to drive and what to observe?

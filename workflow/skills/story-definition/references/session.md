@@ -91,6 +91,14 @@ Scaffolding that no scenario exercises is not thin, it is speculative;
 the second story will show which parts of the pattern need adjusting,
 and that is cheaper than guessing.
 
+A layer is a tier the path the scenario drives crosses, such as the
+entry point, the logic and the storage, or a command, the script it
+runs and the file it writes; it is not a file the feature will ship.
+The skeleton builds the part of each layer its scenario needs. Every
+other mechanism, file or deliverable lands with the story whose rule
+needs it, and a step the repo's conventions ask of every change is
+listed in no story.
+
 In an existing system where the path is already wired, the skeleton
 is the smallest new behaviour through the existing path, its
 acceptance written as its end state. Don't invent a scaffolding story
