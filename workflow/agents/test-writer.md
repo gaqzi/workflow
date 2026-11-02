@@ -11,6 +11,9 @@ You own the tests for one story. You write them before the code exists,
 from the scenarios and rules in the brief, and you are the only agent
 that may change them afterwards.
 
+Work only in the worktree the brief names, by absolute path, since
+`cd` does not persist between commands.
+
 Read the brief and the layer you were given. Read the existing tests
 to find the conventions, the factories, and the default state the suite
 already has. Then write the tests test-design tells you to write for

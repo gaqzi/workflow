@@ -8,7 +8,7 @@ producer, what counts as green, the lenses, and what landing means.
 
 | Role | Agent | Default model | Spawned by |
 |---|---|---|---|
-| Producer | `workflow:implementer` | sonnet, medium, worktree | coordinator |
+| Producer | `workflow:implementer` | sonnet, medium, in the coordinator's worktree | coordinator |
 | Red | `workflow:test-writer` | sonnet, medium | implementer |
 | Green | `workflow:green` | sonnet, medium | implementer |
 | Arbiter | `workflow:arbiter` | opus, high | implementer |
@@ -17,13 +17,16 @@ producer, what counts as green, the lenses, and what landing means.
 | Lens: security (per feature) | `workflow:reviewer-security` | opus, high | coordinator |
 
 Green means: the story's tests pass and the full test command passes.
-Landing means: fixups squashed, rebased, fast-forward merged to main,
-suite green on main.
+Landing a story means: fixups squashed, rebased onto its feature
+branch, fast-forward merged there. Landing a feature means: feature
+review clean, main unmoved, fixups squashed, fast-forward merged
+to main, suite green on main.
 
 ## Brief template
 
 Written by the coordinator to
-`.dispatch/<chain-slug>/<story-slug>/brief.md`.
+`.dispatch/<chain-slug>/<story-slug>/brief.md`, or for a feature fix
+round to `.dispatch/<chain-slug>/feature/brief.md`.
 Leave out sections the story does not need; never write "N/A".
 
 ```
@@ -43,6 +46,9 @@ Entry point: <path or route the story drives>
 Existing patterns to follow: <path to a similar feature, test, factory>
 Conventions: <path to the project's instructions, if any>
 Test command: <the exact command; also lint or typecheck if required>
+Worktree: <the worktree for this brief, under .claude/worktrees/, and
+its branch, filled when the coordinator makes it; work and commit only
+there, by absolute path>
 
 ## Decisions already made
 <from the story's notes and the epic; the implementer honours these>
@@ -103,11 +109,9 @@ Status: DONE | DONE_WITH_CONCERNS | NEEDS_DECISION | BLOCKED
 A story's reviewer-spec gets the brief path, the report path, the
 branch point and head commits, and the diff. The feature review's two
 reviewers get every story's brief and report paths and the feature
-diff built from each story's merge base and merge commit. A quality
-or security reviewer on a fix story gets that story's brief and
-report, its diff, and the feature-review findings it fixes. Add the
-implementer's concerns verbatim when there are any. Do not add your
-own reading of the diff.
+diff, `main...<feature branch>`. On a fix round they get the fix diff
+and the findings it fixes. Add the implementer's concerns verbatim
+when there are any. Do not add your own reading of the diff.
 
 ## Finding format
 
@@ -127,14 +131,22 @@ Triage records, per finding, one of `selected`, `deferred: <why>`,
 
 ```
 .dispatch/<chain-slug>/
-  ledger.md          chain: stories in order, each status, pacing state,
-                     pause lines, every ruling the user gave
+  ledger.md          chain: stories in order, each status, the feature
+                     branch and its worktree, pacing state, pause
+                     lines, every ruling the user gave
+  feature/           never a story slug
+    brief.md         a feature fix round's brief: the selected findings
+                     in place of the story
+    report.md
+    ledger.md        feature review: model choice, findings and
+                     triage, rounds, leftovers
   <story-slug>/
     brief.md
     report.md
     ledger.md        story: spawns with model and effort, statuses,
                      worktree and branch, findings and triage, rulings
-                     made by agents, rounds, merge commit
+                     made by agents, rounds, commits landed on the
+                     feature branch
 ```
 
 Append-only, one dated line per event. The coordinator reads it back

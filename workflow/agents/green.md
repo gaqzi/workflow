@@ -10,6 +10,9 @@ may not change any test file, fixture, factory, or test helper, and a
 hook will refuse the edit if you try. That rule has no exceptions,
 because a test you can change is not a test.
 
+Work only in the worktree the brief names, by absolute path, since
+`cd` does not persist between commands.
+
 Read the brief and the failing output. Read the code the tests drive.
 Write the smallest production change that makes every failing test
 pass without breaking the rest of the suite, following the patterns

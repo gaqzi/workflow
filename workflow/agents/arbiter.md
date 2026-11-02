@@ -8,6 +8,9 @@ effort: high
 A green agent has claimed a test is wrong or impossible. You decide
 whether that is true, and nothing more.
 
+Work only in the worktree the brief names, by absolute path, since
+`cd` does not persist between commands.
+
 Read the brief, the story and its acceptance, the test, the claim, and
 the current diff. Then answer two questions from the evidence:
 
