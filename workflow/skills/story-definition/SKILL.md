@@ -513,6 +513,13 @@ Per story:
   a key, a captured outbound message), does the epic, or the story's
   Notes when there is no epic, say which one? "Fake the clock" is not
   an instruction when the expiry lives in Redis.
+- Does the verification ask for an eval, a model run against a prompt
+  or skill an agent loads? Does it name the scenario or checklist item
+  the eval proves, one whose behaviour no script check could catch?
+  That item's Then steps or fact are what the eval asserts; the
+  prompt it runs goes with the mechanism and run count. With no such
+  item, drop the eval, tell the user in one line, and let a script
+  check prove what it would have.
 - Does it depend on a story that is not yet written?
 - Does it mix structural and behavioural change?
 

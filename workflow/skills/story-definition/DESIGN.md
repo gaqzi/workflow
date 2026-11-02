@@ -236,6 +236,16 @@ because `--acceptance` takes only a string and the shell runs the
 fence's backticks inside double quotes. Beads-workflow carries the
 same instruction at its `--acceptance` field note.
 
+**An eval names the behaviour only it can prove.** A verification
+that asks for an eval names the scenario or checklist item it proves,
+one no script check could catch; that item's Then steps are the
+eval's assertions, so they live once, in the acceptance, and the
+prompt goes with the mechanism and run count. Without such an item
+the eval is dropped and a script check proves the rest, because a
+model run costs far more than a shell check (decision wf-gck).
+Forced by a story that asked for "shell check and eval" and defined
+no eval.
+
 **Filed stories name each other by bead id.** The epic and its
 stories refer to a story by its bead id, never by its place in the
 list; draft numbers are renumbered on every reorder and replaced with
@@ -480,9 +490,9 @@ The run split the requested one story into two, one per rule.
   it and no test proves it" without the thing-to-observe carve-out
   (fits every deliverable); the black-box line anywhere but last; a
   "this scenario" black-box trailer.
-- Untested by a run, review only: the thin-slice handoff item and
-  the bead-id rule in Filing. Their defects showed over a multi-turn
-  session, which no single stored prompt reproduces.
+- Untested by a run, review only: the thin-slice and eval handoff
+  items and the bead-id rule in Filing. Their defects showed over a
+  multi-turn session, which no single stored prompt reproduces.
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made
   Haiku over-slice. A bad outcome across models is the text, not the
