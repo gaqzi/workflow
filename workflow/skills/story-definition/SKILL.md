@@ -394,11 +394,14 @@ calculation over cases), write a Scenario Outline with an Examples
 table: one row per instance, every row a requirement. The outline
 counts as one scenario however long the table is. Say in one line at
 the end of the acceptance, as the outline example below does, which
-rows or scenarios run through the black-box layer, at most one per
-side of the rule; the rest are pinned in unit tests of the function
-that holds the rule, and the story names neither the function nor the
-tests. The story keeps the whole requirement visible, and the test
-suite stays proportionate. Don't push the table down into the epic or
+rows or scenarios run through the black-box layer, or that none do.
+A story adds one only when the epic's black-box pair cannot show its
+rule, and prefers none; a story with no epic carries that pair
+itself, one scenario per side of its rule. The rest are pinned in
+unit tests of the function that holds the rule; the story names
+neither the function nor the tests. The story
+keeps the whole requirement visible, and the test suite stays
+proportionate. Don't push the table down into the epic or
 a comment: a rule the user can't see in the story is a rule the user
 can't correct.
 
@@ -416,7 +419,8 @@ more expressive than one outline whose columns strain to hold them. A
 story with two or three written-out scenarios on each side of its rule
 is normal, not a smell.
 
-**Outline example** (one rule, three instances, one black-box row):
+**Outline example** (one rule, three instances, no black-box row:
+the epic's unhappy scenario already submits an invalid form):
 
 ```
 Scenario Outline: an invalid field is refused with its reason
@@ -432,7 +436,7 @@ Scenario Outline: an invalid field is refused with its reason
     | address | "Oslo, Norway"  | must be in Sweden           |
     | robot   | unchecked       | confirm you are not a robot |
 
-Black-box: the email row.
+Black-box: none.
 ```
 
 **Scenario example:**
@@ -548,8 +552,11 @@ follow its create checklist. The mapping is:
   stubs, the feature-level happy and unhappy scenarios) go in the
   epic's `--acceptance`. That is the evaluation protocol, which
   beads-workflow places in acceptance, not design.
-- Shared contracts, the rule list for unit tests, and anything parallel
-  agents would collide on go in the epic's `--design`.
+- Shared contracts, the language and harness the unit tests run in
+  (or that the feature is all glue), and anything parallel agents
+  would collide on go in the epic's `--design`. No list of unit tests
+  goes anywhere: the implementer writes them for every rule whether
+  or not a story names them.
 - Each story's sentence and out-of-scope lines go in `--description`,
   with its notes at the end of it. Its scenarios or checklist go in
   `--acceptance`, its constraints in `--design`, which beads-workflow
@@ -593,8 +600,9 @@ the comparisons on what that one action produced. The implementer
 loads the test-design skill, transcribes
 the black-box scenarios and rows into that layer, and turns each
 Examples table into a table test of the pure function that holds the
-rule. A row proven in a solitary test is not re-proven in the black-box
-layer. The skeleton story is the
+rule. Unit tests are written for every rule whether or not the story
+names them; a story lists none. A row proven in a solitary test is
+not re-proven in the black-box layer. The skeleton story is the
 invariant test at system scale, and every later story is an override on
 it. If a scenario cannot be expressed as one state, one action and
 the observations that follow from it, the story is asking for two

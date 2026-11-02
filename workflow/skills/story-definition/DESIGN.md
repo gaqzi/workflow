@@ -219,13 +219,39 @@ finding and dispatch checks constraints as it checks notes.
 **Two budgets: expression and black-box tests.** The scenarios are the
 requirement, as expressive as the rules demand; a rule with many
 instances is a Scenario Outline with an Examples table, every row a
-requirement, one row per side nominated for the black-box layer and the
-rest pinned in unit tests. The black-box budget is the epic's pair per
-boundary as the floor, plus one scenario per side where a story's rule
-changes what the entry point does. Tables stay in the story, never
-pushed into the epic, so the user can see and correct every rule. An
-earlier draft carried "one happy and one unhappy per boundary" from the
-test strategy into the spec, which capped what a story could say.
+requirement. The black-box budget is per feature: the epic's pair per
+boundary is the floor, and a story adds a black-box scenario only when
+its rule changes what the entry point does in a way that pair cannot
+show, preferring none. Every other row is pinned in unit tests, which
+the implementer writes whether or not the story names them; stories
+list none (decision wf-gck). Tables stay in the story, never pushed
+into the epic, so the user can see and correct every rule. An earlier
+draft carried "one happy and one unhappy per boundary" from the test
+strategy into the spec, which capped what a story could say; the
+later one-per-side-per-story allowance grew a feature's black-box
+check past two minutes.
+
+**The verification phase checks the unit layer exists.** When the
+feature's logic is more than glue and the planned language would make
+its unit tests slow or awkward, the session proposes writing that
+logic in the project's main language, suggesting Python only when
+the main language is a bad fit (a project mostly in shell), and asks
+the user before slicing; test-design and the implementer apply the
+same rule.
+Logic that needs a unit test is not glue; shell is for glue a
+black-box check covers. The epic names the language and harness the
+unit tests run in, or that the feature is all glue. Forced by
+an epic that recorded "rule list for unit tests: none" for sh and jq
+scripts driving a real CLI, so every row of every story landed in a
+black-box check that took 125 to 188 s, 92% of it inside the CLI.
+
+**The skeleton's tests run in both layers.** The skeleton builds
+whichever of the black-box check and the unit harness is missing and
+carries only the empty case. The outline example shows no black-box
+row, because agents copy examples over prose. Agents put later
+tests where the skeleton put its own; a skeleton that built only the
+black-box check sent every later row there, and a drafter told to
+build the tooling also ported every rule into the skeleton.
 
 **Scenarios filed in beads are fenced.** `bd show` renders the
 acceptance field as markdown and drops the indentation of plain
@@ -491,7 +517,8 @@ The run split the requested one story into two, one per rule.
   (fits every deliverable); the black-box line anywhere but last; a
   "this scenario" black-box trailer.
 - Untested by a run, review only: the thin-slice and eval handoff
-  items and the bead-id rule in Filing. Their defects showed over a
+  items, the bead-id rule in Filing, the unit-layer language check
+  and the two-layer skeleton harness. Their defects showed over a
   multi-turn session, which no single stored prompt reproduces.
 - Effort level matters less than the rule text: Opus at low effort
   once produced the best breakdown by ignoring the rule that made

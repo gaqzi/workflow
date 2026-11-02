@@ -53,18 +53,35 @@ own happy and unhappy path.
 
 **Two budgets, kept apart.** The scenarios are the requirement, and
 they are as expressive as the rules demand. The black-box test suite is
-slow, so it is budgeted: the epic's pair per boundary is the floor, and
-each story may nominate one black-box scenario per side of its rule
-when its rule changes what the entry point does. Rows of a table and
-cases that differ only in values never add black-box tests; they are
-pinned in unit tests. The story says which scenario or row is
-black-box, so it carries the whole requirement without implying the
-whole requirement is integration-tested.
+slow, so it is budgeted per feature: the epic's pair per boundary is
+its floor, and a story adds a black-box scenario only when its rule
+changes what the entry point does in a way that pair cannot show, and
+prefers none. Rows of a table and cases that differ only in values
+never add black-box tests. Everything else is proven in unit tests,
+which the implementer writes whether or not the story names them. The
+story's black-box line names the scenario or row it adds, or says
+none, so it carries the whole requirement without implying the whole
+requirement is integration-tested.
+
+**A unit layer the logic can reach.** Those unit tests call the logic
+on literal data, without the external tool the code drives (a
+database, a CLI, a service). When the feature's logic is more than
+glue and the planned language would make its unit tests slow or
+awkward, as shell scripts whose rules are reachable only through the
+real tool are, propose now, before any slicing, to write that logic in
+the project's main language, and ask the user. Suggest Python instead
+only when the main language is a bad fit, as for a project mostly in
+shell. Logic that needs a unit test (parsing, escaping, validation,
+decisions) is not glue and goes in that language; shell is for glue
+that a black-box check covers. The epic names the language and
+harness the unit tests run in, or says the feature is all glue; it
+never records "no unit tests" for logic that needs them.
 
 **Exit test:** someone could write the failing integration test for the
-happy path from what is on the page. That failing test is the definition
-of done, and the skeleton story owns making it pass or the first step
-toward it.
+happy path from what is on the page, and the language and harness the
+unit tests run in are named, unless the feature is all glue. That
+failing test is the definition of done, and the skeleton story owns
+making it pass or the first step toward it.
 
 ### 3. Skeleton
 
@@ -98,6 +115,15 @@ The skeleton builds the part of each layer its scenario needs. Every
 other mechanism, file or deliverable lands with the story whose rule
 needs it, and a step the repo's conventions ask of every change is
 listed in no story.
+
+Agents put later tests wherever the skeleton put its own, so unless
+the feature is all glue, the skeleton's tests run in both layers, the
+black-box check and the unit tests. It builds whichever harness is
+missing and uses the one that exists, and it still carries only the
+empty case, such as a report with no rows, which the implementer's
+empty-input unit test exercises in the unit harness. No rule is
+ported or built in the skeleton to give the tooling something to
+test.
 
 In an existing system where the path is already wired, the skeleton
 is the smallest new behaviour through the existing path, its
