@@ -77,6 +77,7 @@ def target_bd(tmp_path, args=("list",), env=None, repo=None, cwd=None):
         capture_output=True,
         text=True,
         cwd=cwd,
+        check=False,
     ), target
 
 
@@ -157,7 +158,9 @@ def test_the_target_defaults_to_the_skills_repo_under_home(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "FEEDBACK_REPO"}
     env.update(PATH=f"{bin_dir}{os.pathsep}{env['PATH']}", HOME=str(tmp_path / "home"))
 
-    done = subprocess.run(["sh", str(WRAPPER)], env=env, capture_output=True, text=True)
+    done = subprocess.run(
+        ["sh", str(WRAPPER)], env=env, capture_output=True, text=True, check=False
+    )
 
     assert done.stdout.strip() == os.path.realpath(repo)
 
