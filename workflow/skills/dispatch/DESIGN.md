@@ -245,6 +245,22 @@ spawns no replacement, tells the user which story or the feature's
 fix round could not be resumed, and that story or the feature waits
 (decision wf-yiz). Feature review refers to it.
 
+**The implementer waits for its agents' completion notices; a
+hand-back with no status is resumed, and a second in a row fails.** The Agent tool runs every
+child in the background whatever the call asks for, so an implementer
+that returned while its test-writer, green or arbiter ran handed back
+mid-story (wf-j4n). The harness notifies a parent only when a child
+stops with no live child of its own, so ending a turn while children
+run is a wait, not a return; the implementer text says so, makes
+every stop wait for running children, and makes a resumed implementer
+rebuild its state, since children from before the resume send it
+nothing. A hand-back with no status line is not a finish: the
+coordinator resumes it with the same rebuild instruction, and a
+second one in a row is a failed resume under wf-yiz (wf-zo2). The
+count is by status line, not ledger entries or tool counts, because
+the coordinator sees the status line directly and writes to the
+story ledger itself.
+
 **Ledger at `.dispatch/<feature-branch>/`, one subdirectory per story
 and `feature/` for the feature review, excluded via
 `.git/info/exclude`.** A single story is a chain of one. `feature/` has
@@ -442,6 +458,18 @@ defects that the close-out rules answer.
   the non-last story's review is an eval, majordomo's
   review-non-last-story (no quality or security reviewer is spawned).
   Real use is the check.
+- Untested, checked by review only: the implementer waiting for its
+  agents' notices, and the single resume of a hand-back with no
+  status. The defect shows only over several turns of a real chain
+  (wf-5gs, wf-07w.1, wf-u1v), so no single prompt reproduces it. The
+  wait rests on the harness's task-notice rule, seen in a session's
+  own notices, not probed; the runner's forced hand-backs (wf-ekn)
+  were seen before it. If an implementer still returns while a child
+  runs, text cannot fix it.
+- Do not replace a wedged implementer from its last good head
+  (wf-zo2's proposal), and do not ask for children "in the
+  foreground": the first contradicts wf-yiz, the harness ignores the
+  second.
 - Eval that last regressed: none; there is no eval suite, so the
   ladder's regression run is skipped for this skill.
 - Learnings written as the incident cannot be generalised later; write

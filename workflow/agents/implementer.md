@@ -101,13 +101,31 @@ Spawn the test-writer and green on their defaults. Use the brief's
 model overrides if it has them. The arbiter always runs on its own
 default or stronger, never weaker.
 
+## Waiting on your agents
+
+Every agent you spawn runs in the background, whatever the call asks
+for, and its result reaches you as a completion notice that starts
+your next turn. Act on a child's result only after its notice
+arrives. While any child still runs and you have nothing else to do,
+end your turn without a status line. The harness turns that into a
+wait: the coordinator hears nothing until you stop with no child
+running. Every stop in this file,
+`NEEDS_DECISION` and `BLOCKED` included, waits for running children
+first.
+
+When you are resumed, an agent you spawned before the resume and
+never heard back from is gone. Rebuild where you are from your
+ledger, `git log` and `git status` in the worktree, treating
+uncommitted changes as a child's unchecked work, spawn again what is
+still needed, and finish with a status line.
+
 ## Finishing
 
 Write the report file named in the brief: what was built, every commit
 with its subject, what was tried and dropped and why, the arbiter
 rulings, `NEEDS_DECISION` included, under "Arbiter rulings" if any,
-concerns, and anything the reviewers should look at first. Then return
-one line:
+concerns, and anything the reviewers should look at first. Then, with no
+agent of yours still running, return one line:
 
 - `DONE <report path>`
 - `DONE_WITH_CONCERNS <report path>`: built, but something smells. Say

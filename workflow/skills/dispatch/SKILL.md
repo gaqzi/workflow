@@ -198,6 +198,12 @@ the transcript.
   same implementer with it.
 - `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
   tell the user what it is. Do not re-spawn hoping it goes away.
+- No status line, such as a hand-back saying it waits on its own
+  agents: it has not finished. Resume it, telling it to rebuild its
+  state from its ledger, `git log` and the worktree, and to finish
+  with a status line. A second hand-back in a row with no status line
+  means the resume has failed (see Fix rounds). This holds for every
+  implementer hand-back, fix rounds included.
 
 The implementer spawns its own test-writer, green agent, and arbiter.
 It does not spawn reviewers and it does not merge. If it reports
@@ -234,9 +240,10 @@ selected.
   outside the epic, see Chains), or reject the finding. Land only on
   their word.
 
-If a resume fails, spawn no replacement: tell the user which story,
-or the feature's fix round, could not be resumed, and that story or
-the feature waits for their answer (decision wf-yiz).
+If a resume fails, by an error or by a second hand-back in a row with
+no status line (see Build), spawn no replacement: tell the user which
+story, or the feature's fix round, could not be resumed, and that
+story or the feature waits for their answer (decision wf-yiz).
 
 A finding the implementer disputes is an escalation, not a debate. Put
 it to the user with both texts.
