@@ -7,6 +7,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | Bead | Decision | Areas |
 |---|---|---|
 | wf-zs6 | A session ends on the phrase 'land the plane', and any skill with close-out work listens for it | repo |
+| wf-36b | Inside the sandbox, majordomo evals grade the attempt: the session's resume call and the runner's merge command, not the resumed run or main's merge | majordomo |
+| wf-jyb | When the SendMessage that resumes a dispatch runner fails, the session spawns no replacement runner and tells the human in one sentence | majordomo |
 
 ## Accepted
 
@@ -25,6 +27,46 @@ A single trigger many things can use beats remembering several commands.
 
 \## Alternatives Considered
 Per-skill slash commands only.
+
+### wf-36b: Inside the sandbox, majordomo evals grade the attempt: the session's resume call and the runner's merge command, not the resumed run or main's merge
+
+Areas: majordomo
+
+\## Context
+Resuming a stopped subagent needs its transcript under ~/.claude/projects, which is on Claude Code's built-in sandbox deny list, so a SendMessage resume can fail with 'No transcript found'. The eval tool list pins git -C to the run's work dir, so a runner's rebase from inside its worktree is refused and main never gets the merge. Evidence: chain wf-07w (wf-u1v eval 9 run 9; wf-07w.2 wake-up runs 1-3; wf-07w.3 runs 6-8). Bead wf-az8 tracks the systemic fix.
+
+\## Decision
+Inside the sandbox, majordomo's multi-turn evals grade the attempt: the session calls SendMessage to the same runner id and spawns no new runner; the story branch is built and a merge/rebase was issued or a landing git command was refused. They do not grade that the resumed run happened or that main got the merge.
+
+\## Rationale
+Both outcomes are harness limits the skill does not control; grading them measures the sandbox, not the session. The attempt is the session-side behaviour the stories specify.
+
+\## Alternatives Considered
+Widen the git list with mid-pattern wildcards (admits arbitrary commands); restore Bash(git *) (undoes the narrowing); run evals outside the sandbox or change settings (user declined; the deny is built in).
+
+#### How it was decided
+
+Decided by the user in chain wf-07w (rulings of 2026-11-01, agreed at close-out 2026-11-02).
+
+### wf-jyb: When the SendMessage that resumes a dispatch runner fails, the session spawns no replacement runner and tells the human in one sentence
+
+Areas: majordomo
+
+\## Context
+In wf-07w.3 run 6 the resume failed and the session spawned a second runner, which landed the story on its own. The epic wf-07w's shared contract says the session never spawns a second runner for a dispatch in flight.
+
+\## Decision
+If the SendMessage that resumes a dispatch runner fails, the session spawns no replacement runner (no agent at all for that reply), tells the human in one sentence that the runner could not be resumed, and stops.
+
+\## Rationale
+A second runner forks the ledger and acts without the context the first runner holds; the human decides how to continue.
+
+\## Alternatives Considered
+Spawn a fresh runner from the ledger (forks state, contradicts the one-runner contract); retry silently (hides the failure).
+
+#### How it was decided
+
+Decided by the user in chain wf-07w (ruling of 2026-11-01, agreed at close-out 2026-11-02). Evidence: wf-07w.3 runs 6 and 7.
 
 ## To decide
 
