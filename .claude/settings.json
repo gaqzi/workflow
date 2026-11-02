@@ -1,11 +1,17 @@
 {
   "permissions": {
     "allow": [
+      "Bash(git worktree remove:*)",
+      "Bash(git worktree prune)"
     ]
   },
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
+    "excludedCommands": [
+      "git worktree remove:*",
+      "git worktree prune"
+    ],
     "filesystem": {
       "allowWrite": [
         "~/.cache/uv"
