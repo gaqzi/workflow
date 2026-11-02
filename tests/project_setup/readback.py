@@ -42,6 +42,8 @@ def block_between_markers(text):
     if OPEN_MARKER + "\n" not in lines:
         return ""
     after_open = lines[lines.index(OPEN_MARKER + "\n") + 1:]
+    if CLOSE_MARKER + "\n" not in after_open:
+        return ""
     return "".join(after_open[:after_open.index(CLOSE_MARKER + "\n")])
 
 
