@@ -3,7 +3,8 @@
 The only stub is a `uv` first on PATH, the third-party boundary: `uv run
 --frozen ruff ...` execs the session's real ruff, and `uv run --frozen
 pytest ...` records the content of tests/project_setup/test_example.py as the
-suite would find it, then succeeds.
+suite would find it, then succeeds. `with_recorded_pytest` swaps in a pytest
+arm that records its args and exits 1 or 0 on the slow run instead.
 """
 
 import stat
@@ -35,17 +36,31 @@ CLEAN = {
 }
 
 RUFF = Path(sys.executable).parent / "ruff"
-FAKE_UV = f"""#!/bin/sh
+SUITE_PYTEST = f"pytest) cat {EXAMPLE} > {SUITE_SAW}; exit 0 ;;"
+# Records every pytest invocation's args, one line each; exits `slow_exit` on the slow run.
+PYTEST_CALLS = ".pytest-calls"
+
+
+def recording_pytest(slow_exit):
+    return (
+        f'pytest) echo "$*" >> {PYTEST_CALLS}; '
+        f'case " $* " in *" -m slow "*) exit {slow_exit} ;; esac; exit 0 ;;'
+    )
+
+
+def fake_uv(pytest_arm=SUITE_PYTEST):
+    return f"""#!/bin/sh
 [ "$1" = run ] && shift
 [ "$1" = --frozen ] && shift
 tool=$1
 shift
 case "$tool" in
 ruff) exec "{RUFF}" "$@" ;;
-pytest) cat {EXAMPLE} > {SUITE_SAW}; exit 0 ;;
+{pytest_arm}
 esac
 exit 99
 """
+
 
 # The scripts are copied when they exist, so a missing script/fmt shows up as
 # missing behaviour (script/test never calls it) and not as a harness error.
@@ -55,6 +70,7 @@ SCRIPTS = ("test", "fmt")
 class FmtRepoBuilder:
     def __init__(self):
         self._files = dict(CLEAN)
+        self._fake_uv = fake_uv()
 
     def with_file(self, path, text):
         self._files[path] = text
@@ -62,6 +78,10 @@ class FmtRepoBuilder:
 
     def with_example(self, text):
         return self.with_file(EXAMPLE, text)
+
+    def with_recorded_pytest(self, *, slow_fails):
+        self._fake_uv = fake_uv(recording_pytest(1 if slow_fails else 0))
+        return self
 
     def with_ignored_files(self):
         self._files.update(IGNORED)
@@ -84,7 +104,7 @@ class FmtRepoBuilder:
                 (root / path).chmod(0o755)
         fake_bin = root.parent / "fake-bin"
         fake_bin.mkdir()
-        (fake_bin / "uv").write_text(FAKE_UV)
+        (fake_bin / "uv").write_text(self._fake_uv)
         (fake_bin / "uv").chmod(stat.S_IRWXU)
         return fake_bin
 
