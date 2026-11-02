@@ -33,8 +33,8 @@ Leave out sections the story does not need; never write "N/A".
 # Brief: <story title>
 
 ## Story
-<the story verbatim: sentence, out of scope, acceptance, depends on,
-notes>
+<the story verbatim: sentence, out of scope, acceptance, constraints,
+depends on, notes>
 
 ## Epic context
 <only what this story needs: shared contracts, decided names, the
@@ -51,9 +51,14 @@ its branch, filled when the coordinator makes it; work and commit only
 there, by absolute path>
 Commits: the user approves every commit to this worktree's branch; make
 them without asking. Merging the branch is the coordinator's.
+Tracker: the coordinator holds the story's tracker state; claim, close
+or update nothing in the tracker, whatever the project's instructions
+say about starting work. This brief carries what you need from it.
 
 ## Decisions already made
-<from the story's notes and the epic; the implementer honours these>
+<from the story's notes and the epic, and each project decision
+recorded for the story's areas, in full, from where the project keeps
+them; the implementer honours these>
 
 ## Rulings
 <appended by the coordinator as the human decides things>
@@ -146,7 +151,8 @@ Triage records, per finding, one of `selected`, `deferred: <why>`,
     brief.md
     report.md
     ledger.md        story: spawns with model and effort, statuses,
-                     worktree and branch, findings and triage, rulings
+                     worktree and branch, the tracker claim, findings
+                     and triage, rulings
                      made by agents, rounds, commits landed on the
                      feature branch
 ```

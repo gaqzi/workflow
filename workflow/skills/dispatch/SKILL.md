@@ -56,8 +56,9 @@ branch, `<feature-branch>` below, is named
 with no epic uses its own id the same way. Main takes the feature only
 after its feature review, which waits until the epic has no open story
 left (see Feature review). A story is open while the project's tracker
-lists it open under the epic and the ledger does not record it as
-landed; a story with no epic is its own epic.
+lists it under the epic as open or claimed (in progress) and the
+ledger does not record it as landed; a story with no epic is its own
+epic.
 
 An epic may be dispatched over several chains. A dispatch of an epic
 that already has an open feature branch and ledger, found by the epic id
@@ -191,7 +192,15 @@ worktree under `.claude/worktrees/` in the repo.
    `git worktree add -b <story-slug> .claude/worktrees/<story-slug>
    <feature-branch>`. Record its branch and worktree in the
    story ledger, and fill the brief's Worktree line with its absolute
-   path and branch.
+   path and branch. Then, when the project's instructions name a
+   tracker and how to start work, claim the story that way and record
+   the claim in the story ledger; when they name none, or the story
+   ledger already records the claim, claim nothing. A claim the
+   tracker refuses goes to the user with the tracker's message and
+   your recommendation, and the story waits for their answer, as a
+   parked story does (see Chains), but is not asked again at the
+   chain stop; the stories that do not depend on it keep running.
+   Act on the answer, then go on to step 4.
 4. Spawn `workflow:implementer` without worktree isolation, with the
    brief path. It works and commits only in the brief's worktree.
 
@@ -465,6 +474,7 @@ Only these, and always with a recommendation first:
 - An uncommitted change in the main checkout under a starting story's
   directories, and the one line, with no recommendation, for any
   other (see Build).
+- A claim the tracker refuses, with its message (see Build).
 - A squash conflict when landing the feature.
 - A story added to the chain, before its implementer is spawned.
 - A pause line.

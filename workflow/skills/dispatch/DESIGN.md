@@ -139,10 +139,10 @@ ledger.** The branch is `<epic-id>-<short-summary-slug>` (a story with
 no epic uses its own id), with no `feature/` prefix, and the ledger
 directory takes the same name, so a later dispatch of the epic finds
 both by the epic id and continues them instead of starting new ones. A
-story is open while the tracker lists it open and the ledger does not
-record it landed, since landed stories stay open in the tracker until
-the user closes them. A chain that ends with the feature unmerged (the
-week's pause, a declined ruling) keeps the chain ledger's branch,
+story is open while the tracker lists it open or claimed and the ledger
+does not record it landed, since landed stories stay open in the tracker
+until the user closes them. A chain that ends with the feature unmerged
+(the week's pause, a declined ruling) keeps the chain ledger's branch,
 worktree and main head at close-out, so the next dispatch can continue
 and the feature review's main check has its reference. A chain that
 finishes while its epic has open stories leaves the branch, worktree and
@@ -229,6 +229,20 @@ stories run. Any other is told in one line and the story starts. The
 coordinator never commits, stashes or discards them: they are the
 user's work. An overlap found only at review or landing costs a
 rebase: in wf-jd3 uncommitted eval edits overlapped a bulk reformat.
+
+**The coordinator claims a story when its worktree exists, and holds
+all tracker state (wf-qxy).** Right after making the story's worktree,
+the coordinator claims the story the way the project's instructions say
+to start work and records the claim in the story ledger, so the tracker
+shows what is in progress; a project that names no tracker or start
+step gets no claim. A refused claim goes to the user and the story
+waits as a parked one does. The brief tells the implementer to
+claim, close or update nothing in the tracker, and carries the story's
+constraints and the project decisions for its areas, so the
+implementer has no reason to read the tracker or follow the project's
+start-work step a second time. In the wf-cqu and wf-49j dispatches
+briefs told implementers not to claim, the coordinator never claimed,
+and stories went from open to closed.
 
 **Implementer commits in its worktree; coordinator merges.** The user
 prefers worktrees and wants the coordinator to merge as work finishes.
@@ -510,6 +524,10 @@ defects that the close-out rules answer.
 - Untested, checked by review only: raising uncommitted changes
   before a story starts (wf-1mu.2). The overlap showed only over a
   multi-turn dispatch (wf-jd3), so it got review only.
+- Untested, checked by review only: the coordinator's claim when a
+  story's worktree is made, and the brief's line that the implementer
+  claims nothing (wf-qxy). The missing claim showed only across a
+  dispatch (wf-cqu, wf-49j), so no single prompt reproduces it.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
