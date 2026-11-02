@@ -5,6 +5,7 @@ The only stub is a `uv` first on PATH, the third-party boundary: `uv run
 pytest ...` records the content of tests/project_setup/test_example.py as the
 suite would find it, then succeeds.
 """
+
 import stat
 import sys
 from pathlib import Path
@@ -22,6 +23,10 @@ IGNORED = {
     ".venv/lib/module.py": "import os\nx=1\n",
     "workflow/skills/demo/evals/files/fixture.py": "import os\nx=1\n",
 }
+
+# ruff's default include also covers Markdown, where it would rewrite code blocks
+MARKDOWN = "workflow/skills/demo/SKILL.md"
+MARKDOWN_TEXT = "# Demo\n\n```python\nx=1\n```\n"
 
 CLEAN = {
     EXAMPLE: "x = 1\n",
@@ -69,7 +74,9 @@ class FmtRepoBuilder:
             source = REPO_ROOT / "script" / name
             if source.exists():
                 (root / "script" / name).write_bytes(source.read_bytes())
-        (root / "pyproject.toml").write_bytes((REPO_ROOT / "pyproject.toml").read_bytes())
+        (root / "pyproject.toml").write_bytes(
+            (REPO_ROOT / "pyproject.toml").read_bytes()
+        )
         for path, text in self._files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_text(text)

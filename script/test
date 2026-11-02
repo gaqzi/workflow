@@ -1,11 +1,12 @@
 #!/bin/sh
-# Run script/fmt, then the pytest suite and, in full mode, the real-bd tests and every check in
-# script/check/ (in name order) from the repo root. Report each, keep going
-# after a failure, and fail if any failed.
+# Run script/fmt, then the pytest suite and, in full mode, the real-bd tests
+# and every check in script/check/ (in name order) from the repo root. Report
+# each, keep going after a failure, and fail if any failed.
 #
 # Modes:
-#   --quick  script/fmt and the fast pytest run (real-bd tests deselected); the real-bd
-#            tests and the shell checks are skipped. The default locally.
+#   --quick  script/fmt and the fast pytest run (real-bd tests deselected);
+#            the real-bd tests and the shell checks are skipped. The default
+#            locally.
 #   --full   everything: script/fmt, the fast pytest run, the real-bd tests
 #            (pytest -m real_bd), and every script/check/*.sh. The default
 #            when the CI environment variable is set.

@@ -22,6 +22,7 @@ markers = ["real_bd: runs against a copy of a real bd database; set automaticall
 
 [tool.ruff]
 target-version = "py39"
+include = ["*.py"]
 extend-include = ["script/context", "script/decisions"]
 extend-exclude = [".claude", "workflow/skills/*/evals/files"]
 
