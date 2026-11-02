@@ -41,7 +41,11 @@ stories and agents:
 
 1. Run a story-definition interview (`workflow:story-definition`)
    until the stories are thin and testable. Send any lookup it needs
-   to a scout.
+   to a scout. A new backlog's stories go to the user for approval
+   as one line per story, its title and the gist of its acceptance;
+   for approval, show a story's full text only when the user asks for
+   it. A story added to a running chain is shown as "Running a
+   dispatch" says.
 2. Have a worker on sonnet file the stories as a backlog, loading
    `workflow:beads-workflow`. Where the project has no beads (`bd`),
    the worker writes them as a list in the place the brief names:

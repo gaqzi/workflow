@@ -132,7 +132,11 @@ Investigation and one-off questions skip
 it. A worker on sonnet files the backlog, loading beads-workflow,
 because filing is well-specified execution. Where a project has no
 beads, the worker writes a list in the tracker or file the brief
-names, because the plugin runs in projects without `bd`.
+names, because the plugin runs in projects without `bd`. The user
+approves the stories from a list of one line each, title and
+acceptance gist, and sees a story's full text only on asking, so
+approving a backlog does not mean reading every story (wf-1mu.5, from
+wf-6lh). Untested by eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
