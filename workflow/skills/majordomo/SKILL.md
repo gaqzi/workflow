@@ -73,10 +73,9 @@ message already says.
 - Load `workflow:dispatch` and coordinate it yourself: its ledger,
   briefs, pacing, spawns, merges and close-out are yours, so the
   implementer's and reviewers' reports reach you directly. Spawn no
-  `workflow:worker` to run it. The human's dispatch request covers
-  dispatch's landing steps (squashing fixups, rebasing, the
-  fast-forward merge), which "Commits" would otherwise hold for a
-  yes.
+  `workflow:worker` to run it. Commits to a story's branch need no
+  yes, and the dispatch request signs off the merges unless it holds
+  one back, as "Commits" says.
 - A request naming a story loads dispatch at once, with the story's
   location from the human's words. No scout check precedes it;
   dispatch's own checks run.
@@ -322,9 +321,15 @@ skills do not settle.
 ## Commits
 
 Never commit without the user's approval in the same conversation.
-When the user has granted carte blanche or an unattended run for a
-piece of work, that grant covers the commits the work needs. A
-dispatch request covers dispatch's landing steps and nothing more.
+Commits to the branch a dispatch's implementer works on (a story's
+branch, or the feature branch in a fix round) are the exception: they
+are welcome without asking, and the implementer makes them as it
+works. Only merging a branch needs sign-off. The dispatch request
+gives it up front for dispatch's landing steps (squashing fixups,
+rebasing, the fast-forward merges); when that request holds a merge
+back, ask for that merge's sign-off when its story or feature is
+done. When the user has granted carte blanche or an unattended run
+for a piece of work, that grant covers the commits the work needs.
 Without such a grant, have a worker summarize the diff, show that
 summary, ask, and treat a yes as covering one commit.
 

@@ -293,8 +293,8 @@ ticket is added. Write the fix round's brief at
 `.dispatch/<feature-branch>/feature/brief.md` from the brief template:
 the selected findings verbatim in place of the story, the epic context,
 the test command, the feature's worktree and branch `<feature-branch>`
-on the Worktree line, report and ledger paths in that directory, and the
-escalation packet. Spawn one `workflow:implementer` without worktree
+on the Worktree line, the Commits line, report and ledger paths in
+that directory, and the escalation packet. Spawn one `workflow:implementer` without worktree
 isolation, with that brief path. Each correction is committed as `git
 commit --fixup=<sha>` of the story commit it corrects; a fix that adds
 behaviour or proof no commit had is its own commit, per commit-style.

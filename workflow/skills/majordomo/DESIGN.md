@@ -68,10 +68,8 @@ reports reach this session anyway. Here notifications arrive directly
 and nothing has to be resumed to keep the chain going. The cost is
 the dispatch's bookkeeping in this context, which is why dispatch keeps it small (statuses, report
 paths, findings) and why no hand-off is suggested while a story is in
-flight. The
-human's dispatch request covers dispatch's landing steps (squashing
-fixups, rebasing, the fast-forward merge) and nothing more, since the
-commit rule would otherwise hold each for a yes. No scout check
+flight. Commits to a story's branch need no yes and the dispatch
+request signs off the landing steps (see Commits). No scout check
 precedes loading dispatch: its own checks run first. Dispatch's
 implementer and reviewer briefs follow dispatch's template, not the
 brief fields below, so the implementer is not told to leave commits
@@ -231,12 +229,24 @@ behaviour, or taste stops, which well-defined stories make rare.
 
 **Commits need the user's approval in the same conversation.** A
 carte blanche or unattended-run grant for a piece of work covers the
-commits that work needs; without one, each commit needs its own yes.
+commits that work needs; without one, each commit needs its own yes,
+except on a dispatch's branch (below).
 The worker commits only when the brief states the approval (the yes,
 or the grant and what it covers), since the talking session runs
 nothing itself. The commit brief names the paths to stage and the
 worker checks the staged hunks, because the tree may hold changes
 that are not this thread's.
+
+**Commits to a dispatch's branch need no yes; merging does
+(wf-1mu.1).** The user's ruling: commits to the story's branch are
+welcome without asking, and only merging it needs sign-off, given up
+front with the dispatch request or when the story is done. The same
+holds for the feature branch a fix round commits to. A dispatch
+request gives it for dispatch's landing steps (squash, rebase, the
+fast-forward merges) unless it holds a merge back, so a chain runs
+unattended. A branch commit costs nothing to undo before it
+merges, while the merge is what reaches main. Forced by wf-jd3, where
+the implementer stopped once for commit approval.
 
 **The session lands an isolated worker's approved commit (wf-gq2).**
 A `workflow:worker` run with worktree isolation commits on its own
@@ -255,9 +265,8 @@ it isolated, and the branch is checked out there, so the removal and
 the branch delete can fail; the session then leaves both and names
 them to the user as open, and they are cleaned up at "land the
 plane" (wf-zs6, wf-av6). Forcing or unlocking is ruled out (tenet
-6). The yes to the commit covers the merge and
-the cleanup, as a dispatch request covers dispatch's landing steps,
-and nothing more: main is not pushed. Rejected: the isolated worker
+6). The yes to the commit covers the merge and the cleanup and
+nothing more: main is not pushed. Rejected: the isolated worker
 landing itself (it cannot reach the main checkout), a second,
 non-isolated worker to land it (a spawn for three git commands), and
 dropping isolation for session-created worktrees.
@@ -507,6 +516,10 @@ pass.
   back while its children run and its resume by id fails in the
   sandbox, and its reports reach the session anyway (wf-jdc; evidence
   wf-ekn, wf-8vq, wf-j4n, wf-jyb).
+- Reviewed only, check in real use: commits to a story's branch
+  without asking (wf-1mu.1). The defect showed only over a multi-turn
+  dispatch (wf-jd3), so no single prompt reproduces it and it got
+  review only.
 - Reviewed only, check in real use: leaving a harness-locked worktree
   after landing an isolated worker's commit. The lock shows only after
   a real worker returns, so no single prompt reproduces it.

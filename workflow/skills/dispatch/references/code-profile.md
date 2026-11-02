@@ -49,6 +49,8 @@ Test command: <the exact command; also lint or typecheck if required>
 Worktree: <the worktree for this brief, under .claude/worktrees/, and
 its branch, filled when the coordinator makes it; work and commit only
 there, by absolute path>
+Commits: the user approves every commit to this worktree's branch; make
+them without asking. Merging the branch is the coordinator's.
 
 ## Decisions already made
 <from the story's notes and the epic; the implementer honours these>

@@ -222,11 +222,15 @@ feature's worktree, where they are merged.
 **Implementer commits in its worktree; coordinator merges.** The user
 prefers worktrees and wants the coordinator to merge as work finishes.
 Commit-style is preloaded into the implementer so each commit follows
-it. Landing a story is squash its fixups, rebase onto the feature
-branch, fast-forward it there, then remove the story's worktree. Landing
-a feature is check the reviewed head, squash, rebase onto main if it
-moved and run the full suite, fast-forward merge, full suite on main,
-then remove the feature's worktree. A failing suite on main is a stop,
+it. Every brief, a feature fix round's included, has a Commits line
+telling the implementer to commit to its branch without asking,
+because a project rule such as "never commit without approval"
+otherwise stops it to ask (wf-jd3, wf-1mu.1); merging stays the
+coordinator's. Landing a story is squash its fixups, rebase onto the
+feature branch, fast-forward it there, then remove the story's
+worktree. Landing a feature is check the reviewed head, squash, rebase
+onto main if it moved and run the full suite, fast-forward merge, full
+suite on main, then remove the feature's worktree. A failing suite on main is a stop,
 not an automatic revert.
 
 **Fix rounds commit per commit-style; the coordinator squashes at
@@ -488,6 +492,10 @@ defects that the close-out rules answer.
   (wf-zo2's proposal), and do not ask for children "in the
   foreground": the first contradicts wf-yiz, the harness ignores the
   second.
+- Untested, checked by review only: the brief's Commits line that
+  lets the implementer commit without asking (wf-1mu.1). The defect
+  showed only over a multi-turn dispatch (wf-jd3), so no single prompt
+  reproduces it and it got review only.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
