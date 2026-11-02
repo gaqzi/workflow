@@ -69,6 +69,29 @@ review through lenses, bounded rounds, escalate, land. A profile
 replaces four parts: producer, what counts as green, the lenses, what
 landing means. The code profile lives in `references/code-profile.md`.
 
+**A standalone story that changes only skill text is not
+dispatched.** Skill text is the text an agent loads (SKILL.md,
+agents/*.md, a skill's references/*.md) and the docs that ship with it
+(DESIGN.md, README). A story with no epic whose every changed file is
+skill text goes to a majordomo worker. A story of an epic goes through
+dispatch with its epic even when it changes only skill text, because
+features land through dispatch and the quick route is for small
+single beads; a story that also changes scripts, tests or other code
+is dispatched whole, its skill text included (both the human's
+rulings on wf-a9j). It is the first check before dispatching, judged
+from the story's text: a story whose text names no files is
+dispatched as usual, since most code stories name an entry point, not
+files. If any requested story is a standalone skill-text story, the
+whole dispatch stops before its first write (no ledger, branch, or
+worktree), tells the user which stories and that they go to a
+majordomo worker, and waits. For skill text the
+implementer, test-writer, green and reviewer loop catches nothing that
+script/test and the reviews the project's instructions require do
+not, and it is slow (tenet 1). The coordinator stops rather than
+rerouting the story or running the rest of the chain, because the user
+asked for a dispatch as requested (tenet 8). Decision wf-6r7; story
+wf-a9j. Untested by eval.
+
 **Implementer spawns red, green, and arbiter; the coordinator spawns
 reviewers.** Both superpowers and compound-engineering forbid
 implementers from spawning anything, because a reviewer the

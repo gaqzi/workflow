@@ -127,10 +127,27 @@ nothing left to judge goes to a worker directly; anything that leaves
 scope or behaviour open gets the interview, so the skip cannot
 swallow real design work. A story that already has acceptance
 criteria skips the interview and the backlog and goes to dispatch,
-because the interview is for intent that has no stories yet.
-Investigation and one-off questions skip
-it. A worker on sonnet files the backlog, loading beads-workflow,
-because filing is well-specified execution. Where a project has no
+because the interview is for intent that has no stories yet. A
+standalone story, one bead with no epic, whose text shows that every
+file it changes is skill text (SKILL.md, agents/*.md, a skill's
+references/*.md, its DESIGN.md or README) goes to a worker instead,
+which makes and validates it as the project's instructions say: the
+dispatch loop adds cost and catches nothing more for skill text
+(decision wf-6r7; story wf-a9j; untested by eval). A story naming no
+files goes to dispatch, matching dispatch's own check, since the
+session reads no files to guess. A story of an epic goes to dispatch
+with its epic even when it changes only skill text, because features
+land through dispatch and the quick route is for small single beads;
+a story that also changes scripts, tests or other code goes to
+dispatch whole. The worker is spawned only on the human's go to build
+that story, in every case (a story the session filed, a story the
+human named, after a dispatch stop), because the human approves each
+build before it starts. All three are the human's rulings on wf-a9j.
+The session routes so only at step 3, for stories it filed; a request
+naming a story still loads dispatch at once, with no read first, and
+dispatch's own first check stops a standalone skill-text story.
+Investigation and one-off questions skip the flow. A worker on sonnet
+files the backlog, loading beads-workflow, because filing is well-specified execution. Where a project has no
 beads, the worker writes a list in the tracker or file the brief
 names, because the plugin runs in projects without `bd`. The user
 approves the stories from a list of one line each, title and

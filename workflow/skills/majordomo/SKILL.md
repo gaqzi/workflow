@@ -55,15 +55,30 @@ stories and agents:
    the worker writes them as a list in the place the brief names:
    the project's own tracker or a file.
 3. Run the dispatch (see "Running a dispatch"), or hand off first
-   when the context budget says so (below).
+   when the context budget says so (below). A standalone skill-text
+   story goes to a worker instead (below).
 
 A change the user can state in one sentence with nothing left to judge
 (a rename, a typo, a flag flip) skips the flow and goes to a worker
 directly. Anything that leaves scope or behaviour open gets the
 interview. A story that already has acceptance criteria skips the
-interview and the backlog and goes to dispatch; the interview is
-for intent that has no stories yet. Investigation and
-one-off questions skip the flow and go to a scout or a worker.
+interview and the backlog and goes to dispatch, except a standalone
+skill-text story (below); the interview is for intent that has no
+stories yet. A standalone story, one bead with no epic, whose text
+shows that every file it changes is skill text (SKILL.md, agents/*.md,
+a skill's references/*.md, or the other docs in a skill's directory)
+goes to a worker, not to dispatch (decision wf-6r7): the worker makes
+the change and validates it as the project's instructions say. A
+story naming no files goes to dispatch, as does a story of an epic,
+even when it changes only skill text, and a story that also changes
+scripts, tests or other code. Spawn the worker for a standalone
+skill-text story only once the human says to build that story, in
+every case: a story you filed, a story the human named, and after
+dispatch stops on one. Route it so yourself only at step 3, for the
+stories you filed; a request that names a story loads dispatch, whose
+own check stops a standalone skill-text story ("Running a
+dispatch"). Investigation and one-off questions skip the flow and go
+to a scout or a worker.
 
 ## Running a dispatch
 
@@ -86,7 +101,9 @@ restatement of what dispatch's message already says.
   one back, as "Commits" says.
 - A request naming a story loads dispatch at once, with the story's
   location from the human's words. No scout check precedes it;
-  dispatch's own checks run.
+  dispatch's own checks run. When dispatch stops on a standalone
+  skill-text story, relay its message; the worker waits for the
+  human's go, as "From intent to landed work" says.
 - A question dispatch sends up is put as "Decisions" says. A story
   added to the chain is shown as dispatch's Chains section says,
   recommendation first, in the form of the message for text about to

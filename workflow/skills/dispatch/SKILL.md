@@ -23,6 +23,19 @@ installed or checked: read `references/pacing-setup.md` and follow it.
 
 ## Before dispatching
 
+Check first for a standalone story whose change is skill text alone.
+A story with no epic whose text shows that every file it changes is
+skill text, the text an agent loads (SKILL.md, agents/*.md, a skill's
+references/*.md) or the other docs in a skill's directory such as its
+README, is not dispatched (decision wf-6r7). A story of an epic goes
+through dispatch with the rest of its epic, even when it changes only
+skill text. A story that also changes scripts, tests, or other code,
+or whose text names no files, is dispatched as usual. If any requested
+story is not dispatched, the dispatch stops before its first write: no
+ledger, branch, or worktree. Tell the user which stories they are and
+that each goes to a majordomo worker, which makes it directly; then
+wait for their answer and spawn nothing.
+
 A story is dispatchable when an agent can finish it with only the
 story, its epic, and the codebase. Check each story:
 
