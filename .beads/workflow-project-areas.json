@@ -95,9 +95,19 @@
       "rules": [],
       "dirs": [
         "CLAUDE.md",
-        "script/",
         ".claude-plugin/",
         "workflow/.claude-plugin/"
+      ]
+    },
+    "repo-tooling": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "script/",
+        "pyproject.toml",
+        "uv.lock"
       ]
     }
   }

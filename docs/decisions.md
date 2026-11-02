@@ -15,9 +15,9 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-hik | Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing | repo |
 | wf-irj | A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten | commit-style, dispatch |
 | wf-njm | One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits | commit-style |
-| wf-3tv | Lint strictly with ruff's defaults, pinned by the lock file | repo |
-| wf-gto | Every new lint suppression is shown to the human | repo |
-| wf-nps | Dependency changes are approved by the human | repo |
+| wf-3tv | Lint strictly with ruff's defaults, pinned by the lock file | repo-tooling |
+| wf-gto | Every new lint suppression is shown to the human | repo-tooling |
+| wf-nps | Dependency changes are approved by the human | repo-tooling |
 
 ## Accepted
 
@@ -227,7 +227,7 @@ Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its scope par
 
 ### wf-3tv: Lint strictly with ruff's defaults, pinned by the lock file
 
-Areas: repo
+Areas: repo-tooling
 
 \## Context
 
@@ -251,7 +251,7 @@ Decided by the user during wf-jd3, 2026-11-02.
 
 ### wf-gto: Every new lint suppression is shown to the human
 
-Areas: repo
+Areas: repo-tooling
 
 \## Context
 
@@ -275,7 +275,7 @@ Decided by the user during wf-jd3, 2026-11-02.
 
 ### wf-nps: Dependency changes are approved by the human
 
-Areas: repo
+Areas: repo-tooling
 
 \## Context
 
