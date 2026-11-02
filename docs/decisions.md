@@ -299,7 +299,7 @@ A dispatch coordinator run as a subagent (the runner) is forced to hand back whi
 
 \## Decision
 
-Dispatch is coordinated from the main session, not a runner subagent. Majordomo loads dispatch, the runner rules go, and the session suggests no hand-off mid-chain.
+Dispatch is coordinated from the main session, not a runner subagent. Majordomo loads dispatch, the runner rules go, and the session suggests no hand-off while a story or the feature review is in flight; at a story boundary it may suggest one whose message names the chain ledger, so the fresh session continues the chain.
 
 \## Rationale
 
@@ -402,7 +402,7 @@ wf-mid.2 ran the feature-wide quality and security review after the stories had 
 
 \## Decision
 
-A dispatch runs one feature: the stories of one epic, or a single story with no epic. Stories from several features are separate dispatches. The feature's stories land on `feature/&lt;chain>`, and main takes the feature only after its quality and security review.
+A dispatch runs one feature: the stories of one epic, or a single story with no epic. Stories from several features are separate dispatches. An epic may span several dispatches, which share one feature branch, named `&lt;epic-id>-&lt;short-summary-slug>`, and one ledger. Main takes the feature only after its quality and security review, which runs once the epic has no open story left.
 
 \## Rationale
 

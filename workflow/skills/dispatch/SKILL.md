@@ -30,7 +30,8 @@ story, its epic, and the codebase. Check each story:
 - Every decision the implementer would otherwise have to make is in
   the story's constraints or notes, or the epic.
 - It is one rule, structural or behavioural, not both.
-- Its dependencies have landed on main or are earlier in this chain.
+- Its dependencies have landed on main or on its epic's open feature
+  branch, or are earlier in this chain.
 
 If one fails a check, say which and send it back through
 story-definition rather than dispatching a guess. Then find out from
@@ -44,14 +45,29 @@ Several stories in one dispatch form a chain. Order them so every
 story's dependencies come before it, and run them one at a time. There
 are no parallel waves yet.
 
-A chain is one feature: the stories of one epic, or a single story
-with no epic. When the requested stories span more than one feature
-(several epics, or several stories with no epic), do not send them
-back: tell the user each feature is its own dispatch and ask which to
-run first. The chain's stories land on its feature branch,
-`feature/<chain-slug>`, not on main, and each story branches from
-that branch, so it starts from the code it needs. Main takes the
-feature only after its feature review (see Land the feature).
+A chain is one feature: the stories of one epic, or a single story with
+no epic. When the requested stories span more than one feature (several
+epics, or several stories with no epic), do not send them back: tell the
+user each feature is its own dispatch and ask which to run first. The
+chain's stories land on its feature branch, not on main, and each story
+branches from that branch, so it starts from the code it needs. The
+branch, `<feature-branch>` below, is named
+`<epic-id>-<short-summary-slug>` (e.g. `wf-5xw-epic-review`); a story
+with no epic uses its own id the same way. Main takes the feature only
+after its feature review, which waits until the epic has no open story
+left (see Feature review). A story is open while the project's tracker
+lists it open under the epic and the ledger does not record it as
+landed; a story with no epic is its own epic.
+
+An epic may be dispatched over several chains. A dispatch of an epic
+that already has an open feature branch and ledger, found by the epic id
+as `.dispatch/<epic-id>-*/`, continues them: read its ledger, add the
+requested stories to its chain, and start no new branch or ledger. The
+name is kept; a slug is chosen only when none exists. A chain whose
+stories have all landed while its epic still has open stories is not the
+chain's end: report the stories landed on the branch and the epic's open
+stories, and leave the branch, its worktree, and the ledgers for the
+dispatch that continues the epic.
 
 When a story stops with `NEEDS_DECISION`, park it. Continue with the
 stories that do not depend on it, and park the ones that do. When no
@@ -71,18 +87,21 @@ that story and the stories that depend on it wait; the others keep
 running, and the chain stays in flight, with no close-out, until the
 user answers. Shown once at filing, it is not shown again when the chain
 stops. A follow-up filed for a leftover finding (land and file) does
-not join the chain and is not dispatched here.
+not join the chain and is not dispatched here. Land and file means the
+feature lands, so the follow-up is filed outside the epic, linked as
+discovered from it, and never holds the feature review.
 
 ## Set up
 
-1. Create the ledger directory: `.dispatch/<chain-slug>/` at the repo
-   root, excluded from git via `.git/info/exclude`, with `ledger.md`
-   for the chain, `feature/` for the feature review, and one
-   subdirectory per story; a story slug is never `feature`. A single
-   story is a chain of one. The ledger exists so you can lose
-   this session's context to compaction and pick up where you were;
-   everything you would otherwise have to remember goes in it, and
-   nothing else does.
+1. Create the ledger directory: `.dispatch/<feature-branch>/` at the
+   repo root, excluded from git via `.git/info/exclude`, with
+   `ledger.md` for the chain, `feature/` for the feature review, and one
+   subdirectory per story; a story slug is never `feature` or the
+   feature branch's name. A single story is a chain of one. When the
+   epic's ledger already exists (see Chains), add to it instead. The
+   ledger exists so you can lose this session's context to compaction
+   and pick up where you were; everything you would otherwise have to
+   remember goes in it, and nothing else does.
    The chain ledger records the feature branch and its worktree; the
    feature ledger records the feature review; the story ledger records
    the commits the story landed on the feature branch.
@@ -130,7 +149,7 @@ pacing off. The script prints one line:
   <HH:MM>` to the chain ledger, tell the user the same line, then
   schedule one wake-up: a one-shot `CronCreate` at the reset plus one
   minute, with the prompt "dispatch: usage window reset, re-read
-  .dispatch/<chain-slug>/ledger.md and continue the chain". If cron
+  .dispatch/<feature-branch>/ledger.md and continue the chain". If cron
   tools are unavailable, run `sleep <seconds until then>` in the
   background instead. On waking, re-read the ledger and the usage
   file and continue from the recorded state.
@@ -153,13 +172,13 @@ from the main checkout as a plain command, without `-C`, and put every
 worktree under `.claude/worktrees/` in the repo.
 
 1. If the chain has no feature branch yet, create it from main in its
-   own worktree: `git worktree add -b feature/<chain-slug>
-   .claude/worktrees/feature-<chain-slug> main`. Never check the feature
-   branch out in the main checkout. Record its branch and worktree in
-   the chain ledger, with main's head at that moment.
+   own worktree: `git worktree add -b <feature-branch>
+   .claude/worktrees/feature-<feature-branch> main`. Never check the
+   feature branch out in the main checkout. Record its branch and
+   worktree in the chain ledger, with main's head at that moment.
 2. Create the story's worktree from the feature branch:
    `git worktree add -b <story-slug> .claude/worktrees/<story-slug>
-   feature/<chain-slug>`. Record its branch and worktree in the
+   <feature-branch>`. Record its branch and worktree in the
    story ledger, and fill the brief's Worktree line with its absolute
    path and branch.
 3. Spawn `workflow:implementer` without worktree isolation, with the
@@ -211,8 +230,9 @@ selected.
 - Round four: resume with the implementer's model raised one tier.
 - Round five with findings remaining: stop. Record the leftovers in the
   story ledger with the reviewer's text, and put them to the user with
-  your recommendation per finding: fix now, land and file, or reject
-  the finding. Land only on their word.
+  your recommendation per finding: fix now, land and file (filed
+  outside the epic, see Chains), or reject the finding. Land only on
+  their word.
 
 If a resume fails, spawn no replacement: tell the user which story,
 or the feature's fix round, could not be resumed, and that story or
@@ -238,31 +258,33 @@ When a story's review is clean:
    `git branch -d` in the feature branch's worktree, where it is
    merged. Record in the story ledger the commits it landed on the
    feature branch.
-4. If every story of the chain has landed, run the Feature review.
-   Otherwise start the next runnable story.
+4. If a runnable story of the chain remains, start it. Else, if every
+   story of the chain has landed and the epic has no open story left
+   (see Chains), run the Feature review. Else the chain stops as Chains
+   says.
 
 ## Feature review
 
-The feature review runs once every story of the chain has landed, a
-story added during the dispatch included. While one is unbuilt,
-unreviewed, or parked, there is no feature review. A chain of one
-story is reviewed right after it lands, so all three lenses run
-before main.
+The feature review runs once every story of the epic has landed on the
+feature branch, over every dispatch that continued it, a story added
+during a dispatch included: the epic has no open story (see Chains).
+While one is unbuilt, unreviewed, or parked, there is no feature review.
+A story with no epic is reviewed right after it lands, so all three
+lenses run before main.
 
-First check that main still points at the head the chain ledger
-recorded when the feature branch was made. If it does not, stop and
-report it: a commit that reached main another way would skip this
-review. Then spawn `workflow:reviewer-quality` and
-`workflow:reviewer-security` in parallel, one run each, with every
-story's brief and report path and the feature diff,
-`main...<feature branch>`. Triage their findings as in Review,
-security before quality.
+The review diffs from the commit the feature branch was made from,
+the main head the chain ledger recorded; main may have moved since,
+and the branch is rebased onto it only when the feature lands. Spawn
+`workflow:reviewer-quality` and `workflow:reviewer-security` in
+parallel, one run each, with every story's brief and report path and
+the feature diff, `<recorded head>..<feature branch>`. Triage their
+findings as in Review, security before quality.
 
 Selected findings are a fix round on the feature branch; no story or
 ticket is added. Write the fix round's brief at
-`.dispatch/<chain-slug>/feature/brief.md` from the brief template: the
-selected findings verbatim in place of the story, the epic context, the
-test command, the feature's worktree and branch `feature/<chain-slug>`
+`.dispatch/<feature-branch>/feature/brief.md` from the brief template:
+the selected findings verbatim in place of the story, the epic context,
+the test command, the feature's worktree and branch `<feature-branch>`
 on the Worktree line, report and ledger paths in that directory, and the
 escalation packet. Spawn one `workflow:implementer` without worktree
 isolation, with that brief path. Each correction is committed as `git
@@ -281,25 +303,36 @@ feature.
 
 ## Land the feature
 
-1. Check that main still points at the head the chain ledger
-   recorded and that the feature branch's head is the reviewed head
-   the feature ledger recorded. If either differs, stop and report
-   it. With main unmoved, the branch needs no rebase onto main.
+1. Check that the feature branch's head is the reviewed head the
+   feature ledger recorded. If it differs, stop and report it.
 2. In the feature branch's worktree, squash the fixups by
-   commit-style, with main as the base. A conflict is aborted as
-   commit-style's "To stop" says, so the branch is back at the
-   reviewed head, and goes to the user like a failing suite on main;
-   the feature waits, and landing resumes from step 1 on the user's
-   instruction.
-3. Check again that main points at the recorded head; if not, stop
+   commit-style, with the main head the chain ledger recorded as the
+   base. A conflict is aborted as commit-style's "To stop" says, so
+   the branch is back at the reviewed head, and goes to the user like
+   a failing suite on main; the feature waits, and landing resumes
+   from step 1 on the user's instruction.
+3. If main has moved past the recorded head, record main's head in
+   the chain ledger, the base for any later feature review, and
+   rebase the feature branch onto it in its worktree; a conflict is
+   aborted as commit-style's "To stop" says. Then run the full test
+   command in the feature's worktree.
+4. On a rebase conflict or a failing suite, hand the branch to the
+   feature's fix-round implementer, resumed, or spawned with a fix
+   round brief as in Feature review if none ran, to rebase onto that
+   head or fix the failure, committing per commit-style. Its
+   `NEEDS_DECISION` or `BLOCKED`, or a failed resume, goes to the user
+   as in Feature review, and the feature waits. When it is done, run
+   the feature review again, and once it is clean, restart landing
+   from step 1.
+5. Check again that main points at the recorded head; if not, stop
    and report it. Then, in the main checkout, fast-forward merge the
    feature branch.
-4. Run the full test command on main. A failure here stops everything:
+6. Run the full test command on main. A failure here stops everything:
    report it with the output and wait. Never revert on your own.
-5. From the main checkout, without `-C`, remove the feature's
+7. From the main checkout, without `-C`, remove the feature's
    worktree with `git worktree remove` and its branch with
    `git branch -d`. Record main's new head in the chain ledger.
-6. Close out.
+8. Close out.
 
 Pushing, opening a pull request, and closing tickets are the project's
 business and happen on the user's instruction or the project's
@@ -311,18 +344,20 @@ The ledgers are scratch state for this delivery and do not outlive it.
 The chain ends when the feature has reached main, when the week's pause
 closes it, or when the user says they will not rule now on one of: the
 parked stories; the feature fix round's `NEEDS_DECISION`, `BLOCKED`,
-round-five leftovers or failed resume; a squash conflict at landing.
+round-five leftovers or failed resume, a landing fix included; a
+squash conflict at landing.
 Until then the ledgers stay. A chain stop that puts parked packets to
 the user is not an end: the ledgers stay until the user rules or
-declines. When the chain ends, read every ledger back and do four
-things.
+declines. Nor is a chain whose stories have landed while its epic
+still has open stories (see Chains). When the chain ends, read every
+ledger back and do four things.
 
 **Name the unmerged.** A feature that has not reached main when the
-chain ends (a parked story, the feature review open, a squash conflict
-at landing, the week's pause) is named in the final report by its
-branch, with the stories landed on it and whether its feature review
-ran. Its branch and worktree stay; picking it up later is a new
-dispatch the user starts.
+chain ends (a parked story, the feature review open, a squash
+conflict or an unfixed rebase at landing, the week's pause) is named
+in the final report by its branch, with the stories landed on it and
+whether its feature review ran. Its branch and worktree stay; picking
+it up later is a new dispatch the user starts.
 
 **Raise the rulings.** Two kinds of decision were made during the
 work, and the ledger is the only place either was written. Agents
@@ -360,8 +395,12 @@ project's instructions, a missed convention at the conventions file,
 a missing brief field at this skill. Put the suggestions in the final
 report for the user to act on; do not apply them.
 
-**Delete `.dispatch/<chain-slug>/`.** Spawns, models, statuses, paths,
-rounds, and findings that were fixed die with it.
+**Delete `.dispatch/<feature-branch>/`.** Spawns, models, statuses,
+paths, rounds, and findings that were fixed die with it. While the
+feature has not reached main, delete everything in it except
+`ledger.md`, trimmed to the feature branch, its worktree and the
+recorded main head, so the dispatch that continues the epic finds
+them.
 
 The final report to the user: what reached main with its commits,
 the feature's branch if it has not reached main, what is parked and

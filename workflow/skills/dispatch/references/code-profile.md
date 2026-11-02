@@ -25,8 +25,8 @@ to main, suite green on main.
 ## Brief template
 
 Written by the coordinator to
-`.dispatch/<chain-slug>/<story-slug>/brief.md`, or for a feature fix
-round to `.dispatch/<chain-slug>/feature/brief.md`.
+`.dispatch/<feature-branch>/<story-slug>/brief.md`, or for a feature
+fix round to `.dispatch/<feature-branch>/feature/brief.md`.
 Leave out sections the story does not need; never write "N/A".
 
 ```
@@ -59,8 +59,8 @@ there, by absolute path>
 Pacing: <threshold 0-100, only when it differs from the dispatch default>
 
 ## Output
-Report: .dispatch/<chain-slug>/<story-slug>/report.md
-Ledger: .dispatch/<chain-slug>/<story-slug>/ledger.md
+Report: .dispatch/<feature-branch>/<story-slug>/report.md
+Ledger: .dispatch/<feature-branch>/<story-slug>/ledger.md
 
 ## Escalation packet
 When you stop with NEEDS_DECISION, write this into the report:
@@ -130,7 +130,7 @@ Triage records, per finding, one of `selected`, `deferred: <why>`,
 ## Ledger
 
 ```
-.dispatch/<chain-slug>/
+.dispatch/<feature-branch>/
   ledger.md          chain: stories in order, each status, the feature
                      branch and its worktree, pacing state, pause
                      lines, every ruling the user gave

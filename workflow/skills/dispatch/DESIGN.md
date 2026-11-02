@@ -118,13 +118,14 @@ nine.
 
 **Per story, spec review; per feature, quality and security once.**
 A story gets code checks and `workflow:reviewer-spec`, which asks
-whether it delivered what it asked. After the chain's last story has
-landed on the feature branch, follow-ups added to the chain included,
-one reviewer-quality and one reviewer-security run over
-`main...<feature branch>`. A chain of one story gets all three lenses
-before main. Security is per feature, never per boundary story. A lens
-over the whole diff sees what three per-story slices miss, with fewer
-agents. CLAUDE.md tenets 2 and 3, per decision wf-jdc and epic wf-mid.
+whether it delivered what it asked. After the epic's last story has
+landed on the feature branch, over every dispatch that continued it
+and follow-ups added to a chain included, one reviewer-quality and one
+reviewer-security run over `main...<feature branch>`. A story with no
+epic gets all three lenses before main. Security is per feature,
+never per boundary story. A lens over the whole diff sees what three
+per-story slices miss, with fewer agents. CLAUDE.md tenets 2 and 3,
+per decision wf-jdc and epic wf-mid.
 
 **A chain is one feature.** A dispatch's stories are one epic's, or a
 single story with no epic. Requested stories that span several
@@ -133,15 +134,34 @@ feature is its own dispatch and asks which to run first.
 The human's ruling, 2026-11-02: it removes cross-feature ordering,
 waiting, and per-feature bookkeeping from the chain.
 
+**An epic dispatched over several chains is one feature branch and one
+ledger.** The branch is `<epic-id>-<short-summary-slug>` (a story with
+no epic uses its own id), with no `feature/` prefix, and the ledger
+directory takes the same name, so a later dispatch of the epic finds
+both by the epic id and continues them instead of starting new ones. A
+story is open while the tracker lists it open and the ledger does not
+record it landed, since landed stories stay open in the tracker until
+the user closes them. A chain that ends with the feature unmerged (the
+week's pause, a declined ruling) keeps the chain ledger's branch,
+worktree and main head at close-out, so the next dispatch can continue
+and the feature review's main check has its reference. A chain that
+finishes while its epic has open stories leaves the branch, worktree and
+ledgers in place and is not closed out; the feature review and the
+landing on main wait until the epic has no open story the ledger does
+not record as landed. The epic's whole diff is then reviewed once, where
+a review per chain would see only that chain's slice (observed on
+wf-mid, whose feature review was run by hand). Shipping part of an epic
+early is left to the user's hand. wf-5xw.
+
 **The chain's stories land on a feature branch; main takes the finished
-feature.** The branch, `feature/<chain-slug>`, is made from main in its
-own worktree, never checked out in the main checkout. Each story's
-branch starts from it and lands on it by fast-forward, so main does not
-move until the feature is reviewed. Once every story has landed, the
-feature review runs. Selected findings are a fix round on that branch,
-given to one implementer spawned with a fix-round brief in
-`.dispatch/<chain-slug>/feature/` (the findings in place of the story,
-the feature's worktree and branch `feature/<chain-slug>`); its
+feature.** The branch, `<feature-branch>`, is made from main in its own
+worktree, never checked out in the main checkout. Each story's branch
+starts from it and lands on it by fast-forward, so main does not move
+until the feature is reviewed. Once every story of the epic has landed,
+the feature review runs. Selected findings are a fix round on that
+branch, given to one implementer spawned with a fix-round brief in
+`.dispatch/<feature-branch>/feature/` (the findings in place of the
+story, the feature's worktree and branch `<feature-branch>`); its
 `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, later rounds
 resume it, and a failed resume follows wf-yiz. Each correction is `git
 commit --fixup=<story sha>`; a fix that adds behaviour or proof no
@@ -155,31 +175,39 @@ autosquashed on the feature branch (decision wf-irj), main takes it by
 fast-forward, the full suite runs on main, and the branch and worktree
 are removed. Review fixes then never become stories of their own, and
 main holds only reviewed features. Main's head is recorded when the
-branch is made and checked before the feature review, at the start of
-landing, and before the fast-forward; landing also checks that the
-branch's head is the one the clean review saw. If either moved, the
-coordinator stops and reports, since a commit that reached main or the
-branch another way would skip the review. With main pinned, the branch
-needs no rebase onto main, so only a squash conflict remains. It is rare
-and has no safe agent-only fix, since the branch has already passed
-review and a resolution would put unreviewed code on it: it is aborted
-per commit-style, so the branch is back at the reviewed head, and goes
-to the user like a failing suite on main while the feature waits;
-landing resumes from its first check on the user's instruction.
+branch is made, and the feature review diffs from it, so it sees only
+the epic's own commits even when main moved between two dispatches of
+the epic. Landing checks that the branch's head is the one the clean
+review saw, squashes the fixups, rebases onto main if main moved, and
+runs the full suite; a clean rebase with a passing suite lands without
+another review, since it changes no reviewed line. A rebase conflict
+or a failing suite goes to the feature's implementer to fix, since the
+coordinator edits no code; the feature review then runs again and
+landing restarts from the top, so no step needs a resume point or a
+head recorded mid-landing (the human, wf-5xw, after five reviews of a
+step-resume design drew majors on its sequencing). Rebasing after the
+squash means no fixup points at a rewritten commit. Main is checked
+again before the fast-forward; a commit that reached main or the
+branch another way stops landing. A squash conflict is rare and has no
+safe agent-only fix, since the branch has already passed review and a
+resolution would put unreviewed code on it: it is aborted per
+commit-style, so the branch is back at the reviewed head, and goes to
+the user like a failing suite on main while the feature waits; landing
+resumes from its first check on the user's instruction.
 Close-out names a feature left unmerged (a parked story, the feature
-review open, a squash conflict at landing, the week's pause) by its
-branch, and its branch and worktree stay; picking it up later is a new
-dispatch the user starts. The chain ends when the feature has reached
-main, when the week's pause closes it, or when the user says they will
-not rule now on one of: the parked stories; the feature fix round's
-`NEEDS_DECISION`, `BLOCKED`, round-five leftovers or failed resume (a
-failed resume waits for the user, per wf-yiz); a squash conflict at
-landing. Story wf-mid.3.
+review open, a squash conflict or an unfixed rebase at landing, the
+week's pause) by its branch, and its branch and worktree stay; picking
+it up later is a new dispatch the user starts. The chain ends when the
+feature has reached main, when the week's pause closes it, or when the
+user says they will not rule now on one of: the parked stories; the
+feature fix round's `NEEDS_DECISION`, `BLOCKED`, round-five leftovers
+or failed resume (a failed resume waits for the user, per wf-yiz), a
+landing fix included; a squash conflict at landing. Story wf-mid.3.
 
 **The coordinator makes the worktrees.** Each story's worktree is made
 from the feature branch, and the feature's from main, with a plain `git
 worktree add` from the main checkout, under `.claude/worktrees/` in the
-repo (`<story-slug>` and `feature-<chain-slug>`); the implementer is
+repo (`<story-slug>` and `feature-<feature-branch>`); the implementer is
 spawned without worktree isolation, and its brief's Worktree line holds
 the absolute path and branch; the implementer checks the branch before
 each commit. The harness's worktrees branch from the remote's main, and
@@ -196,9 +224,10 @@ prefers worktrees and wants the coordinator to merge as work finishes.
 Commit-style is preloaded into the implementer so each commit follows
 it. Landing a story is squash its fixups, rebase onto the feature
 branch, fast-forward it there, then remove the story's worktree. Landing
-a feature is check main and the reviewed head, squash, fast-forward
-merge, full suite on main, then remove the feature's worktree. A failing
-suite on main is a stop, not an automatic revert.
+a feature is check the reviewed head, squash, rebase onto main if it
+moved and run the full suite, fast-forward merge, full suite on main,
+then remove the feature's worktree. A failing suite on main is a stop,
+not an automatic revert.
 
 **Fix rounds commit per commit-style; the coordinator squashes at
 landing.** A fix that corrects an earlier commit is a fixup to it; a fix
@@ -216,10 +245,12 @@ spawns no replacement, tells the user which story or the feature's
 fix round could not be resumed, and that story or the feature waits
 (decision wf-yiz). Feature review refers to it.
 
-**Ledger at `.dispatch/<chain-slug>/`, one subdirectory per story and
-`feature/` for the feature review, excluded via `.git/info/exclude`.**
-A single story is a chain of one. `feature/` has a fixed name because
-a chain has one feature; a story slug is never `feature`.
+**Ledger at `.dispatch/<feature-branch>/`, one subdirectory per story
+and `feature/` for the feature review, excluded via
+`.git/info/exclude`.** A single story is a chain of one. `feature/` has
+a fixed name because a ledger has one feature; a story slug is never
+`feature` or the feature branch's name, so neither the ledger
+directory nor the story's branch collides.
 The ledger survives compaction and is readable from the worktree by
 absolute path. Not under `.claude/` because that directory may be
 tracked.
@@ -280,8 +311,10 @@ independent stories keep running, and it is not shown again when the
 chain stops. This holds when the user picked the option that created
 it and for a small structural story: picking an option approves the
 direction, not the text. A land-and-file follow-up does not join the
-chain, since land and file means later work. Forced by wf-5gs.17
-(wf-wcz).
+chain, since land and file means later work. It is filed outside the
+epic, linked as discovered from it, because land and file means the
+feature lands, and an open child would hold the feature review (the
+human, wf-5xw). Forced by wf-5gs.17 (wf-wcz).
 
 **Pacing lives in the skill, driven by a script, fed by the status
 line.** The usage window is readable nowhere but the status line's
@@ -397,14 +430,10 @@ defects that the close-out rules answer.
 
 ## Lessons
 
-- Open, untested: a feature is scoped to the chain's stories sharing
-  an epic, so an epic dispatched across several chains (one story per
-  chain) gets a quality and security review per chain over that
-  chain's slice, and dispatch never reviews the epic's diff as a
-  whole. A chain is one feature (human, 2026-11-02), but an epic may
-  still be dispatched over several chains; reviewing the epic's diff
-  as a whole across dispatches is an agreed follow-up, not yet filed,
-  and not decided here.
+- Untested, checked by review only: continuing an epic's branch and
+  ledger in a later dispatch, and holding the feature review until
+  the epic has no open story, and the rebase onto a moved main at
+  landing.
 - Feature-branch landing is untested, checked by review only: the
   coordinator's worktrees, a story's ff onto the feature branch, the
   feature review's fixup rounds, the autosquash and the landing on
