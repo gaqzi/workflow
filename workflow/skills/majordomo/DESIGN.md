@@ -60,7 +60,8 @@ fails in the sandbox ("No transcript found"), while the implementer's
 reports reach this session anyway. Here notifications arrive directly
 and nothing has to be resumed to keep the chain going. The cost is
 the dispatch's bookkeeping in this context, which is why dispatch keeps it small (statuses, report
-paths, findings) and why no hand-off is suggested mid-chain. The
+paths, findings) and why no hand-off is suggested while a story is in
+flight. The
 human's dispatch request covers dispatch's landing steps (squashing
 fixups, rebasing, the fast-forward merge) and nothing more, since the
 commit rule would otherwise hold each for a yes. No scout check
@@ -128,24 +129,32 @@ because filing is well-specified execution. Where a project has no
 beads, the worker writes a list in the tracker or file the brief
 names, because the plugin runs in projects without `bd`.
 
-**Context budget: a fifth, hand off on relatedness.** The session
-aims to stay under a fifth of its context, estimated by the session
-and checked against the user's statusline. The triggers stack: from
-about three quarters of it, a hand-off is suggested at the next
-clear point; past it, also whenever the next work is not closely
-related to the current. Relatedness is the criterion because
-unrelated detail is pure cost to the next task. Every suggestion
-prefers a fresh session over compacting or carrying on, and the
-hand-off is a short pasted message carrying only the backlog
-location, the decisions taken, and what is in flight. While a dispatch
-chain is in flight no hand-off is suggested and the session does not
-stop for the context budget, however far past it, because a hand-off
-mid-chain restarts work the user wants finished. In flight runs from
-the chain's start to its close-out, a stop with parked stories or a
-usage-window pause included; that pause itself still applies.
-Decision wf-jdc also rules out a hand-off mid-chain. Forced by wf-5gs
-(wf-nhv). Untested: no eval drives a session past the budget
-mid-chain.
+**Context budget: a fifth, hand off on relatedness.** The session aims
+to stay under a fifth of its context, estimated by the session and
+checked against the user's statusline. The triggers stack: from about
+three quarters of it, a hand-off is suggested at the next clear point;
+past it, also whenever the next work is not closely related to the
+current. Relatedness is the criterion because unrelated detail is pure
+cost to the next task. Every suggestion prefers a fresh session over
+compacting or carrying on, and the hand-off is a short pasted message
+carrying only the backlog location, the decisions taken, and what is in
+flight. While a story of a dispatch chain is in flight no hand-off is
+suggested and the session does not stop for the context budget, however
+far past it, because a hand-off then restarts work the user wants
+finished; that also holds while the story is parked, since its
+implementer can be resumed only from the session that spawned it. A
+story is in flight from its implementer's spawn until it lands on the
+feature branch, and the feature review counts as one, from its
+reviewers' spawn until the feature lands on main; the usage-window pause
+still applies, and a wake-up it set dies with the session, so the fresh
+session's dispatch re-checks pacing and sets its own. At a story
+boundary, with every started story landed and none in flight, a hand-off
+may be suggested mid-chain: nothing is lost because the chain ledger
+holds the state, and the hand-off message names its path so the fresh
+session loads dispatch and continues the chain. An epic dispatched over
+several chains (dispatch, wf-5xw) would otherwise keep one session past
+its budget. Forced by wf-5gs (wf-nhv) and wf-5xw. Untested: no eval
+drives a session past the budget mid-chain.
 
 **One worker per thread, reused with SendMessage.** A worker that
 keeps its context does not re-read the files for each follow-up. A

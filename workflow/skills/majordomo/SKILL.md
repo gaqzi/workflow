@@ -119,20 +119,25 @@ yourself; when the user reports the statusline's number, it wins.
 - Past the budget, also: suggest one whenever the next piece of work
   is not closely related to the current one.
 
-While a dispatch chain is in flight, suggest no hand-off and do not
-stop for the context budget, however far past it the session is;
-dispatch's usage-window pause still applies. A chain is in flight
-from its start until its close-out is done, also while it is stopped
-with parked stories awaiting the user or paused for the usage window.
-After close-out, suggest a hand-off if the budget calls for it. A
-hand-off mid-chain restarts work the user wants finished.
+While a story of a dispatch chain is in flight, suggest no hand-off and
+do not stop for the context budget, however far past it the session is;
+dispatch's usage-window pause still applies. A story is in flight from
+its implementer's spawn until it has landed on the feature branch, also
+while it is parked awaiting the user; the feature review counts as one,
+from the reviewers' spawn until the feature has landed on main. A
+hand-off then restarts work the user wants finished. At a story
+boundary, when nothing is in flight, suggest a hand-off if the budget
+calls for it; its message names the chain ledger's path, so the fresh
+session loads dispatch and continues the chain from it. A wake-up set
+for a usage pause dies with this session; the fresh session's dispatch
+checks pacing before the next story and sets its own.
 
 A hand-off means the user clears the session and continues in a fresh
 majordomo session; every suggestion prefers that over compacting or
 carrying on. It travels as a short message the user pastes into the
 new session, with no file written for it, and carries only what the
 next session needs: where the backlog is, the decisions taken, and
-what is in flight.
+what is in flight or, at a story boundary, the chain ledger's path.
 
 ## Session shape
 
