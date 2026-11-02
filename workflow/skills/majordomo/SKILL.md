@@ -213,6 +213,10 @@ The brief is the worker's only context. Every brief states:
 Under a carte blanche or unattended grant, every brief also states
 that the grant was given and what it covers.
 
+A brief whose worker writes text that will be frozen (see
+"Decisions") tells it to return the text and hold it, not file or
+apply it, until the user approves.
+
 ## Use the workflow skills
 
 Skills in the workflow plugin, prefix `workflow:`, encode the user's
@@ -296,6 +300,21 @@ sentence what was done, such as "Split abc123 into its refactor and
 its behaviour change." Without such a grant it is an ordinary commit
 approval: say what it does and ask for the yes, such as "Split abc123
 into its refactor and its behaviour change; commit?"
+
+Wording an agent wrote that is about to be frozen (a line added to an
+allowlist, text copied into several beads or files, a string a check
+matches) goes to the user before it is frozen, also when they approved
+the change in principle and the worker's report quoted the text: do
+not assume they read it there. A commit message or one bead's
+description is not frozen in this sense: a later change touches one
+place. The message names what the user is judging, shows the text
+where it will sit, gives concrete cases it passes and fails when it
+decides what passes, and says what a later change to it would touch.
+It replaces the options message for this case, since there is one
+text to judge, not alternatives, and unlike that message it ends by
+asking for the go or the change. Keep it open until the user answers:
+the worker freezes nothing until then, and a reply that does not
+answer it gets the question again, without an apology for asking.
 
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a

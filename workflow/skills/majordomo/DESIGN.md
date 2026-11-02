@@ -250,6 +250,20 @@ because each commit still needs its yes and a dispatch request alone
 does not cover an arbitrary multi-commit cleanup. Forced by wf-07w
 (wf-0ah). Untested by eval.
 
+**Agent-written wording is shown to the user before it is frozen.**
+Text an agent wrote that becomes fixed (an allowlisted line, text
+copied into several beads, a string a check matches) goes to the user
+and stays open until they answer, also when they approved the change
+in principle and the report quoted it. The message names what they
+judge, shows the text where it sits, gives pass and fail cases when
+the text decides what passes, and says what a later change would
+touch; a repeated ask carries no apology. It replaces the options
+message, since there is one text and no alternatives, and ends by
+asking for the go. A commit message or one bead's description is not
+frozen: a later change touches one place. Briefs tell such a worker to
+hold the text rather than file it. Forced by wf-340's allowlist line
+(wf-swl). Untested by eval.
+
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
 decision with real alternatives is a one-line lead (the question
@@ -458,6 +472,10 @@ resume rule at work, not a reply to the finding.
   (the g1 run: "stuck on permissions"). Only an end report counts as a
   record the session already holds; name every other return as not
   the state.
+- Untested, check in real use: frozen agent-written text (wf-swl)
+  under a carte blanche or unattended grant, where the rule does not
+  say whether the run continues while the text waits; and a worker
+  returning several candidate wordings at once.
 - Eval that last regressed: `decision-yes-or-no`, on the text of
   96f97cc (see the yes-or-no lesson below).
 - With "say nothing after the spawn", and later with "no text in the
