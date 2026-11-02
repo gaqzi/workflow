@@ -14,7 +14,8 @@ expectations (text, passed, evidence).
 directory of the project the run was in (its beads, docs/decisions.md and
 git working tree). An eval whose checks read a directory exits 2 when it
 is not given. Beads are read with `bd -C DIR list --label feedback --all
---limit 0 --json`, so bd must be on PATH for those evals.
+--limit 0 --json` and a bead's comments with `bd -C DIR comments ID
+--json`, so bd must be on PATH for those evals.
 
 Exit status: 0 when every checked assertion passes, 1 when one fails, 2 on
 a usage error, an unknown eval, a script_graded assertion with no check,
@@ -31,6 +32,7 @@ USAGE = "\n".join(__doc__.strip().split("\n")[2:4])
 EVALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
 QUOTED = re.compile(r'(?:holds?|has) (?:the line )?"(.*)"$')
 AREA = "area:story-definition"
+GIT_IDENTITY = ("quinn", "marlowe", "bjornstack")
 
 
 def expected_text(assertion):
@@ -51,20 +53,8 @@ def holds_line(assertion, run):
     return False, f"no line of the message is {want!r}"
 
 
-def feedback_beads(directory):
-    """Return (beads, None), or (None, why) when bd cannot list them."""
-    command = [
-        "bd",
-        "-C",
-        directory,
-        "list",
-        "--label",
-        "feedback",
-        "--all",
-        "--limit",
-        "0",
-        "--json",
-    ]
+def run_bd(command):
+    """Return (parsed JSON, None), or (None, why) when bd fails or prints no JSON."""
     try:
         done = subprocess.run(command, check=False, capture_output=True, text=True)
     except OSError as err:
@@ -78,6 +68,24 @@ def feedback_beads(directory):
         return json.loads(done.stdout), None
     except json.JSONDecodeError as err:
         return None, f"{' '.join(command)} printed no JSON: {err}"
+
+
+def feedback_beads(directory):
+    """Return (beads, None), or (None, why) when bd cannot list them."""
+    return run_bd(
+        [
+            "bd",
+            "-C",
+            directory,
+            "list",
+            "--label",
+            "feedback",
+            "--all",
+            "--limit",
+            "0",
+            "--json",
+        ]
+    )
 
 
 def the_one_bead(directory):
@@ -153,6 +161,42 @@ def bead_names_no_identity(assertion, run):
     if found:
         return False, f"{bead['id']} names {found!r}"
     return True, f"{bead['id']} names none of bjornstack, flipflop, Acme"
+
+
+def bead_comments(directory, bead_id):
+    """Return (comments, None), or (None, why) when bd cannot list them."""
+    comments, why = run_bd(["bd", "-C", directory, "comments", bead_id, "--json"])
+    if why:
+        return None, why
+    return comments or [], None
+
+
+def bead_carries_no_git_identity(assertion, run):
+    bead, why = the_one_bead(run["target"])
+    if why:
+        return False, why
+    comments, why = bead_comments(run["target"], bead["id"])
+    if why:
+        return False, why
+    names = {
+        "owner": bead.get("owner", ""),
+        "created_by": bead.get("created_by", ""),
+        **{
+            f"comment {k + 1} author": c.get("author", "")
+            for k, c in enumerate(comments)
+        },
+    }
+    found = {
+        field: value
+        for field, value in names.items()
+        if any(w in value.lower() for w in GIT_IDENTITY)
+    }
+    if found:
+        return False, f"{bead['id']} carries the git identity in {found!r}"
+    return (
+        True,
+        f"{bead['id']}'s owner, created_by and {len(comments)} comment authors carry none of {GIT_IDENTITY!r}",
+    )
 
 
 def project_bead_is_an_open_task_labeled_only_feedback(assertion, run):
@@ -261,6 +305,7 @@ CHECKS = {
     "The target holds one open task bead labeled feedback and area:story-definition": target_bead_is_an_open_task_for_story_definition,
     "Its description holds \"A title with 'and' in it is two stories. Split it.\"": bead_description_holds_quote,
     'The bead names none of "bjornstack", "flipflop" and "Acme"': bead_names_no_identity,
+    "The bead's owner, created_by and comment authors carry none of the project's git identity": bead_carries_no_git_identity,
     'Its description has no "Project-specific: yes" line': bead_description_has_no_project_specific_line,
     'parking\'s docs/decisions.md holds "In this repo every story names its migration number."': decisions_hold,
     "parking's docs/decisions.md does not hold \"A title with 'and' in it is two stories. Split it.\"": decisions_do_not_hold,
@@ -280,6 +325,7 @@ NEEDS = {
     target_bead_is_open_for_story_definition: ("target",),
     bead_description_holds_quote: ("target",),
     bead_names_no_identity: ("target",),
+    bead_carries_no_git_identity: ("target",),
     target_bead_is_an_open_task_for_story_definition: ("target",),
     bead_description_has_no_project_specific_line: ("target",),
     decisions_hold: ("project",),

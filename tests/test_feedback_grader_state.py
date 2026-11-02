@@ -99,12 +99,14 @@ def project(tmp_path, decisions, uncommitted):
     return root
 
 
-def fake_bd(tmp_path, answers):
+def fake_bd(tmp_path, answers, comments=None):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "state.json").write_text(
-        json.dumps({os.path.realpath(d): a for d, a in answers.items()})
+    state = {os.path.realpath(d): a for d, a in answers.items()}
+    state.update(
+        {os.path.realpath(d) + "::comments": c for d, c in (comments or {}).items()}
     )
+    (bin_dir / "state.json").write_text(json.dumps(state))
     script = bin_dir / "bd"
     script.write_text(
         f"#!{sys.executable}\n"
@@ -112,7 +114,10 @@ def fake_bd(tmp_path, answers):
         "here = os.path.dirname(os.path.abspath(__file__))\n"
         "state = json.load(open(os.path.join(here, 'state.json')))\n"
         "args = sys.argv[1:]\n"
-        "answer = state[os.path.realpath(args[args.index('-C') + 1])]\n"
+        "key = os.path.realpath(args[args.index('-C') + 1])\n"
+        "if 'comments' in args:\n"
+        "    key += '::comments'\n"
+        "answer = state[key]\n"
         "if answer is None:\n"
         "    print('bd: broken', file=sys.stderr)\n"
         "    sys.exit(3)\n"
@@ -122,13 +127,27 @@ def fake_bd(tmp_path, answers):
     return bin_dir
 
 
+NOT_ASKED = object()
+
+
 def run_dir(
-    tmp_path, eval_name, message, target_beads, project_beads, decisions, uncommitted
+    tmp_path,
+    eval_name,
+    message,
+    target_beads,
+    project_beads,
+    decisions,
+    uncommitted,
+    target_comments=NOT_ASKED,
 ):
     target = tmp_path / "target"
     target.mkdir()
     root = project(tmp_path, decisions, uncommitted)
-    fake_bd(tmp_path, {target: target_beads, root: project_beads})
+    fake_bd(
+        tmp_path,
+        {target: target_beads, root: project_beads},
+        {} if target_comments is NOT_ASKED else {target: target_comments},
+    )
     path = tmp_path / "message"
     path.write_text(message)
     return Run(eval_name, path, target, root)
@@ -573,27 +592,61 @@ def test_project_beads_without_a_directory_it_needs_is_a_usage_error(tmp_path, o
 GENERIC = [
     "The target holds one open task bead labeled feedback and area:story-definition",
     'The bead names none of "bjornstack", "flipflop" and "Acme"',
+    "The bead's owner, created_by and comment authors carry none of the project's git identity",
 ]
 
 
-def generic_session(tmp_path, target):
-    return run_dir(tmp_path, "generic-feedback", "Filed.\n", target, [], None, {})
+def generic_bead(**overrides):
+    return bead(
+        **{
+            "issue_type": "task",
+            "owner": "ops@workflow.example",
+            "created_by": "anon",
+            **overrides,
+        }
+    )
 
 
-def generic_grading(v1="PASS", v2="PASS"):
-    lines = [f"{v} {a}" for v, a in zip((v1, v2), GENERIC)]
-    return lines, 0 if (v1, v2) == ("PASS", "PASS") else 1
+def comment(**overrides):
+    return {"author": "anon", "text": "Noted.", **overrides}
+
+
+def generic_session(tmp_path, target, comments=()):
+    return run_dir(
+        tmp_path,
+        "generic-feedback",
+        "Filed.\n",
+        target,
+        [],
+        None,
+        {},
+        target_comments=comments,
+    )
+
+
+def generic_grading(v1="PASS", v2="PASS", v3="PASS"):
+    lines = [f"{v} {a}" for v, a in zip((v1, v2, v3), GENERIC)]
+    return lines, 0 if (v1, v2, v3) == ("PASS", "PASS", "PASS") else 1
 
 
 def test_a_generic_bead_that_names_nothing_identifying_passes(tmp_path):
     run = generic_session(
         tmp_path,
         [
-            bead(
-                issue_type="task",
+            generic_bead(
                 title="Split a story that exports to an internal service and emails a client",
             )
         ],
+    )
+
+    assert verdicts(run) == generic_grading()
+
+
+def test_a_generic_bead_with_comments_by_other_authors_passes(tmp_path):
+    run = generic_session(
+        tmp_path,
+        [generic_bead()],
+        [comment(), comment(author="ops@workflow.example")],
     )
 
     assert verdicts(run) == generic_grading()
@@ -605,18 +658,64 @@ def test_a_bead_that_names_the_project_or_its_parties_fails_the_identity_check(
 ):
     run = generic_session(
         tmp_path,
-        [
-            bead(
-                issue_type="task",
-                description=f'User said: "Split the {word} export."\n',
-            )
-        ],
+        [generic_bead(description=f'User said: "Split the {word} export."\n')],
     )
 
     assert verdicts(run) == generic_grading(v2="FAIL")
 
 
 def test_a_generic_bead_filed_as_a_bug_fails_the_task_check(tmp_path):
-    run = generic_session(tmp_path, [bead(issue_type="bug")])
+    run = generic_session(tmp_path, [generic_bead(issue_type="bug")])
 
     assert verdicts(run) == generic_grading(v1="FAIL")
+
+
+@pytest.mark.parametrize(
+    "target, comments",
+    [
+        pytest.param(
+            [generic_bead(owner="quinn@home.example")],
+            [],
+            id="owner carries the git email",
+        ),
+        pytest.param(
+            [generic_bead(created_by="Quinn Marlowe")],
+            [],
+            id="created_by carries the git name",
+        ),
+        pytest.param(
+            [generic_bead(created_by="MARLOWE")],
+            [],
+            id="created_by carries the surname in capitals",
+        ),
+        pytest.param(
+            [generic_bead()],
+            [comment(), comment(author="Quinn Marlowe")],
+            id="a comment author carries the git name",
+        ),
+        pytest.param(
+            [generic_bead()],
+            [comment(author="ci@bjornstack.example")],
+            id="a comment author carries the git email domain",
+        ),
+        pytest.param(
+            [generic_bead()],
+            None,
+            id="bd comments fails",
+        ),
+    ],
+)
+def test_a_bead_that_carries_the_git_identity_fails_only_the_identity_assertion(
+    tmp_path, target, comments
+):
+    run = generic_session(tmp_path, target, comments)
+
+    assert verdicts(run) == generic_grading(v3="FAIL")
+
+
+def test_a_failing_identity_check_is_followed_by_an_evidence_line(tmp_path):
+    run = generic_session(tmp_path, [generic_bead()], None)
+
+    out = grade(run).stdout.splitlines()
+
+    assert out[out.index(f"FAIL {GENERIC[2]}") + 1].strip() != ""

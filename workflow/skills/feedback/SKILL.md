@@ -136,8 +136,9 @@ file each item there as below. The reply to this question is handled as the repl
 is (see "Feedback that leaves the project").
 
 A project item kept in the project's beads is one open task bead,
-filed with plain `bd` run in the project directory: not `bd -C`, and
-never in the target's database. Label it `feedback`, plus `area:<area>` with the
+filed with plain `bd` run in the project directory, not through
+`target-bd`: not run from the target's directory, and never in the
+target's database. Label it `feedback`, plus `area:<area>` with the
 area the user named when the project has
 `.beads/workflow-project-areas.json` and the area is an exact key
 under `areas` in that file and matches `^[a-z0-9-]+$`; any other area
@@ -172,12 +173,27 @@ __BD_INPUT__
 ## Where it goes
 
 The target is the repo in `FEEDBACK_REPO` when it is set, else
-`$HOME/workspace/skills--private`. Reach it with `bd -C`, from
-wherever the session runs:
+`$HOME/workspace/skills--private`. Run every `bd` call to it through the
+wrapper script `target-bd`, never `bd -C`. `<base-dir>` in the commands
+below stands for the skill's base directory, given when the skill loads
+and written in single quotes, with any `'` in it written as `'\''`.
+Never use the bare relative path `scripts/target-bd`: the session runs
+in the project, which may hold a script of that name or none:
 
 ```bash
-bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" <args>
+'<base-dir>/scripts/target-bd' <bd args...>
 ```
+
+bd stamps owner, created_by and comment author from an actor it
+resolves from the environment (BEADS_ACTOR, BD_ACTOR), then the git
+identity (GIT_AUTHOR_*, GIT_COMMITTER_*, EMAIL, GIT_CONFIG_*, else the git
+config the directory it runs in resolves). BEADS_DIR, BD_* and GIT_DIR
+can also point bd at another database. The wrapper runs bd in the
+target's directory and clears EMAIL and every variable whose name starts
+with GIT_, BEADS_ or BD_ first, so the stamps come from the git config
+the target's directory resolves (its local config, else the user's
+global one), never from the session's or the project's, and the bead
+lands in the target's own database.
 
 The real target lies outside the session's working directory, so
 those calls are made with `dangerouslyDisableSandbox: true` from the
@@ -186,8 +202,8 @@ it that way and do not count it as failed. A target under the session
 scratchpad works inside the sandbox.
 
 Before any filing, check that the target holds its own beads
-database, because `bd -C` on a subdirectory without one silently uses
-a parent's:
+database, because `bd` in a subdirectory without one silently walks up to
+a parent's database:
 
 ```bash
 test -d "${FEEDBACK_REPO:-$HOME/workspace/skills--private}/.beads"
@@ -199,7 +215,7 @@ so the open count is unavailable.
 
 ## When a call fails
 
-A `bd -C` call that exits non-zero is treated the same whatever the
+A `bd` call to the target that exits non-zero is treated the same whatever the
 cause (no such directory, a directory with no beads database, anything
 else). It is not retried. Do not look for another target. What it
 leaves unfiled depends on the call:
@@ -211,7 +227,7 @@ leaves unfiled depends on the call:
 - The count query failed: no concept is affected. Only the open count
   changes, and `<k>` stays as it was.
 
-The count query still runs after other `bd -C` calls failed. "Open
+The count query still runs after other calls to the target failed. "Open
 count unavailable" rests only on the count query's own result (or on
 the target having no `.beads`, where it is not run), never on another
 call's failure.
@@ -236,7 +252,7 @@ feedback beads of each skill the run has concepts for, with their
 descriptions:
 
 ```bash
-bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
+'<base-dir>/scripts/target-bd' list \
   --status open --label feedback --label area:<skill-name> --limit 0 --json
 ```
 
@@ -251,7 +267,7 @@ concept with no such bead is filed as below. Pass the comment through a
 file as well, written with the Write tool to the session scratchpad:
 
 ```bash
-bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" comments add <bead-id> \
+'<base-dir>/scripts/target-bd' comments add <bead-id> \
   -f <scratchpad file holding the Situation block>
 ```
 
@@ -282,7 +298,7 @@ heredoc terminator would end it early and run the rest as shell. Only
 the title, which you wrote, goes on the command line:
 
 ```bash
-bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" create \
+'<base-dir>/scripts/target-bd' create \
   "$(cat <<'__BD_INPUT__'
 <title>
 __BD_INPUT__
@@ -322,7 +338,7 @@ after the run has filed, so it includes what the run just created.
 Read it from the target; do not work it out from what you remember:
 
 ```bash
-bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
+'<base-dir>/scripts/target-bd' list \
   --label feedback --label area:<skill-name> --status open --limit 0 --json
 ```
 

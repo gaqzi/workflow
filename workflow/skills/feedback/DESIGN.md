@@ -61,7 +61,21 @@ Non-goals:
   the area label, the scheme project-setup stamps on this repo (one
   area per workflow skill), so one scheme serves both.
 - Target: `FEEDBACK_REPO` when set, else
-  `$HOME/workspace/skills--private`, through `bd -C`. The variable
+  `$HOME/workspace/skills--private`, reached only through
+  `'<base-dir>/scripts/target-bd'`, never `bd -C`. The session runs in the
+  project, so a relative path would find no script there, or the
+  project's own. The wrapper `cd`s to the target
+  (exiting non-zero with the directory in the message if it cannot),
+  clears EMAIL and every variable whose name starts with GIT_, BEADS_ or
+  BD_, then execs bd. bd resolves owner, created_by and comment author
+  from the actor variables, then the git identity variables, then the
+  git config the directory it runs in resolves (the target's local
+  config, else the user's global), so with them cleared the session's
+  identity never applies. GIT_DIR, BEADS_DIR and similar would also
+  redirect the bead to another database. The `cd` ignores CDPATH so it
+  cannot print to stdout. A wrapper rather than prose because an agent
+  that must remember to unset the variables on
+  each call will eventually not, and the leak is silent. The variable
   lets evals point at a scratchpad repo, never the real one. The real
   target lies outside the session's directory, so its calls are made
   with the Bash sandbox disabled from the first attempt, as crumb's
@@ -83,7 +97,7 @@ Non-goals:
   `User said:` holding the user's words verbatim.
 - A repeat joins the record that holds it. Once per run, after
   grouping and before filing, the run lists the open feedback beads of
-  the skill (`bd -C <target> list --status open --label feedback
+  the skill (`'<base-dir>/scripts/target-bd' list --status open --label feedback
   --label area:<skill-name> --limit 0 --json`, because `bd search` matches
   titles only) and judges each concept against their titles and
   descriptions with the grouping test. A match gets the Situation
@@ -103,11 +117,11 @@ Non-goals:
   other than feedback loaded the line is `Feedback: 0 filed this session.` and the target
   is not read.
 - Before any filing the run checks that the target holds its own
-  `.beads`, because `bd -C` on a subdirectory without one silently
+  `.beads`, because `bd` in a subdirectory without one silently
   uses a parent's database. Without it the target is treated as
   unreachable: every concept is not filed, no `bd` call writes to it,
   and the count query is not run, so the open count is unavailable.
-- A `bd -C` call that exits non-zero is treated alike, whatever the
+- A `bd` call to the target that exits non-zero is treated alike, whatever the
   cause (missing directory, directory with no beads database,
   anything else), is not retried, and no other target is tried. What
   it leaves unfiled depends on the call: a failed open-bead list
@@ -162,7 +176,8 @@ Non-goals:
   `bd where` differs by path, so neither a path compare nor `bd where`
   catches it. A pick files one open task per item
   with plain `bd` in the project directory (the project's own
-  database, not the target's `bd -C`), labeled `feedback` plus, only
+  database, not run from the target's directory and not through the
+  wrapper), labeled `feedback` plus, only
   with the areas file, `area:<the area the user named>`, and no other
   label. The area is used only when it is an exact key of the areas
   file and matches `^[a-z0-9-]+$` (it reaches the command line); else
