@@ -9,6 +9,10 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-zs6 | A session ends on the phrase 'land the plane', and any skill with close-out work listens for it | repo |
 | wf-36b | Inside the sandbox, majordomo evals grade the attempt: the session's resume call and the runner's merge command, not the resumed run or main's merge | majordomo |
 | wf-jyb | When the SendMessage that resumes a dispatch runner fails, the session spawns no replacement runner and tells the human in one sentence | majordomo |
+| wf-clc | Never leave things half-working: check before the first write, leave a resumable state, never overwrite what cannot be parsed | repo |
+| wf-ml0 | The fast loop stays fast: default script/test under 15 s; slow tests and checks only under --full | repo |
+| wf-gck | Test only what code cannot check: evals for agent behaviour only, no unit tests in stories, mutation testing only for critical rules | repo |
+| wf-hik | Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing | repo |
 
 ## Accepted
 
@@ -67,6 +71,88 @@ Spawn a fresh runner from the ledger (forks state, contradicts the one-runner co
 #### How it was decided
 
 Decided by the user in chain wf-07w (ruling of 2026-11-01, agreed at close-out 2026-11-02). Evidence: wf-07w.3 runs 6 and 7.
+
+### wf-clc: Never leave things half-working: check before the first write, leave a resumable state, never overwrite what cannot be parsed
+
+Areas: repo
+
+\## Context
+Scripts and installers in this repo write into other repos and into the beads database, and later runs read what earlier runs left.
+
+\## Decision
+A script or installer checks everything it can before its first write, and refuses then rather than start. Once it is writing, a failure leaves a state the next run can resume or refuse cleanly, never one it misreads. It never overwrites a file it cannot parse. A stamp or record claims only what is actually on disk.
+
+\## Rationale
+A half-applied state is misread or refused by every later run, and is harder to recover than a clean refusal.
+
+\## Alternatives Considered
+Best-effort writes with a repair step afterwards.
+
+#### How it was decided
+
+Decided by the user as a repo-wide tenet, 2026-11-02.
+
+### wf-ml0: The fast loop stays fast: default script/test under 15 s; slow tests and checks only under --full
+
+Areas: repo
+
+\## Context
+script/test runs after every change; slow tests (real bd) and check scripts would make it a step people skip.
+
+\## Decision
+Default script/test stays under 15 s. Slow tests (real bd) and check scripts run only under --full, with their own time budget. When the suite outgrows its target, removing or merging tests is the user's call.
+
+\## Rationale
+A loop that is fast gets run every time; a slow one gets skipped.
+
+\## Alternatives Considered
+One suite that runs everything every time.
+
+#### How it was decided
+
+Decided by the user as a repo-wide tenet, 2026-11-02.
+
+### wf-gck: Test only what code cannot check: evals for agent behaviour only, no unit tests in stories, mutation testing only for critical rules
+
+Areas: repo
+
+\## Context
+Evals and mutation runs cost model time; a shell check costs almost nothing.
+
+\## Decision
+Keep an eval only for agent behaviour a shell check cannot catch. Stories do not list unit tests (they are implied; the implementer writes them). Mutation testing is only for critical rules, at most 10 mutants per review.
+
+A rule is critical when being wrong would do silent or irreversible damage: it destroys or corrupts data that cannot be regenerated (beads DB, user files, git history); writes or deletes outside its intended target (overwrite, path escape, rm); leaves state later runs misread or refuse (half-applied install, a stamp that lies); or lets untrusted input cross a trust boundary (bd output or file contents into a shell, secrets). The test: if this rule were wrong, would we see it before harm is done, and would a revert fix it? Both yes means not critical. Wording, output format, refusal messages, ordering and speed are never critical.
+
+\## Rationale
+Spend test effort where a mistake is silent or cannot be undone; everything else real use exposes and a revert fixes.
+
+\## Alternatives Considered
+Mutation testing every rule; evals for behaviour a script could check.
+
+#### How it was decided
+
+Decided by the user as a repo-wide tenet, 2026-11-02.
+
+### wf-hik: Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing
+
+Areas: repo
+
+\## Context
+Review-fix commits stacked on top of a story buried its change in git log (wf-tzm: wf-5gs.6 landed 1 behavioural commit and 8 from fix rounds).
+
+\## Decision
+One change per commit, structural separate from behavioural. A review fix is a `git commit --fixup` touching only the target commit's files. Fixups are autosquashed before landing, with a check that the tree is unchanged and each commit passes.
+
+\## Rationale
+Each landed commit reads as one reviewable change and stays bisectable; reviewers still see the fix diff before the squash.
+
+\## Alternatives Considered
+Stacking fix commits on top; amending in place (reviewers lose the fix diff).
+
+#### How it was decided
+
+Decided by the user as a repo-wide tenet, 2026-11-02.
 
 ## To decide
 

@@ -19,15 +19,16 @@ is; review sits one tier above execution.
 Models: runs use the model an agent's frontmatter declares, otherwise
 sonnet. Medium effort unless the skill's DESIGN.md says otherwise.
 
-Review ladder: sonnet, then opus, each reading the text as fixed by
-the one before. A rung that finds only minor issues (wording,
-wrapping, a pointer) ends the ladder once they are applied. A major
-finding (a rule an agent would apply differently) is fixed and the
-next rung reads the fix. Fable reviews only when sonnet and opus
-disagree on whether a finding is major, or when the skill's DESIGN.md
-Lessons records that this rule regressed on fable before. Cap at five
-reviews per change: if the text still fails, the rule is wrong, not
-the wording, and that goes to the user.
+Review ladder: sonnet and opus review, and the runs below launch with
+them, in one parallel batch on the same snapshot. Findings that are
+all minor (wording, wrapping, a pointer) end the ladder once they are
+applied. A major finding (a rule an agent would apply differently)
+means redraft, then rerun both the reviews and the runs on the new
+snapshot. Fable reviews only when sonnet and opus disagree on whether
+a finding is major, or when the skill's DESIGN.md Lessons records
+that this rule regressed on fable before. Cap at five reviews per
+change: if the text still fails, the rule is wrong, not the wording,
+and that goes to the user.
 
 Runs, sized to the change:
 - Wording or a pointer: one sonnet review, no runs.
@@ -82,7 +83,9 @@ Bump the version in both plugin.json and marketplace.json once per
 batch of committed skill changes, following semver: patch for a fix
 or wording, minor for a new skill, agent, or rule an agent would
 apply differently, major for a change that breaks how a skill is
-invoked.
+invoked. The bump goes inside the last commit of a batch, never a
+commit of its own. An unrelated fix that lands mid-chain is its own
+batch and takes its own patch bump in its fix commit.
 
 <!-- workflow:project-setup -->
 ## BEADS WITH DECISIONS
