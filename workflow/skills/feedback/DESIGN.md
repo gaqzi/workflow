@@ -1,0 +1,82 @@
+# feedback: design record
+
+For maintainers of this skill. Not referenced from SKILL.md, so agents
+never load it. It is the current expected state of the skill: what it
+is for, the rules in force and why, how it is judged. History is in
+git.
+
+## Description (what and why)
+
+Records each pushback the user makes in a session against the
+workflow skill it concerns, as a bead in the skills repo, so a
+correction is made once instead of repeated next session. The user
+runs it as `/feedback`. It only captures: turning filed items into
+skill rules is a later pass, outside this skill.
+
+Goals, in priority order:
+
+1. A pushback the user made is not lost when the session ends.
+2. Each item lands against the skill it concerns, with the user's
+   words verbatim, so the later pass has the raw example.
+3. Capture costs the user nothing at the close of a session.
+
+Non-goals:
+
+- Processing filed items into rules, or reading them back out.
+- Filing items as they arise; capture runs once.
+- Asking the user to confirm items.
+- Remote sync of the target (no `bd dolt push`).
+
+## Design (how)
+
+### Decisions
+
+- Capture runs once, over the whole session, without confirmation.
+  Asking would slow closing the session, and the later processing
+  pass wants many raw examples with their full nuance; deciding what
+  to keep belongs to that pass, not to capture.
+- What counts as an item: a pushback the user made, or a defect
+  observed in a run with what it cost (a restart, a stopped story, a
+  question that should not have reached the user). An agent's own
+  improvement idea with no observed cost is not filed, and agreement
+  is not a pushback. The observed cost is what makes an item worth a
+  rule; an idea with none gives the later pass nothing to weigh. This
+  narrows capture; it adds no confirmation step.
+- The skill an item concerns is the workflow skill loaded when the
+  pushback was made, named without the plugin prefix. That name is
+  the area label, the scheme project-setup stamps on this repo (one
+  area per workflow skill), so one scheme serves both.
+- Target: `FEEDBACK_REPO` when set, else
+  `$HOME/workspace/skills--private`, through `bd -C`. The variable
+  lets evals point at a scratchpad repo, never the real one. The real
+  target lies outside the session's directory, so its calls need the
+  Bash sandbox disabled, as crumb's do.
+- Item bead: one open task per pushback, labels `feedback` and
+  `area:<skill-name>`, no other label, never `--type decision`. Its
+  title is the constraint read aloud, so it can be followed alone.
+  Its description is `Skill:`, then a `Situation:` block with `Step:`,
+  `Proposed:` and `User said:` holding the user's words verbatim.
+- User text reaches bd through a file, never the shell: each
+  description or comment body is written to the session scratchpad
+  with the Write tool and passed as `--body-file` (create) or `-f`
+  (`comments add`). A heredoc with a fixed terminator would let a line
+  of the user's words equal to it end the heredoc early and run the
+  rest as shell, in a call made with the sandbox off. Only the title,
+  which the model wrote, goes on the command line.
+
+## Acceptance (how we judge it)
+
+No evals yet. These scenarios are untested beyond the sonnet review of
+SKILL.md and real use:
+
+- A pushback becomes a bead: after story-definition proposed a
+  scaffolding story one in the Skeleton phase and the user rejected
+  it, `/feedback` leaves one open task labeled `feedback` and
+  `area:story-definition` and nothing else, with `Skill:` and a
+  Situation holding Step, Proposed and the user's words verbatim.
+- Agreement is not recorded: after "Yes, go with that.", `/feedback`
+  leaves no bead labeled `feedback`.
+
+## Lessons
+
+None.

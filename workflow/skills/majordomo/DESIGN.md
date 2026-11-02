@@ -49,6 +49,13 @@ tells its coordinator: its reference files are read, and a dispatch's
 coordinator steps (ledger, briefs, pace.sh, the diff, the landing, the
 suite on main) are done with the files and commands they need, as is
 landing an isolated worker's approved commit (see Commits).
+Feedback's filing is another named exception: the session runs its
+steps itself, both the `bd -C` calls to the target repo outside the
+current directory and its project-side steps (reads of the project's
+`CLAUDE.md`, `.beads/metadata.json` and
+`.beads/workflow-project-areas.json`, the append to the project's
+decisions file, a plain `bd create` in the project). Only the session
+holds the pushbacks, so no worker brief is shorter than doing it.
 Everything else goes to a scout or a worker.
 
 **Dispatch is coordinated from this session (decision wf-jdc).** The
