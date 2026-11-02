@@ -4,6 +4,15 @@ Never commit without the user's approval in the same conversation.
 Show the diff or describe it, ask, and commit only after a yes. Each
 approval covers one commit.
 
+## BRANCHES
+
+Every change is made on its own branch in its own worktree, never in
+the main checkout. Main only takes fast-forward merges of finished
+branches. Main is not pushed until the human approves, so a branch
+can still be squashed or rebased before it lands. A branch other than
+main may be rewritten after it is pushed. Rewriting main's pushed
+history needs the human's approval each time.
+
 ## TENETS
 
 These settle the calls that would otherwise go to the user. Where a
