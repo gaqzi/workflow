@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files without asking for confirmation."
+description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation."
 ---
 
 # Feedback
@@ -41,6 +41,51 @@ behaviour the pushback is about, not merely one that was loaded: when
 several are loaded, a correction of how a brief was sliced belongs to
 the skill that sliced it. Name it without the plugin prefix:
 `story-definition`, not `workflow:story-definition`.
+
+## Whose item it is
+
+Feedback about a workflow skill goes to the target, below. Everything
+else the user corrected belongs to the project at hand, the git repo
+the session runs in, and never goes to the target. A pushback is about
+the skill when its rule would hold in any project that uses the skill;
+when it would hold only in the project where the session runs, it is
+the project's. One session usually has both kinds; sort
+each pushback, then group and file only the skill's, as below. Project
+items are not counted in `<n>`. When the session runs in the target
+repo itself, a project item still goes to the project's place for
+decisions, not to a bead.
+
+## Recording a project item
+
+The project's own convention comes first. Read the project's
+`CLAUDE.md` for a statement of where its decisions go. When it names a
+file inside the project's working tree, append the user's words,
+verbatim, as a new list item at the end of that file (create the file
+if it does not exist yet), and ask nothing. Write nowhere else. The
+file's resolved path (`realpath`, of its directory when the file does
+not exist yet) must lie under `git rev-parse --show-toplevel`, and the
+file must not be a symlink. A place the `CLAUDE.md` names that is not
+such a file (decision beads, a wiki, a path outside the working tree,
+a symlink, a path that resolves outside it) counts as no place stated.
+
+When the project states no such place, record nothing and ask the
+user, in the run's last message, how to record the user's words in the
+project. One question covers all the project items of the run; quote
+every one of them. Suggest project-setup, and mark it as the
+preferred option when the project has a `.beads` directory. Suggest
+the other common option with this line, exactly:
+
+```
+- DESIGN.md at the project root, the other common option.
+```
+
+That question is the only one this skill asks. It changes nothing in
+the project, the target or any other file. If the user then picks
+that file, append their words there as a new list item. If they pick
+project-setup, tell them to run `/project-setup install` and record
+nothing now. If they decline, record nothing and keep the item
+nowhere: no file, no bead, no note. The reply is handled where it
+arrives and starts no new capture run.
 
 ## Where it goes
 
@@ -177,6 +222,16 @@ that was loaded and had no pushback still gets its line.
 Feedback: <n> filed this session, <m> open for <skill-name>.
 ```
 
+When the run recorded project items, the line gains `<p> routed to
+the project` right after the filed count, and only then. `<p>` is the
+number of project items the run wrote into the project, counted once
+for the run, so only the first counts line printed carries it. An item the run asked
+about and did not record is not counted.
+
+```
+Feedback: <n> filed this session, <p> routed to the project, <m> open for <skill-name>.
+```
+
 `<n>` is the number of beads in the target you created plus the
 number you commented on in this session, for that skill only. `<m>` is the number of open
 beads labeled `feedback` and `area:<skill-name>` in the target (the
@@ -190,7 +245,8 @@ bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
 ```
 
 When a concept is not filed (see "When a call fails"), the line gains
-`<k> not filed`, the number of such concepts for that skill:
+`<k> not filed`, the number of such concepts for that skill, after the
+filed count and after `<p> routed to the project` when that is present:
 
 ```
 Feedback: <n> filed this session, <k> not filed, <m> open for <skill-name>.
@@ -210,4 +266,6 @@ title, then the description lines (`Skill:`, `Rule guess:`, `Why:`,
 author keeps what the target did not take.
 
 When the session loaded no workflow skill other than feedback, the line is
-`Feedback: 0 filed this session.` and nothing is read from the target.
+`Feedback: 0 filed this session.` and nothing is read from the target,
+or `Feedback: 0 filed this session, <p> routed to the project.` when
+the run recorded project items.

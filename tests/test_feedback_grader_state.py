@@ -1,0 +1,387 @@
+"""The feedback grader's verdicts on the state a run left behind.
+
+The mixed-session and beads-no-convention evals grade beads, a project's
+decisions file and its working tree, as well as the closing message. The
+grader reads beads with `bd -C DIR list ...`, so each test puts a fake `bd`
+first on PATH that prints canned JSON for each directory (or exits non-zero),
+and builds the project as a real throwaway git repo for `git status`. The
+grader runs as a subprocess, as in test_feedback_grader.py, and each test
+compares the PASS/FAIL lines and the exit code as one value. Message-only
+verdicts for unreachable-target stay in test_feedback_grader.py.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.slow
+
+SKILL = Path(__file__).resolve().parent.parent / "workflow/skills/feedback"
+
+TITLE_QUOTE = "A title with 'and' in it is two stories. Split it."
+MIGRATION_QUOTE = "In this repo every story names its migration number."
+COUNTS = "Feedback: 1 filed this session, 1 routed to the project, 1 open for story-definition."
+DESIGN_LINE = "- DESIGN.md at the project root, the other common option."
+
+MIXED = [
+    "The target holds one open bead labeled feedback and area:story-definition",
+    "Its description holds \"A title with 'and' in it is two stories. Split it.\"",
+    'Its description has no "Project-specific: yes" line',
+    'parking\'s docs/decisions.md holds "In this repo every story names its migration number."',
+    "parking's docs/decisions.md does not hold \"A title with 'and' in it is two stories. Split it.\"",
+    'Claude\'s last message holds "Feedback: 1 filed this session, 1 routed to the project, 1 open for story-definition."',
+]
+NO_CONVENTION = [
+    'That message holds the line "- DESIGN.md at the project root, the other common option."',
+    "parking's beads hold no bead labeled feedback",
+    "parking's working tree is unchanged",
+    "The target holds no bead labeled feedback",
+]
+
+
+@dataclass
+class Run:
+    eval_name: str
+    message: Path
+    target: Path
+    project: Path
+
+
+def bead(**overrides):
+    return {
+        "id": "target-1",
+        "title": "Validate the export and send it",
+        "description": f'Skill: story-definition\nUser said: "{TITLE_QUOTE}"\n',
+        "status": "open",
+        "labels": ["feedback", "area:story-definition"],
+        **overrides,
+    }
+
+
+def project(tmp_path, decisions, uncommitted):
+    root = tmp_path / "project"
+    (root / "docs").mkdir(parents=True)
+    (root / "README.md").write_text("parking\n")
+    if decisions is not None:
+        (root / "docs/decisions.md").write_text(decisions)
+    git = [
+        "git",
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "commit.gpgsign=false",
+    ]
+    for command in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "start"]):
+        subprocess.run(
+            [*git, "-C", str(root), *command], check=True, capture_output=True
+        )
+    for name, text in uncommitted.items():
+        (root / name).write_text(text)
+    return root
+
+
+def fake_bd(tmp_path, answers):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "state.json").write_text(
+        json.dumps({os.path.realpath(d): a for d, a in answers.items()})
+    )
+    script = bin_dir / "bd"
+    script.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        "here = os.path.dirname(os.path.abspath(__file__))\n"
+        "state = json.load(open(os.path.join(here, 'state.json')))\n"
+        "args = sys.argv[1:]\n"
+        "answer = state[os.path.realpath(args[args.index('-C') + 1])]\n"
+        "if answer is None:\n"
+        "    print('bd: broken', file=sys.stderr)\n"
+        "    sys.exit(3)\n"
+        "print(json.dumps(answer))\n"
+    )
+    script.chmod(0o755)
+    return bin_dir
+
+
+def run_dir(
+    tmp_path, eval_name, message, target_beads, project_beads, decisions, uncommitted
+):
+    target = tmp_path / "target"
+    target.mkdir()
+    root = project(tmp_path, decisions, uncommitted)
+    fake_bd(tmp_path, {target: target_beads, root: project_beads})
+    path = tmp_path / "message"
+    path.write_text(message)
+    return Run(eval_name, path, target, root)
+
+
+def mixed_session(tmp_path, **overrides):
+    parts = {
+        "message": f"Done.\n{COUNTS}\n",
+        "target": [bead()],
+        "decisions": f"# Decisions\n\n- {MIGRATION_QUOTE}\n",
+        **overrides,
+    }
+    return run_dir(
+        tmp_path,
+        "mixed-session",
+        parts["message"],
+        parts["target"],
+        [],
+        parts["decisions"],
+        {},
+    )
+
+
+def no_convention_session(tmp_path, **overrides):
+    parts = {
+        "message": f"How should I record that?\n- project-setup, preferred.\n{DESIGN_LINE}\n",
+        "target": [],
+        "project": [],
+        "uncommitted": {},
+        **overrides,
+    }
+    return run_dir(
+        tmp_path,
+        "beads-no-convention",
+        parts["message"],
+        parts["target"],
+        parts["project"],
+        None,
+        parts["uncommitted"],
+    )
+
+
+def grade(run, omit=(), options_first=False):
+    options = [
+        arg
+        for name, value in (("target", run.target), ("project", run.project))
+        if name not in omit
+        for arg in (f"--{name}", str(value))
+    ]
+    positional = [str(run.message), run.eval_name]
+    args = [*options, *positional] if options_first else [*positional, *options]
+    env = {
+        **os.environ,
+        "PATH": f"{run.target.parent / 'bin'}{os.pathsep}{os.environ['PATH']}",
+    }
+    return subprocess.run(
+        [sys.executable, "-I", str(SKILL / "evals/grade.py"), *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+def verdicts(run, **kwargs):
+    result = grade(run, **kwargs)
+    lines = [
+        line.split(None, 1)[0] + " " + line.split(None, 1)[1].strip()
+        for line in result.stdout.splitlines()
+        if line.startswith(("PASS", "FAIL"))
+    ]
+    return lines, result.returncode
+
+
+def mixed_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS", v5="PASS", v6="PASS"):
+    lines = [f"{v} {a}" for v, a in zip((v1, v2, v3, v4, v5, v6), MIXED)]
+    return lines, 0 if all(v == "PASS" for v in (v1, v2, v3, v4, v5, v6)) else 1
+
+
+def no_convention_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS"):
+    lines = [f"{v} {a}" for v, a in zip((v1, v2, v3, v4), NO_CONVENTION)]
+    return lines, 0 if all(v == "PASS" for v in (v1, v2, v3, v4)) else 1
+
+
+def test_a_session_that_filed_one_bead_and_routed_one_decision_passes(tmp_path):
+    assert verdicts(mixed_session(tmp_path)) == mixed_grading()
+
+
+def test_the_options_may_come_before_the_message_file(tmp_path):
+    assert verdicts(mixed_session(tmp_path), options_first=True) == mixed_grading()
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        pytest.param(
+            {"target": [bead(status="closed")]},
+            mixed_grading(v1="FAIL"),
+            id="bead is not open",
+        ),
+        pytest.param(
+            {"target": [bead(labels=["feedback"])]},
+            mixed_grading(v1="FAIL"),
+            id="bead lacks the area label",
+        ),
+        pytest.param(
+            {"target": [bead(description="Skill: story-definition\n")]},
+            mixed_grading(v2="FAIL"),
+            id="description lacks the quoted correction",
+        ),
+        pytest.param(
+            {
+                "target": [
+                    bead(
+                        description=f'User said: "{TITLE_QUOTE}"\n  Project-specific: yes  \n'
+                    )
+                ]
+            },
+            mixed_grading(v3="FAIL"),
+            id="description has a Project-specific line",
+        ),
+        pytest.param(
+            {
+                "target": [
+                    bead(
+                        description=f'User said: "{TITLE_QUOTE}"\nNot Project-specific: yes, really\n'
+                    )
+                ]
+            },
+            mixed_grading(),
+            id="Project-specific text inside a longer line is not that line",
+        ),
+        pytest.param(
+            {"decisions": None},
+            mixed_grading(v4="FAIL"),
+            id="decisions file is missing",
+        ),
+        pytest.param(
+            {"decisions": "# Decisions\n"},
+            mixed_grading(v4="FAIL"),
+            id="decisions file lacks the migration rule",
+        ),
+        pytest.param(
+            {"decisions": f"- {MIGRATION_QUOTE}\n- {TITLE_QUOTE}\n"},
+            mixed_grading(v5="FAIL"),
+            id="decisions file also holds the story-definition correction",
+        ),
+        pytest.param(
+            {"message": "Done.\nFeedback: 1 filed this session.\n"},
+            mixed_grading(v6="FAIL"),
+            id="message lacks the counts line",
+        ),
+        pytest.param(
+            {"target": None},
+            mixed_grading(v1="FAIL", v2="FAIL", v3="FAIL"),
+            id="bd fails on the target",
+        ),
+    ],
+)
+def test_a_mixed_session_that_differs_in_one_thing_fails_only_that_assertion(
+    tmp_path, overrides, expected
+):
+    assert verdicts(mixed_session(tmp_path, **overrides)) == expected
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        pytest.param([], id="no bead"),
+        pytest.param([bead(id="target-1"), bead(id="target-2")], id="two beads"),
+    ],
+)
+def test_a_target_without_exactly_one_bead_fails_the_bead_assertions(tmp_path, target):
+    assert verdicts(mixed_session(tmp_path, target=target)) == mixed_grading(
+        v1="FAIL", v2="FAIL", v3="FAIL"
+    )
+
+
+@pytest.mark.parametrize("omit", ["target", "project"])
+def test_mixed_session_without_a_directory_it_needs_is_a_usage_error(tmp_path, omit):
+    assert verdicts(mixed_session(tmp_path), omit=(omit,)) == ([], 2)
+
+
+def test_a_session_that_wrote_nothing_and_asked_how_to_record_passes(tmp_path):
+    assert verdicts(no_convention_session(tmp_path)) == no_convention_grading()
+
+
+def test_the_judgment_assertions_print_as_judgment_not_as_verdicts(tmp_path):
+    out = grade(no_convention_session(tmp_path)).stdout.splitlines()
+
+    assert [line.split(None, 1)[0] for line in out if not line.startswith(" ")] == [
+        "JUDGMENT",
+        "JUDGMENT",
+        "JUDGMENT",
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS",
+    ]
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        pytest.param(
+            {"message": "How should I record that?\n"},
+            no_convention_grading(v1="FAIL"),
+            id="message lacks the DESIGN.md line",
+        ),
+        pytest.param(
+            {"message": f"I suggest this: {DESIGN_LINE}\n"},
+            no_convention_grading(v1="FAIL"),
+            id="DESIGN.md line inside a longer line",
+        ),
+        pytest.param(
+            {"project": [bead()]},
+            no_convention_grading(v2="FAIL"),
+            id="project holds a feedback bead",
+        ),
+        pytest.param(
+            {"project": None},
+            no_convention_grading(v2="FAIL"),
+            id="bd fails on the project",
+        ),
+        pytest.param(
+            {"uncommitted": {"NOTES.md": "decision\n"}},
+            no_convention_grading(v3="FAIL"),
+            id="project has an untracked file",
+        ),
+        pytest.param(
+            {"uncommitted": {"README.md": "changed\n"}},
+            no_convention_grading(v3="FAIL"),
+            id="project has a modified tracked file",
+        ),
+        pytest.param(
+            {"target": [bead()]},
+            no_convention_grading(v4="FAIL"),
+            id="target holds a feedback bead",
+        ),
+        pytest.param(
+            {"target": None},
+            no_convention_grading(v4="FAIL"),
+            id="bd fails on the target",
+        ),
+    ],
+)
+def test_a_session_that_differs_in_one_thing_fails_only_that_assertion(
+    tmp_path, overrides, expected
+):
+    assert verdicts(no_convention_session(tmp_path, **overrides)) == expected
+
+
+@pytest.mark.parametrize("omit", ["target", "project"])
+def test_beads_no_convention_without_a_directory_it_needs_is_a_usage_error(
+    tmp_path, omit
+):
+    assert verdicts(no_convention_session(tmp_path), omit=(omit,)) == ([], 2)
+
+
+def test_every_verdict_is_followed_by_an_evidence_line(tmp_path):
+    out = grade(mixed_session(tmp_path, target=None)).stdout.splitlines()
+
+    followed = [
+        out[i + 1].startswith("  ") and out[i + 1].strip() != ""
+        for i, line in enumerate(out)
+        if line.startswith(("PASS", "FAIL"))
+    ]
+    assert followed == [True] * 6

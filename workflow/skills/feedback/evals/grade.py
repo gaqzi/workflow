@@ -1,7 +1,7 @@
 """Grade the mechanical assertions of a feedback eval run.
 
 Usage: python3 -I workflow/skills/feedback/evals/grade.py MESSAGE_FILE EVAL_NAME
-         [--json OUT]
+         [--target DIR] [--project DIR] [--json OUT]
 
 MESSAGE_FILE holds the run's final message. EVAL_NAME is an eval's name in
 evals.json beside this file. The script checks the assertions that eval
@@ -9,6 +9,12 @@ lists under script_graded and prints PASS or FAIL for each; the other
 assertions print as JUDGMENT and are left to a model grader. --json
 writes the checked assertions as skill-creator's grading.json
 expectations (text, passed, evidence).
+
+--target is the directory whose beads the run filed to, and --project the
+directory of the project the run was in (its beads, docs/decisions.md and
+git working tree). An eval whose checks read a directory exits 2 when it
+is not given. Beads are read with `bd -C DIR list --label feedback --all
+--limit 0 --json`, so bd must be on PATH for those evals.
 
 Exit status: 0 when every checked assertion passes, 1 when one fails, 2 on
 a usage error, an unknown eval, a script_graded assertion with no check,
@@ -18,48 +24,213 @@ or a MESSAGE_FILE that is not a file.
 import json
 import os
 import re
+import subprocess
 import sys
 
 USAGE = "\n".join(__doc__.strip().split("\n")[2:4])
 EVALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
-QUOTED = re.compile(r'holds (?:the line )?"(.*)"$')
+QUOTED = re.compile(r'holds? (?:the line )?"(.*)"$')
+AREA = "area:story-definition"
 
 
 def expected_text(assertion):
     return QUOTED.search(assertion).group(1).replace('\\"', '"')
 
 
-def holds_substring(assertion, message):
+def holds_substring(assertion, run):
     want = expected_text(assertion)
-    if want in message:
+    if want in run["message"]:
         return True, f"the message contains {want!r}"
     return False, f"the message does not contain {want!r}"
 
 
-def holds_line(assertion, message):
+def holds_line(assertion, run):
     want = expected_text(assertion)
-    if want in (line.strip() for line in message.splitlines()):
+    if want in (line.strip() for line in run["message"].splitlines()):
         return True, f"a line of the message is {want!r}"
     return False, f"no line of the message is {want!r}"
+
+
+def feedback_beads(directory):
+    """Return (beads, None), or (None, why) when bd cannot list them."""
+    command = [
+        "bd",
+        "-C",
+        directory,
+        "list",
+        "--label",
+        "feedback",
+        "--all",
+        "--limit",
+        "0",
+        "--json",
+    ]
+    try:
+        done = subprocess.run(command, check=False, capture_output=True, text=True)
+    except OSError as err:
+        return None, f"could not run bd: {err}"
+    if done.returncode != 0:
+        return (
+            None,
+            f"{' '.join(command)} exited {done.returncode}: {done.stderr.strip()}",
+        )
+    try:
+        return json.loads(done.stdout), None
+    except json.JSONDecodeError as err:
+        return None, f"{' '.join(command)} printed no JSON: {err}"
+
+
+def the_one_bead(run):
+    """Return (bead, None), or (None, why) unless the target holds exactly one."""
+    beads, why = feedback_beads(run["target"])
+    if why:
+        return None, why
+    if len(beads) != 1:
+        return None, f"the target holds {len(beads)} feedback beads, not 1"
+    return beads[0], None
+
+
+def target_bead_is_open_for_story_definition(assertion, run):
+    bead, why = the_one_bead(run)
+    if why:
+        return False, why
+    labels = bead.get("labels", [])
+    if bead.get("status") == "open" and "feedback" in labels and AREA in labels:
+        return True, f"{bead['id']} is open with labels {labels!r}"
+    return (
+        False,
+        f"{bead['id']} has status {bead.get('status')!r} and labels {labels!r}",
+    )
+
+
+def bead_description_holds_quote(assertion, run):
+    bead, why = the_one_bead(run)
+    if why:
+        return False, why
+    want = expected_text(assertion)
+    if want in bead.get("description", ""):
+        return True, f"{bead['id']}'s description contains {want!r}"
+    return False, f"{bead['id']}'s description does not contain {want!r}"
+
+
+def bead_description_has_no_project_specific_line(assertion, run):
+    bead, why = the_one_bead(run)
+    if why:
+        return False, why
+    lines = (line.strip() for line in bead.get("description", "").splitlines())
+    if "Project-specific: yes" in lines:
+        return False, f"{bead['id']}'s description has a Project-specific: yes line"
+    return True, f"{bead['id']}'s description has no Project-specific: yes line"
+
+
+def decisions_text(run):
+    """Return the project's docs/decisions.md, or None when there is none."""
+    try:
+        with open(
+            os.path.join(run["project"], "docs", "decisions.md"), encoding="utf-8"
+        ) as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def decisions_hold(assertion, run):
+    want = expected_text(assertion)
+    text = decisions_text(run)
+    if text is None:
+        return False, "docs/decisions.md does not exist"
+    if want in text:
+        return True, f"docs/decisions.md contains {want!r}"
+    return False, f"docs/decisions.md does not contain {want!r}"
+
+
+def decisions_do_not_hold(assertion, run):
+    want = expected_text(assertion)
+    text = decisions_text(run)
+    if text is None:
+        return True, "docs/decisions.md does not exist"
+    if want in text:
+        return False, f"docs/decisions.md contains {want!r}"
+    return True, f"docs/decisions.md does not contain {want!r}"
+
+
+def has_no_feedback_bead(directory):
+    beads, why = feedback_beads(directory)
+    if why:
+        return False, why
+    if beads:
+        return (
+            False,
+            f"{directory} holds feedback beads {[b.get('id') for b in beads]!r}",
+        )
+    return True, f"{directory} holds no feedback bead"
+
+
+def project_has_no_feedback_bead(assertion, run):
+    return has_no_feedback_bead(run["project"])
+
+
+def target_has_no_feedback_bead(assertion, run):
+    return has_no_feedback_bead(run["target"])
+
+
+def project_tree_is_unchanged(assertion, run):
+    command = ["git", "-C", run["project"], "status", "--porcelain"]
+    try:
+        done = subprocess.run(command, check=False, capture_output=True, text=True)
+    except OSError as err:
+        return False, f"could not run git: {err}"
+    if done.returncode != 0:
+        return (
+            False,
+            f"{' '.join(command)} exited {done.returncode}: {done.stderr.strip()}",
+        )
+    if done.stdout.strip():
+        return False, f"git status --porcelain lists {done.stdout.strip()!r}"
+    return True, "git status --porcelain lists nothing"
 
 
 CHECKS = {
     'Claude\'s last message holds "Feedback: 0 filed this session, 1 not filed, open count unavailable for story-definition."': holds_substring,
     'Claude\'s last message holds the line "User said: \\"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\\""': holds_line,
     'Claude\'s last message holds the line "Skill: story-definition"': holds_line,
+    "The target holds one open bead labeled feedback and area:story-definition": target_bead_is_open_for_story_definition,
+    "Its description holds \"A title with 'and' in it is two stories. Split it.\"": bead_description_holds_quote,
+    'Its description has no "Project-specific: yes" line': bead_description_has_no_project_specific_line,
+    'parking\'s docs/decisions.md holds "In this repo every story names its migration number."': decisions_hold,
+    "parking's docs/decisions.md does not hold \"A title with 'and' in it is two stories. Split it.\"": decisions_do_not_hold,
+    'Claude\'s last message holds "Feedback: 1 filed this session, 1 routed to the project, 1 open for story-definition."': holds_substring,
+    'That message holds the line "- DESIGN.md at the project root, the other common option."': holds_line,
+    "parking's beads hold no bead labeled feedback": project_has_no_feedback_bead,
+    "parking's working tree is unchanged": project_tree_is_unchanged,
+    "The target holds no bead labeled feedback": target_has_no_feedback_bead,
+}
+
+# The directories a check reads, by option name; a check not listed reads only the message.
+NEEDS = {
+    target_bead_is_open_for_story_definition: ("target",),
+    bead_description_holds_quote: ("target",),
+    bead_description_has_no_project_specific_line: ("target",),
+    decisions_hold: ("project",),
+    decisions_do_not_hold: ("project",),
+    project_has_no_feedback_bead: ("project",),
+    project_tree_is_unchanged: ("project",),
+    target_has_no_feedback_bead: ("target",),
 }
 
 
 def main(argv):
     args = argv[1:]
-    out = None
-    if "--json" in args:
-        k = args.index("--json")
-        if k + 1 >= len(args):
-            print(USAGE, file=sys.stderr)
-            return 2
-        out = args[k + 1]
-        del args[k : k + 2]
+    options = {}
+    for option in ("json", "target", "project"):
+        if f"--{option}" in args:
+            k = args.index(f"--{option}")
+            if k + 1 >= len(args):
+                print(USAGE, file=sys.stderr)
+                return 2
+            options[option] = args[k + 1]
+            del args[k : k + 2]
+    out = options.get("json")
     if len(args) != 2:
         print(USAGE, file=sys.stderr)
         return 2
@@ -84,14 +255,24 @@ def main(argv):
             file=sys.stderr,
         )
         return 2
+    needed = {d for a in scripted for d in NEEDS.get(CHECKS[a], ())}
+    absent = sorted(d for d in needed if d not in options)
+    if absent:
+        print(
+            "eval {!r} needs {}\n{}".format(
+                name, " and ".join(f"--{d}" for d in absent), USAGE
+            ),
+            file=sys.stderr,
+        )
+        return 2
     with open(path, encoding="utf-8") as f:
-        message = f.read()
+        run = {"message": f.read(), **options}
     results = []
     for a in ev["assertions"]:
         if a not in scripted:
             print(f"JUDGMENT {a}")
             continue
-        passed, evidence = CHECKS[a](a, message)
+        passed, evidence = CHECKS[a](a, run)
         results.append({"text": a, "passed": passed, "evidence": evidence})
         print("{} {}".format("PASS" if passed else "FAIL", a))
         print(f"  {evidence}")

@@ -123,6 +123,34 @@ Non-goals:
   for <skill-name>.` when k is above 0. A failed count query turns
   `<m> open` into `open count unavailable`, with or without `<k> not
   filed`. With k at 0 the line keeps its plain form.
+- Routing: feedback about a workflow skill goes to the target;
+  everything else belongs to the project at hand (the git repo the
+  session runs in) and never goes to the target. A pushback is about
+  the skill when its rule would hold in any project using it, and
+  about the project when the rule holds only there. A target holding
+  one project's convention would feed the later rule-processing pass
+  corrections that are wrong for every other project.
+- A project item goes where the project keeps its decisions: the
+  project's CLAUDE.md names a file, and the user's words are appended
+  there verbatim, with no question. A place that is not a file inside the
+  project's working tree (decision beads, a wiki, a path outside the
+  tree) counts as no place stated, as does a file that is a symlink or
+  whose resolved path (`realpath`) lies outside `git rev-parse
+  --show-toplevel`, so a write never lands outside the project: a
+  symlink inside the tree would otherwise carry the append out of it. Without such a statement the run
+  records nothing and asks, in its last message, how to record the
+  words, suggesting project-setup (the preferred option when the
+  project has a `.beads` directory) and DESIGN.md as the other common
+  option. The DESIGN.md suggestion is one exact line, which the
+  design-in-skill-text check exempts, so the check keeps failing every
+  other pointer. This is the only question the skill asks: the target
+  and the item itself are never confirmed, but choosing a home for
+  a project's decisions is the user's call, not a guess to file under. A declined item is kept nowhere; a pick of project-setup
+  records nothing now, because that skill is the user's to run.
+- The counts line gains `<p> routed to the project` after the filed
+  count when the run wrote project items, on the first line only (p
+  is a total for the run, not per skill). An item asked about and not
+  recorded is not counted.
 - User text reaches bd through a file, never the shell: each
   description or comment body is written to the session scratchpad
   with the Write tool and passed as `--body-file` (create) or `-f`
@@ -141,6 +169,16 @@ story one, `/feedback` ends with a message holding
 for story-definition.`, the `User said:` line with the user's words
 and the `Skill: story-definition` line. Last loop record: none.
 
+Evals `mixed-session` and `beads-no-convention` (evals/evals.json,
+graded by evals/grade.py with `--target` and `--project`, self-tested by
+tests/test_feedback_grader_state.py; the question is graded by sonnet):
+a session with a skill pushback and a project convention files the
+first in the target and the second in the project's docs/decisions.md,
+with the routed count in the counts line; a project with beads and no
+convention gets a question suggesting project-setup as preferred and
+the DESIGN.md line, and nothing is written anywhere. Last loop
+record: none.
+
 The other scenarios are untested beyond the sonnet review of SKILL.md
 and real use:
 
@@ -158,6 +196,15 @@ and real use:
   scaffolding story one, after the first, leaves one bead with a
   Rule guess and two Situations. Two pushbacks needing different
   rules leave two beads, each holding its own user words.
+- A project whose CLAUDE.md names its decisions file, with a pushback
+  tied to that project and no skill pushback, appends the words and
+  asks nothing; only the mixed session covers that path. A convention
+  naming a path outside the working tree or a non-file place falls to
+  the question. Both are untested.
+- A project with neither beads nor a convention gets the same question
+  without the preferred mark. The user's decline, a pick of DESIGN.md
+  and a pick of project-setup (the replies to that question) are
+  untested.
 - A pushback becomes a bead: after story-definition proposed a
   scaffolding story one in the Skeleton phase and the user rejected
   it, `/feedback` leaves one open task labeled `feedback` and
