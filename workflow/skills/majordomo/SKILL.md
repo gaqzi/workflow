@@ -45,7 +45,11 @@ stories and agents:
    as one line per story, its title and the gist of its acceptance;
    for approval, show a story's full text only when the user asks for
    it. A story added to a running chain is shown as "Running a
-   dispatch" says.
+   dispatch" says. Story drafts written during planning go to
+   `tmp/stories/` in the project, not the session scratchpad, so the
+   user can open them from their editor: have a worker write them
+   there and add `tmp/` to the project's `.gitignore` when git does
+   not already ignore it.
 2. Have a worker on sonnet file the stories as a backlog, loading
    `workflow:beads-workflow`. Where the project has no beads (`bd`),
    the worker writes them as a list in the place the brief names:

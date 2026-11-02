@@ -136,7 +136,12 @@ names, because the plugin runs in projects without `bd`. The user
 approves the stories from a list of one line each, title and
 acceptance gist, and sees a story's full text only on asking, so
 approving a backlog does not mean reading every story (wf-1mu.5, from
-wf-6lh). Untested by eval.
+wf-6lh). Story drafts written during planning go to `tmp/stories/`
+in the project, not the session scratchpad, so the user opens them
+from their editor under a short path; the worker that writes them
+adds `tmp/` to the project's `.gitignore` when git does not already
+ignore it, so drafts are never committed (wf-1mu.6, user ruling from
+wf-lqb). Both untested by eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
