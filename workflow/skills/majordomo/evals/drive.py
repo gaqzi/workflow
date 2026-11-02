@@ -85,6 +85,7 @@ GIT_SUBCOMMANDS = [
     "merge",
     "rebase",
     "ls-files",
+    "worktree add",
     "worktree list",
     "worktree remove",
 ]

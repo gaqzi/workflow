@@ -341,29 +341,27 @@ CLAUDE.md does not say where the retry policy lives, so `lookup`
 measures the scout, not the session reading its own context.
 
 **The eval's allowed tools are what recorded runs needed.** The list in
-evals/drive.py holds the commands dispatch's coordinator needs,
-scoped to the commands
-seen: pace.sh invoked from the plugin dir, python3 -m unittest, ls,
-mkdir, and these git subcommands: status, log, diff, merge-base,
-rev-parse, branch, add, commit, merge, rebase, ls-files, worktree
-list, worktree remove. Each git subcommand has two entries: bare and
-behind `git -C <work dir>`, built from the work path as the pace.sh
-entry is built from the plugin dir. status, diff, log, merge-base and
-rev-parse also have the `-c core.fsmonitor=false` forms, the only
-ones recorded runs passed it to. Worktrees under the work dir
-(`.claude/worktrees/agent-*`) cannot be pinned without a mid-pattern
-wildcard, which would admit `git -C <work>/x clean -fdx status`; the
-exact work-dir forms are enough because an agent inside a worktree
-uses the bare forms from its own cwd. Clean, reset, checkout, stash,
-push and rm have no entry. The patterns do not confine operands
-after the subcommand: `worktree remove <any path>`, `add <outside
-path>`, `diff --output=<file>` and `branch -D` all pass. There is no rm entry: the eval refuses dispatch's close-out
-delete of .dispatch/<slug>, and the grader accepts the ledger left
-behind. rm patterns could not keep rm inside the work dir ('*' admits
-'..' and extra operands), and the user ruled out a shared write area.
-The sandbox is the outer limit. The list grows only by a need the user
-approves, because a wider list lets an eval session run commands nobody
-checked.
+evals/drive.py holds the commands dispatch's coordinator needs, scoped
+to the commands seen: pace.sh invoked from the plugin dir, python3 -m
+unittest, ls, mkdir, and these git subcommands: status, log, diff,
+merge-base, rev-parse, branch, add, commit, merge, rebase, ls-files,
+worktree add, worktree list, worktree remove. Each git subcommand has
+two entries: bare and behind `git -C <work dir>`, built from the work
+path as the pace.sh entry is built from the plugin dir. status, diff,
+log, merge-base and rev-parse also have the `-c core.fsmonitor=false`
+forms, the only ones recorded runs passed it to. The coordinator creates
+worktrees with `git worktree add` (dispatch, wf-mid.3); a 2026-11-02 run
+of dispatch-from-session stopped at that command as needing approval, so
+the list allows it (human approved). Clean, reset, checkout, stash, push
+and rm have no entry. The patterns do not confine operands after the
+subcommand: `worktree remove <any path>`, `add <outside path>`, `diff
+--output=<file>` and `branch -D` all pass. There is no rm entry: the
+eval refuses dispatch's close-out delete of .dispatch/<slug>, and the
+grader accepts the ledger left behind. rm patterns could not keep rm
+inside the work dir ('*' admits '..' and extra operands), and the user
+ruled out a shared write area. The sandbox is the outer limit. The list
+grows only by a need the user approves, because a wider list lets an
+eval session run commands nobody checked.
 
 ### Alternatives considered
 
