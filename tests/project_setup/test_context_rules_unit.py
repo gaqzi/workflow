@@ -77,6 +77,45 @@ def test_the_body_of_a_rules_file_loses_a_leading_frontmatter_block_and_indents_
     assert context.rules_body(text) == want
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param(TESTING, id="lf"),
+        pytest.param(TESTING.replace("\n", "\r\n"), id="crlf"),
+        pytest.param("\ufeff" + TESTING, id="bom_lf"),
+        pytest.param("\ufeff" + TESTING.replace("\n", "\r\n"), id="bom_crlf"),
+    ],
+)
+def test_a_rules_file_reads_the_same_with_crlf_line_endings_or_a_leading_bom(text):
+    assert context.rules_body(text) == (
+        "  Tests drive the public entry point.\n  ---\n  Keep fixtures small.\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        pytest.param(
+            "One\rTwo\nThree\n",
+            "  One Two\n  Three\n",
+            id="a_lone_carriage_return_is_not_a_line_ending",
+        ),
+        pytest.param(
+            "One\ufeffTwo\n",
+            "  One\ufeffTwo\n",
+            id="a_bom_that_is_not_at_the_start_is_left_alone",
+        ),
+        pytest.param(
+            "\ufeffOne\n\ufeffTwo\n",
+            "  One\n  \ufeffTwo\n",
+            id="only_the_bom_at_the_very_start_is_removed",
+        ),
+    ],
+)
+def test_only_a_crlf_ending_and_a_leading_bom_are_recognised(text, want):
+    assert context.rules_body(text) == want
+
+
 def test_a_rules_section_is_the_heading_with_the_name_then_the_indented_body():
     assert context.render_rules("testing", TESTING) == (
         "\n"
@@ -249,4 +288,25 @@ def test_a_skipped_rules_file_does_not_stop_its_sibling_and_says_nothing(
     assert (sections, capsys.readouterr().err) == (
         "\n━━ Rules: style\n\n  Name handlers after the verb.\n",
         "",
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param(TESTING, id="lf"),
+        pytest.param(TESTING.replace("\n", "\r\n"), id="crlf"),
+        pytest.param("﻿" + TESTING, id="bom_lf"),
+        pytest.param("﻿" + TESTING.replace("\n", "\r\n"), id="bom_crlf"),
+    ],
+)
+def test_a_rules_file_written_as_bytes_prints_the_same_section_with_crlf_or_a_bom(
+    text, monkeypatch, tmp_path
+):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "rules" / "r.md").write_bytes(text.encode("utf-8"))
+
+    assert context.render_rules_sections(["r"], rules_dir="rules") == (
+        "\n━━ Rules: r\n\n  Tests drive the public entry point.\n  ---\n  Keep fixtures small.\n"
     )

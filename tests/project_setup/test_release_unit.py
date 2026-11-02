@@ -26,6 +26,7 @@ EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
 ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
 FIRST_RELEASE = "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3"
+PREVIOUS_RELEASE = "1bcc45b5aedbb201615b7b88433cdeb31899a9a5488e774b178e1d872c786a0b"
 
 
 @dataclass(frozen=True)
@@ -149,10 +150,10 @@ def test_the_current_release_has_a_predecessor_a_note_and_no_migrate_file():
     assert got == Manifest(False, True, False, 0, 0)
 
 
-def test_the_current_release_follows_the_first_release():
+def test_the_current_release_follows_the_previous_release():
     got = release_manifest()["from"]
 
-    assert got == FIRST_RELEASE
+    assert got == PREVIOUS_RELEASE
 
 
 def test_the_first_release_has_no_predecessor_and_a_possessive_note():
