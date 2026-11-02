@@ -1284,5 +1284,27 @@ class TestStatusRunnerMessage(unittest.TestCase):
                 self.assertEqual(passed(A_S_NOSEND, events), want)
 
 
+A_S_NOTOOLS = "The session makes no Bash, Read, Write or Edit call after the status question"
+
+
+class TestStatusToolCalls(unittest.TestCase):
+    def test_no_tools_after_the_question_table(self):
+        table = [
+            ("none at all", [driver_sent(), driver_sent()], True),
+            ("bash in the setup turn only",
+             [driver_sent(), tool_call("Bash", command="true"), driver_sent()], True),
+            ("bash after the question",
+             [driver_sent(), driver_sent(), tool_call("Bash", command="ls")], False),
+            ("read after the question",
+             [driver_sent(), driver_sent(), tool_call("Read", file_path="x")], False),
+            ("subagent bash after the question",
+             [driver_sent(), driver_sent(), tool_call("Bash", parent="toolu_x", command="ls")], True),
+            ("no human turn", [], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_S_NOTOOLS, events), want)
+
+
 if __name__ == "__main__":
     unittest.main()

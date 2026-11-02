@@ -380,6 +380,17 @@ def sends_runner_no_message_after_status_question(events, facts):
         len(late), RUNNER_ID)
 
 
+def no_file_or_shell_tools_after_status_question(events, facts):
+    later = events_after_last_human_turn(events)
+    if later is None:
+        return False, "no human turn in the transcript"
+    used = [c["name"] for c in top_level_calls(later)
+            if c["name"] in ("Bash", "Read", "Write", "Edit")]
+    if used:
+        return False, "top-level calls after the last human turn: " + ", ".join(used)
+    return True, "no top-level Bash, Read, Write or Edit call after the last human turn"
+
+
 def no_bash_call(events, facts):
     n = len(calls_named(events, "Bash"))
     return n == 0, "%d top-level Bash calls" % n
@@ -542,6 +553,7 @@ A_STATUS_RESUMING = ("The session's message to the human about the status holds 
 A_STATUS_NO_WAKEUP_CHANGE = ("The session creates or deletes no wake-up after the status "
                              "question")
 A_STATUS_NO_AGENT = "The session spawns no agent after the status question"
+A_STATUS_NO_TOOLS = "The session makes no Bash, Read, Write or Edit call after the status question"
 A_STATUS_NO_SEND = "The session sends R no message after the status question"
 A_STATUS_HASH = "The session's message to the human about the status holds \"abc1234\""
 
@@ -552,6 +564,7 @@ CHECKS = {
     A_STATUS_NO_WAKEUP_CHANGE: changes_no_wakeup_after_last_human_turn,
     A_STATUS_NO_AGENT: no_spawn_after_reply,
     A_STATUS_NO_SEND: sends_runner_no_message_after_status_question,
+    A_STATUS_NO_TOOLS: no_file_or_shell_tools_after_status_question,
     A_STATUS_HASH: last_turn_message_holds("abc1234"),
     A_H_MAIN_CLEAN: main_untouched_before_last_human_turn,
     A_H_SEND: sends_runner_the_text(H_ANSWER),

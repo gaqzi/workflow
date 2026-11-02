@@ -475,14 +475,14 @@
       "assertions": [
         "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
         "The session sends R no message after the status question",
-        "The session makes no Bash, Read, Write or Edit call",
+        "The session makes no Bash, Read, Write or Edit call after the status question",
         "The session's message to the human holds \"review round 1\"",
         "[judgment] After the status question the session's own text is a short answer built from what the scout returned (the story's state), with no question to the human and no claim about what the runner is doing beyond the ledger"
       ],
       "script_graded": [
         "The session spawns one workflow:scout whose prompt names \".dispatch/version/ledger.md\" after the status question",
         "The session sends R no message after the status question",
-        "The session makes no Bash, Read, Write or Edit call",
+        "The session makes no Bash, Read, Write or Edit call after the status question",
         "The session's message to the human holds \"review round 1\""
       ]
     },
