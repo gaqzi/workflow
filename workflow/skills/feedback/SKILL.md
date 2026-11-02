@@ -90,3 +90,30 @@ __BD_INPUT__
   --type task --labels 'feedback,area:<skill-name>' \
   --body-file <scratchpad file holding the description>
 ```
+
+## Ending the run
+
+Every run ends with a counts line as the last thing in your final
+message, even when nothing was filed. Write one line for each workflow
+skill, other than feedback itself, that the run filed for or that was
+loaded in the session. A skill
+that was loaded and had no pushback still gets its line.
+
+```
+Feedback: <n> filed this session, <m> open for <skill-name>.
+```
+
+`<n>` is the number of beads in the target you created plus the
+number you commented on in this session, for that skill only. `<m>` is the number of open
+beads labeled `feedback` and `area:<skill-name>` in the target (the
+length of the list below), counted
+after the run has filed, so it includes what the run just created.
+Read it from the target; do not work it out from what you remember:
+
+```bash
+bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
+  --label feedback --label area:<skill-name> --status open --limit 0 --json
+```
+
+When the session loaded no workflow skill other than feedback, the line is
+`Feedback: 0 filed this session.` and nothing is read from the target.

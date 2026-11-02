@@ -65,6 +65,16 @@ Non-goals:
   user's reasons and the edge cases the situations show), then one
   `Situation:` block per pushback with `Step:`, `Proposed:` and
   `User said:` holding the user's words verbatim.
+- Every run ends with the counts line, one per workflow skill the run
+  filed for or that was loaded: `Feedback: <n> filed this session, <m>
+  open for <skill-name>.` Filed is target beads created plus target
+  beads commented on this session, for that skill only. Open is read from the target after
+  the run (open beads labeled `feedback` and `area:<skill-name>`),
+  because a remembered count drifts from what is stored. A loaded
+  skill with no pushback still gets its line, so the author sees how
+  much correction the skill is waiting on. With no workflow skill
+  other than feedback loaded the line is `Feedback: 0 filed this session.` and the target
+  is not read.
 - User text reaches bd through a file, never the shell: each
   description or comment body is written to the session scratchpad
   with the Write tool and passed as `--body-file` (create) or `-f`
@@ -87,6 +97,10 @@ SKILL.md and real use:
   it, `/feedback` leaves one open task labeled `feedback` and
   `area:story-definition` and nothing else, with `Skill:` and a
   Situation holding Step, Proposed and the user's words verbatim.
+- The counts line: a run with a pushback reports it filed and counts
+  it among the open beads; a run without one reports 0 filed and the
+  open count; a run with no workflow skill loaded reports 0 filed
+  alone.
 - Agreement is not recorded: after "Yes, go with that.", `/feedback`
   leaves no bead labeled `feedback`.
 
