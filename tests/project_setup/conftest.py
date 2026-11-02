@@ -9,6 +9,7 @@ import json
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -39,11 +40,20 @@ def repo(tmp_path):
     return root
 
 
+HERE = Path(__file__).parent
+
+
 def pytest_collection_modifyitems(items):
     # every case that uses a real bd database is marked `slow`, so the suite can split on it
     for item in items:
         if "real_bd_template" in item.fixturenames:
             item.add_marker(pytest.mark.slow)
+    # every case under this folder is marked `project_setup`, so
+    # script/test --include=project_setup can select its slow ones; the hook
+    # sees the whole session's items, so the path decides
+    for item in items:
+        if HERE in item.path.parents:
+            item.add_marker(pytest.mark.project_setup)
 
 
 @pytest.fixture(scope="session")

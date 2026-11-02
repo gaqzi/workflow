@@ -9,26 +9,65 @@
 #   --full   everything: script/fmt, the fast pytest run, and the slow tests
 #            (pytest -m slow). The default when the CI environment variable
 #            is set.
-# Any other argument prints a usage line on stderr and exits 2.
+#   --include=<marker>, repeatable: quick mode also runs the slow tests
+#            carrying any included marker, as a second stage the way full
+#            mode runs its slow tests (-m "slow and (<m1> or <m2>)" -n 2).
+#            Full mode already runs them, so there it only checks the name.
+#            A marker pytest does not know is refused with exit 2 before any
+#            test runs: -m alone would select nothing extra and pass.
+# Any other argument, or a second mode, prints a usage line on stderr and
+# exits 2.
 # A bare `pytest` also deselects the slow tests (addopts in pyproject.toml);
 # `pytest -m slow` selects them, since the later -m wins.
 cd "$(dirname "$0")/.." || exit 2
 
 usage() {
-	echo "usage: script/test [--quick|--full]" >&2
+	echo "usage: script/test [--quick|--full] [--include=<marker>]..." >&2
 	exit 2
 }
 
 mode=quick
 [ -n "${CI:-}" ] && mode=full
-[ "$#" -le 1 ] || usage
-case "${1:-}" in
-	"") ;;
-	--quick) mode=quick ;;
-	--full) mode=full ;;
-	*) usage ;;
-esac
+mode_given=
+included=
+for arg in "$@"; do
+	case "$arg" in
+		--quick | --full)
+			[ -z "$mode_given" ] || usage
+			mode_given=1
+			mode=${arg#--}
+			;;
+		--include=*)
+			name=${arg#--include=}
+			# a marker name only, never a piece of an -m expression
+			case "$name" in
+				"" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) usage ;;
+			esac
+			included="$included $name"
+			;;
+		*) usage ;;
+	esac
+done
 echo "mode: $mode"
+
+if [ -n "$included" ]; then
+	known=$(uv run --frozen pytest --markers) || exit 2
+	for name in $included; do
+		if ! printf '%s\n' "$known" | grep -Eq "^@pytest\.mark\.$name[:(]"; then
+			echo "script/test: unknown marker: $name (register it in pyproject.toml)" >&2
+			exit 2
+		fi
+	done
+fi
+
+slow=slow
+if [ "$mode" = quick ]; then
+	slow=
+	for name in $included; do
+		slow="${slow:+$slow or }$name"
+	done
+	[ -z "$slow" ] || slow="slow and ($slow)"
+fi
 
 failed=0
 
@@ -49,7 +88,7 @@ fi
 echo "pytest: $(($(date +%s) - start))s"
 [ "$pytest_ok" = 1 ] || echo "FAIL pytest"
 
-if [ "$mode" = quick ]; then
+if [ -z "$slow" ]; then
 	echo "quick mode: skipped the slow tests (use --full)"
 	exit "$failed"
 fi
@@ -57,7 +96,7 @@ fi
 # The slow tests include the real-bd contract cases: two workers
 # (more only slow them, the embedded Dolt writes contend).
 start=$(date +%s)
-if uv run --frozen pytest -m slow -n 2; then
+if uv run --frozen pytest -m "$slow" -n 2; then
 	slow_ok=1
 else
 	slow_ok=0

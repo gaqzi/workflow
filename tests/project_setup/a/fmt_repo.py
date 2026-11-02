@@ -4,7 +4,8 @@ The only stub is a `uv` first on PATH, the third-party boundary: `uv run
 --frozen ruff ...` execs the session's real ruff, and `uv run --frozen
 pytest ...` records the content of tests/project_setup/test_example.py as the
 suite would find it, then succeeds. `with_recorded_pytest` swaps in a pytest
-arm that records its args and exits 1 or 0 on the slow run instead.
+arm that records its args and exits 1 or 0 on the slow run instead, and
+answers `pytest --markers` with the markers it is given.
 """
 
 import stat
@@ -37,13 +38,16 @@ CLEAN = {
 
 RUFF = Path(sys.executable).parent / "ruff"
 SUITE_PYTEST = f"pytest) cat {EXAMPLE} > {SUITE_SAW}; exit 0 ;;"
-# Records every pytest invocation's args, one line each; exits `slow_exit` on the slow run.
+# Records every pytest invocation's args, one line each; exits `slow_exit` on
+# the slow run; prints one `@pytest.mark.<name>:` line per marker for --markers.
 PYTEST_CALLS = ".pytest-calls"
 
 
-def recording_pytest(slow_exit):
+def recording_pytest(slow_exit, markers):
+    listing = "".join(f"@pytest.mark.{name}: registered\\n" for name in markers)
     return (
         f'pytest) echo "$*" >> {PYTEST_CALLS}; '
+        f'case " $* " in *" --markers "*) printf "{listing}"; exit 0 ;; esac; '
         f'case " $* " in *" -m slow "*) exit {slow_exit} ;; esac; exit 0 ;;'
     )
 
@@ -79,8 +83,8 @@ class FmtRepoBuilder:
     def with_example(self, text):
         return self.with_file(EXAMPLE, text)
 
-    def with_recorded_pytest(self, *, slow_fails):
-        self._fake_uv = fake_uv(recording_pytest(1 if slow_fails else 0))
+    def with_recorded_pytest(self, *, slow_fails, markers):
+        self._fake_uv = fake_uv(recording_pytest(1 if slow_fails else 0, markers))
         return self
 
     def with_ignored_files(self):
