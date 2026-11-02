@@ -258,11 +258,13 @@ calls to an external tool, they still do not fall to the black-box
 layer. Tangled logic is extracted into pure functions, as in Layers.
 Shell is for glue that a black-box check covers. Logic that needs a
 unit test (parsing, escaping, validation, decisions) is not glue, so a
-shell script that holds it is first migrated to Python, as its own
-structural commit before the behaviour change. The pass that adds the
-unit tests removes the black-box cases they replace. Moving code to a
-language other than Python, or adding a test dependency, is the user's
-call.
+shell script that holds it is first migrated to the project's main
+language (the one most of its code is in), as its own structural
+commit before the behaviour change. The pass that adds the unit tests
+removes the black-box cases they replace. When the main language would
+be a bad fit for the script (rare; a project mostly in shell is one),
+suggest Python to the user instead of migrating. Moving code to any other language, or adding a test
+dependency, is the user's call.
 
 ## Install / Update (`/test-design install`)
 

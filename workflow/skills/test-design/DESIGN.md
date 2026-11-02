@@ -28,10 +28,13 @@ carries the same line, since it decides which layers to run.
 **No unit harness does not send rules to the black-box layer.** Tests
 use the language of the code under test. Logic tangled with an
 external tool is extracted into pure functions; shell that holds logic
-needing a unit test is migrated to Python as its own structural commit,
-without asking, because Python is already a dependency of this repo
-and the user ruled shell past glue should move. Any other language, or
-a new test dependency, is the user's call. Evidence: wf-5gs put string
+needing a unit test is migrated to the project's main language as its
+own structural commit, without asking: the user ruled that shell past
+glue should move, and the main language adds no dependency. Python is
+only suggested to the user, never chosen silently, when the main
+language would fit the script badly, which the user expects to be
+rare. Any other language, or a new test dependency, is the user's
+call. Evidence: wf-5gs put string
 rules (escaping, refusal messages) and a fake bd into a shell
 black-box check against real bd; 92% of its time was inside bd
 (wf-07a, wf-jxj). The pass that adds the unit tests removes the
@@ -41,7 +44,7 @@ black-box suite with no unit test beneath them.
 ## Alternatives
 
 - A Bash unit harness (bats or similar): rejected, a new test
-  dependency for logic that reads better in Python.
+  dependency for logic that reads better in the main language.
 - Leaving the case to "any other language: apply the concepts
   directly": that text was loaded in wf-5gs and did not prevent it.
 
@@ -64,8 +67,5 @@ are checked by review and by real use in dispatch.
 
 ## Open questions
 
-- Whether the Python migration rule holds in projects that do not
-  already use Python. It was ruled for this repo; an agent in a Go or
-  Node project may call Python a new dependency and escalate.
 - reviewer-spec flags behaviour no scenario asks for; watch whether it
   flags a migration or unlisted unit tests.
