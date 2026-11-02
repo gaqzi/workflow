@@ -58,7 +58,14 @@ Non-goals:
 - Stamp. `.beads/workflow-project-setup.json` holds the release and the
   hash of each of the four shipped things, written by the installer
   only. On a stamped repo the installer hashes them and refuses on any
-  mismatch, naming each.
+  mismatch, naming each. Its release and files mean "the repo's files
+  come from this release" and move only at the upgrade's last write,
+  which also removes `migrated`.
+  After each migration that completes, the upgrade writes only an
+  optional `migrated`, the last release whose migration completed, so a
+  failed run names the files' release and the migrations done, and a
+  retry runs only the migrations after `migrated`. A stamp is already at
+  a release only when it names it and has no `migrated`.
 - Releases. A release is the sha256 of its shipped files; there is no
   version number. Each carries a note and an optional migrate for data
   the installer does not own. A release with a migrate or a manual step
