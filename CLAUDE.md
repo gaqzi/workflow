@@ -123,13 +123,16 @@ loop.
 Its workspace goes in the session scratchpad, not beside the skill:
 the plugin's skills directory is scanned on load.
 
-Bump the version in both plugin.json and marketplace.json once per
-batch of committed skill changes, following semver: patch for a fix
-or wording, minor for a new skill, agent, or rule an agent would
-apply differently, major for a change that breaks how a skill is
-invoked. The bump goes inside the last commit of a batch, never a
-commit of its own. An unrelated fix that lands mid-chain is its own
-batch and takes its own patch bump in its fix commit.
+Bump the version only after a change has landed on main, and only
+with `script/bump major|minor|patch`, which raises it in plugin.json
+and marketplace.json together. A change never carries its own bump,
+and a merge does not bump. Whoever lands a change on main names in
+their report the bump level it calls for (patch, minor or major), or
+says no bump is needed when the change touches nothing the plugin
+ships (nothing under workflow/, such as only tests, script/, docs or
+CLAUDE.md). Levels follow semver: patch for a fix or wording, minor
+for a new skill, agent, or rule an agent would apply differently,
+major for a change that breaks how a skill is invoked.
 
 <!-- workflow:project-setup -->
 ## BEADS WITH DECISIONS

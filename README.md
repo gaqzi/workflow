@@ -38,14 +38,15 @@ Claude Code tracks which git commit SHA it installed from. When the remote repo 
 **To publish an update:**
 
 1. Edit your skill(s)
-2. Bump the `version` in `workflow/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (optional but recommended for your own tracking)
-3. Commit and push
+2. Commit and push
 
 ```bash
 git add -A
 git commit -m "Update ***REMOVED*** skill"
 git push
 ```
+
+After the change has landed on main, run `script/bump major|minor|patch` to raise the `version` in both manifests together, and commit that on its own. A change that touches nothing under `workflow/` (only tests, `script/`, docs or CLAUDE.md) needs no bump.
 
 That's it. The next time Claude Code checks for updates on any machine where this plugin is installed, it will see the new commit and offer to pull it down.
 
@@ -60,12 +61,4 @@ That's it. The next time Claude Code checks for updates on any machine where thi
 
 ## Version field
 
-The `version` in plugin.json is metadata for your reference — Claude Code doesn't use it to decide whether to update. Updates are driven entirely by git commit SHA comparison. But bumping the version is useful so you can tell at a glance what's installed:
-
-```
-1.0.0 → initial release
-1.1.0 → added or significantly changed a skill
-1.0.1 → minor tweaks to an existing skill
-```
-
-Use whatever scheme makes sense to you. The important thing is that changes are committed and pushed.
+The `version` in plugin.json is metadata for your reference — Claude Code doesn't use it to decide whether to update. Updates are driven entirely by git commit SHA comparison. But bumping the version is useful so you can tell at a glance what's installed. Bump it only with `script/bump`, after a change has landed on main. The level follows the semver rule in CLAUDE.md's SKILL TEXT CHANGES. The important thing is that changes are committed and pushed.
