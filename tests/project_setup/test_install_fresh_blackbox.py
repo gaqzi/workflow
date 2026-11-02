@@ -98,6 +98,7 @@ def installed(**overrides):
                 "## Starting work",
                 "## Recording work",
                 "## Decisions",
+                "## Memories",
                 "## Ending a session",
             ),
             prime_block_names_context_id=True,

@@ -104,6 +104,7 @@ def test_the_prime_block_has_its_sections_size_and_read_only_area_line():
             "## Starting work",
             "## Recording work",
             "## Decisions",
+            "## Memories",
             "## Ending a session",
         ],
         fewer_than_60_lines=True,

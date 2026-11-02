@@ -28,7 +28,9 @@ Non-goals:
 - Editing shipped scripts, blocks, the stamp, or `.claude/settings.json`
   from the skill.
 - Updating a stamped repo: the installer cannot yet do it (wf-5gs.6).
-- Teaching beads. It is how the convention is tracked, not what the
+- Teaching beads beyond the convention. The PRIME block names only the
+  bd commands and rules the convention uses (work, decisions,
+  memories); bd itself is how the convention is tracked, not what the
   skill is about.
 
 ## Design (how)
@@ -156,6 +158,22 @@ Non-goals:
 - Install on a stamped repo points to update, noting it is not
   available yet. Evidence: pointing to a command that cannot run
   leaves the maintainer stuck without the reason.
+- Decision or memory (wf-bts). The PRIME block's decision test splits
+  by origin: a rule someone chose is a decision bead, proposed to the
+  human, even when it applies everywhere; a fact nobody chose that
+  would trip an agent in any area (a gotcha, a workaround, where
+  something lives) is a memory the agent files itself with
+  `bd remember`, after searching, reusing a matching key. A
+  `## Memories` section lists `bd memories`, `bd recall`,
+  `bd remember` and `bd forget`. Evidence: `bd prime` prints
+  `.beads/PRIME.md` instead of its default text when the file exists,
+  so the block replaced bd's own memory guidance and agents had no
+  home for verified gotchas.
+- The PRIME block stays under 60 lines
+  (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
+  an agent already gets: what `script/context` prints, or what the
+  CLAUDE.md block states. A cut sentence needs such a home; one
+  without a home is a rule and stays.
 - Where the proof lives. The installer's behaviour (refusals, stamp,
   blocks, release chain) is proven by the pytest suite in
   `tests/project_setup/` (`test_install_*_blackbox.py` for the
@@ -195,6 +213,8 @@ explanation and question: PASS.
   ran without checking `.beads` or the stamp.
 - An example in the skill text must not share the eval repo's domain,
   or the eval no longer tests generalisation.
+- `bd prime` replaces its default text with `.beads/PRIME.md`, so any bd
+  guidance the convention relies on must be in the block.
 
 ## Open questions
 

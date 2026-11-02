@@ -2,7 +2,8 @@
 
 Static: these read the shipped release from the skill directory and start no
 process. They prove that the release is named by the hash of its shipped
-files and that release.json holds the manifest a first release must have.
+files, that release.json holds the manifest a release must have, and that
+the current release follows the first one.
 
 The shipped-files test has one oracle read from disk, on purpose: the name
 in releases/current is what the release must hash to, so it is the thing
@@ -24,6 +25,7 @@ from project_setup.scripts import SKILL_DIR, release_dir
 EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
 ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+FIRST_RELEASE = "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3"
 
 
 @dataclass(frozen=True)
@@ -141,7 +143,24 @@ def test_the_manifest_state_without_from_is_not_null_from():
     assert got == Manifest(False, True, False, 0, 0)
 
 
-def test_the_current_release_has_no_predecessor_a_possessive_note_and_no_migrate_file():
+def test_the_current_release_has_a_predecessor_a_note_and_no_migrate_file():
     got = manifest_state(release_manifest(), (release_dir() / "migrate").exists())
+
+    assert got == Manifest(False, True, False, 0, 0)
+
+
+def test_the_current_release_follows_the_first_release():
+    got = release_manifest()["from"]
+
+    assert got == FIRST_RELEASE
+
+
+def test_the_first_release_has_no_predecessor_and_a_possessive_note():
+    first = SKILL_DIR / "releases" / FIRST_RELEASE
+
+    got = manifest_state(
+        json.loads((first / "release.json").read_text()),
+        (first / "migrate").exists(),
+    )
 
     assert got == Manifest(True, True, False, 1, 0)
