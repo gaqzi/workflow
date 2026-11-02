@@ -186,6 +186,17 @@ reports every packet at once. The user's first real use was exactly
 this: stories that were not parallelisable, dispatched together to
 keep the main session small.
 
+**A story added mid-chain waits for the user's go.** A story the
+dispatch request did not name is filed and briefed, then shown to the
+user in full with what the brief adds and any acceptance line an
+implementer would have to interpret. Only it and its dependents wait;
+independent stories keep running, and it is not shown again when the
+chain stops. This holds when the user picked the option that created
+it and for a small structural story: picking an option approves the
+direction, not the text. A land-and-file follow-up does not join the
+chain, since land and file means later work. Forced by wf-5gs.17
+(wf-wcz).
+
 **Pacing lives in the skill, driven by a script, fed by the status
 line.** The usage window is readable nowhere but the status line's
 stdin JSON, so a status line command writes `~/.claude/usage.json` and

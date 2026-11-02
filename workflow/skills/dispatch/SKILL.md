@@ -52,6 +52,19 @@ with its packet, so the user answers them in one sitting. The stop is
 not the chain's end; the ledgers stay (see Closing out). The chain
 ledger records the order, each story's status, and the pause state.
 
+A story added to the chain during the dispatch, one the user's
+request did not name, waits for the user's go before its implementer
+is spawned, even when the user picked the option that created it and
+even when it is a small structural story: picking an option approves
+the direction, not the story's text. File it and write its brief,
+then show the user the story's full text, what the brief adds to it,
+and any acceptance line the implementer would have to interpret. Only
+that story and the stories that depend on it wait; the others keep
+running, and the chain stays in flight, with no close-out, until the
+user answers. Shown once at filing, it is not shown again when the chain
+stops. A follow-up filed for a leftover finding (land and file) does
+not join the chain and is not dispatched here.
+
 ## Set up
 
 1. Create the ledger directory: `.dispatch/<chain-slug>/` at the repo
@@ -260,6 +273,7 @@ Only these, and always with a recommendation first:
 - An escalation packet from the arbiter or the implementer.
 - Leftover findings after round five, or a disputed finding.
 - A failing suite on main after merge.
+- A story added to the chain, before its implementer is spawned.
 - A pause line.
 - The closing report.
 
