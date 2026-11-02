@@ -9,8 +9,10 @@ git.
 
 Records each pushback the user makes in a session against the
 workflow skill it concerns, as a bead in the skills repo, so a
-correction is made once instead of repeated next session. The user
-runs it as `/feedback`. It only captures: turning filed items into
+correction is made once instead of repeated next session. It runs
+when the user's message says "land the plane" (decision wf-zs6), in
+any session; `/feedback` is the exception for a session that closes
+no other way. It only captures: turning filed items into
 skill rules is a later pass, outside this skill.
 
 Goals, in priority order:
@@ -23,7 +25,7 @@ Goals, in priority order:
 Non-goals:
 
 - Processing filed items into rules, or reading them back out.
-- Filing items as they arise; capture runs once.
+- Filing items as they arise; capture runs once per trigger.
 - Asking the user to confirm items.
 - Remote sync of the target (no `bd dolt push`).
 
@@ -31,7 +33,17 @@ Non-goals:
 
 ### Decisions
 
-- Capture runs once, over the whole session, without confirmation.
+- Trigger: "land the plane" in the user's message, read only as the
+  session closing (wf-zs6 defines the phrase; this skill does not).
+  It fires whichever skills the session loaded, a dispatch included:
+  dispatch has no trigger of its own and its report still lists the
+  same ruling. `/feedback` is the stated exception. While a dispatch
+  chain is still running the run files the pushbacks made so far; a
+  later run in the session covers only what came after the previous
+  run. A run a skill starts by loading feedback at its own handoff
+  (story-definition's) counts as a run for that rule.
+- Capture runs once per trigger, over the session so far, without
+  confirmation.
   Asking would slow closing the session, and the later processing
   pass wants many raw examples with their full nuance; deciding what
   to keep belongs to that pass, not to capture.
@@ -42,8 +54,9 @@ Non-goals:
   is not a pushback. The observed cost is what makes an item worth a
   rule; an idea with none gives the later pass nothing to weigh. This
   narrows capture; it adds no confirmation step.
-- The skill an item concerns is the workflow skill loaded when the
-  pushback was made, named without the plugin prefix. That name is
+- The skill an item concerns is the workflow skill whose rule or
+  behaviour the pushback is about, not merely one loaded at the time
+  (a dispatch session usually has several), named without the plugin prefix. That name is
   the area label, the scheme project-setup stamps on this repo (one
   area per workflow skill), so one scheme serves both.
 - Target: `FEEDBACK_REPO` when set, else
@@ -65,7 +78,8 @@ Non-goals:
   user's reasons and the edge cases the situations show), then one
   `Situation:` block per pushback with `Step:`, `Proposed:` and
   `User said:` holding the user's words verbatim.
-- Every run ends with the counts line, one per workflow skill the run
+- Every run puts the counts line in the message that reports it (the closing message,
+  or the one a loading skill names), one per workflow skill the run
   filed for or that was loaded: `Feedback: <n> filed this session, <m>
   open for <skill-name>.` Filed is target beads created plus target
   beads commented on this session, for that skill only. Open is read from the target after
@@ -103,6 +117,12 @@ SKILL.md and real use:
   alone.
 - Agreement is not recorded: after "Yes, go with that.", `/feedback`
   leaves no bead labeled `feedback`.
+- "Land the plane" records feedback in any session: after the user
+  rejected a proposal made with test-design loaded, "Good, let's land
+  the plane." leaves one open task labeled `feedback` and
+  `area:test-design` and puts its counts line in the closing message. The
+  same for a ruling against dispatch with workflow:dispatch loaded,
+  labeled `area:dispatch`.
 - story-definition's handoff checklist: a run of the handoff loads
   feedback and puts the counts line in the handoff message. A session
   with a rejected scaffolding story one files one bead and reports

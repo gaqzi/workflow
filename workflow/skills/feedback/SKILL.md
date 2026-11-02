@@ -1,15 +1,29 @@
 ---
 name: feedback
-description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. Trigger when the user writes /feedback. Capture runs once, over the whole session so far, and files without asking for confirmation."
+description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files without asking for confirmation."
 ---
 
 # Feedback
 
 Your job is to keep a correction the user made from being lost when
-the session ends. Review the whole session once, file each concept, and
+the session ends. Review the session once per run, file each concept, and
 do not ask the user to confirm them: confirming slows closing the
 session, and deciding what to keep happens in a later pass over the
 filed items, which wants every raw example with its full nuance.
+
+## When it runs
+
+It runs when the user's message says "land the plane", read only as
+the session closing; this skill does the capture, not the landing. Run it before the closing message, so the counts line goes in
+that message, the session's last. It does not matter which skills the session loaded, a
+dispatch included. If a dispatch chain is still running, file the
+pushbacks made so far. A later run covers only the pushbacks made
+after the previous run in the session, so nothing is filed twice.
+A skill may also load feedback at its own handoff, as story-definition
+does; that run counts as a run for this rule.
+
+`/feedback` is the exception: a user who ends a session some other way
+writes it to run the same review.
 
 ## What counts as an item
 
@@ -22,8 +36,10 @@ An improvement idea of your own, with no observed cost, is not an item
 and is not filed. Agreement is not a pushback: an approval of what
 the skill proposed ("Looks right, continue") files nothing. A session with no items files nothing.
 
-The skill an item concerns is the workflow skill loaded when the
-pushback was made, by its name without the plugin prefix:
+The skill an item concerns is the workflow skill whose rule or
+behaviour the pushback is about, not merely one that was loaded: when
+several are loaded, a correction of how a brief was sliced belongs to
+the skill that sliced it. Name it without the plugin prefix:
 `story-definition`, not `workflow:story-definition`.
 
 ## Where it goes
@@ -93,8 +109,9 @@ __BD_INPUT__
 
 ## Ending the run
 
-Every run ends with a counts line as the last thing in your final
-message, even when nothing was filed. Write one line for each workflow
+Every run puts a counts line in the message that reports it: the
+closing message when "land the plane" ran it, or the message a skill
+that loaded feedback names, even when nothing was filed. Write one line for each workflow
 skill, other than feedback itself, that the run filed for or that was
 loaded in the session. A skill
 that was loaded and had no pushback still gets its line.
