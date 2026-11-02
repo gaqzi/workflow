@@ -2,13 +2,17 @@
 # Usage: script/install [--to <repo>] --areas <json> [--release <name>]
 #
 # Installs the current release, or the release <name> when --release is
-# given, into <repo> (default: the working directory) and stamps it. On a
-# stamped repo it first refuses unless the four files it manages (script/context,
-# script/decisions and the marked blocks of .beads/PRIME.md and CLAUDE.md) still
-# hash to the stamp's values, then walks the chain to that release. <json> is the whole
-# areas-file document. On a repo with no valid stamp it first refuses, before
-# writing anything, when script/context or script/decisions already exists and
-# is not a regular file byte-identical to the release's.
+# given, into <repo> (default: the working directory) and stamps it. <json>
+# is the whole areas-file document. Three cases, by the repo's stamp
+# (.beads/workflow-project-setup.json):
+#   - Stamp absent: a fresh install. It first refuses, before writing
+#     anything, when script/context or script/decisions already exists and
+#     is not a regular file byte-identical to the release's.
+#   - Stamp present: it first refuses unless the four files it manages
+#     (script/context, script/decisions and the marked blocks of
+#     .beads/PRIME.md and CLAUDE.md) still hash to the stamp's values, then
+#     walks the chain to that release and runs its migrations.
+#   - Stamp already at the release: it says so and writes nothing.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,6 +32,8 @@ done
 [ -n "$areas" ] || { echo "install: --areas is required" >&2; exit 2; }
 [ -d "$to" ] || { echo "install: repo $to is not a directory" >&2; exit 1; }
 
+stamp=$to/.beads/workflow-project-setup.json
+
 # A release name is one path segment of letters, digits, dot, underscore and
 # hyphen that starts with a letter or digit and holds no "..".
 valid_release_name() {
@@ -36,59 +42,10 @@ valid_release_name() {
   esac
 }
 
-releases=$(cd "${PROJECT_SETUP_RELEASES:-$here/releases}" && pwd -P) ||
-  { echo "install: releases directory ${PROJECT_SETUP_RELEASES:-$here/releases} cannot be entered; nothing was written" >&2; exit 1; }
-if [ -z "$release" ]; then
-  release=$(cat "$releases/current") ||
-    { echo "install: cannot read $releases/current; nothing was written" >&2; exit 1; }
-fi
-valid_release_name "$release" ||
-  { echo "install: release name is not letters, digits, '.', '_' or '-' starting with a letter or digit; nothing was written" >&2; exit 1; }
-files=$releases/$release/files
-manifest=$releases/$release/release.json
-[ -f "$manifest" ] || { echo "install: release $release not found" >&2; exit 1; }
-
-printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
-  { echo "install: --areas must be a JSON document whose .areas is an object" >&2; exit 2; }
-printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
-  { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s\n' "$areas" | jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)]')" >&2; exit 2; }
-
-for managed in script script/context script/decisions .beads .beads/PRIME.md CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
-  [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
-done
-
-claude=$to/CLAUDE.md
-if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$claude" ]; }; then
-  echo "install: $claude must be a regular file this user can read and write; nothing was written" >&2
-  exit 1
-fi
-
-if [ ! -w "$to" ]; then
-  echo "install: repo root $(printf '%s' "$to" | tr -d '\n\r') is not writable, so CLAUDE.md cannot be replaced; nothing was written" >&2
-  exit 1
-fi
-
-stamp=$to/.beads/workflow-project-setup.json
-if [ -e "$stamp" ] && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp" ]; }; then
-  echo "install: $stamp must be a regular file this user can read and write; nothing was written" >&2
-  exit 1
-fi
-
-# An absent stamp is a fresh install; a stamp that exists but yields no valid
-# release is refused before anything is written.
-stamped=$(jq -r '.release // empty' "$stamp" 2>/dev/null || true)
-if [ -e "$stamp" ] && [ -z "$stamped" ]; then
-  echo "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written" >&2
-  exit 1
-fi
-stamped_label=$(printf '%s' "$stamped" | cut -c 1-12)
-if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
-  stamped_label="an unrecognised release"
-fi
-if [ "$stamped" = "$release" ]; then
-  echo "already at release $(printf '%s' "$release" | cut -c 1-12)"
-  exit 0
-fi
+# The first 12 characters of a release name, as printed to the user.
+short_name() {
+  printf '%s' "$1" | cut -c 1-12
+}
 
 # Hex sha256 of stdin.
 sha256_hex() {
@@ -125,7 +82,7 @@ block_hash() {
 
 # The keys, in order, whose installed content differs from the stamp's hash
 # for the stamped release; one per line.
-differing_keys() {
+keys_unlike_stamp() {
   for key in script/context script/decisions .beads/PRIME.md#block CLAUDE.md#block; do
     case "$key" in
       script/*) actual=$(script_hash "$to/$key") ;;
@@ -134,6 +91,18 @@ differing_keys() {
     expected=$(jq -r --arg k "$key" 'if (.files | type) == "object" and (.files[$k] | type) == "string" then .files[$k] else empty end' "$stamp" 2>/dev/null || true)
     if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
       echo "$key"
+    fi
+  done
+}
+
+# The scripts, in order, that exist in the repo and are not regular files
+# byte-identical to the release's; one per line.
+scripts_unlike_release() {
+  for key in script/context script/decisions; do
+    if [ -e "$to/$key" ]; then
+      if [ ! -f "$to/$key" ] || ! cmp -s "$to/$key" "$files/$key"; then
+        echo "$key"
+      fi
     fi
   done
 }
@@ -149,43 +118,6 @@ require_managed_files_writable() {
   done
 }
 
-# Releases after the stamped one, oldest first; empty on a fresh install.
-chain=
-migration_output=
-if [ -n "$stamped" ]; then
-  differing=$(differing_keys)
-  if [ -n "$differing" ]; then
-    echo "refusing: these differ from release $stamped_label:" >&2
-    printf '%s\n' "$differing" >&2
-    exit 1
-  fi
-  require_managed_files_writable
-  at=$release
-  steps=0
-  while [ "$at" != "$stamped" ]; do
-    chain="$at $chain"
-    at=$(jq -r '.from // empty' "$releases/$at/release.json" 2>/dev/null || true)
-    steps=$((steps + 1))
-    if [ -z "$at" ] || [ "$steps" -gt 1000 ]; then
-      echo "install: release $stamped_label is not on the chain to $(printf '%s' "$release" | cut -c 1-12), refusing" >&2
-      exit 1
-    fi
-    valid_release_name "$at" ||
-      { echo "install: a release.json on the chain to $release names an invalid parent release; nothing was written" >&2; exit 1; }
-  done
-
-  for sha in $chain; do
-    [ -f "$releases/$sha/migrate" ] || continue
-    if ! out=$(cd "$to" && sh "$releases/$sha/migrate" 2>&1); then
-      [ -z "$out" ] || printf '%s\n' "$out"
-      echo "migration $(printf '%s' "$sha" | cut -c 1-12) failed, still at release $stamped_label" >&2
-      exit 1
-    fi
-    [ -z "$out" ] || migration_output="$migration_output$out
-"
-  done
-fi
-
 # Replaces the lines of file between the markers (inclusive) with block.
 replace_marked_block() {
   awk -v block="$2" '
@@ -196,26 +128,109 @@ replace_marked_block() {
   ' "$1"
 }
 
-# The scripts, in order, that exist in the repo and are not regular files
-# byte-identical to the release's; one per line.
-differing_scripts() {
-  for key in script/context script/decisions; do
-    if [ -e "$to/$key" ]; then
-      if [ ! -f "$to/$key" ] || ! cmp -s "$to/$key" "$files/$key"; then
-        echo "$key"
-      fi
-    fi
-  done
-}
+releases=$(cd "${PROJECT_SETUP_RELEASES:-$here/releases}" && pwd -P) ||
+  { echo "install: releases directory ${PROJECT_SETUP_RELEASES:-$here/releases} cannot be entered; nothing was written" >&2; exit 1; }
+if [ -z "$release" ]; then
+  release=$(cat "$releases/current") ||
+    { echo "install: cannot read $releases/current; nothing was written" >&2; exit 1; }
+fi
+valid_release_name "$release" ||
+  { echo "install: release name is not letters, digits, '.', '_' or '-' starting with a letter or digit; nothing was written" >&2; exit 1; }
+files=$releases/$release/files
+manifest=$releases/$release/release.json
+[ -f "$manifest" ] || { echo "install: release $release not found" >&2; exit 1; }
 
-if [ -z "$stamped" ]; then
-  require_managed_files_writable
-  differing=$(differing_scripts)
-  if [ -n "$differing" ]; then
-    echo "refusing: these already exist and differ from release $(printf '%s' "$release" | cut -c 1-12):" >&2
-    printf '%s\n' "$differing" >&2
+printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
+  { echo "install: --areas must be a JSON document whose .areas is an object" >&2; exit 2; }
+printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
+  { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s\n' "$areas" | jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)]')" >&2; exit 2; }
+
+for managed in script script/context script/decisions .beads .beads/PRIME.md CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+  [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
+done
+
+claude=$to/CLAUDE.md
+if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$claude" ]; }; then
+  echo "install: $claude must be a regular file this user can read and write; nothing was written" >&2
+  exit 1
+fi
+
+if [ ! -w "$to" ]; then
+  echo "install: repo root $(printf '%s' "$to" | tr -d '\n\r') is not writable, so CLAUDE.md cannot be replaced; nothing was written" >&2
+  exit 1
+fi
+
+if [ -e "$stamp" ] && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp" ]; }; then
+  echo "install: $stamp must be a regular file this user can read and write; nothing was written" >&2
+  exit 1
+fi
+
+# An absent stamp is a fresh install; a stamp that exists but holds no
+# release is refused before anything is written. A release name that is not
+# valid is labelled "an unrecognised release" below and refused later as off
+# the chain.
+stamped=$(jq -r '.release // empty' "$stamp" 2>/dev/null || true)
+if [ -e "$stamp" ] && [ -z "$stamped" ]; then
+  echo "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written" >&2
+  exit 1
+fi
+stamped_label=$(short_name "$stamped")
+if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
+  stamped_label="an unrecognised release"
+fi
+if [ "$stamped" = "$release" ]; then
+  echo "already at release $(short_name "$release")"
+  exit 0
+fi
+
+if [ -n "$stamped" ]; then
+  unlike=$(keys_unlike_stamp)
+  if [ -n "$unlike" ]; then
+    echo "refusing: these differ from release $stamped_label:" >&2
+    printf '%s\n' "$unlike" >&2
     exit 1
   fi
+  require_managed_files_writable
+else
+  # The order differs between the paths and is kept from before: a fresh
+  # install reports an unwritable managed file before a differing script.
+  require_managed_files_writable
+  unlike=$(scripts_unlike_release)
+  if [ -n "$unlike" ]; then
+    echo "refusing: these already exist and differ from release $(short_name "$release"):" >&2
+    printf '%s\n' "$unlike" >&2
+    exit 1
+  fi
+fi
+
+# Releases after the stamped one, oldest first; empty on a fresh install.
+chain=
+migration_output=
+if [ -n "$stamped" ]; then
+  at=$release
+  steps=0
+  while [ "$at" != "$stamped" ]; do
+    chain="$at $chain"
+    at=$(jq -r '.from // empty' "$releases/$at/release.json" 2>/dev/null || true)
+    steps=$((steps + 1))
+    if [ -z "$at" ] || [ "$steps" -gt 1000 ]; then
+      echo "install: release $stamped_label is not on the chain to $(short_name "$release"), refusing" >&2
+      exit 1
+    fi
+    valid_release_name "$at" ||
+      { echo "install: a release.json on the chain to $release names an invalid parent release; nothing was written" >&2; exit 1; }
+  done
+
+  for name in $chain; do
+    [ -f "$releases/$name/migrate" ] || continue
+    if ! out=$(cd "$to" && sh "$releases/$name/migrate" 2>&1); then
+      [ -z "$out" ] || printf '%s\n' "$out"
+      echo "migration $(short_name "$name") failed, still at release $stamped_label" >&2
+      exit 1
+    fi
+    [ -z "$out" ] || migration_output="$migration_output$out
+"
+  done
 fi
 
 mkdir -p "$to/script" "$to/.beads"
@@ -226,17 +241,22 @@ chmod +x "$to/script/decisions"
 
 prime=$to/.beads/PRIME.md
 prime_block=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime.XXXXXX")
+prime_merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime-merged.XXXXXX")
 block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
 merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
-trap 'rm -f "$prime_block" "$block" "$merged"' EXIT
+trap 'rm -f "$prime_block" "$prime_merged" "$block" "$merged"' EXIT
 {
   echo '<!-- workflow:project-setup -->'
   cat "$files/PRIME.md.block"
   echo '<!-- /workflow:project-setup -->'
 } > "$prime_block"
+# The hash check above guarantees one marked block in PRIME.md, but a
+# migration may have removed or rewritten the file since, so test for it
+# again. PRIME.md is written in place, which keeps its mode and its checked
+# writability; CLAUDE.md is replaced below, so its mode is copied.
 if [ -n "$stamped" ] && [ -f "$prime" ] && grep -qxF '<!-- workflow:project-setup -->' "$prime"; then
-  replace_marked_block "$prime" "$prime_block" > "$merged"
-  cat "$merged" > "$prime"
+  replace_marked_block "$prime" "$prime_block" > "$prime_merged"
+  cat "$prime_merged" > "$prime"
 else
   cat "$prime_block" >> "$prime"
 fi
@@ -253,9 +273,11 @@ else
   chmod 644 "$merged"
   current=/dev/null
 fi
-# Replace the BEADS WITH DECISIONS section, which ends at the next # or ##
-# heading outside a code fence or at an HTML comment line (bd init's BEGIN
-# marker); else append the block after a blank line.
+# A stamped repo held one marked block when the hash check ran; a migration
+# may have changed that since, so test again and replace the block if it is
+# still there. Otherwise replace the BEADS WITH DECISIONS section, which ends
+# at the next # or ## heading outside a code fence or at an HTML comment line
+# (bd init's BEGIN marker); else append the block after a blank line.
 if [ -n "$stamped" ] && [ -e "$claude" ] && grep -qxF '<!-- workflow:project-setup -->' "$claude"; then
   replace_marked_block "$claude" "$block" > "$merged"
 else
@@ -273,16 +295,16 @@ mv "$merged" "$claude"
 
 [ -n "$stamped" ] || printf '%s\n' "$areas" | jq . > "$to/.beads/workflow-project-areas.json"
 
-jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$to/.beads/workflow-project-setup.json"
+jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp"
 
 if [ -n "$stamped" ]; then
-  echo "updated from release $stamped_label to $(printf '%s' "$release" | cut -c 1-12)"
+  echo "updated from release $stamped_label to $(short_name "$release")"
   printf '%s' "$migration_output"
-  for sha in $chain; do
-    jq -r '.note // empty' "$releases/$sha/release.json"
+  for name in $chain; do
+    jq -r '.note // empty' "$releases/$name/release.json"
   done
 else
-  echo "installed release $(printf '%s' "$release" | cut -c 1-12)"
+  echo "installed release $(short_name "$release")"
 fi
 
 # An unreadable or unparseable settings file counts as missing; a file that is
