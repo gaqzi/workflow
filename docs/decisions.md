@@ -21,6 +21,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-w63 | Add to script/ only what a person runs | repo-tooling |
 | wf-jdc | Dispatch is coordinated from the main session, not a runner subagent | dispatch, majordomo |
 | wf-bts | Whether someone chose it decides between a decision bead and a memory | project-setup |
+| wf-ewo | Only script/bump changes the version, after a change lands on main | repo, repo-tooling |
 
 ## Accepted
 
@@ -365,6 +366,26 @@ The deciding question is whether a human chose it. Only the human makes decision
 #### How it was decided
 
 Decided by the user on 2026-11-02 in a majordomo session, option B, after an investigation of bd 1.3.2 (default prime vs PRIME.md; memories appear in prime only once one exists).
+
+### wf-ewo: Only script/bump changes the version, after a change lands on main
+
+Areas: repo, repo-tooling
+
+\## Context
+CLAUDE.md "SKILL TEXT CHANGES" says to bump the version in plugin.json and marketplace.json once per batch of committed changes, inside the batch's last commit, by hand. Two files must stay in sync, and the bump is decided before the change has landed.
+
+\## Decision
+A version bump happens only after a change lands on main, and only through script/bump major|minor|patch. A merge suggests which semver level the change needs (major, minor or patch) but does not bump.
+
+\## Rationale
+One script keeps every version field in sync, and bumping after the landing means branches carry no version churn and the level is judged on what actually landed. Several pieces of work can merge around the same time, so one bump after they land covers all of them, and its commit lists what went into the release.
+
+\## Alternatives Considered
+The current CLAUDE.md rule: bump by hand in the last commit of a batch (drift between manifests, bump decided before landing). Letting the merge bump automatically (the level is a judgment call that stays with the human).
+
+#### How it was decided
+
+Decided by the user, 2026-11-02, while filing wf-r01.
 
 ## To decide
 
