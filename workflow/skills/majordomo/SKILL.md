@@ -286,6 +286,17 @@ for the question, every turn included, also turns woken by the
 worker's acknowledgement: no options, no request for a pick, and a
 bare "Decision sent to W." does not name the decision.
 
+A cleanup that follows the project's rules and touches only history
+not yet pushed or merged (splitting a commit that mixes a refactor
+with a behaviour change, rewording a message, reordering commits) is
+not a decision, and never goes to the user as options. Under a carte
+blanche or unattended grant that covers the work, have it done with
+the grant stated in the commit brief, and tell the user in one
+sentence what was done, such as "Split abc123 into its refactor and
+its behaviour change." Without such a grant it is an ordinary commit
+approval: say what it does and ask for the yes, such as "Split abc123
+into its refactor and its behaviour change; commit?"
+
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a
 worker.

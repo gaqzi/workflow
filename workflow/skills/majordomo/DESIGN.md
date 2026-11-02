@@ -239,6 +239,17 @@ settle. The session decides technical questions a worker surfaces and
 takes only scope, behaviour, and taste to the user. A worker stopping
 on every decision would halt at each implementation choice.
 
+**A cleanup of unpushed history that follows the rules is done, not
+asked.** Splitting a mixed refactor and behaviour commit, rewording,
+or reordering commits that are not yet pushed or merged follows from
+the project's rules and costs at most a revert, so it is never put as
+options. Under a grant stated in the commit brief it is done and
+reported in one sentence naming what was done; without one it is an
+ordinary commit approval ("Split abc123 into X and Y; commit?"),
+because each commit still needs its yes and a dispatch request alone
+does not cover an arbitrary multi-commit cleanup. Forced by wf-07w
+(wf-0ah). Untested by eval.
+
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
 decision with real alternatives is a one-line lead (the question
