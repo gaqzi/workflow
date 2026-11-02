@@ -17,8 +17,8 @@ producer, what counts as green, the lenses, and what landing means.
 | Lens: security | `workflow:reviewer-security` | opus, high | coordinator |
 
 Green means: the story's tests pass and the full test command passes.
-Landing means: rebased, fast-forward merged to main, suite green on
-main.
+Landing means: fixups squashed, rebased, fast-forward merged to main,
+suite green on main.
 
 ## Brief template
 

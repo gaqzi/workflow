@@ -164,8 +164,10 @@ twelve findings fixes the easy nine.
 ## Fix rounds
 
 Resume the same implementer with the selected findings, verbatim, and
-the instruction to fix them as further red-green passes. Re-review only
-the fix diff, with the reviewers whose findings were selected.
+the instruction to fix them as further red-green passes, committed per
+commit-style. The implementer never squashes; you do, at landing.
+Re-review only the fix diff, with the reviewers whose findings were
+selected.
 
 - Rounds one to three: same implementer, same model.
 - Round four: resume with the implementer's model raised one tier.
@@ -181,7 +183,12 @@ it to the user with both texts.
 
 When review is clean:
 
-1. In the worktree, rebase the branch onto main.
+1. In the worktree, load `workflow:commit-style` and squash the
+   fixups by its "Correcting an unpushed commit" section, with the base
+   taken before the rebase onto main. A conflict there stops as its
+   "To stop" says, then goes back to the implementer as a fix round;
+   you do not fix code.
+   Then rebase the branch onto main.
 2. In the main checkout, fast-forward merge the branch.
 3. Run the full test command on main. A failure here stops everything:
    report it with the output and wait. Never revert on your own.

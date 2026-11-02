@@ -53,6 +53,9 @@ as the design settles. Per layer:
 5. **Commit.** One commit per red-green pass, structural and
    behavioural never mixed. Follow commit-style. Run the full test
    command before each commit.
+   A correction to an earlier commit, in a fix round or otherwise, is
+   a fixup to it per commit-style. You never squash; the coordinator
+   does at landing.
 
 Record every pass in the ledger as it happens, not at the end.
 

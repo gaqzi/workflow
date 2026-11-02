@@ -119,9 +119,19 @@ nine.
 **Implementer commits in its worktree; coordinator merges.** The user
 prefers worktrees and wants the coordinator to merge as work finishes.
 Commit-style is preloaded into the implementer so each commit follows
-it. Landing is rebase onto main, fast-forward merge, full suite on
-main, then remove the worktree. A failing suite on main is a stop, not
-an automatic revert.
+it. Landing is squash the fixups, rebase onto main, fast-forward
+merge, full suite on main, then remove the worktree. A failing suite on
+main is a stop, not an automatic revert.
+
+**Fix rounds commit per commit-style; the coordinator squashes at
+landing.** A fix that corrects an earlier commit is a fixup to it; a
+fix that adds behaviour or proof is its own commit. Implementers never
+squash; the coordinator loads commit-style and squashes after the last
+re-review and before the rebase onto main, so reviewers see the fix
+diff and main gets one commit per change. A conflict at the squash
+stops per commit-style, then goes back to the implementer as a fix
+round, because the coordinator does not fix code. The mechanics are commit-style's;
+dispatch says only who and when. Decision wf-irj.
 
 **Ledger at `.dispatch/<chain-slug>/`, one subdirectory per story,
 excluded via `.git/info/exclude`.** A single story is a chain of one.
