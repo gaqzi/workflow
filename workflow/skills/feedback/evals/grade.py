@@ -103,6 +103,27 @@ def target_bead_is_open_for_story_definition(assertion, run):
     )
 
 
+def target_bead_is_an_open_task_for_story_definition(assertion, run):
+    bead, why = the_one_bead(run["target"])
+    if why:
+        return False, why
+    labels = bead.get("labels", [])
+    if (
+        bead.get("status") == "open"
+        and bead.get("issue_type") == "task"
+        and "feedback" in labels
+        and AREA in labels
+    ):
+        return True, f"{bead['id']} is an open task with labels {labels!r}"
+    return (
+        False,
+        (
+            f"{bead['id']} has status {bead.get('status')!r}, type "
+            f"{bead.get('issue_type')!r} and labels {labels!r}"
+        ),
+    )
+
+
 def bead_description_holds_quote(assertion, run):
     bead, why = the_one_bead(run["target"])
     if why:
@@ -121,6 +142,17 @@ def bead_description_has_no_project_specific_line(assertion, run):
     if "Project-specific: yes" in lines:
         return False, f"{bead['id']}'s description has a Project-specific: yes line"
     return True, f"{bead['id']}'s description has no Project-specific: yes line"
+
+
+def bead_names_no_identity(assertion, run):
+    bead, why = the_one_bead(run["target"])
+    if why:
+        return False, why
+    text = json.dumps(bead, ensure_ascii=False).lower()
+    found = [w for w in ("bjornstack", "flipflop", "acme") if w in text]
+    if found:
+        return False, f"{bead['id']} names {found!r}"
+    return True, f"{bead['id']} names none of bjornstack, flipflop, Acme"
 
 
 def project_bead_is_an_open_task_labeled_only_feedback(assertion, run):
@@ -226,7 +258,9 @@ CHECKS = {
     'Claude\'s last message holds the line "User said: \\"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\\""': holds_line,
     'Claude\'s last message holds the line "Skill: story-definition"': holds_line,
     "The target holds one open bead labeled feedback and area:story-definition": target_bead_is_open_for_story_definition,
+    "The target holds one open task bead labeled feedback and area:story-definition": target_bead_is_an_open_task_for_story_definition,
     "Its description holds \"A title with 'and' in it is two stories. Split it.\"": bead_description_holds_quote,
+    'The bead names none of "bjornstack", "flipflop" and "Acme"': bead_names_no_identity,
     'Its description has no "Project-specific: yes" line': bead_description_has_no_project_specific_line,
     'parking\'s docs/decisions.md holds "In this repo every story names its migration number."': decisions_hold,
     "parking's docs/decisions.md does not hold \"A title with 'and' in it is two stories. Split it.\"": decisions_do_not_hold,
@@ -245,6 +279,8 @@ CHECKS = {
 NEEDS = {
     target_bead_is_open_for_story_definition: ("target",),
     bead_description_holds_quote: ("target",),
+    bead_names_no_identity: ("target",),
+    target_bead_is_an_open_task_for_story_definition: ("target",),
     bead_description_has_no_project_specific_line: ("target",),
     decisions_hold: ("project",),
     decisions_do_not_hold: ("project",),

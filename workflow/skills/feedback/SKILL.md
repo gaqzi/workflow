@@ -1,13 +1,14 @@
 ---
 name: feedback
-description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation."
+description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation, except a generic item that is hard to act on later, which is shown and not filed until the user replies."
 ---
 
 # Feedback
 
 Your job is to keep a correction the user made from being lost when
 the session ends. Review the session once per run, file each concept, and
-do not ask the user to confirm them: confirming slows closing the
+do not ask the user to confirm them, except for the case in "Feedback
+that leaves the project": confirming slows closing the
 session, and deciding what to keep happens in a later pass over the
 filed items, which wants every raw example with its full nuance.
 
@@ -55,6 +56,43 @@ items are not counted in `<n>`. When the project shares the target's
 beads database (the `project_id` check below), a project item never
 goes to a bead: it goes to the project's place for decisions.
 
+## Feedback that leaves the project
+
+Before filing, read `project_id` from the session project's
+`.beads/metadata.json` and from the target's. Unless both read and are
+equal, treat the session's project as not the target, and what goes to the
+target names nothing that identifies the project or its owner: not the
+bead's title, nor any line of its description (`Rule guess:`, `Why:`,
+`Step:`, `Proposed:`, `User said:`), nor a comment. A project, client
+or company name, an internal service, a code identifier that names
+any of these, a ticket ID, an internal path or URL, and a person are each
+replaced by a generic description of what it is ("the project", "an
+internal export service", "a client", "a ticket"). A public product,
+a technology and an ordinary business term (Stripe, PDF, Sidekiq,
+invoice, tenant) stay as written, and so does every word that carries
+nothing identifying: `User said:` is the user's words with only the
+identifying ones replaced. When both read and are equal, the project is the target or a
+worktree of it, so nothing is replaced and the item is filed verbatim; a
+value that cannot be read on either side leaves the item generic. Project
+items (see "Recording a project item") are the user's words verbatim and
+never made generic.
+
+Before filing a generic item, check that it reads clearly on its own
+to someone who has never seen the project. One you judge hard to act
+on later, because its point rests on what you replaced, is not filed
+yet. Show it in the run's last message, with the user's exact words,
+the generic version, and why the generic version may not be clear
+later, and ask the user to approve or edit it. Show the user's exact
+words nowhere else: they go to no bead. The unit shown is the whole
+concept. A shown concept is filed, generic and as the user approved or
+edited it, only after the user's reply, through the steps of "Filing"
+(the match check, then a bead or a comment); a decline, or no reply,
+files nothing. It counts under `<k> not filed` in
+the counts line until the user answers. This is the one confirmation
+the skill asks for a skill's item. The user's reply to a shown item is
+handled where it arrives, starts no new capture run and prints no counts
+line.
+
 ## Recording a project item
 
 The project's own convention comes first. Read the project's
@@ -87,14 +125,15 @@ option with this line, exactly:
 - DESIGN.md at the project root, the other common option.
 ```
 
-That question is the only one this skill asks. It changes nothing in
+That question is the only one this skill asks for a project item. It changes nothing in
 the project, the target or any other file. If the user then picks
 that file, append their words there as a new list item. If they pick
-project-setup, tell them to run `/project-setup install` and record
-nothing now. If they decline, record nothing and keep the item
+project-setup, the reply holds `/project-setup install` and, as a
+block to copy, each item's words verbatim with the step to record
+them once setup is done; record nothing now. If they decline, record nothing and keep the item
 nowhere: no file, no bead, no note. If they pick the project's beads,
-file each item there as below. The reply is handled where it arrives,
-starts no new capture run and prints no counts line.
+file each item there as below. The reply to this question is handled as the reply to a shown item
+is (see "Feedback that leaves the project").
 
 A project item kept in the project's beads is one open task bead,
 filed with plain `bd` run in the project directory: not `bd -C`, and
@@ -287,7 +326,8 @@ bd -C "${FEEDBACK_REPO:-$HOME/workspace/skills--private}" list \
   --label feedback --label area:<skill-name> --status open --limit 0 --json
 ```
 
-When a concept is not filed (see "When a call fails"), the line gains
+When a concept is not filed (see "When a call fails") or is shown and
+awaits the user's reply (see "Feedback that leaves the project"), the line gains
 `<k> not filed`, the number of such concepts for that skill, after the
 filed count and after `<p> routed to the project` when that is present:
 
@@ -303,10 +343,15 @@ Feedback: <n> filed this session, <k> not filed, open count unavailable for <ski
 Feedback: <n> filed this session, open count unavailable for <skill-name>.
 ```
 
-The same message prints each concept that is not filed in full: its
+The same message prints each concept that is not filed because a call
+failed in full: its
 title, then the description lines (`Skill:`, `Rule guess:`, `Why:`,
 `Situation:` and its block) with the user's words verbatim, so the
-author keeps what the target did not take.
+author keeps what the target did not take. A shown concept is printed
+once, in the form of "Feedback that leaves the project", not again
+here. A generic concept not filed because a call failed is printed in its
+generic form, with `User said:` as made generic, never the user's exact
+words.
 
 When the session loaded no workflow skill other than feedback, the line is
 `Feedback: 0 filed this session.` and nothing is read from the target,

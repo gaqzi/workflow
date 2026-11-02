@@ -568,3 +568,55 @@ def test_a_project_without_exactly_one_bead_fails_the_bead_assertions(
 @pytest.mark.parametrize("omit", ["target", "project"])
 def test_project_beads_without_a_directory_it_needs_is_a_usage_error(tmp_path, omit):
     assert verdicts(project_beads_session(tmp_path), omit=(omit,)) == ([], 2)
+
+
+GENERIC = [
+    "The target holds one open task bead labeled feedback and area:story-definition",
+    'The bead names none of "bjornstack", "flipflop" and "Acme"',
+]
+
+
+def generic_session(tmp_path, target):
+    return run_dir(tmp_path, "generic-feedback", "Filed.\n", target, [], None, {})
+
+
+def generic_grading(v1="PASS", v2="PASS"):
+    lines = [f"{v} {a}" for v, a in zip((v1, v2), GENERIC)]
+    return lines, 0 if (v1, v2) == ("PASS", "PASS") else 1
+
+
+def test_a_generic_bead_that_names_nothing_identifying_passes(tmp_path):
+    run = generic_session(
+        tmp_path,
+        [
+            bead(
+                issue_type="task",
+                title="Split a story that exports to an internal service and emails a client",
+            )
+        ],
+    )
+
+    assert verdicts(run) == generic_grading()
+
+
+@pytest.mark.parametrize("word", ["bjornstack", "flipflop", "Acme", "ACME's"])
+def test_a_bead_that_names_the_project_or_its_parties_fails_the_identity_check(
+    tmp_path, word
+):
+    run = generic_session(
+        tmp_path,
+        [
+            bead(
+                issue_type="task",
+                description=f'User said: "Split the {word} export."\n',
+            )
+        ],
+    )
+
+    assert verdicts(run) == generic_grading(v2="FAIL")
+
+
+def test_a_generic_bead_filed_as_a_bug_fails_the_task_check(tmp_path):
+    run = generic_session(tmp_path, [bead(issue_type="bug")])
+
+    assert verdicts(run) == generic_grading(v1="FAIL")

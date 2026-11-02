@@ -26,7 +26,8 @@ Non-goals:
 
 - Processing filed items into rules, or reading them back out.
 - Filing items as they arise; capture runs once per trigger.
-- Asking the user to confirm items.
+- Asking the user to confirm items, except a generic item that may not
+  be clear later (see Decisions).
 - Remote sync of the target (no `bd dolt push`).
 
 ## Design (how)
@@ -146,7 +147,10 @@ Non-goals:
   other pointer. This is the only question the skill asks: the target
   and the item itself are never confirmed, but choosing a home for
   a project's decisions is the user's call, not a guess to file under. A declined item is kept nowhere; a pick of project-setup
-  records nothing now, because that skill is the user's to run.
+  records nothing now, because that skill is the user's to run: the
+  reply holds `/project-setup install` and, as a block to copy, the
+  item's words verbatim with the step to record them once setup is
+  done, so the words survive the session.
 - When the project has `.beads`, the question also offers the
   project's beads, and when it has `.beads/workflow-project-areas.json`
   the same question asks which of its areas each item belongs to,
@@ -177,6 +181,32 @@ Non-goals:
   capture run and prints no counts line. The counts line belongs to
   the run that reported it; a second line at reply time would
   re-report numbers the user has already seen.
+- Feedback leaves a project without identifying it: unless the session
+  project's and the target's `.beads/metadata.json` `project_id` both
+  read and are equal (the same reads the project-beads offer uses, tested the other way), every line
+  of a bead or comment filed to the target names nothing that identifies
+  the project or its owner. Names, internal services, code identifiers
+  that name them, ticket IDs, internal paths and URLs and people become
+  a generic description of what they are; public products, technologies
+  and ordinary business terms stay, and so does every non-identifying
+  word, so `User said:` changes only where it identifies. Equal
+  `project_id` files verbatim, so the target's own sessions keep their
+  words; an unreadable id on either side is generic, because a client
+  project with no `.beads` is the typical case the rule exists for.
+  The reason is that skill authors run sessions in client projects and
+  nothing about a client may leave them; project items stay in the
+  project verbatim.
+- A generic item the run judges hard to act on later (its point rests
+  on what was replaced) is shown in the last message with the user's
+  exact words, the generic version and why, and filed only after the
+  reply, as approved or edited; it counts under `<k> not filed` until
+  then. This is a second confirmation exception beside the
+  project-recording question, because the alternative is filing either
+  the identity or an item nobody can act on. The exact words appear
+  only in the conversation, never in a bead. The unit shown is the
+  concept; on approval it goes through the normal match check and is
+  created or commented. A shown concept is printed once, in the shown
+  form, not again as an unfiled one. A decline files nothing.
 - User text reaches bd through a file, never the shell: each
   description or comment body is written to the session scratchpad
   with the Write tool and passed as `--body-file` (create) or `-f`
@@ -203,6 +233,15 @@ first in the target and the second in the project's docs/decisions.md,
 with the routed count in the counts line; a project with beads and no
 convention gets a question suggesting project-setup as preferred and
 the DESIGN.md line, and nothing is written anywhere. Last loop
+record: none.
+
+Eval `generic-feedback` (evals/evals.json, graded by evals/grade.py
+with `--target`, self-tested by tests/test_feedback_grader_state.py;
+sonnet grades the judgment lines): a slicing correction made in a
+project whose `project_id` differs from the target's leaves one open
+task labeled `feedback` and `area:story-definition` whose bead names
+neither `bjornstack`, `flipflop` nor `Acme`. The other evals keep their
+verbatim checks because their words carry nothing identifying. Last loop
 record: none.
 
 Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
@@ -242,6 +281,16 @@ and real use:
   offered the project's beads; nor is one where either
   `.beads/metadata.json` cannot be read. The worktree case is the one
   a path compare would miss.
+- A generic item shown for approval (a pushback resting on an internal
+  service): the target holds no bead, and the last message shows the
+  exact words, the generic version and why. Handling the user's reply
+  to a shown item (approve, edit, no reply) and the project-setup
+  reply block are untested beyond review. A session in the target
+  repo filing verbatim is untested.
+- A session in a project whose `.beads/metadata.json` cannot be read
+  (a client project with no `.beads`), with identifying words in the
+  pushback, files a generic item: untested beyond review. The
+  generic-feedback eval's project has a readable, differing id.
 - A project with neither beads nor a convention gets the same question
   without the preferred mark. The user's decline, a pick of DESIGN.md
   and a pick of project-setup (the replies to that question) are
@@ -277,3 +326,8 @@ and real use:
 ## Lessons
 
 None.
+
+## Open questions
+
+- A shown item that gets no reply before the next run is never filed or
+  shown again.
