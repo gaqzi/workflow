@@ -48,6 +48,12 @@ decide case by case.
    the design or hand that step to the user. Build no workaround.
 7. Skill text that draws a major finding in three reviews holds the
    wrong rule. It goes to the user, not to a fourth wording.
+8. Do what was asked, or fail early and loudly. When a script or an
+   agent cannot do what the user asked, as asked (a partial id, input
+   it cannot read, a name it does not know, a design the tools will
+   not carry), it stops before its first write and says what it found
+   and why it stopped. It never guesses, matches loosely, corrects the
+   input on its own, or builds workarounds to deliver something close.
 
 ## SKILL TEXT CHANGES
 

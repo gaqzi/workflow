@@ -27,6 +27,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-yhv | A dispatch runs one feature, landed on a feature branch and reviewed before main | dispatch |
 | wf-6r7 | Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop | dispatch, majordomo |
 | wf-38x | Slow tests that matter only to one area run under its marker when that area changes | repo |
+| wf-3na | project-setup scripts refuse bd output that is not UTF-8 rather than decode it with replacement characters | project-setup |
+| wf-wsp | script/context --claim runs every check before the claim, so no bd call gets an id that has not matched exactly | project-setup |
 
 ## Accepted
 
@@ -456,6 +458,46 @@ script/test --full per story (runs every area's slow tests, not only the one the
 #### How it was decided
 
 Decided by the user, 2026-11-02, when keeping script/test --include (wf-yh2) as a pattern for later.
+
+### wf-3na: project-setup scripts refuse bd output that is not UTF-8 rather than decode it with replacement characters
+
+Areas: project-setup
+
+\## Context
+script/context and script/decisions read bd's listing output. Decoding bytes that are not valid UTF-8 with replacement characters would turn a misread listing into something the scripts act on.
+
+\## Decision
+The project-setup scripts (script/context, script/decisions) refuse bd output that is not UTF-8, with one stderr line naming the encoding. They still read bytes and split only on newlines. They never decode with replacement characters.
+
+\## Rationale
+Tenet 8 in CLAUDE.md: do what was asked, or fail early and loudly. A refusal is visible and recoverable; replacement characters would let the scripts act on a misread listing without anyone noticing.
+
+\## Alternatives Considered
+Decoding with replacement characters and carrying on.
+
+#### How it was decided
+
+Ruled by the user. Landed in story wf-cqu.4, commit fe349dc.
+
+### wf-wsp: script/context --claim runs every check before the claim, so no bd call gets an id that has not matched exactly
+
+Areas: project-setup
+
+\## Context
+Real bd claims by id prefix. A bd call given an id that has not matched exactly could claim a different bead than the one named.
+
+\## Decision
+`script/context &lt;id> --claim` runs every check before the claim, and each of these refuses before any bd write: the exact-id match from bd's export, unreadable or malformed export output, a failed or unrunnable export, and hard-linked rules files. No bd call ever gets an id that has not matched exactly.
+
+\## Rationale
+Tenet 8 in CLAUDE.md and decision wf-clc (check before the first write). Because bd claims by prefix, skipping the exact-id check could claim the wrong bead.
+
+\## Alternatives Considered
+Letting the claim go ahead when the pre-claim export failed. Rejected because it skipped the exact-id check.
+
+#### How it was decided
+
+Ruled by the user. Landed in stories wf-cqu.5 and wf-cqu.6, commits dc8d62a and c6cd278.
 
 ## To decide
 
