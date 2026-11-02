@@ -263,8 +263,9 @@ When a story's review is clean:
 3. Remove the story's worktree with `git worktree remove`, run from
    the main checkout without `-C`. Delete its branch with
    `git branch -d` in the feature branch's worktree, where it is
-   merged. Record in the story ledger the commits it landed on the
-   feature branch.
+   merged; a denial is handled as Cleanup the sandbox denies says.
+   Record in the story ledger the commits it landed on the feature
+   branch.
 4. If a runnable story of the chain remains, start it. Else, if every
    story of the chain has landed and the epic has no open story left
    (see Chains), run the Feature review. Else the chain stops as Chains
@@ -338,12 +339,38 @@ feature.
    report it with the output and wait. Never revert on your own.
 7. From the main checkout, without `-C`, remove the feature's
    worktree with `git worktree remove` and its branch with
-   `git branch -d`. Record main's new head in the chain ledger.
+   `git branch -d`; a denial is handled as Cleanup the sandbox denies
+   says. Record main's new head in the chain ledger.
 8. Close out.
 
 Pushing, opening a pull request, and closing tickets are the project's
 business and happen on the user's instruction or the project's
 instructions, not by default.
+
+## Cleanup the sandbox denies
+
+A cleanup is a `git worktree remove` or `git branch -d` that Land a
+story or Land the feature runs. When the sandbox denies one
+("Operation not permitted" or a `sandbox_violations` block), or git
+refuses one because the harness locked the worktree or an earlier
+cleanup was denied, try no other way: no `cd`, `-C`, force, unlock,
+or run outside the sandbox. Write it to the chain ledger as a cleanup
+line: the exact command, bare, to run from the main checkout. Then
+carry on. Any other refusal from git goes to the user as it is.
+
+The final report lists every cleanup line in full, in the order
+written, as open until "land the plane", or, for a line that waits
+(below), until its feature reaches main. When the user says that
+phrase, check that the main checkout has main checked out (if not,
+stop and tell the user), then run the lines in that order from there.
+The phrase is the user's approval for them, including running a line
+outside the sandbox when the sandbox denies it again, so ask nothing
+more. A story branch's line names its feature branch and waits,
+untried and in the trimmed ledger, while that feature has not reached
+main: from main, `git branch -d` refuses a branch merged only into
+the feature branch. Skip only a line whose own worktree or branch is
+already gone. Any other refusal from git goes to the user, never to a
+force. Remove each line that ran from any ledger that still holds it.
 
 ## Closing out
 
@@ -405,16 +432,17 @@ report for the user to act on; do not apply them.
 **Delete `.dispatch/<feature-branch>/`.** Spawns, models, statuses,
 paths, rounds, and findings that were fixed die with it. While the
 feature has not reached main, delete everything in it except
-`ledger.md`, trimmed to the feature branch, its worktree and the
-recorded main head, so the dispatch that continues the epic finds
-them.
+`ledger.md`, trimmed to the feature branch, its worktree, the
+recorded main head and the cleanup lines not yet run, so the dispatch
+that continues the epic finds them. Once the feature has reached
+main, the final report alone carries the cleanup lines.
 
 The final report to the user: what reached main with its commits,
 the feature's branch if it has not reached main, what is parked and
 why, the rulings with their suggested records (an agent's ruling also
 awaits agreement, and a deferred or rejected finding appears here
 once, as a ruling), the promoted learnings with their suggested
-fixes.
+fixes, and the cleanup lines not yet run, each in full.
 
 ## What reaches the user
 

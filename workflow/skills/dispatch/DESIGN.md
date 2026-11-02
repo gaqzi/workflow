@@ -356,6 +356,24 @@ needed.
 land is the project's decision, found in the project's instructions.
 The constant is that decisions flow to the human.
 
+**Cleanup the sandbox denies waits for "land the plane".** The sandbox
+can deny removing a worktree or deleting a branch (it blocks deleting
+under `.git/worktrees`). The coordinator builds no workaround (tenet
+6): it writes the exact command, bare and run from the main checkout,
+to the chain ledger, and runs it on "land the plane" (decision
+wf-zs6). The human ruled that the phrase is the approval for that
+cleanup, a run outside the sandbox included, so no separate ask
+follows. A command git refuses only because an earlier one was denied
+(the branch is still checked out) or a harness lock is held is
+written the same way; any other refusal goes to the user, never to a
+force. The lines run with main checked out, so a story branch's line
+waits while its feature is off main: `git branch -d` from main
+refuses a branch merged only into the feature branch. The final
+report lists the commands in full, because a landed feature's ledger
+is deleted at close-out and a ledger kept only for them would read as
+an open epic to the next dispatch. Matches majordomo's rule for a
+locked worktree. Forced by wf-07w and wf-r01-bump (wf-av6).
+
 ### Alternatives considered
 
 - Adopting superpowers or compound-engineering whole. Rejected: each
@@ -470,6 +488,9 @@ defects that the close-out rules answer.
   (wf-zo2's proposal), and do not ask for children "in the
   foreground": the first contradicts wf-yiz, the harness ignores the
   second.
+- Untested, checked by review only: handing denied worktree and
+  branch cleanup to "land the plane". The denial needs the real
+  sandbox and real git, which no single eval prompt reproduces.
 - Eval that last regressed: none; there is no eval suite, so the
   ladder's regression run is skipped for this skill.
 - Learnings written as the incident cannot be generalised later; write
