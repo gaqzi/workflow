@@ -5,9 +5,16 @@
 `<id>` prints the bead, then the design of its parent epic and a Dependencies
 section listing the beads it depends on, then the current decisions of its
 area labels.
-`<id> --claim` or `--claim <id>` first claims the bead (`bd update --claim`),
-so the printed bead is already in progress; a claim bd refuses ends the run
-with bd's own message and exit code.
+`<id> --claim` or `--claim <id>` reads bd's export first and refuses, before
+any claim, an id that no bead has exactly (a prefix, a typo) and an export that
+fails or bd that cannot be run.
+It then claims the bead (`bd update --claim`), so the printed bead is already
+in progress; a claim bd refuses ends the run with bd's own message and exit
+code.
+A bead record whose title is not a string is refused as not bead records.
+bd output that is not UTF-8 is refused.
+A failed export is refused with one line on stderr: bd's exit code and its
+stderr folded to one line.
 An area's context also lists the decisions of the areas it loads (its `loads`
 entries that the areas file lists, one level deep) and prints its rules files
 (`.claude/rules/<name>.md` for each name in its `rules`, frontmatter removed)
@@ -17,8 +24,10 @@ dropped, and a rules file that is missing, a link, or unreadable is skipped, all
 silently, as is every rules file when the rules directory has a link anywhere
 from the repo root down to it. A rules file with more than one hard link is
 refused: the run prints nothing to stdout and exits 2. A rules file is opened
-once and checked and read through that one handle. A rules file that is not UTF-8 is printed with
-each invalid byte replaced by U+FFFD.
+once and checked and read through that one handle. A rules file that is not
+UTF-8 is printed with each invalid byte replaced by U+FFFD.
+In a rules file's body, and nowhere else, one leading BOM is dropped and CRLF
+is read as a line ending.
 An area label the areas file does not list gets a notice naming the valid
 areas, printed under the Decisions heading. For a bead, an unreadable areas
 file is a warning on stderr and no notices, not a refusal; `--area` still
@@ -191,7 +200,7 @@ def indented(lines):
 
 
 def rules_body(text):
-    lines = lines_of(text.removeprefix("﻿").replace("\r\n", "\n"))
+    lines = lines_of(text.removeprefix("\ufeff").replace("\r\n", "\n"))
     if lines and lines[0] == "---" and "---" in lines[1:]:
         lines = lines[lines.index("---", 1) + 1 :]
     return indented(lines)
@@ -286,7 +295,7 @@ def answer_text(stdout):
     try:
         return stdout.decode("utf-8")
     except UnicodeDecodeError as err:
-        raise NotUtf8(str(err)) from err
+        raise NotUtf8() from err
 
 
 def failure_line(script_name, code, stderr):
@@ -434,8 +443,13 @@ def render_context(record, records, areas, decisions, notices="", with_design=Tr
     )
 
 
-def records_of_export(done):
-    """The bead records of a successful bd export, or exit with the refusal line when its output is unreadable."""
+def read_records():
+    try:
+        done = subprocess.run(["bd", "export"], capture_output=True, check=False)
+    except OSError as err:
+        sys.exit(f"script/context: cannot run bd: {err}")
+    if done.returncode != 0:
+        sys.exit(failure_line("script/context", done.returncode, done.stderr))
     try:
         return parse_bulk_read(answer_text(done.stdout))
     except NotUtf8:
@@ -444,16 +458,6 @@ def records_of_export(done):
         sys.exit(
             f"script/context: bd did not return bead records: line {err.line_number}: {err.reason}{flat(err.excerpt)}"
         )
-
-
-def read_records():
-    try:
-        done = subprocess.run(["bd", "export"], capture_output=True, check=False)
-    except OSError as err:
-        sys.exit(f"script/context: cannot run bd: {err}")
-    if done.returncode != 0:
-        sys.exit(failure_line("script/context", done.returncode, done.stderr))
-    return records_of_export(done)
 
 
 def read_areas():
@@ -569,17 +573,6 @@ def read_areas_for_bead():
     return areas_map
 
 
-def records_if_readable():
-    """The bead records, or None when bd cannot run or fails: the claim and the later read report that. Unreadable output of a successful export is refused here, before any claim."""
-    try:
-        done = subprocess.run(["bd", "export"], check=False, capture_output=True)
-    except OSError:
-        return None
-    if done.returncode != 0:
-        return None
-    return records_of_export(done)
-
-
 def rules_text_of(records, bead_id, areas_map, knobs):
     """Reading a bead's rules files refuses a hard-linked one. A bead with no record has no rules text."""
     record = bead_by_id(records, bead_id)
@@ -590,10 +583,10 @@ def rules_text_of(records, bead_id, areas_map, knobs):
 
 
 def rules_text_before_claim(bead_id, areas_map, knobs):
-    """The checks that must pass before a bead is claimed; None when the records cannot be read, so the rules are unknown."""
-    records = records_if_readable()
-    if records is None:
-        return None
+    """The checks that must pass before a bead is claimed: bd must export, its output must be bead records, and a record with exactly this id must exist; each refusal happens before any claim."""
+    records = read_records()
+    if bead_by_id(records, bead_id) is None:
+        sys.exit(no_bead_message(bead_id).rstrip("\n"))
     return rules_text_of(records, bead_id, areas_map, knobs)
 
 
@@ -603,8 +596,6 @@ def print_bead_context(bead_id, claim, knobs):
         rules_text = rules_text_before_claim(bead_id, areas_map, knobs)
         claim_bead(bead_id)
         records = read_records()
-        if rules_text is None:
-            rules_text = rules_text_of(records, bead_id, areas_map, knobs)
     else:
         records = read_records()
         rules_text = rules_text_of(records, bead_id, areas_map, knobs)

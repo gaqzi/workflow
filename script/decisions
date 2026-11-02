@@ -67,7 +67,7 @@ def answer_text(stdout):
     try:
         return stdout.decode("utf-8")
     except UnicodeDecodeError as err:
-        raise NotUtf8(str(err)) from err
+        raise NotUtf8() from err
 
 
 def failure_line(script_name, code, stderr):

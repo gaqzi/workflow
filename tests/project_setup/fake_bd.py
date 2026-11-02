@@ -11,6 +11,9 @@ as that byte) and exit 1. COVERED lists every covered call as an argv pattern, w
 ID matches any one argument and hands it to the call. Any other call, and a
 claim of an id the records file lacks, exits 97 and names itself on stderr
 without touching the records file.
+BD_FAKE_CLAIM_FAILS, when set, fails only `bd update --claim -- <id>`: it prints
+that text on stderr as bytes, as BD_FAKE_FAIL does, and exits 1, leaving the
+records file as it was. `bd export` is unaffected.
 BD_FAKE_FIRST_EXPORT_FAILS names a marker file. The first `bd export` finds it
 absent, creates it and fails as BD_FAKE_FAIL does (text "bd: first export
 failed"); every later call, export or claim, answers normally.
@@ -93,6 +96,10 @@ def main(argv):
     if marker is not None and argv == ["export"] and not os.path.exists(marker):
         open(marker, "w").close()
         sys.stderr.write("bd: first export failed\n")
+        return 1
+    claim_failure = os.environ.get("BD_FAKE_CLAIM_FAILS")
+    if claim_failure is not None and argv[:3] == ["update", "--claim", "--"]:
+        sys.stderr.buffer.write(os.fsencode(claim_failure) + b"\n")
         return 1
     failure = os.environ.get("BD_FAKE_FAIL")
     if failure is not None:

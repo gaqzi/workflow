@@ -337,15 +337,9 @@ def test_a_claimed_bead_whose_area_has_a_hard_linked_rules_file_is_refused_befor
     )
 
 
-def test_a_claimed_bead_whose_first_export_fails_still_prints_the_rules_of_its_area(
+def test_a_claim_is_refused_before_it_is_made_when_the_first_export_of_bd_fails(
     repo, fake_bin, tmp_path
 ):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
-        a.areas().with_area("api", rules=["r"]).text()
-    )
-    (repo / ".claude" / "rules").mkdir(parents=True)
-    (repo / ".claude" / "rules" / "r.md").write_text("Name handlers after the verb.\n")
-
     got = run_script(
         repo,
         fake_bin,
@@ -356,31 +350,13 @@ def test_a_claimed_bead_whose_first_export_fails_still_prints_the_rules_of_its_a
         first_export_fails=True,
     )
 
-    assert (
-        got.exit_code,
-        "━━ Rules: r\n\n  Name handlers after the verb.\n" in got.stdout,
-    ) == (0, True)
-
-
-def test_a_claimed_bead_whose_first_export_fails_is_refused_when_its_rules_file_is_hard_linked(
-    repo, fake_bin, tmp_path
-):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
-        a.areas().with_area("api", rules=["r"]).text()
+    statuses = [
+        json.loads(line)["status"]
+        for line in (tmp_path / "answer").read_text().splitlines()
+    ]
+    assert (got.exit_code, got.stdout, got.stderr, statuses) == (
+        1,
+        "",
+        "script/context: bd export failed with exit code 1: bd: first export failed\n",
+        ["open"],
     )
-    (tmp_path / "elsewhere").mkdir()
-    (tmp_path / "elsewhere" / "r.md").write_text("Outside text.\n")
-    (repo / ".claude" / "rules").mkdir(parents=True)
-    os.link(tmp_path / "elsewhere" / "r.md", repo / ".claude" / "rules" / "r.md")
-
-    got = run_script(
-        repo,
-        fake_bin,
-        tmp_path,
-        "rb-b1",
-        "--claim",
-        answer=a.jsonl(a.bead().build()),
-        first_export_fails=True,
-    )
-
-    assert (got.exit_code, ".claude/rules/r.md" in got.stderr) == (2, True)

@@ -291,7 +291,7 @@ def test_an_invalid_byte_in_the_claim_failure_of_bd_is_decoded_to_the_replacemen
     bead_in_a_repo_with_areas(
         tmp_path, monkeypatch, fake_bin, a.areas_file("api"), label="area:api"
     )
-    monkeypatch.setenv("BD_FAKE_FAIL", "bd: lock\udcffed")
+    monkeypatch.setenv("BD_FAKE_CLAIM_FAILS", "bd: lock\udcffed")
 
     with pytest.raises(SystemExit) as exited:
         context.main(["script/context", "rb-b1", "--claim"])
@@ -347,6 +347,83 @@ def test_a_claim_is_refused_before_it_is_made_when_the_export_of_bd_cannot_be_re
     assert (*got, json.loads(records.read_text().splitlines()[0])["status"]) == (
         1,
         want_stderr,
+        "",
+        "open",
+    )
+
+
+def test_a_claim_naming_a_prefix_of_a_bead_id_is_refused_before_any_claim_and_the_bead_stays_open(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    records = bead_in_a_repo_with_areas(
+        tmp_path, monkeypatch, fake_bin, a.areas_file("billing")
+    )
+
+    got = stderr_and_status_of_a_refusal(
+        capsys, lambda: context.main(["script/context", "rb-b", "--claim"])
+    )
+
+    assert (*got, json.loads(records.read_text().splitlines()[0])["status"]) == (
+        1,
+        "script/context: no bead rb-b\n",
+        "",
+        "open",
+    )
+
+
+def test_a_claim_that_bd_refuses_is_refused_with_the_reason_of_bd_and_nothing_printed(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    bead_in_a_repo_with_areas(tmp_path, monkeypatch, fake_bin, a.areas_file("billing"))
+    monkeypatch.setenv("BD_FAKE_CLAIM_FAILS", "already claimed by alice")
+
+    with pytest.raises(SystemExit) as exited:
+        context.main(["script/context", "rb-b1", "--claim"])
+
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.err, captured.out) == (
+        1,
+        "already claimed by alice\n",
+        "",
+    )
+
+
+def test_a_claim_is_refused_before_it_is_made_when_the_export_of_bd_fails(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    records = bead_in_a_repo_with_areas(
+        tmp_path, monkeypatch, fake_bin, a.areas_file("billing")
+    )
+    monkeypatch.setenv("BD_FAKE_FAIL", "bd: database locked")
+
+    got = stderr_and_status_of_a_refusal(
+        capsys, lambda: context.main(["script/context", "rb-b1", "--claim"])
+    )
+
+    assert (*got, json.loads(records.read_text().splitlines()[0])["status"]) == (
+        1,
+        "script/context: bd export failed with exit code 1: bd: database locked\n",
+        "",
+        "open",
+    )
+
+
+def test_a_claim_is_refused_before_it_is_made_when_bd_cannot_be_run(
+    tmp_path, monkeypatch, capsys, fake_bin
+):
+    records = bead_in_a_repo_with_areas(
+        tmp_path, monkeypatch, fake_bin, a.areas_file("billing")
+    )
+    (tmp_path / "no-bd").mkdir()
+    monkeypatch.setenv("PATH", str(tmp_path / "no-bd"))
+
+    got = stderr_and_status_of_a_refusal(
+        capsys, lambda: context.main(["script/context", "rb-b1", "--claim"])
+    )
+
+    assert (*got, json.loads(records.read_text().splitlines()[0])["status"]) == (
+        1,
+        "script/context: cannot run bd: [Errno 2] No such file or directory: 'bd'\n",
         "",
         "open",
     )
