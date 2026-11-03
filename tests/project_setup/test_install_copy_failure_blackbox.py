@@ -219,7 +219,7 @@ def test_a_failed_write_of_script_decisions_leaves_every_stamped_file_at_the_sta
         prime_block_of="R1",
         claude_block_of="R1",
         restore_lines=(
-            f"install: could not write {root}/script/decisions; the scripts were restored to release R1",
+            f"install: could not write {root}/script/decisions; the repo was restored to release R1",
         ),
     )
 
@@ -281,7 +281,7 @@ def test_a_rerun_after_a_failed_write_of_script_decisions_completes_the_upgrade(
     assert observe(root, failed, rerun) == copy_outcome(
         exits=(1, 0),
         restore_lines=(
-            f"install: could not write {root}/script/decisions; the scripts were restored to release R1",
+            f"install: could not write {root}/script/decisions; the repo was restored to release R1",
         ),
     )
 
@@ -320,7 +320,7 @@ def test_a_failed_write_of_script_context_names_it_and_leaves_every_stamped_file
         prime_block_of="R1",
         claude_block_of="R1",
         restore_lines=(
-            f"install: could not write {root}/script/context; the scripts were restored to release R1",
+            f"install: could not write {root}/script/context; the repo was restored to release R1",
         ),
     )
 
@@ -385,7 +385,7 @@ def test_a_failed_write_of_prime_md_after_the_scripts_were_written_leaves_every_
         script_decisions_of="R1",
         prime_block_of="R1",
         claude_block_of="R1",
-        restore_lines=("install: the scripts were restored to release R1",),
+        restore_lines=("install: the repo was restored to release R1",),
     )
 
 
@@ -434,7 +434,7 @@ def test_a_rerun_after_a_failed_write_of_prime_md_completes_the_upgrade(tmp_path
 
     assert observe(root, failed, rerun) == copy_outcome(
         exits=(1, 0),
-        restore_lines=("install: the scripts were restored to release R1",),
+        restore_lines=("install: the repo was restored to release R1",),
     )
 
 

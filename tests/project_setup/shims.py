@@ -25,3 +25,19 @@ def commands_failing_on(tmp_path, *shims):
     ]
     return {"PATH": ":".join([*dirs, os.environ["PATH"]])}
 
+
+def mv_failing_on_calls(tmp_path, *rules):
+    """An env whose PATH starts with an mv that fails, for each (glob, n) rule, the nth call whose last argument matches the glob, and runs the real mv otherwise."""
+    shim = tmp_path / "mv-shim"
+    shim.mkdir()
+    lines = ["#!/bin/sh", "for last; do :; done"]
+    for index, (glob, n) in enumerate(rules):
+        counter = f"{tmp_path}/mv-calls-{index}"
+        lines.append(
+            f"case \"$last\" in {glob}) count=$(( $(cat '{counter}' 2>/dev/null || echo 0) + 1 )); "
+            f"echo $count > '{counter}'; [ $count = {n} ] && exit 1;; esac"
+        )
+    lines.append(f"exec '{shutil.which('mv')}' \"$@\"")
+    (shim / "mv").write_text("\n".join(lines) + "\n")
+    (shim / "mv").chmod(0o755)
+    return {"PATH": f"{shim}:{os.environ['PATH']}"}

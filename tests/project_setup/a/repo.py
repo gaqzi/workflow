@@ -28,6 +28,7 @@ MANAGED_FILES = (
 )
 LONG_AGO = 1_000_000_000
 INSTALLED_AREAS = areas_file("api", "web")
+OWN_NOTES = "# Our own notes\n"
 FOREIGN_CONTEXT = "#!/bin/sh\n# script/context of a release no chain knows\n"
 
 
@@ -212,6 +213,16 @@ class RepoBuilder:
             self._write_stamp(root, name, manifest["files"])
 
         self._steps.append(place)
+        return self
+
+    def with_own_notes_above_prime_block(self):
+        """After the steps before it, PRIME.md holds OWN_NOTES, a blank line, then the marked block it held."""
+
+        def prepend(root):
+            path = root / ".beads" / "PRIME.md"
+            path.write_text(OWN_NOTES + "\n" + path.read_text())
+
+        self._steps.append(prepend)
         return self
 
     def with_file_text(self, relative, text):

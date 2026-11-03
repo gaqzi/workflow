@@ -18,8 +18,10 @@
 #     has no "migrated"): it says so and writes nothing.
 #
 # The stamp's "release" and "files" mean "the repo's files come from this
-# release". An upgrade moves them only at its last write; a failure after the
-# scripts are written and before the stamp is written restores the scripts.
+# release". An upgrade moves them only at its last write, the stamp; a failure
+# after the scripts are written and before the stamp is written puts back the
+# scripts, PRIME.md and CLAUDE.md. Each of those is written as a temp file in
+# its own directory and renamed over its target.
 # After each migration that completes it writes only "migrated", the last
 # release whose migration completed, so a run that fails midway names the
 # files' release and a retry runs only the migrations after "migrated".
@@ -184,12 +186,12 @@ if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$cl
   exit 1
 fi
 
-# Refuses a fresh install, before anything is written, when .beads/ or
-# script/ exists as a directory this user cannot write to and search, or is
-# absent while the repo root is not writable. An entry that is not a
+# Refuses, before anything is written, when one of the directories named
+# (relative to the repo) exists and this user cannot write to and search it,
+# or is absent while the repo root is not writable. An entry that is not a
 # directory is left to the checks that name it.
 require_dirs_writable() {
-  for dir in .beads script; do
+  for dir in "$@"; do
     if [ -d "$to/$dir" ]; then
       if [ ! -w "$to/$dir" ] || [ ! -x "$to/$dir" ]; then
         echo "install: $dir/ is not writable and searchable by this user; nothing was written" >&2
@@ -203,7 +205,9 @@ require_dirs_writable() {
 }
 
 if [ ! -e "$stamp" ]; then
-  require_dirs_writable
+  require_dirs_writable .beads script
+else
+  require_dirs_writable .beads
 fi
 
 if [ ! -w "$to" ]; then
@@ -271,43 +275,68 @@ fi
 
 # Every temp file is made, and the two shipped scripts are copied into their
 # staged files, before the first migration runs, so a failure to make or fill
-# one fails the install with nothing migrated.
+# one fails the install with nothing migrated. PRIME.md, CLAUDE.md, the areas
+# file and the stamp are each written as a temp file in their own directory
+# and renamed over the target. The one exception is the temp file for each
+# "migrated" stamp, made after its migration ran; that is safe because the
+# .beads/ write check above has already passed, so making it cannot fail
+# for a missing right.
 prime_block= prime_merged= block= merged= stamp_next= context_staged= decisions_staged= context_backup= decisions_backup=
+prime_next= areas_next= stamp_final= prime_backup= claude_backup=
+prime_existed= claude_existed= prime_written= claude_written=
 restore_on_exit=
 restore_failed=
-# Puts the saved scripts back on a stamped repo; names in restore_failed
-# are the ones that could not be written.
-restore_scripts() {
+# Puts the saved files back on a stamped repo; names in restore_failed
+# (relative to the repo) are the ones that could not be put back.
+restore_repo() {
   restore_failed=
-  cat "$context_backup" > "$to/script/context" || restore_failed="$restore_failed context"
-  cat "$decisions_backup" > "$to/script/decisions" || restore_failed="$restore_failed decisions"
+  cat "$context_backup" > "$to/script/context" || restore_failed="$restore_failed script/context"
+  cat "$decisions_backup" > "$to/script/decisions" || restore_failed="$restore_failed script/decisions"
+  # A written file is renamed back from its backup, or removed when it did
+  # not exist before the install.
+  if [ -n "$prime_written" ]; then
+    if [ -n "$prime_existed" ]; then mv "$prime_backup" "$to/.beads/PRIME.md"; else rm -f "$to/.beads/PRIME.md"; fi ||
+      restore_failed="$restore_failed .beads/PRIME.md"
+  fi
+  if [ -n "$claude_written" ]; then
+    if [ -n "$claude_existed" ]; then mv "$claude_backup" "$claude"; else rm -f "$claude"; fi ||
+      restore_failed="$restore_failed CLAUDE.md"
+  fi
 }
 report_restore_failed() {
   for name in $restore_failed; do
-    echo "install: could not restore $to/script/$name; the stamp no longer matches it" >&2
+    echo "install: could not restore $to/$name; the stamp no longer matches it" >&2
   done
 }
 cleanup() {
   if [ -n "$restore_on_exit" ]; then
-    restore_scripts
+    restore_repo
     if [ -z "$restore_failed" ]; then
-      echo "install: the scripts were restored to $stamped_label" >&2
+      echo "install: the repo was restored to $stamped_label" >&2
     else
       report_restore_failed
     fi
   fi
-  rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next" "$context_staged" "$decisions_staged" "$context_backup" "$decisions_backup"
+  rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next" "$context_staged" "$decisions_staged" "$context_backup" "$decisions_backup" \
+    "$prime_next" "$areas_next" "$stamp_final" "$prime_backup" "$claude_backup"
 }
 trap cleanup EXIT
+mkdir -p "$to/script" "$to/.beads"
 prime_block=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime.XXXXXX")
 prime_merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime-merged.XXXXXX")
 block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
 merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
-[ -z "$stamped" ] || stamp_next=$(mktemp "${TMPDIR:-/tmp}/project-setup-stamp.XXXXXX")
+prime_next=$(mktemp "$to/.beads/.PRIME.md.XXXXXX")
+[ -n "$stamped" ] || areas_next=$(mktemp "$to/.beads/.workflow-project-areas.json.XXXXXX")
+stamp_final=$(mktemp "$to/.beads/.workflow-project-setup.json.XXXXXX")
 context_staged=$(mktemp "${TMPDIR:-/tmp}/project-setup-context.XXXXXX")
 decisions_staged=$(mktemp "${TMPDIR:-/tmp}/project-setup-decisions.XXXXXX")
 context_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-context.XXXXXX")
 decisions_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-decisions.XXXXXX")
+if [ -n "$stamped" ]; then
+  prime_backup=$(mktemp "$to/.beads/.PRIME.md.XXXXXX")
+  claude_backup=$(mktemp "$to/.CLAUDE.md.XXXXXX")
+fi
 cp "$files/script/context" "$context_staged"
 cp "$files/script/decisions" "$decisions_staged"
 
@@ -371,27 +400,38 @@ if [ -n "$stamped" ]; then
     # Only "migrated" moves: the repo's files are still the stamped
     # release's, so the stamp keeps its release and hashes for the next run
     # to check.
+    stamp_next=$(mktemp "$to/.beads/.workflow-project-setup.json.XXXXXX")
+    cp -p "$stamp" "$stamp_next"
     jq --arg m "$name" '. + {migrated: $m}' "$stamp" > "$stamp_next"
-    cat "$stamp_next" > "$stamp"
+    mv "$stamp_next" "$stamp"
     done_list="$done_list $(short_name "$name")"
   done
 fi
 
-mkdir -p "$to/script" "$to/.beads"
-# Written in place, which keeps an existing script's mode; a new file gets
-# 644, then +x.
-# On a stamped repo the current scripts are saved first, so a failed write
-# restores both and the repo stays at the stamp's release.
+# On a stamped repo the current scripts, PRIME.md and CLAUDE.md are saved
+# first (the last two beside their targets, so putting them back is a
+# rename), so a failed write restores them and the repo stays at the stamp's
+# release.
 if [ -n "$stamped" ]; then
   cp "$to/script/context" "$context_backup"
   cp "$to/script/decisions" "$decisions_backup"
+  if [ -e "$to/.beads/PRIME.md" ]; then
+    cp -p "$to/.beads/PRIME.md" "$prime_backup"
+    prime_existed=1
+  fi
+  if [ -e "$claude" ]; then
+    cp -p "$claude" "$claude_backup"
+    claude_existed=1
+  fi
 fi
+# The scripts are written in place, which keeps an existing script's mode; a
+# new file gets 644, then +x.
 write_failed=
 cat "$context_staged" > "$to/script/context" || write_failed=context
 [ -n "$write_failed" ] || cat "$decisions_staged" > "$to/script/decisions" || write_failed=decisions
 if [ -n "$write_failed" ]; then
   if [ -n "$stamped" ]; then
-    restore_scripts
+    restore_repo
     if [ -z "$restore_failed" ]; then
       echo "install: could not write $to/script/$write_failed; the repo was restored to $stamped_label" >&2
     else
@@ -403,8 +443,8 @@ if [ -n "$write_failed" ]; then
   fi
   exit 1
 fi
-# From here to the stamp write, any failure puts the saved scripts back, so
-# the scripts match the old stamp.
+# From here to the stamp write, any failure puts the saved files back, so
+# they match the old stamp.
 [ -z "$stamped" ] || restore_on_exit=1
 chmod +x "$to/script/context" "$to/script/decisions"
 
@@ -416,14 +456,17 @@ prime=$to/.beads/PRIME.md
 } > "$prime_block"
 # The hash check above guarantees one marked block in PRIME.md, but a
 # migration may have removed or rewritten the file since, so test for it
-# again. PRIME.md is written in place, which keeps its mode and its checked
-# writability; CLAUDE.md is replaced below, so its mode is copied.
+# again. PRIME.md and CLAUDE.md are replaced by a rename, so the original's
+# mode is copied to the temp file; a new file gets 644 (mktemp makes 600).
 if [ -f "$prime" ] && grep -qxF '<!-- workflow:project-setup -->' "$prime"; then
   replace_marked_block "$prime" "$prime_block" > "$prime_merged"
-  cat "$prime_merged" > "$prime"
 else
-  cat "$prime_block" >> "$prime"
+  { [ ! -f "$prime" ] || cat "$prime"; cat "$prime_block"; } > "$prime_merged"
 fi
+if [ -e "$prime" ]; then cp -p "$prime" "$prime_next"; else chmod 644 "$prime_next"; fi
+cat "$prime_merged" > "$prime_next"
+mv "$prime_next" "$prime"
+prime_written=1
 {
   echo '<!-- workflow:project-setup -->'
   cat "$files/CLAUDE.md.block"
@@ -456,10 +499,17 @@ awk -v block="$block" '
 ' "$current" > "$merged"
 fi
 mv "$merged" "$claude"
+claude_written=1
 
-[ -n "$stamped" ] || printf '%s\n' "$areas" | jq . > "$to/.beads/workflow-project-areas.json"
+if [ -z "$stamped" ]; then
+  if [ -e "$to/.beads/workflow-project-areas.json" ]; then cp -p "$to/.beads/workflow-project-areas.json" "$areas_next"; else chmod 644 "$areas_next"; fi
+  printf '%s\n' "$areas" | jq . > "$areas_next"
+  mv "$areas_next" "$to/.beads/workflow-project-areas.json"
+fi
 
-jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp"
+if [ -e "$stamp" ]; then cp -p "$stamp" "$stamp_final"; else chmod 644 "$stamp_final"; fi
+jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp_final"
+mv "$stamp_final" "$stamp"
 restore_on_exit=
 
 if [ -n "$stamped" ]; then
