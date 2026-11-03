@@ -357,7 +357,12 @@ don't, two real options with pros and cons, as keep or drop is,
 unless nobody would actually pick one of them. An alternative nobody
 would actually pick is fabricated, and only a decision with no real
 alternative besides the suggested one gets the suggestion and why
-nothing else was worth considering, with no options list. The pick returns to the worker that asked
+nothing else was worth considering, with no options list. The
+message is the session's own text, never an AskUserQuestion dialog:
+the dialog's one-line options with a "(Recommended)" label dropped the
+pros and cons, the example and the why, and the user could not choose
+from them without asking for the reasoning (wf-q6b). The frozen-text
+message is not covered. The pick returns to the worker that asked
 by SendMessage and spawns no agent, by the one-thread-one-worker
 rule. A technical question the session decides goes the same way, and
 the user gets at most one sentence of about 10 words naming what was
@@ -574,6 +579,10 @@ pass.
   without asking (wf-1mu.1). The defect showed only over a multi-turn
   dispatch (wf-jd3), so no single prompt reproduces it and it got
   review only.
+- Reviewed only, check in real use: the options message as the
+  session's own text, never an AskUserQuestion dialog (wf-q6b).
+  Headless eval sessions (`claude -p`) have no AskUserQuestion, so no
+  run reproduces the dialog.
 - Reviewed only, check in real use: leaving a harness-locked worktree
   after landing an isolated worker's commit. The lock shows only after
   a real worker returns, so no single prompt reproduces it.

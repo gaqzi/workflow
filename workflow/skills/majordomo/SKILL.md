@@ -293,6 +293,11 @@ fabricated. A decision with no real alternative besides the
 suggested one gets the suggestion and why no other alternative was
 worth considering, with no options list, and ends on that why.
 
+Write this message as your own text, never as an AskUserQuestion
+dialog: a dialog's one-line options leave out the pros and cons, the
+example and the why. Never let a "(Recommended)" label stand in for
+the why.
+
 Send the human's pick back to the same worker with SendMessage; the
 pick does not start a new agent. An answer to a question dispatch
 sent up goes where dispatch says, in the human's own words: for an
