@@ -275,8 +275,10 @@ implementer handed twelve findings fixes the easy nine.
 
 Resume the same implementer with the selected findings, verbatim, and
 the instruction to fix them as further red-green passes, committed per
-commit-style. The implementer never squashes; you do, at landing.
-Re-review only the fix diff, with the reviewers whose findings were
+commit-style. The implementer never squashes; you do, at landing,
+unless a fix round hands it a squash conflict from landing (see Land
+a story and Land the feature).
+Re-review only the fix diff, resuming the reviewers whose findings were
 selected.
 
 - Rounds one to three: same implementer, same model.
@@ -286,6 +288,28 @@ selected.
   your recommendation per finding: fix now, land and file (filed
   outside the epic, see Chains), or reject the finding. Land only on
   their word.
+
+An agent whose last completion notice counted more than 200,000 tokens
+is not resumed for the next round; a fresh one of the same role takes
+it (decision wf-dkf). "Same implementer" above then means the fresh
+one, and at round four it starts on the raised model.
+
+- Implementer: run `git status --porcelain` in the worktree and read
+  its ledger. If the worktree holds uncommitted changes or the ledger
+  has no line for the round's findings, first resume it once to commit
+  its work and record the round; if that resume fails, it is a failed
+  resume (below) and no fresh implementer is spawned. Then write
+  `fix-brief.md` beside the story ledger (for the feature, beside the
+  feature ledger) as a copy of the `brief.md` there, with the round's
+  selected findings verbatim in place of its story or findings, and a
+  line naming that `brief.md`, the story or feature ledger and the
+  brief's Ledger file as what to read first. Its Ledger and Report
+  paths stay, so the fresh implementer appends to the old one's
+  ledger. Spawn `workflow:implementer` without worktree isolation,
+  with that path.
+- Reviewer: spawn a fresh one of the same lens with what its first
+  run had, the fix diff in place of the diff, and the findings
+  selected for the round.
 
 If a resume fails, by an error or by a second hand-back in a row with
 no status line (see Build), spawn no replacement: tell the user which
@@ -353,7 +377,8 @@ path. Each correction is committed as `git
 commit --fixup=<sha>` of the story commit it corrects; a fix that adds
 behaviour or proof no commit had is its own commit, per commit-style.
 Its `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, and the
-feature waits. Later rounds resume that same implementer, and a failed
+feature waits. Later rounds resume that same implementer and those
+reviewers, or fresh ones past the size Fix rounds sets, and a failed
 resume is handled as in Fix rounds. Re-review only the fix diff, with
 the lenses whose findings were selected; the limits are those of Fix
 rounds. The feature's triage, rounds, and leftovers go in the feature

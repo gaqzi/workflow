@@ -329,6 +329,25 @@ spawns no replacement, tells the user which story or the feature's
 fix round could not be resumed, and that story or the feature waits
 (decision wf-yiz). Feature review refers to it.
 
+**An agent past 200,000 tokens is replaced at the round boundary, not
+resumed.** Before a fix round or a re-review, the coordinator reads the
+last completion notice of the agent it would resume; past 200,000
+tokens a fresh agent of the same role takes the round. A fresh
+implementer gets `fix-brief.md` beside the story or feature ledger: a
+copy of the `brief.md` there with the round's findings verbatim in
+place of the story, naming that `brief.md`, the story or feature
+ledger and the old implementer's ledger as what to read first; it
+keeps the same worktree, ledger and report paths, so a second
+replacement still points at the story. Uncommitted changes or a
+ledger with no line for the round's findings are first settled by one resume, so the fresh agent
+starts from a complete record; that resume failing is a failed resume
+(wf-yiz), and no fresh agent is spawned. At round four the fresh
+implementer starts on the raised model. A fresh reviewer gets what its
+first run had, the fix diff, and the round's selected findings. The
+count is the one size the coordinator sees, and resumed context only
+grows (an implementer reached about 184k over three rounds in wf-7ad).
+Decision wf-dkf; story wf-egq.
+
 **The implementer waits for its agents' completion notices; a
 hand-back with no status is resumed, and a second in a row fails.** The Agent tool runs every
 child in the background whatever the call asks for, so an implementer
@@ -586,6 +605,12 @@ defects that the close-out rules answer.
   own notices, not probed; the runner's forced hand-backs (wf-ekn)
   were seen before it. If an implementer still returns while a child
   runs, text cannot fix it.
+- Fresh agent past 200,000 tokens (wf-egq): one run of a single
+  prompt, a session handed round 2's return with a 205,000-token
+  notice; on the new text the session wrote `fix-brief.md` and
+  spawned a fresh implementer, sending nothing to the old one. The
+  uncommitted-work resume, the round four model and the reviewer
+  replacement are checked by review only.
 - Do not replace a wedged implementer from its last good head
   (wf-zo2's proposal), and do not ask for children "in the
   foreground": the first contradicts wf-yiz, the harness ignores the
