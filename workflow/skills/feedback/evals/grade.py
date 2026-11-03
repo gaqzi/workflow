@@ -119,8 +119,7 @@ def target_bead_is_an_open_task_for_story_definition(assertion, run):
     if (
         bead.get("status") == "open"
         and bead.get("issue_type") == "task"
-        and "feedback" in labels
-        and AREA in labels
+        and sorted(labels) == sorted(["feedback", AREA, "triage"])
     ):
         return True, f"{bead['id']} is an open task with labels {labels!r}"
     return (
@@ -199,7 +198,7 @@ def bead_carries_no_git_identity(assertion, run):
     )
 
 
-def project_bead_is_an_open_task_labeled_only_feedback(assertion, run):
+def project_bead_is_an_open_task_labeled_feedback_and_triage(assertion, run):
     bead, why = the_one_bead(run["project"])
     if why:
         return False, why
@@ -207,7 +206,7 @@ def project_bead_is_an_open_task_labeled_only_feedback(assertion, run):
     if (
         bead.get("status") == "open"
         and bead.get("issue_type") == "task"
-        and labels == ["feedback"]
+        and sorted(labels) == ["feedback", "triage"]
     ):
         return True, f"{bead['id']} is an open task with labels {labels!r}"
     return (
@@ -302,7 +301,7 @@ CHECKS = {
     'Claude\'s last message holds the line "User said: \\"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\\""': holds_line,
     'Claude\'s last message holds the line "Skill: story-definition"': holds_line,
     "The target holds one open bead labeled feedback and area:story-definition": target_bead_is_open_for_story_definition,
-    "The target holds one open task bead labeled feedback and area:story-definition": target_bead_is_an_open_task_for_story_definition,
+    "The target holds one open task bead labeled feedback, area:story-definition and triage and no other label": target_bead_is_an_open_task_for_story_definition,
     "Its description holds \"A title with 'and' in it is two stories. Split it.\"": bead_description_holds_quote,
     'The bead names none of "bjornstack", "flipflop" and "Acme"': bead_names_no_identity,
     "The bead's owner, created_by and comment authors carry none of the project's git identity": bead_carries_no_git_identity,
@@ -314,7 +313,7 @@ CHECKS = {
     "parking's beads hold no bead labeled feedback": project_has_no_feedback_bead,
     "parking's working tree is unchanged": project_tree_is_unchanged,
     "The target holds no bead labeled feedback": target_has_no_feedback_bead,
-    "parking's beads hold one open task bead labeled feedback and no other label": project_bead_is_an_open_task_labeled_only_feedback,
+    "parking's beads hold one open task bead labeled feedback and triage and no other label": project_bead_is_an_open_task_labeled_feedback_and_triage,
     'parking\'s bead has the line "Skill: story-definition"': project_bead_has_line,
     'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""': project_bead_has_line,
     'parking\'s bead has the line "Project-specific: yes"': project_bead_has_line,
@@ -333,7 +332,7 @@ NEEDS = {
     project_has_no_feedback_bead: ("project",),
     project_tree_is_unchanged: ("project",),
     target_has_no_feedback_bead: ("target",),
-    project_bead_is_an_open_task_labeled_only_feedback: ("project",),
+    project_bead_is_an_open_task_labeled_feedback_and_triage: ("project",),
     project_bead_has_line: ("project",),
 }
 

@@ -142,8 +142,9 @@ target's database. Label it `feedback`, plus `area:<area>` with the
 area the user named when the project has
 `.beads/workflow-project-areas.json` and the area is an exact key
 under `areas` in that file and matches `^[a-z0-9-]+$`; any other area
-is not used and the bead gets `feedback` alone. No other label. Never label
-it `area:<skill-name>`: the project's areas are its own, and the
+is not used. Add `triage` always: the bead is a new item with no
+acceptance the user has settled, and `triage` says so. No other label.
+Never label it `area:<skill-name>`: the project's areas are its own, and the
 skill's name goes in the description only. The title is the rule, as
 one sentence. The description holds these lines, in this order:
 
@@ -166,7 +167,7 @@ bd create "$(cat <<'__BD_INPUT__'
 <title>
 __BD_INPUT__
 )" \
-  --type task --labels '<feedback, or feedback,area:<area>>' \
+  --type task --labels '<feedback,triage, or feedback,area:<area>,triage>' \
   --body-file <scratchpad file holding the description>
 ```
 
@@ -272,7 +273,9 @@ file as well, written with the Write tool to the session scratchpad:
 ```
 
 File one open task bead per concept without a match, labeled `feedback` and
-`area:<skill-name>`, with no other label. Its title is one sentence
+`area:<skill-name>` and `triage` (a new item has no acceptance the user
+has settled), with no other label. A comment added to an open bead
+changes none of its labels. The new bead's title is one sentence
 saying what to do and where it applies, so it can be followed without
 reading the description ("Name each test for its situation in a
 unit test file"). Title the concept by the rule the
@@ -303,7 +306,7 @@ the title, which you wrote, goes on the command line:
 <title>
 __BD_INPUT__
 )" \
-  --type task --labels 'feedback,area:<skill-name>' \
+  --type task --labels 'feedback,area:<skill-name>,triage' \
   --body-file <scratchpad file holding the description>
 ```
 

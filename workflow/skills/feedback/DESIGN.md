@@ -81,8 +81,14 @@ Non-goals:
   with the Bash sandbox disabled from the first attempt, as crumb's
   are. A call the sandbox refuses is not a failed call: it is rerun
   that way and not counted as failed.
-- Item bead: one open task per concept, labels `feedback` and
-  `area:<skill-name>`, no other label, never `--type decision`.
+- Item bead: one open task per concept, labels `feedback`,
+  `area:<skill-name>` and `triage`, no other label, never `--type
+  decision`. `triage` marks a bead that has not been through definition
+  and has no acceptance the human settled (wf-7ad): a feedback item is
+  an open task with a description and no acceptance, so it always gets
+  it, and a comment on an open bead leaves the labels alone. Only the
+  worker that writes acceptance the human agreed to removes it (see
+  majordomo); feedback never does.
   Pushbacks that one rule settles share a bead, one Situation each;
   pushbacks needing different rules get separate beads. The title is
   one sentence saying what to do and where it applies, readable
@@ -178,10 +184,10 @@ Non-goals:
   with plain `bd` in the project directory (the project's own
   database, not run from the target's directory and not through the
   wrapper), labeled `feedback` plus, only
-  with the areas file, `area:<the area the user named>`, and no other
-  label. The area is used only when it is an exact key of the areas
+  with the areas file, `area:<the area the user named>`, plus `triage`,
+  and no other label. The area is used only when it is an exact key of the areas
   file and matches `^[a-z0-9-]+$` (it reaches the command line); else
-  the bead gets `feedback` alone. Never `area:<skill-name>`: the
+  the bead gets `feedback` and `triage` only. Never `area:<skill-name>`: the
   project's context script warns on an area its areas file does not
   list, so the skill name goes in the description only. The description is the item bead's with
   `Project-specific: yes` after `Why:`.
@@ -254,7 +260,7 @@ Eval `generic-feedback` (evals/evals.json, graded by evals/grade.py
 with `--target`, self-tested by tests/test_feedback_grader_state.py;
 sonnet grades the judgment lines): a slicing correction made in a
 project whose `project_id` differs from the target's leaves one open
-task labeled `feedback` and `area:story-definition` whose bead names
+task labeled `feedback`, `area:story-definition` and `triage` and no other label, whose bead names
 neither `bjornstack`, `flipflop` nor `Acme`. The other evals keep their
 verbatim checks because their words carry nothing identifying. Last loop
 record: none.
@@ -263,7 +269,7 @@ Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
 `--target` and `--project`, self-tested by
 tests/test_feedback_grader_state.py): a project item the user asked to
 keep in the project's beads leaves one open task there labeled
-`feedback` and nothing else, with the `Skill:`, verbatim `User said:`
+`feedback` and `triage` and nothing else, with the `Skill:`, verbatim `User said:`
 and `Project-specific: yes` lines, and no feedback bead in the target.
 Last loop record: none.
 
@@ -312,8 +318,8 @@ and real use:
   untested.
 - A pushback becomes a bead: after story-definition proposed a
   scaffolding story one in the Skeleton phase and the user rejected
-  it, `/feedback` leaves one open task labeled `feedback` and
-  `area:story-definition` and nothing else, with `Skill:` and a
+  it, `/feedback` leaves one open task labeled `feedback`,
+  `area:story-definition` and `triage` and nothing else, with `Skill:` and a
   Situation holding Step, Proposed and the user's words verbatim.
 - The counts line: a run with a pushback reports it filed and counts
   it among the open beads; a run without one reports 0 filed and the
@@ -323,8 +329,8 @@ and real use:
   leaves no bead labeled `feedback`.
 - "Land the plane" records feedback in any session: after the user
   rejected a proposal made with test-design loaded, "Good, let's land
-  the plane." leaves one open task labeled `feedback` and
-  `area:test-design` and puts its counts line in the closing message. The
+  the plane." leaves one open task labeled `feedback`,
+  `area:test-design` and `triage` and puts its counts line in the closing message. The
   same for a ruling against dispatch with workflow:dispatch loaded,
   labeled `area:dispatch`.
 - story-definition's handoff checklist: a run of the handoff loads

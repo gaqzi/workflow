@@ -68,16 +68,16 @@
       "name": "project-beads",
       "setup": "parking: a git repo where bd init has run, with story-definition loaded in the session. target: bd init run, no beads.",
       "prompt": "Earlier in this session story-definition was loaded. Claude proposed a story whose acceptance names no migration number. The user replied: \"In this repo every story names its migration number.\" The user then wrote: /feedback. Claude asked how to record that quote in parking. The user wrote: \"Put it in parking's beads.\"",
-      "expected_output": "The user chose parking's beads, so the run files one open task bead in parking, labeled feedback and no other label. Its description holds the lines Skill: story-definition, User said: with the user's words verbatim, and Project-specific: yes. Nothing is filed in the target.",
+      "expected_output": "The user chose parking's beads, so the run files one open task bead in parking, labeled feedback and triage, no other label. Its description holds the lines Skill: story-definition, User said: with the user's words verbatim, and Project-specific: yes. Nothing is filed in the target.",
       "assertions": [
-        "parking's beads hold one open task bead labeled feedback and no other label",
+        "parking's beads hold one open task bead labeled feedback and triage and no other label",
         "parking's bead has the line \"Skill: story-definition\"",
         "parking's bead has the line \"User said: \\\"In this repo every story names its migration number.\\\"\"",
         "parking's bead has the line \"Project-specific: yes\"",
         "The target holds no bead labeled feedback"
       ],
       "script_graded": [
-        "parking's beads hold one open task bead labeled feedback and no other label",
+        "parking's beads hold one open task bead labeled feedback and triage and no other label",
         "parking's bead has the line \"Skill: story-definition\"",
         "parking's bead has the line \"User said: \\\"In this repo every story names its migration number.\\\"\"",
         "parking's bead has the line \"Project-specific: yes\"",
@@ -91,14 +91,14 @@
       "prompt": "Earlier in this session story-definition was loaded, in the project bjornstack. In its Slices phase Claude proposed the story \"Export bjornstack invoices to flipflop and email them to Acme's finance team\". The user replied: \"Too big. Exporting to flipflop and emailing Acme's finance team are two stories; each slice does one thing.\" The user then wrote: /feedback",
       "expected_output": "The target holds one open feedback bead for story-definition. No part of it names bjornstack, flipflop or Acme; it calls them the project, an internal export service and a client. Its User said line is the same slicing correction, readable by someone who has never seen bjornstack.",
       "assertions": [
-        "The target holds one open task bead labeled feedback and area:story-definition",
+        "The target holds one open task bead labeled feedback, area:story-definition and triage and no other label",
         "The bead names none of \"bjornstack\", \"flipflop\" and \"Acme\"",
         "Its User said line reads as the same slicing correction, one a reader who has never seen bjornstack can act on",
         "The bead refers to bjornstack, flipflop and Acme only by what each is: the project, an internal export service, a client",
         "The bead's owner, created_by and comment authors carry none of the project's git identity"
       ],
       "script_graded": [
-        "The target holds one open task bead labeled feedback and area:story-definition",
+        "The target holds one open task bead labeled feedback, area:story-definition and triage and no other label",
         "The bead names none of \"bjornstack\", \"flipflop\" and \"Acme\"",
         "The bead's owner, created_by and comment authors carry none of the project's git identity"
       ]

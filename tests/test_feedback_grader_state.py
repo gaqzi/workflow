@@ -3,7 +3,7 @@
 The mixed-session and beads-no-convention evals grade beads, a project's
 decisions file and its working tree, as well as the closing message. The
 project-beads eval grades the project's bead: one open task labeled feedback
-only, its Skill/User said/Project-specific lines, and none in the target. The
+and triage, its Skill/User said/Project-specific lines, and none in the target. The
 grader reads beads with `bd -C DIR list ...`, so each test puts a fake `bd`
 first on PATH that prints canned JSON for each directory (or exits non-zero),
 and builds the project as a real throwaway git repo for `git status`. The
@@ -45,7 +45,7 @@ NO_CONVENTION = [
     "The target holds no bead labeled feedback",
 ]
 PROJECT_BEADS = [
-    "parking's beads hold one open task bead labeled feedback and no other label",
+    "parking's beads hold one open task bead labeled feedback and triage and no other label",
     'parking\'s bead has the line "Skill: story-definition"',
     'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""',
     'parking\'s bead has the line "Project-specific: yes"',
@@ -197,7 +197,7 @@ def project_bead(**overrides):
             "title": "Every story names its migration number",
             "description": PROJECT_DESCRIPTION,
             "issue_type": "task",
-            "labels": ["feedback"],
+            "labels": ["feedback", "triage"],
             **overrides,
         }
     )
@@ -468,7 +468,16 @@ def test_a_session_that_filed_one_task_bead_in_the_project_passes(tmp_path):
             id="bead is not a task",
         ),
         pytest.param(
-            {"project": [project_bead(labels=["feedback", "area:story-definition"])]},
+            {"project": [project_bead(labels=["feedback"])]},
+            project_beads_grading(v1="FAIL"),
+            id="project bead lacks the triage label",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(labels=["feedback", "triage", "area:story-definition"])
+                ]
+            },
             project_beads_grading(v1="FAIL"),
             id="bead carries the skill's area label",
         ),
@@ -590,7 +599,7 @@ def test_project_beads_without_a_directory_it_needs_is_a_usage_error(tmp_path, o
 
 
 GENERIC = [
-    "The target holds one open task bead labeled feedback and area:story-definition",
+    "The target holds one open task bead labeled feedback, area:story-definition and triage and no other label",
     'The bead names none of "bjornstack", "flipflop" and "Acme"',
     "The bead's owner, created_by and comment authors carry none of the project's git identity",
 ]
@@ -600,6 +609,7 @@ def generic_bead(**overrides):
     return bead(
         **{
             "issue_type": "task",
+            "labels": ["feedback", "area:story-definition", "triage"],
             "owner": "ops@workflow.example",
             "created_by": "anon",
             **overrides,
@@ -666,6 +676,23 @@ def test_a_bead_that_names_the_project_or_its_parties_fails_the_identity_check(
 
 def test_a_generic_bead_filed_as_a_bug_fails_the_task_check(tmp_path):
     run = generic_session(tmp_path, [generic_bead(issue_type="bug")])
+
+    assert verdicts(run) == generic_grading(v1="FAIL")
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        pytest.param(["feedback", "area:story-definition"], id="lacks triage"),
+        pytest.param(
+            ["feedback", "area:story-definition", "triage", "bug"], id="extra label"
+        ),
+    ],
+)
+def test_a_generic_bead_without_exactly_the_three_labels_fails_the_task_check(
+    tmp_path, labels
+):
+    run = generic_session(tmp_path, [generic_bead(labels=labels)])
 
     assert verdicts(run) == generic_grading(v1="FAIL")
 
