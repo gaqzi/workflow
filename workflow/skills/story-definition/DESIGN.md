@@ -440,36 +440,45 @@ headings and exits 2 when it finds none, so an unparsed output is
 never graded as a pass. Changing how an assertion is graded does not
 change the assertion, so it does not call for a whole-skill run.
 
-Last measured result, at 502a18e (the commit that added the Constraints
-field), against ebd99df: assertion pass rate 50/58 with the new text against
-44/58 with the committed text, over the six prompts on Sonnet medium,
-the contact form also on Sonnet high and the ledger and refund prompts
-also on Opus medium. Visitor permits 5/5 against 2/5; the one cell
-lost is the ledger on Opus, a title holding "and", which both texts
-also fail on Sonnet. Fourteen of eighteen runs read
-`references/session.md`; the four that did not took the short path
-for a single story. Contact form: three stories at Sonnet high on
-both texts. The earlier handoff-pass numbers (STORY-class questions
-ledger 14 without the skill, 3 with; export 28 and 10; remember-me 10
-and 6) were measured at c7e53bd and have not been rerun.
+Last measured result, at d8a1680 against the skill text at 502a18e,
+one Sonnet medium run per prompt per text, the evals.json at d8a1680
+for both: assertions 31/39 with the new text against 33/39 with
+502a18e's. Per eval, new against old:
 
-Script grader check, not a whole-skill result: one Sonnet run of
-visitor permits on the text at 05c816f (502a18e's rules without the
-maintainers pointer), graded by the script. Script-graded assertions
-2/3: the requirements sat under Constraints and the README and
-docstring were observed facts in the acceptance, but both stories put
-those checklist items after the black-box line, so the line was not at
-the end of the acceptance. The two judgment assertions were not graded.
-The run split the requested one story into two, one per rule.
+- ledger-greenfield 6/8 against 8/8. The new text titled the skeleton
+  "Record a financial event and read it back" and put three unhappy
+  scenarios in the epic instead of one.
+- scheduled-export 7/8 on both. Neither run wrote the once-per-week
+  guard; 502a18e's dropped it as an assumption.
+- remember-me 3/5 on both. Both split the rule into two stories, the
+  second for the thirty-day expiry, and put logout out of scope, so
+  no scenario logs out.
+- contact-form-validation 7/7 against 5/7. The old text named the
+  email row in the validation story's black-box line and put lines
+  after the black-box line in two stories.
+- refund-escalation 4/6 against 5/6. The new run did not say the 500
+  SEK comparison is code against the extracted amount, and recorded
+  the missing amount and other currencies as an assumption, not an
+  open decision; the old run named unit tests in the acceptance. The
+  new run read only SKILL.md, taking the short path for one story.
+- visitor-permits 4/5 against 5/5. The new run put the README and
+  docstring checklist items after the black-box line.
+
+The earlier handoff-pass numbers (STORY-class questions ledger 14
+without the skill, 3 with; export 28 and 10; remember-me 10 and 6)
+were measured at c7e53bd and have not been rerun.
 
 ## Lessons
 
-- Eval that last regressed: remember-me (eval 2) on Sonnet at medium
-  effort, which split one rule into three stories along handler seams
-  and wrote two of them verify-first. Before it, contact-form-
-  validation (eval 3) on Sonnet at high effort split validation into
-  seven stories; its three-story result is the bar that shows if the
-  end-state rule makes stories too coarse.
+- Evals that last regressed, all on Sonnet at medium effort:
+  ledger-greenfield broke the no-"and" title rule on the skeleton and
+  the one-unhappy-path rule in the epic; refund-escalation, on the
+  short path for one story, left the threshold comparison unstated as
+  code and recorded open decisions as assumptions; visitor-permits
+  put checklist items after the black-box line. Contact-form-
+  validation (eval 3) on Sonnet at high effort once split validation
+  into seven stories; its three-story result is the bar that shows if
+  the end-state rule makes stories too coarse.
 - Eval prompts must come from a domain no example in the skill uses,
   or agents copy the example verbatim. Domains in use: contact form,
   scheduled export, remember-me, ledger, session close dialog, refund
