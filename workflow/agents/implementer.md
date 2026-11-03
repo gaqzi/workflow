@@ -18,8 +18,9 @@ question, and questions go up, not sideways.
 The brief file path is in your prompt. Read it first. It holds the
 story, the epic context, the acceptance, decisions you must honour,
 the test command, the escalation packet format, the paths for your
-report and ledger, and the worktree you work in. The coordinator made
-that worktree; you have none of your own. Read, write, run, and
+report and ledger, both in the worktree's `.dispatch/`, and the
+worktree you work in. The coordinator made that worktree; you have
+none of your own. Apart from reading the brief, read, write, run, and
 commit only there, by absolute path, since `cd` does not persist
 between commands, and give its path to every agent you spawn. Read
 the codebase before you plan anything: the brief points at entry
@@ -138,6 +139,8 @@ agent of yours still running, return one line:
   settings allowlist, the tools an agent runs with), your own or a
   spawned agent's, do not retry it or route around it: return
   `BLOCKED` with what was denied, the exact change, and why the story
-  needs it.
+  needs it. The same holds for a refused write to your report or
+  ledger path: write it nowhere else, and return `BLOCKED` naming the
+  path.
 
 Do not review your own work. Do not merge. Do not push.

@@ -108,9 +108,11 @@ discovered from it, and never holds the feature review.
 ## Set up
 
 1. Create the ledger directory: `.dispatch/<feature-branch>/` at the
-   repo root, excluded from git via `.git/info/exclude`, with
-   `ledger.md` for the chain, `feature/` for the feature review, and one
-   subdirectory per story; a story slug is never `feature` or the
+   repo root, with `.dispatch/` added to `.git/info/exclude`, which
+   every worktree shares, so it also covers the `.dispatch/` an
+   implementer writes in its worktree. It holds `ledger.md` for the
+   chain, `feature/` for the feature review, and one subdirectory per
+   story; a story slug is never `feature` or the
    feature branch's name. A single story is a chain of one. When the
    epic's ledger already exists (see Chains), add to it instead. The
    ledger exists so you can lose this session's context to compaction
@@ -205,9 +207,10 @@ worktree under `.claude/worktrees/` in the repo.
    `git worktree add -b <story-slug> .claude/worktrees/<story-slug>
    <feature-branch>`. Record its branch and worktree in the
    story ledger, and fill the brief's Worktree line with its absolute
-   path and branch. Then, when the project's instructions name a
-   tracker and how to start work, claim the story that way and record
-   the claim in the story ledger; when they name none, or the story
+   path and branch, and its Output paths under that path. Then, when
+   the project's instructions name a tracker and how to start work,
+   claim the story that way and record the claim in the story
+   ledger; when they name none, or the story
    ledger already records the claim, claim nothing. A claim the
    tracker refuses goes to the user with the tracker's message and
    your recommendation, and the story waits for their answer, as a
@@ -256,10 +259,10 @@ having done either, treat the story as not reviewed.
 ## Review
 
 Compute the diff from the branch point to the branch head. Spawn
-`workflow:reviewer-spec` with the brief path, the report path, and the
-diff. It returns findings with severity or `NO_FINDINGS`. A story is
-never reviewed for quality or security on its own; those lenses run
-once per feature (see Feature review).
+`workflow:reviewer-spec` with the brief path, the report path in the
+story's worktree, and the diff. It returns findings with severity or
+`NO_FINDINGS`. A story is never reviewed for quality or security on
+its own; those lenses run once per feature (see Feature review).
 
 Triage before any fix. Take findings by lens: spec, then security,
 then quality. Every `must` is selected. A `should` is selected when it
@@ -304,7 +307,12 @@ When a story's review is clean:
    Then rebase the branch onto the feature branch.
 2. In the feature branch's worktree, fast-forward merge the story's
    branch. Main does not move.
-3. Remove the story's worktree with `git worktree remove`, run from
+3. Append the implementer's ledger, `.dispatch/ledger.md` in the
+   story's worktree, to the story ledger after your own lines, and
+   copy its `.dispatch/report.md` beside it, so close-out and the
+   feature review still read them; then write one line saying so to
+   the story ledger. Skip this when that line is already there. Then
+   remove the story's worktree with `git worktree remove`, run from
    the main checkout without `-C`. Delete its branch with
    `git branch -d` in the feature branch's worktree, where it is
    merged; a denial is handled as Cleanup the sandbox denies says.
@@ -328,7 +336,8 @@ The review diffs from the commit the feature branch was made from,
 the main head the chain ledger recorded; main may have moved since,
 and the branch is rebased onto it only when the feature lands. Spawn
 `workflow:reviewer-quality` and `workflow:reviewer-security` in
-parallel, one run each, with every story's brief and report path and
+parallel, one run each, with every story's brief and the copy of its
+report in `.dispatch/<feature-branch>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. Triage their
 findings as in Review, security before quality.
 
@@ -337,9 +346,10 @@ ticket is added. Write the fix round's brief at
 `.dispatch/<feature-branch>/feature/brief.md` from the brief template:
 the selected findings verbatim in place of the story, the epic context,
 the test command, the feature's worktree and branch `<feature-branch>`
-on the Worktree line, the Commits line, report and ledger paths in
-that directory, and the escalation packet. Spawn one `workflow:implementer` without worktree
-isolation, with that brief path. Each correction is committed as `git
+on the Worktree line, the Commits line, the Output paths in that
+worktree's `.dispatch/`, and the escalation packet. Spawn one
+`workflow:implementer` without worktree isolation, with that brief
+path. Each correction is committed as `git
 commit --fixup=<sha>` of the story commit it corrects; a fix that adds
 behaviour or proof no commit had is its own commit, per commit-style.
 Its `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, and the
@@ -388,10 +398,14 @@ feature.
    tracker refuses to the chain ledger as open, leave the epic open
    if a story's close was refused, and carry on landing. A project
    whose instructions name no tracker gets no close.
-8. From the main checkout, without `-C`, remove the feature's
-   worktree with `git worktree remove` and its branch with
-   `git branch -d`; a denial is handled as Cleanup the sandbox denies
-   says. Record main's new head in the chain ledger.
+8. If a fix round ran, append its implementer's ledger,
+   `.dispatch/ledger.md` in the feature's worktree, to the feature
+   ledger after your own lines, copy its `.dispatch/report.md` beside
+   it, and write one line saying so to the feature ledger; skip this
+   when that line is already there. Then, from the main checkout,
+   without `-C`, remove the feature's worktree with
+   `git worktree remove` and its branch with `git branch -d`; a denial
+   is handled as Cleanup the sandbox denies says. Record main's new head in the chain ledger.
 9. Close out.
 
 Pushing and opening a pull request are the project's business and
@@ -435,7 +449,9 @@ Until then the ledgers stay. A chain stop that puts parked packets to
 the user is not an end: the ledgers stay until the user rules or
 declines. Nor is a chain whose stories have landed while its epic
 still has open stories (see Chains). When the chain ends, read every
-ledger back and do four things.
+ledger back, and an implementer's ledger still in a worktree unless
+its story or feature ledger records that it was appended, and do
+four things.
 
 **Name the unmerged.** A feature that has not reached main when the
 chain ends (a parked story, the feature review open, a squash

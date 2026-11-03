@@ -66,8 +66,8 @@ them; the implementer honours these>
 Pacing: <threshold 0-100, only when it differs from the dispatch default>
 
 ## Output
-Report: .dispatch/<feature-branch>/<story-slug>/report.md
-Ledger: .dispatch/<feature-branch>/<story-slug>/ledger.md
+Report: <the Worktree line's path>/.dispatch/report.md
+Ledger: <the Worktree line's path>/.dispatch/ledger.md
 
 ## Escalation packet
 When you stop with NEEDS_DECISION, write this into the report:
@@ -82,7 +82,7 @@ When you stop with NEEDS_DECISION, write this into the report:
 
 ## Report format
 
-Written by the implementer to the report path.
+Written by the implementer to the report path, in its worktree.
 
 ```
 # Report: <story title>
@@ -113,10 +113,11 @@ Status: DONE | DONE_WITH_CONCERNS | NEEDS_DECISION | BLOCKED
 
 ## Reviewer prompt
 
-A story's reviewer-spec gets the brief path, the report path, the
-branch point and head commits, and the diff. The feature review's two
-reviewers get every story's brief and report paths and the feature
-diff, `main...<feature branch>`. On a fix round they get the fix diff
+A story's reviewer-spec gets the brief path, the report path in the
+story's worktree, the branch point and head commits, and the diff.
+The feature review's two reviewers get every story's brief and its
+report's copy in `.dispatch/<feature-branch>/<story-slug>/`, and
+the feature diff, `main...<feature branch>`. On a fix round they get the fix diff
 and the findings it fixes. Add the implementer's concerns verbatim
 when there are any. Do not add your own reading of the diff.
 
@@ -156,6 +157,12 @@ Triage records, per finding, one of `selected`, `deferred: <why>`,
                      made by agents, rounds, commits landed on the
                      feature branch
 ```
+
+An implementer writes its report and ledger in its worktree's
+`.dispatch/`, never here. Before that worktree is removed, the
+coordinator appends the implementer's ledger to the story ledger, or
+the feature ledger for a fix round, after its own lines, copies the
+report beside it, and records the append there in one line.
 
 Append-only, one dated line per event. The coordinator reads it back
 after compaction instead of asking the user what happened, and reads

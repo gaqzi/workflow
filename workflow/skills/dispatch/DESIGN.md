@@ -353,6 +353,22 @@ The ledger survives compaction and is readable from the worktree by
 absolute path. Not under `.claude/` because that directory may be
 tracked.
 
+**An implementer writes its report and ledger in its worktree's
+`.dispatch/`; the coordinator carries them into the main checkout's
+ledger before removing the worktree.** The implementer works only in
+its worktree, and the harness refuses its writes into the main
+checkout: in wf-ht0 the Write to the main checkout's report.md was
+refused at the story and again in the feature fix round, and the
+report came back in the hand-back instead (also wf-07w, wf-5gs). The
+coordinator appends the worktree ledger after its own lines, never
+overwriting them, copies the report, and records the append in one
+line so a step repeated after compaction does not append twice. The
+feature review and close-out read those copies, since the story
+worktrees are gone by then. The `.git/info/exclude` entry
+`.dispatch/` covers every worktree, since worktrees share it. A
+refused write is `BLOCKED` naming the path, as wf-0hw's rule says,
+not a report in the hand-back.
+
 **Model and effort chosen per spawn, defaults in the agent
 definitions.** Sonnet medium for the producers, opus high for arbiter
 and reviewers. The coordinator overrides by situation: haiku for a
@@ -587,6 +603,13 @@ defects that the close-out rules answer.
 - Untested, checked by review only: handing a denied permission-list
   widening up (wf-0hw). The denial needs the real permission
   classifier, which no single eval prompt reproduces.
+- Untested, checked by review only: the implementer's report and
+  ledger in its worktree's `.dispatch/`, and the coordinator's copy
+  into the main checkout before the worktree goes (wf-6op). The
+  refusal needs the real harness over a multi-turn dispatch, so no
+  single prompt reproduces it; the next real dispatch confirms it.
+  That `git worktree remove` deletes the excluded `.dispatch/`
+  without refusing is inferred from git, not probed.
 - Untested, checked by review only: closing a feature's stories and
   epic at landing (wf-e4h). The close shows only at the end of a
   multi-turn dispatch, so no single prompt reproduces it.
@@ -606,6 +629,11 @@ defects that the close-out rules answer.
   sandbox.
 
 ## Open questions
+
+- A worktree that outlives a chain (a parked story's, or the feature's
+  after an unlanded fix round) keeps its `.dispatch/`. A later
+  dispatch's implementer appends to that old ledger, and its eventual
+  append carries lines close-out already raised. Not seen yet.
 
 - No eval suite. Rule changes are validated by one-off runs that are
   discarded, and the ladder has no regression run. The cheap suite is
