@@ -218,14 +218,17 @@ keeps its context does not re-read the files for each follow-up. A
 new thread gets a fresh worker so unrelated context does not carry
 over.
 
-**A long-lived worker is replaced from its own hand-off.** When the
-session has taken many returns from a worker, or they repeat or
-drift, it asks for a hand-off (decisions, current state, pointers,
-open items) and seeds a fresh worker's brief with it. A worker's
-context grows with every file it reads; a hand-off keeps the
-decisions and drops the reading. The threshold is judgment, not a
-number, because a worker's context is cheap to discard and tolerates
-more than the session's. A scout is one lookup and ends.
+**A long-lived worker is replaced from its own hand-off at 200k
+tokens (wf-dkf).** At a worker's first return whose completion notice
+counts more than 200,000 tokens, or sooner when its returns repeat or
+drift, the session acts on that return, asks for a hand-off
+(decisions, current state, pointers, open items) and seeds a fresh
+worker's brief with it for the thread's next step. A worker's context
+grows with every file it reads and every resume pays for all of it; a
+hand-off keeps the decisions and drops the reading. The count is the
+one size the session sees, and a number fires where judgment alone
+did not; the human named 200k as where cost starts to bite. A scout
+is one lookup and ends.
 
 **Never fork.** A fork inherits the whole talking context at the
 talking model's price, which is the cost the skill exists to avoid.
@@ -676,6 +679,10 @@ pass.
   with the rewordings applied rather than beside the current text,
   dropped one of the two doubts, and decided the one-bead-or-two
   question itself. Check those in real use before rewording.
+- Reviewed only, check in real use: the 200k-token worker hand-off
+  (wf-tyy). A worker passes the count only over many resumes, and a
+  notice written into the prompt is the fake W ruled out below, so no
+  single prompt reproduces it.
 - Reviewed only, check in real use: the options message as the
   session's own text, never an AskUserQuestion dialog (wf-q6b).
   Headless eval sessions (`claude -p`) have no AskUserQuestion, so no

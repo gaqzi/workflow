@@ -207,7 +207,8 @@ what is in flight or, at a story boundary, the chain ledger's path.
 
 - One thread of work, one `workflow:worker`. Spawn it when the thread
   starts and continue it with SendMessage while the thread lasts, so
-  it keeps what it has read. A new thread gets a fresh worker.
+  it keeps what it has read, until it is handed off (below). A new
+  thread gets a fresh worker.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
@@ -216,12 +217,14 @@ what is in flight or, at a story boundary, the chain ledger's path.
   to the user as a possible stall, not as progress; what to do about
   it is theirs.
 
-A worker lives for one thread. When the session has taken many
-returns from it, or its returns start to repeat or drift, ask it for
-a hand-off and start a fresh worker from that hand-off. Workers
-tolerate more than this session, since their context is cheap to
-discard, so the threshold is your judgment, not a number. A scout is
-one lookup and ends.
+A worker lives for one thread. Hand it off at its first return whose
+completion notice counts more than 200,000 tokens (its usage line),
+or sooner when its returns start to repeat or drift: act on that
+return as usual, ask the worker for a hand-off, and send the thread's
+next step to a fresh worker briefed from that hand-off. A thread with
+no next step needs no hand-off. The count is the only size of a
+worker this session can see, and every resume costs more as it
+grows. A scout is one lookup and ends.
 
 ## Model tiers
 

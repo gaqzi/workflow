@@ -30,6 +30,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-3na | project-setup scripts refuse bd output that is not UTF-8 rather than decode it with replacement characters | project-setup |
 | wf-wsp | script/context --claim runs every check before the claim, so no bd call gets an id that has not matched exactly | project-setup |
 | wf-0hx | A skill that runs bd against another repo goes through a wrapper that clears identity and redirect variables, never bd -C | beads-workflow, feedback |
+| wf-dkf | Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary | dispatch, majordomo |
 
 ## Accepted
 
@@ -525,6 +526,30 @@ A story-definition rule to list every self-recorded field (wf-gul, not taken); p
 #### How it was decided
 
 Decided by the user, 2026-11-03, in place of a story-definition rule (wf-gul): the wrapper keeps the details out of skill text except when a skill is authored.
+
+### wf-dkf: Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary
+
+Areas: dispatch, majordomo
+
+\## Context
+
+An agent's context grows with every resume, and so does the cost of each later turn. In wf-7ad an implementer reached about 184k tokens over three fix rounds and the spec reviewer about 138k; the human judged 200k-300k "getting expensive". Majordomo's hand-off rule left the threshold to judgment ("not a number") and never fired; dispatch resumes the same implementer for fix rounds one to four and the same reviewers for each re-review, so their context only grows (wf-tyy, wf-egq).
+
+\## Decision
+
+Every story and every thread starts a fresh agent. Within one thread or one fix-round loop, the coordinator hands an agent off at the first return whose completion notice counts more than 200,000 tokens: that return's work is kept, and the next step goes to a fresh agent of the same role. In majordomo the fresh worker is briefed from the old worker's hand-off. In dispatch the replacement happens at a round boundary, once the agent has returned for the round with its work committed and its ledger current; the fresh implementer is briefed from the story ledger, the old implementer's ledger and the branch, and a fresh reviewer from the fix diff and the findings it re-reviews. Reviewers follow the same rule as implementers. At fix round four the fresh implementer starts on the raised model. This adds to majordomo's "returns repeat or drift" trigger; it does not replace it.
+
+\## Rationale
+
+A completion notice's count is the one size the coordinator sees, and a number fires where judgment did not. A round boundary is safe where a failed resume (wf-yiz) is not: the agent has finished, its commits are on the branch and its ledger records the round, so the fresh agent starts from a complete record; a failed resume leaves an agent cut off mid-work with unrecorded state, which is why wf-yiz sends that case to the human.
+
+\## Alternatives Considered
+
+Keep judgment as the only trigger (did not fire); replace mid-round (in-flight work unrecorded, wf-yiz's case); let the agent hand itself off near its cap (wf-gfz item 6; it cannot see its own size reliably); a lower number such as 150k (more hand-offs for little saving; the human named 200k).
+
+#### How it was decided
+
+Decided by the user in triage, 2026-11-03.
 
 ## To decide
 
