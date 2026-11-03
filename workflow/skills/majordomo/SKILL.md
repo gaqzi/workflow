@@ -53,7 +53,9 @@ stories and agents:
 2. Have a worker on sonnet file the stories as a backlog, loading
    `workflow:beads-workflow`. Where the project has no beads (`bd`),
    the worker writes them as a list in the place the brief names:
-   the project's own tracker or a file.
+   the project's own tracker or a file. In the same step it deletes
+   each draft in `tmp/stories/` that it filed; a draft not yet filed
+   stays.
 3. Run the dispatch (see "Running a dispatch"), or hand off first
    when the context budget says so (below). A standalone skill-text
    story goes to a worker instead (below).

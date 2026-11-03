@@ -158,7 +158,10 @@ in the project, not the session scratchpad, so the user opens them
 from their editor under a short path; the worker that writes them
 adds `tmp/` to the project's `.gitignore` when git does not already
 ignore it, so drafts are never committed (wf-1mu.6, user ruling from
-wf-lqb). Both untested by eval.
+wf-lqb). The worker that files them deletes each draft it filed in the
+same step and leaves the drafts not yet filed, so the folder shows the
+user only what is new (wf-2zs, user ruling). All three untested by
+eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
