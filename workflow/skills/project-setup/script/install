@@ -1,6 +1,9 @@
 #!/bin/sh
 # Usage: script/install [--to <repo>] --areas <json> [--release <name>]
 #
+# Exit codes: 0 done, 1 refused or failed, 2 bad arguments, 3 .beads/PRIME.md
+# is a symlink or hard-linked to another file (refused before any write).
+#
 # Installs the current release, or the release <name> when --release is
 # given, into <repo> (default: the working directory) and stamps it. <json>
 # is the whole areas-file document. Three cases, by the repo's stamp
@@ -176,7 +179,19 @@ printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
 printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
   { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s\n' "$areas" | jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)]')" >&2; exit 2; }
 
-for managed in script script/context script/decisions .beads .beads/PRIME.md CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+# PRIME.md is replaced by rename, but a link to another file means the repo
+# shares it; refuse before any hash check or write, with exit 3.
+prime=$to/.beads/PRIME.md
+if [ -L "$prime" ]; then
+  echo "install: .beads/PRIME.md is a symlink; nothing was written" >&2
+  exit 3
+fi
+if [ -f "$prime" ] && [ -n "$(find "$prime" -links +1)" ]; then
+  echo "install: .beads/PRIME.md is hard-linked to another file; nothing was written" >&2
+  exit 3
+fi
+
+for managed in script script/context script/decisions .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -448,7 +463,6 @@ fi
 [ -z "$stamped" ] || restore_on_exit=1
 chmod +x "$to/script/context" "$to/script/decisions"
 
-prime=$to/.beads/PRIME.md
 {
   echo '<!-- workflow:project-setup -->'
   cat "$files/PRIME.md.block"

@@ -143,6 +143,18 @@ class RepoBuilder:
         self._steps.append(link)
         return self
 
+    def with_hard_link(self, relative, target):
+        """After the steps before it, relative is a second hard link of the existing file target."""
+
+        def link(root):
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _replace(path)
+            os.link(target, path)
+
+        self._steps.append(link)
+        return self
+
     def with_committed_install(self):
         """Installed at the current release with areas api and web, then git init and one commit."""
 
