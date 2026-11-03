@@ -370,18 +370,18 @@ feature.
 2. In the feature branch's worktree, squash the fixups by
    commit-style, with the main head the chain ledger recorded as the
    base. A conflict is aborted as commit-style's "To stop" says, so
-   the branch is back at the reviewed head, and goes to the user like
-   a failing suite on main; the feature waits, and landing resumes
-   from step 1 on the user's instruction.
+   the branch is back at the reviewed head, and goes to step 4.
 3. If main has moved past the recorded head, record main's head in
    the chain ledger, the base for any later feature review, and
    rebase the feature branch onto it in its worktree; a conflict is
    aborted as commit-style's "To stop" says. Then run the full test
    command in the feature's worktree.
-4. On a rebase conflict or a failing suite, hand the branch to the
-   feature's fix-round implementer, resumed, or spawned with a fix
-   round brief as in Feature review if none ran, to rebase onto that
-   head or fix the failure, committing per commit-style. Its
+4. On a squash or rebase conflict or a failing suite, hand the branch
+   to the feature's fix-round implementer, resumed, or spawned with a
+   fix round brief as in Feature review if none ran, to squash the
+   fixups with the chain ledger's main head as the base, rebase onto
+   that head, or fix the failure, committing per commit-style. Ask
+   the user nothing about the conflict or failure itself. Its
    `NEEDS_DECISION` or `BLOCKED`, or a failed resume, goes to the user
    as in Feature review, and the feature waits. When it is done, run
    the feature review again, and once it is clean, restart landing
@@ -443,8 +443,7 @@ The ledgers are scratch state for this delivery and do not outlive it.
 The chain ends when the feature has reached main, when the week's pause
 closes it, or when the user says they will not rule now on one of: the
 parked stories; the feature fix round's `NEEDS_DECISION`, `BLOCKED`,
-round-five leftovers or failed resume, a landing fix included; a
-squash conflict at landing.
+round-five leftovers or failed resume, a landing fix included.
 Until then the ledgers stay. A chain stop that puts parked packets to
 the user is not an end: the ledgers stay until the user rules or
 declines. Nor is a chain whose stories have landed while its epic
@@ -454,8 +453,8 @@ its story or feature ledger records that it was appended, and do
 four things.
 
 **Name the unmerged.** A feature that has not reached main when the
-chain ends (a parked story, the feature review open, a squash
-conflict or an unfixed rebase at landing, the week's pause) is named
+chain ends (a parked story, the feature review open, an unfixed
+squash conflict or rebase at landing, the week's pause) is named
 in the final report by its branch, with the stories landed on it
 named as still in progress until the feature reaches main, and
 whether its feature review ran. Its branch and worktree stay; picking
@@ -524,7 +523,6 @@ Only these, and always with a recommendation first:
   directories, and the one line, with no recommendation, for any
   other (see Build).
 - A claim the tracker refuses, with its message (see Build).
-- A squash conflict when landing the feature.
 - A story added to the chain, before its implementer is spawned.
 - A pause line.
 - The closing report.

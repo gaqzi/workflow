@@ -330,12 +330,22 @@ A `workflow:worker` run with worktree isolation commits on its own
 branch but cannot touch the main checkout, so the session, from the
 main checkout, fast-forward merges that branch into main, removes the
 worktree, and deletes the branch, following dispatch's "Land the
-feature" steps 3 and 5, with the path and branch the worker's result
+feature" steps 5 and 8, with the path and branch the worker's result
 names. Every step runs in the session's own working directory, which
-must be the main checkout with main checked out; otherwise, and on a
-merge that is not a fast-forward, the session stops and tells the
-user, since reaching the checkout with `cd` or `-C` would break the
-bare form below. `git worktree remove` is run as the bare command
+must be the main checkout with main checked out; otherwise the
+session stops and tells the user, since reaching the checkout with
+`cd` or `-C` would break the bare form below. When main has moved
+past the branch's base, the worker that built the branch rebases it
+in its own worktree, resolving any conflict, runs the test command
+there, and folds any resolution or fix into the approved commit, so
+the worker's one-commit approval still holds and the yes covers the
+rebased commit, which the landing report says changed when it did.
+The session then merges and asks the user nothing. A conflict or
+failure the worker cannot resolve, or a failed SendMessage, goes to the
+user, and main, the branch and the worktree stay. The worker rebases
+because the session cannot reach its worktree without `cd` or `-C`,
+and the user is asked nothing about a rebase: an unpushed branch is
+theirs to rewrite (wf-2st). `git worktree remove` is run as the bare command
 (no `cd`, `&&` or `-C`) because the project's sandbox exclusion
 matches only that form. Claude Code locks the worktree of an agent
 it isolated, and the branch is checked out there, so the removal and
@@ -687,6 +697,10 @@ pass.
   session's own text, never an AskUserQuestion dialog (wf-q6b).
   Headless eval sessions (`claude -p`) have no AskUserQuestion, so no
   run reproduces the dialog.
+- Reviewed only, check in real use: the worker rebasing its branch
+  onto a moved main before the session lands it (wf-2st). It shows
+  only after a real isolated worker returns and main moves under it,
+  past what an eval can resume, so no single prompt reproduces it.
 - Reviewed only, check in real use: leaving a harness-locked worktree
   after landing an isolated worker's commit. The lock shows only after
   a real worker returns, so no single prompt reproduces it.

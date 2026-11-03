@@ -440,12 +440,25 @@ to do rather than a script's or an eval's.
 
 A `workflow:worker` that ran with worktree isolation cannot reach the
 main checkout, so you land its commit yourself, as dispatch's "Land
-the feature" steps 3 and 5 do, with the worktree path and branch the
+the feature" steps 5 and 8 do, with the worktree path and branch the
 worker's result names. Run each step from the main checkout, which is
 your own working directory, with main checked out there; if it is
 not, stop and tell the user rather than reach it with `cd` or `-C`.
-Fast-forward merge the branch into main; if the merge is not a
-fast-forward, stop and tell the user. Then remove its worktree with
+If main has moved past the branch's base, first ask the worker that
+built it, by SendMessage, to rebase its branch onto main in its
+worktree, resolve any conflict, run the project's test command there,
+and fold any resolution or fix into the approved commit, which the
+user's yes still covers, or abort the rebase and report what it
+could not resolve. Ask the user nothing for it: the branch is
+unpushed, so the rebase rewrites nothing anyone else holds. Once main
+has not moved or the worker reports the suite passing, fast-forward
+merge the branch into main; when resolving changed the commit's
+content, your landing report says so and names the file. If the
+worker reports a conflict or a failure it cannot resolve, or the
+SendMessage that resumes it fails, tell the user the
+branch and the file or failure: main does not move, and the branch
+and its worktree stay, named to the user as open. After the merge,
+remove its worktree with
 `git worktree remove <path>` run as the bare command, with no `cd`,
 `&&` or `-C`, because the sandbox exempts only that form, and delete
 its branch with `git branch -d`. If git refuses either because the

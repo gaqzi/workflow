@@ -74,7 +74,9 @@ to any other language or a new test dependency. Per layer:
    branch; if it does not, stop with `BLOCKED`.
    A correction to an earlier commit, in a fix round or otherwise, is
    a fixup to it per commit-style. You never squash; the coordinator
-   does at landing.
+   does at landing, unless a fix round's brief hands you a squash
+   conflict from landing: then squash the fixups by commit-style and
+   resolve the conflict.
 
 Record every pass in the ledger as it happens, not at the end.
 

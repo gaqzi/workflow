@@ -212,21 +212,22 @@ head recorded mid-landing (the human, wf-5xw, after five reviews of a
 step-resume design drew majors on its sequencing). Rebasing after the
 squash means no fixup points at a rewritten commit. Main is checked
 again before the fast-forward; a commit that reached main or the
-branch another way stops landing. A squash conflict is rare and has no
-safe agent-only fix, since the branch has already passed review and a
-resolution would put unreviewed code on it: it is aborted per
+branch another way stops landing. A squash conflict is aborted per
 commit-style, so the branch is back at the reviewed head, and goes to
-the user like a failing suite on main while the feature waits; landing
-resumes from its first check on the user's instruction.
+the feature's implementer like a rebase conflict: it squashes and
+resolves, the feature review runs again on the result, so no
+unreviewed resolution reaches main, and landing restarts from the top.
+The user is asked nothing: resolving a conflict is the implementer's
+work and needs no decision of theirs (wf-2st).
 Close-out names a feature left unmerged (a parked story, the feature
-review open, a squash conflict or an unfixed rebase at landing, the
+review open, an unfixed squash conflict or rebase at landing, the
 week's pause) by its branch, and its branch and worktree stay; picking
 it up later is a new dispatch the user starts. The chain ends when the
 feature has reached main, when the week's pause closes it, or when the
 user says they will not rule now on one of: the parked stories; the
 feature fix round's `NEEDS_DECISION`, `BLOCKED`, round-five leftovers
 or failed resume (a failed resume waits for the user, per wf-yiz), a
-landing fix included; a squash conflict at landing. Story wf-mid.3.
+landing fix included. Story wf-mid.3.
 
 **A feature's stories and its epic close when the feature reaches
 main.** After main's full suite passes at landing, the coordinator
@@ -319,8 +320,9 @@ re-review, as part of landing, so reviewers see the fix diff and main
 gets one commit per change. A conflict at a story's squash stops per
 commit-style, then goes back to the implementer as a fix round, because
 the coordinator does not fix code; one at the feature's squash goes to
-the user. The mechanics are commit-style's; dispatch says only who and
-when. Decision wf-irj.
+the feature's implementer the same way; an implementer squashes only
+when landing hands it a squash conflict. The mechanics are
+commit-style's; dispatch says only who and when. Decision wf-irj.
 
 **A failed resume is stated once, in Fix rounds.** The coordinator
 spawns no replacement, tells the user which story or the feature's
@@ -564,8 +566,10 @@ defects that the close-out rules answer.
 
 - Untested, checked by review only: continuing an epic's branch and
   ledger in a later dispatch, and holding the feature review until
-  the epic has no open story, and the rebase onto a moved main at
-  landing.
+  the epic has no open story, the rebase onto a moved main at
+  landing, and a squash conflict at landing going to the implementer
+  (wf-2st; it needs a real squash conflict mid-chain, past what an
+  eval can resume).
 - Feature-branch landing is untested, checked by review only: the
   coordinator's worktrees, a story's ff onto the feature branch, the
   feature review's fixup rounds, the autosquash and the landing on
