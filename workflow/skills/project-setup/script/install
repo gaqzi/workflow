@@ -299,6 +299,7 @@ fi
 prime_block= prime_merged= block= merged= stamp_next= context_staged= decisions_staged= context_backup= decisions_backup=
 prime_next= areas_next= stamp_final= prime_backup= claude_backup=
 prime_existed= claude_existed= prime_written= claude_written=
+prime_kept= claude_kept=
 restore_on_exit=
 restore_failed=
 # Puts the saved files back on a stamped repo; names in restore_failed
@@ -311,16 +312,25 @@ restore_repo() {
   # not exist before the install.
   if [ -n "$prime_written" ]; then
     if [ -n "$prime_existed" ]; then mv "$prime_backup" "$to/.beads/PRIME.md"; else rm -f "$to/.beads/PRIME.md"; fi ||
-      restore_failed="$restore_failed .beads/PRIME.md"
+      { restore_failed="$restore_failed .beads/PRIME.md"; [ -z "$prime_existed" ] || { prime_kept=$prime_backup; prime_backup=; }; }
   fi
   if [ -n "$claude_written" ]; then
     if [ -n "$claude_existed" ]; then mv "$claude_backup" "$claude"; else rm -f "$claude"; fi ||
-      restore_failed="$restore_failed CLAUDE.md"
+      { restore_failed="$restore_failed CLAUDE.md"; [ -z "$claude_existed" ] || { claude_kept=$claude_backup; claude_backup=; }; }
   fi
 }
 report_restore_failed() {
   for name in $restore_failed; do
-    echo "install: could not restore $to/$name; the stamp no longer matches it" >&2
+    kept=
+    case $name in
+      .beads/PRIME.md) kept=$prime_kept ;;
+      CLAUDE.md) kept=$claude_kept ;;
+    esac
+    if [ -n "$kept" ]; then
+      echo "install: could not restore $to/$name; the stamp no longer matches it; the pre-run copy is kept at $kept" >&2
+    else
+      echo "install: could not restore $to/$name; the stamp no longer matches it" >&2
+    fi
   done
 }
 cleanup() {

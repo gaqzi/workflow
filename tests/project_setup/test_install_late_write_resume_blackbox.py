@@ -16,7 +16,9 @@ with `cat x > PRIME.md`.
 
 import json
 import os
+import re
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 import pytest
 
@@ -67,6 +69,7 @@ class LateWrite:
     claude_block_of: object
     prime_md: bytes
     claude_md: bytes
+    kept_copies: tuple
 
 
 def late_write(before, **overrides):
@@ -87,6 +90,7 @@ def late_write(before, **overrides):
             claude_md=before[1].replace(
                 claude_block_of("R1").encode(), claude_block_of("R2").encode()
             ),
+            kept_copies=(),
         ),
         **overrides,
     )
@@ -115,7 +119,10 @@ def observe(root, *runs):
     return LateWrite(
         exits=tuple(ran.exit_code for ran in runs),
         restore_lines=tuple(
-            line for ran in runs for line in ran.output.splitlines() if "restor" in line
+            re.sub(r"(kept at ).*", r"\1<kept>", line)
+            for ran in runs
+            for line in ran.output.splitlines()
+            if "restor" in line
         ),
         stamp_release=stamp_release(root),
         stamp_files_of=release_whose_files_the_stamp_holds(root),
@@ -127,6 +134,14 @@ def observe(root, *runs):
         claude_block_of=release_whose_block(root, "CLAUDE.md", claude_block_of),
         prime_md=(root / ".beads" / "PRIME.md").read_bytes(),
         claude_md=(root / "CLAUDE.md").read_bytes(),
+        kept_copies=tuple(
+            (
+                str(Path(kept).relative_to(root).parent / Path(kept).name[:-6]),
+                Path(kept).read_bytes(),
+            )
+            for ran in runs
+            for kept in re.findall(r"kept at (.+)$", ran.output, re.MULTILINE)
+        ),
     )
 
 
@@ -384,8 +399,9 @@ def test_a_restore_that_fails_too_says_which_file_it_could_not_put_back(tmp_path
         stamp_migrated="R2",
         migrations_run="R2\n",
         restore_lines=(
-            f"install: could not restore {root}/.beads/PRIME.md; the stamp no longer matches it",
+            f"install: could not restore {root}/.beads/PRIME.md; the stamp no longer matches it; the pre-run copy is kept at <kept>",
         ),
+        kept_copies=((".beads/.PRIME.md.", before[0]),),
     )
 
 
