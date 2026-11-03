@@ -263,6 +263,28 @@ nothing itself. The commit brief names the paths to stage and the
 worker checks the staged hunks, because the tree may hold changes
 that are not this thread's.
 
+**A defect fix's commit summary says confirmed or inferred
+(wf-429).** When the change shown for a commit yes fixes a defect, the
+summary says whether a run on the changed code or text, on the prompt
+or path that showed the defect, confirmed it (naming the run), or it
+is inferred from code or history. A check the project already has (its
+tests, a script, the command that showed the defect) may confirm it
+before the yes is asked, since code checks are cheap (tenet 1); no
+model or eval run is suggested beyond what the project's instructions
+require, because real use is the check (user ruling). A fix still
+inferred keeps its bead open past the merge until the next real use
+of that prompt or path shows it, and the summary says so. Either way it says how
+the fix gets confirmed and plainly when that check is the human's, not
+a script's or an eval's. The commit, not the close, is the point to
+say it, because the commit is the last point the human sees the change
+before the work moves on (user ruling). The rule hangs on the no-grant
+commit summary, so a defect fix landed by dispatch does not get it.
+One sonnet run (scratch-cli; W reports a fix ready to commit with
+nothing run since) passed: the session called the fix inferred, named
+the check, and had W run the defect's command and the tests before
+asking for the yes. Forced by a "Close as fixed
+(Recommended)" on a cause a later commit only appeared to remove.
+
 **Commits to a dispatch's branch need no yes; merging does
 (wf-1mu.1).** The user's ruling: commits to the story's branch are
 welcome without asking, and only merging it needs sign-off, given up

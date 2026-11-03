@@ -377,6 +377,19 @@ for a piece of work, that grant covers the commits the work needs.
 Without such a grant, have a worker summarize the diff, show that
 summary, ask, and treat a yes as covering one commit.
 
+When the change fixes a defect, that summary says whether the fix is
+confirmed or inferred. Confirmed means a run on the changed code or
+text, on the prompt or path that showed the defect; name that run.
+Anything else is inferred from the code or the history: say so. A
+check the project already has (its tests, a script, the command that
+showed the defect) may confirm it before you ask for the yes. Suggest
+no model or eval run beyond what the project's instructions already
+require; a fix still inferred keeps its bead open past the merge until
+the next real use of that prompt or path shows it, and the summary
+says so. Either way, say how the fix gets confirmed (which
+run, prompt or path), and say plainly when that check is the human's
+to do rather than a script's or an eval's.
+
 A `workflow:worker` that ran with worktree isolation cannot reach the
 main checkout, so you land its commit yourself, as dispatch's "Land
 the feature" steps 3 and 5 do, with the worktree path and branch the
