@@ -150,3 +150,13 @@ Start a bead with `script/context <id> --claim`; read an area's decisions before
 Areas and their directories are in `.beads/workflow-project-areas.json`; every bead and decision carries at least one `area:<area>` label.
 After changing a decision, run `script/decisions` and include `docs/decisions.md` in that change.
 <!-- /workflow:project-setup -->
+
+## LABELS
+
+Labels this project uses beyond the workflow's own (`feedback`,
+`area:<area>`, `triage`):
+
+- `awaiting-use`: a delivered fix that is inferred, not confirmed by
+  a run. The bead stays open until the human says real use showed
+  it working; then the label comes off and the bead closes.
+  `bd list --label awaiting-use` lists what waits on that check.
