@@ -205,7 +205,12 @@ Non-goals:
   annotations` would otherwise reach the hook and defer the hook's
   annotations, so an annotation naming an undefined name would stop
   raising NameError.
-- The PRIME block stays under 65 lines
+- The PRIME block's Recording work section says a bead filed as an idea
+  to explore later, with no settled acceptance, gets the label `triage`,
+  and that `bd list --label triage` lists them. Evidence: wf-7ad; a
+  feedback bead was filed with no acceptance and a session spawned
+  workers on such beads.
+- The PRIME block stays under 70 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the
   CLAUDE.md block states. A cut sentence needs such a home; one

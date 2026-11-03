@@ -25,6 +25,9 @@ no check. For an unknown area, show the maintainer a proposed entry (key,
 loads, rules, dirs); after a yes, add it to the file yourself, and file the
 bead only then. On a no, ask which existing area fits and file under that.
 
+A bead filed as an idea to explore later, with no settled acceptance, gets the
+label `triage`; `bd list --label triage` lists them for a triage run.
+
 ## Decisions
 
 A decision bead records a lasting constraint. The test:

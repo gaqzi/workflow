@@ -31,7 +31,7 @@ def claude_lines(text):
 @dataclass(frozen=True)
 class PrimeBlock:
     headings: list
-    fewer_than_65_lines: bool
+    fewer_than_70_lines: bool
     area_lines_marked_read_only: int
     commit_decisions_mentions: int
 
@@ -41,7 +41,7 @@ def prime_block(text):
     area_lines = [line for line in lines if "script/context --area <area>" in line]
     return PrimeBlock(
         headings=[line for line in lines if line.startswith("## ")],
-        fewer_than_65_lines=text.count("\n") < 65,
+        fewer_than_70_lines=text.count("\n") < 70,
         area_lines_marked_read_only=len(
             [line for line in area_lines if "read-only" in line]
         ),
@@ -107,7 +107,7 @@ def test_the_prime_block_has_its_sections_size_and_read_only_area_line():
             "## Memories",
             "## Ending a session",
         ],
-        fewer_than_65_lines=True,
+        fewer_than_70_lines=True,
         area_lines_marked_read_only=1,
         commit_decisions_mentions=0,
     )
@@ -164,6 +164,16 @@ def prime_section(text, heading):
             "## Recording work",
             "after a yes",
             id="recording work adds the entry after a yes",
+        ),
+        pytest.param(
+            "## Recording work",
+            "gets the label `triage`",
+            id="recording work labels an unsettled idea triage",
+        ),
+        pytest.param(
+            "## Recording work",
+            "bd list --label triage",
+            id="recording work names the triage listing",
         ),
         pytest.param(
             "## Memories",
