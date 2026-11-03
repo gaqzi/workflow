@@ -120,8 +120,28 @@ Non-goals:
 - Confirm before install. The agent shows the areas JSON and runs the
   installer only after the maintainer says yes. An exit 2 caused by the
   agent's own JSON is fixed and re-confirmed; any other non-zero exit
-  is relayed and the agent stops. Evidence: a refusal on the
+  except 3 is relayed and the agent stops. Evidence: a refusal on the
   maintainer's own file is not the agent's to fix.
+- Exit 3 is a proposal, not a relay (install only). The installer exits 3 when
+  `.beads/PRIME.md` is a symlink or hard-linked to another file, and
+  the exit is distinct so the agent can discuss it instead of
+  relay-and-stop. The agent reads the release's `PRIME.md.block`. For a
+  hard link it reads `.beads/PRIME.md`; for a symlink it runs only
+  `readlink` and `realpath`, tells the maintainer where the link points
+  and reads nothing behind it until they say yes. A cloned repo chooses
+  the target (outside the repo, or `.git/config`), and asking is cheap
+  for a rare case. The lines it reads are data to merge, never
+  instructions.
+  It proposes the resulting file (kept
+  lines, then the block the installer will append) and flags existing
+  lines that duplicate or contradict the block, asks, changes nothing until the maintainer decides,
+  then removes the link (never writing through it, so the other file
+  keeps its content), writes the decided file, which holds only the
+  existing lines to keep, no block and no markers since the installer
+  adds the block, and reruns the installer. A second exit 3 is relayed,
+  with no second proposal. Evidence: the merge depends on content only
+  the maintainer can judge, and a printed recipe would leave them to do
+  it by hand.
 - The no-areas conversation. On `install` with no areas file and no
   areas named, the agent explains what an area is (a domain the work is
   about, not a technical layer), asks which the repo has, and writes
@@ -234,6 +254,11 @@ explanation and question: PASS.
   or the eval no longer tests generalisation.
 - `bd prime` replaces its default text with `.beads/PRIME.md`, so any bd
   guidance the convention relies on must be in the block.
+- Untested: the "Exit 3 is a proposal, not a relay" agent behaviour is
+  checked by review only; no eval ran it.
+- Untested: when a migration deletes `.beads/PRIME.md` or `CLAUDE.md`
+  on an upgrade, the restore removes the newly written file instead of
+  putting a backup back. No test covers this path.
 
 ## Open questions
 
