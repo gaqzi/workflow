@@ -230,7 +230,18 @@ the transcript.
   it to the chain ledger (see What reaches the user), and resume the
   same implementer with it.
 - `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
-  tell the user what it is. Do not re-spawn hoping it goes away.
+  tell the user what it is. Do not re-spawn hoping it goes away. A
+  denied permission-list widening is yours to fix only when the brief
+  or the user's rulings already allow it: apply it in the story's
+  worktree, putting it to the user's permission prompt if your own
+  edit is denied, then resume the implementer to commit it and go
+  on; if the user refuses the prompt, tell them the story waits, as a
+  parked story does (see Chains). One they do not allow, treat as a
+  `NEEDS_DECISION` packet (park it in a chain, put it to the user
+  with your recommendation first): what was denied, the exact change,
+  why. Nobody applies it until the user rules; once their ruling
+  allows it, record it as above and apply it as an allowed widening,
+  not by resuming the implementer to try it.
 - No status line, such as a hand-back saying it waits on its own
   agents: it has not finished. Resume it, telling it to rebuild its
   state from its ledger, `git log` and the worktree, and to finish

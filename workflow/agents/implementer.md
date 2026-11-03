@@ -133,6 +133,11 @@ agent of yours still running, return one line:
 - `NEEDS_DECISION <report path>`: stopped on a question only a human
   can answer. The packet is in the report.
 - `BLOCKED <report path>`: the environment stopped you (missing tool,
-  broken build on main, permissions). Say exactly what.
+  broken build on main, permissions). Say exactly what. When the
+  permission check denies an edit that widens a permission list (a
+  settings allowlist, the tools an agent runs with), your own or a
+  spawned agent's, do not retry it or route around it: return
+  `BLOCKED` with what was denied, the exact change, and why the story
+  needs it.
 
 Do not review your own work. Do not merge. Do not push.

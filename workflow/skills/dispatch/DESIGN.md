@@ -258,6 +258,20 @@ already excluded from git, and a fresh checkout writes
 existing checkout is refused. Story branches are deleted in the
 feature's worktree, where they are merged.
 
+**A denied permission-list widening goes up, never around
+(wf-0hw).** The auto-mode classifier judges an agent's own
+transcript, so a ruling quoted in a brief does not clear the edit for
+the agent; and a denial is usually right, so no agent retries or
+routes around it. The implementer returns `BLOCKED` with the exact
+change. A widening the brief or the user's rulings already allow, the
+coordinator applies, through the user's permission prompt if its own
+edit is denied; any other goes to the user as a packet first, and
+once allowed is applied the same way. Either way the implementer then
+commits it and the story is reviewed and landed through the normal
+flow. Evidence: wf-07w.1's ALLOWED_TOOLS edit was denied twice with
+the ruling in the brief and went through at once from the session;
+the user ruled the rest.
+
 **The user's uncommitted changes are raised before a story starts
 (wf-1mu.2).** Before each story's worktree is made, the coordinator
 lists the main checkout's uncommitted changes. One under the story's
@@ -570,6 +584,9 @@ defects that the close-out rules answer.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
+- Untested, checked by review only: handing a denied permission-list
+  widening up (wf-0hw). The denial needs the real permission
+  classifier, which no single eval prompt reproduces.
 - Untested, checked by review only: closing a feature's stories and
   epic at landing (wf-e4h). The close shows only at the end of a
   multi-turn dispatch, so no single prompt reproduces it.
