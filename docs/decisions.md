@@ -29,6 +29,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-38x | Slow tests that matter only to one area run under its marker when that area changes | repo |
 | wf-3na | project-setup scripts refuse bd output that is not UTF-8 rather than decode it with replacement characters | project-setup |
 | wf-wsp | script/context --claim runs every check before the claim, so no bd call gets an id that has not matched exactly | project-setup |
+| wf-0hx | A skill that runs bd against another repo goes through a wrapper that clears identity and redirect variables, never bd -C | beads-workflow, feedback |
 
 ## Accepted
 
@@ -498,6 +499,30 @@ Letting the claim go ahead when the pre-claim export failed. Rejected because it
 #### How it was decided
 
 Ruled by the user. Landed in stories wf-cqu.5 and wf-cqu.6, commits dc8d62a and c6cd278.
+
+### wf-0hx: A skill that runs bd against another repo goes through a wrapper that clears identity and redirect variables, never bd -C
+
+Areas: beads-workflow, feedback
+
+\## Context
+
+bd writes owner, created_by and each comment's author itself, not from the text an agent writes. It takes them from the actor variables (BD_*/BEADS_*), then GIT_* identity variables, then the git config of the directory it runs in. GIT_DIR, BEADS_DIR and similar variables also redirect a write to another database. So `bd -C &lt;repo>` from a client project wrote the client's identity into the workflow repo (wf-340.12, three fix rounds, two escalations).
+
+\## Decision
+
+Such a call goes through a wrapper, as feedback's scripts/target-bd does. The wrapper cds to the target, ignoring CDPATH, and exits non-zero naming the directory if it cannot. It clears EMAIL and every variable starting with GIT_, BEADS_ or BD_, then execs bd. Skills call only the wrapper. Whoever authors or changes such a skill checks the bd fields it would write against this list.
+
+\## Rationale
+
+An agent that has to remember to unset variables on every call will eventually forget, and the leak is silent. A wrapper means the skill text needs these details only when it is written.
+
+\## Alternatives Considered
+
+A story-definition rule to list every self-recorded field (wf-gul, not taken); prose telling agents to unset the variables.
+
+#### How it was decided
+
+Decided by the user, 2026-11-03, in place of a story-definition rule (wf-gul): the wrapper keeps the details out of skill text except when a skill is authored.
 
 ## To decide
 
