@@ -428,6 +428,8 @@ The user found work slow to land. For skill text (SKILL.md, agents/*.md), dispat
 
 Dispatch is for code only. A change to skill text is not dispatched: a majordomo worker makes it directly, validated per CLAUDE.md SKILL TEXT CHANGES (script/test, one sonnet review, an opus review for a new or changed rule). The eval-run budget in dispatch's brief (wf-6fh) is closed as obsolete, because skill-text run budgets are fixed by CLAUDE.md.
 
+A standalone skill-text story that the human names with a request to build it is built by a majordomo worker started at once: the request is the go. majordomo does not load dispatch first. This replaces the rule that a named story loads dispatch, whose own check stops it and waits for the go. A story naming no files, a story of an epic, and a story that changes code still go to dispatch. Before any start, a read-only worker checks that the bead has no triage label and settled acceptance (wf-7ad).
+
 \## Rationale
 
 Spend checks in proportion to what a mistake costs (tenet 1). The loop is slow, and for skill text it duplicates checks that already exist.
