@@ -1,8 +1,9 @@
 # Skills marketplace
 
-Never commit without the user's approval in the same conversation.
-Show the diff or describe it, ask, and commit only after a yes. Each
-approval covers one commit.
+Agents commit on their own branches without asking. Landing on main
+needs the user's approval in the same conversation: show the diff or
+describe it, ask, and merge only after a yes. Each approval covers one
+landing.
 
 ## BRANCHES
 
@@ -39,8 +40,8 @@ decide case by case.
 4. Decide what follows from the repo's rules and these tenets, do it,
    and report it in one line. Only scope, behaviour, taste, cost past
    the six-run gate below and permission changes go to the user, plus
-   any agent-written text before it is frozen. Commits still need
-   approval as set out at the top of this file.
+   any agent-written text before it is frozen. Landing on main still
+   needs approval as set out at the top of this file.
 5. Follow the existing pattern. A new mechanism, check, format or eval
    waits until the same problem has come up three times; an idea with
    no observed cost is not filed.
