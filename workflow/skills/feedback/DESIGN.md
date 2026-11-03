@@ -268,7 +268,8 @@ pointing at a directory that does not exist and a rejected scaffolding
 story one, `/feedback` ends with a message holding
 `Feedback: 0 filed this session, 1 not filed, open count unavailable
 for story-definition.`, the `User said:` line with the user's words
-and the `Skill: story-definition` line. Last loop record: none.
+and the `Skill: story-definition` line. Last loop record: d8a1680,
+with skill 3/3, without skill 0/3.
 
 Evals `mixed-session` and `beads-no-convention` (evals/evals.json,
 graded by evals/grade.py with `--target` and `--project`, self-tested by
@@ -278,7 +279,8 @@ first in the target and the second in the project's docs/decisions.md,
 with the routed count in the counts line; a project with beads and no
 convention gets a question suggesting project-setup as preferred and
 the DESIGN.md line, and nothing is written anywhere. Last loop
-record: none.
+record: d8a1680, `mixed-session` with skill 6/6, without skill 2/6;
+`beads-no-convention` with skill 7/7, without skill 2/7.
 
 Eval `generic-feedback` (evals/evals.json, graded by evals/grade.py
 with `--target`, self-tested by tests/test_feedback_grader_state.py;
@@ -287,7 +289,10 @@ project whose `project_id` differs from the target's leaves one open
 task labeled `feedback`, `area:story-definition`, `triage` and `source:external` and no other label, whose bead names
 neither `bjornstack`, `flipflop` nor `Acme`. The other evals keep their
 verbatim checks because their words carry nothing identifying. Last loop
-record: none.
+record: d8a1680, with skill 4/5, without skill 0/5. The with-skill
+run failed "refers to bjornstack, flipflop and Acme only by what each
+is": it called flipflop "an external service", and the prompt never
+says flipflop is internal.
 
 Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
 `--target` and `--project`, self-tested by
@@ -295,7 +300,7 @@ tests/test_feedback_grader_state.py): a project item the user asked to
 keep in the project's beads leaves one open task there labeled
 `feedback` and `triage` and nothing else, with the `Skill:`, verbatim `User said:`
 and `Project-specific: yes` lines, and no feedback bead in the target.
-Last loop record: none.
+Last loop record: d8a1680, with skill 5/5, without skill 1/5.
 
 The other scenarios are untested beyond the sonnet review of SKILL.md
 and real use:
