@@ -117,9 +117,10 @@ A story's reviewer-spec gets the brief path, the report path in the
 story's worktree, the branch point and head commits, and the diff.
 The feature review's two reviewers get every story's brief and its
 report's copy in `.dispatch/<feature-branch>/<story-slug>/`, and
-the feature diff, `main...<feature branch>`. On a fix round they get the fix diff
-and the findings it fixes. Add the implementer's concerns verbatim
-when there are any. Do not add your own reading of the diff.
+the feature diff, `<recorded head>..<feature branch>`. On a fix round
+they get the fix diff and the findings it fixes. Add the implementer's
+concerns verbatim when there are any. Do not add your own reading of
+the diff.
 
 ## Finding format
 

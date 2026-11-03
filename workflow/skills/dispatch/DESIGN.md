@@ -144,11 +144,11 @@ A story gets code checks and `workflow:reviewer-spec`, which asks
 whether it delivered what it asked. After the epic's last story has
 landed on the feature branch, over every dispatch that continued it
 and follow-ups added to a chain included, one reviewer-quality and one
-reviewer-security run over `main...<feature branch>`. A story with no
-epic gets all three lenses before main. Security is per feature,
-never per boundary story. A lens over the whole diff sees what three
-per-story slices miss, with fewer agents. CLAUDE.md tenets 2 and 3,
-per decision wf-jdc and epic wf-mid.
+reviewer-security run over `<recorded head>..<feature branch>`. A
+story with no epic gets all three lenses before main. Security is per
+feature, never per boundary story. A lens over the whole diff sees
+what three per-story slices miss, with fewer agents. CLAUDE.md tenets
+2 and 3, per decision wf-jdc and epic wf-mid.
 
 **A chain is one feature.** A dispatch's stories are one epic's, or a
 single story with no epic. Requested stories that span several
