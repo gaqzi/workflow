@@ -82,13 +82,21 @@ Non-goals:
   are. A call the sandbox refuses is not a failed call: it is rerun
   that way and not counted as failed.
 - Item bead: one open task per concept, labels `feedback`,
-  `area:<skill-name>` and `triage`, no other label, never `--type
+  `area:<skill-name>` and `triage`, plus `source:external` when filed
+  from another project (below), no other label, never `--type
   decision`. `triage` marks a bead that has not been through definition
   and has no acceptance the human settled (wf-7ad): a feedback item is
   an open task with a description and no acceptance, so it always gets
   it, and a comment on an open bead leaves the labels alone. Only the
   worker that writes acceptance the human agreed to removes it (see
   majordomo); feedback never does.
+  A bead filed in the target from a project that is not the target
+  (the same `project_id` check that makes an item generic) also gets
+  `source:external` (wf-9r5): anonymising makes an external item look
+  local, so without the label external feedback cannot be reviewed as
+  a batch. The label is a fixed word and never names the project, so
+  it leaks nothing that anonymising removes. A filing from the target
+  or a worktree of it gets no source label.
   Pushbacks that one rule settles share a bead, one Situation each;
   pushbacks needing different rules get separate beads. The title is
   one sentence saying what to do and where it applies, readable
@@ -276,7 +284,7 @@ Eval `generic-feedback` (evals/evals.json, graded by evals/grade.py
 with `--target`, self-tested by tests/test_feedback_grader_state.py;
 sonnet grades the judgment lines): a slicing correction made in a
 project whose `project_id` differs from the target's leaves one open
-task labeled `feedback`, `area:story-definition` and `triage` and no other label, whose bead names
+task labeled `feedback`, `area:story-definition`, `triage` and `source:external` and no other label, whose bead names
 neither `bjornstack`, `flipflop` nor `Acme`. The other evals keep their
 verbatim checks because their words carry nothing identifying. Last loop
 record: none.
@@ -332,6 +340,8 @@ and real use:
   without the preferred mark. The user's decline, a pick of DESIGN.md
   and a pick of project-setup (the replies to that question) are
   untested.
+- The scenarios below run in a session whose project is the target;
+  run from another project, each bead also carries `source:external`.
 - A pushback becomes a bead: after story-definition proposed a
   scaffolding story one in the Skeleton phase and the user rejected
   it, `/feedback` leaves one open task labeled `feedback`,

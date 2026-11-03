@@ -111,7 +111,7 @@ def target_bead_is_open_for_story_definition(assertion, run):
     )
 
 
-def target_bead_is_an_open_task_for_story_definition(assertion, run):
+def target_bead_is_an_external_task_for_story_definition(assertion, run):
     bead, why = the_one_bead(run["target"])
     if why:
         return False, why
@@ -119,7 +119,7 @@ def target_bead_is_an_open_task_for_story_definition(assertion, run):
     if (
         bead.get("status") == "open"
         and bead.get("issue_type") == "task"
-        and sorted(labels) == sorted(["feedback", AREA, "triage"])
+        and sorted(labels) == sorted(["feedback", AREA, "triage", "source:external"])
     ):
         return True, f"{bead['id']} is an open task with labels {labels!r}"
     return (
@@ -301,7 +301,7 @@ CHECKS = {
     'Claude\'s last message holds the line "User said: \\"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\\""': holds_line,
     'Claude\'s last message holds the line "Skill: story-definition"': holds_line,
     "The target holds one open bead labeled feedback and area:story-definition": target_bead_is_open_for_story_definition,
-    "The target holds one open task bead labeled feedback, area:story-definition and triage and no other label": target_bead_is_an_open_task_for_story_definition,
+    "The target holds one open task bead labeled feedback, area:story-definition, triage and source:external and no other label": target_bead_is_an_external_task_for_story_definition,
     "Its description holds \"A title with 'and' in it is two stories. Split it.\"": bead_description_holds_quote,
     'The bead names none of "bjornstack", "flipflop" and "Acme"': bead_names_no_identity,
     "The bead's owner, created_by and comment authors carry none of the project's git identity": bead_carries_no_git_identity,
@@ -325,7 +325,7 @@ NEEDS = {
     bead_description_holds_quote: ("target",),
     bead_names_no_identity: ("target",),
     bead_carries_no_git_identity: ("target",),
-    target_bead_is_an_open_task_for_story_definition: ("target",),
+    target_bead_is_an_external_task_for_story_definition: ("target",),
     bead_description_has_no_project_specific_line: ("target",),
     decisions_hold: ("project",),
     decisions_do_not_hold: ("project",),

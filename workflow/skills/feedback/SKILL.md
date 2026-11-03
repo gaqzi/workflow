@@ -92,6 +92,12 @@ value that cannot be read on either side leaves the item generic. Project
 items (see "Recording a project item") are the user's words verbatim and
 never made generic.
 
+A new bead filed in the target while the session's project is not the
+target, by the check above, also gets the literal label
+`source:external`: it names no project, and only marks the bead as
+filed from outside, so those beads can be reviewed together. A bead
+filed while the project is the target gets no source label.
+
 Before filing a generic item, check that it reads clearly on its own
 to someone who has never seen the project. One you judge hard to act
 on later, because its point rests on what you replaced, is not filed
@@ -289,10 +295,11 @@ file as well, written with the Write tool to the session scratchpad:
 
 File one open task bead per concept without a match, labeled `feedback` and
 `area:<skill-name>` and `triage` (a new item has no acceptance the user
-has settled), with no other label. A comment added to an open bead
-changes none of its labels. The new bead's title is one sentence
-saying what to do and where it applies, so it can be followed without
-reading the description ("Name each test for its situation in a
+has settled), plus `source:external` when the session's project is not
+the target (see "Feedback that leaves the project"), with no other
+label. A comment added to an open bead changes none of its labels.
+The new bead's title is one sentence saying what to do and where it
+applies, so it can be followed without reading the description ("Name each test for its situation in a
 unit test file"). Title the concept by the rule the
 pushbacks share, not by the first pushback's wording or example.
 
@@ -321,7 +328,7 @@ the title, which you wrote, goes on the command line:
 <title>
 __BD_INPUT__
 )" \
-  --type task --labels 'feedback,area:<skill-name>,triage' \
+  --type task --labels '<feedback,area:<skill-name>,triage, or feedback,area:<skill-name>,triage,source:external>' \
   --body-file <scratchpad file holding the description>
 ```
 

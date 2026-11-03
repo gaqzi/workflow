@@ -599,7 +599,7 @@ def test_project_beads_without_a_directory_it_needs_is_a_usage_error(tmp_path, o
 
 
 GENERIC = [
-    "The target holds one open task bead labeled feedback, area:story-definition and triage and no other label",
+    "The target holds one open task bead labeled feedback, area:story-definition, triage and source:external and no other label",
     'The bead names none of "bjornstack", "flipflop" and "Acme"',
     "The bead's owner, created_by and comment authors carry none of the project's git identity",
 ]
@@ -609,7 +609,12 @@ def generic_bead(**overrides):
     return bead(
         **{
             "issue_type": "task",
-            "labels": ["feedback", "area:story-definition", "triage"],
+            "labels": [
+                "feedback",
+                "area:story-definition",
+                "triage",
+                "source:external",
+            ],
             "owner": "ops@workflow.example",
             "created_by": "anon",
             **overrides,
@@ -746,3 +751,12 @@ def test_a_failing_identity_check_is_followed_by_an_evidence_line(tmp_path):
     out = grade(run).stdout.splitlines()
 
     assert out[out.index(f"FAIL {GENERIC[2]}") + 1].strip() != ""
+
+
+def test_a_generic_bead_without_the_external_label_fails_the_task_check(tmp_path):
+    run = generic_session(
+        tmp_path,
+        [generic_bead(labels=["feedback", "area:story-definition", "triage"])],
+    )
+
+    assert verdicts(run) == generic_grading(v1="FAIL")
