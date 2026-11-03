@@ -127,9 +127,9 @@ restatement of what dispatch's message already says.
 - Load `workflow:dispatch` and coordinate it yourself: its ledger,
   briefs, pacing, spawns, merges and close-out are yours, so the
   implementer's and reviewers' reports reach you directly. Spawn no
-  `workflow:worker` to run it. Commits to a story's branch need no
-  yes, and the dispatch request signs off the merges unless it holds
-  one back, as "Commits" says.
+  `workflow:worker` to run it. Commits to dispatch's branches need no
+  yes, and its landing on main follows "Commits": the dispatch request
+  signs it off up front unless it holds a merge back.
 - A request naming a story that the readiness check ("From intent to
   landed work") passed and found not to be a standalone skill-text
   story loads dispatch, with the story's location from the human's
@@ -253,13 +253,17 @@ The brief is the worker's only context. Every brief states:
 - What is already ruled out.
 - The files or docs to read, as paths. Point; do not paste.
 - The scope boundary: what is in, and where to stop.
-- What not to touch: files outside this thread's work, and commits.
+- What not to touch: files outside this thread's work. Spawn a worker
+  that will change project files with `isolation: "worktree"`; its
+  brief says it may commit on that branch as "Commits" says. Any
+  other worker commits nothing.
 - The skills to load (see below).
 - The return format: the conclusion plus file:line pointers, at most
   N lines, never file contents.
 
 Under a carte blanche or unattended grant, every brief also states
-that the grant was given and what it covers.
+that the grant was given and what it covers; it is no yes for a
+commit the project's instructions require one for.
 
 A brief whose worker writes text that will be frozen (see
 "Decisions") tells it to return the text and hold it, not file or
@@ -364,13 +368,13 @@ bare "Decision sent to W." does not name the decision.
 A cleanup that follows the project's rules and touches only history
 not yet pushed or merged (splitting a commit that mixes a refactor
 with a behaviour change, rewording a message, reordering commits) is
-not a decision, and never goes to the user as options. Under a carte
-blanche or unattended grant that covers the work, have it done with
-the grant stated in the commit brief, and tell the user in one
-sentence what was done, such as "Split abc123 into its refactor and
-its behaviour change." Without such a grant it is an ordinary commit
-approval: say what it does and ask for the yes, such as "Split abc123
-into its refactor and its behaviour change; commit?"
+not a decision, and never goes to the user as options. On a branch
+the workflow created it is a branch commit, as "Commits" says: have
+it done and tell the user in one sentence what was done, such as
+"Split abc123 into its refactor and its behaviour change." Where the
+project's instructions require a yes for such commits, say what it
+does and ask for the yes, such as "Split abc123 into its refactor and
+its behaviour change; commit?"
 
 Wording an agent wrote that is about to be frozen (a line added to an
 allowlist, text copied into several beads or files, a string a check
@@ -412,25 +416,31 @@ skills do not settle.
 
 ## Commits
 
-Never commit without the user's approval in the same conversation.
-Commits to the branch a dispatch's implementer works on (a story's
-branch, or the feature branch in a fix round) are the exception: they
-are welcome without asking, and the implementer makes them as it
-works. Only merging a branch needs sign-off. The dispatch request
-gives it up front for dispatch's landing steps (squashing fixups,
-rebasing, the fast-forward merges); when that request holds a merge
-back, ask for that merge's sign-off when its story or feature is
-done. When the user has granted carte blanche or an unattended run
-for a piece of work, that grant covers the commits the work needs.
-Without such a grant, have a worker summarize the diff, show that
-summary, ask, and treat a yes as covering one commit.
+Agents commit, and rebase onto a moved main, without asking on the
+branches the workflow creates: dispatch's story and feature branches,
+and an isolated worker's worktree branch. Claude Code's default of
+committing only when asked does not hold there: nothing on them
+reaches anyone until it lands. Where the project's instructions speak
+to commits, even branch commits, they win.
 
-When the change fixes a defect, that summary says whether the fix is
-confirmed or inferred. Confirmed means a run on the changed code or
-text, on the prompt or path that showed the defect; name that run.
+Landing on main and pushing, main or any other branch, follow the
+project's instructions, its CLAUDE.md and the user's own words; where
+they say nothing, only when the user asks. Before landing a worker's
+branch, have a worker summarize the diff and show it: ask for the
+approval the project requires, or say the branch is ready to land. A
+dispatch request signs off dispatch's landing steps (squashing
+fixups, rebasing, the fast-forward merges) up front, unless it holds
+a merge back; then ask when that story or feature is done. A carte blanche or
+unattended grant gives the landing approval the project requires for
+its work, not a push; where the project says nothing about landing,
+the grant counts as the user asking to land that work on main.
+
+When the change fixes a defect, the landing summary says whether the
+fix is confirmed or inferred. Confirmed means a run on the changed
+code or text, on the prompt or path that showed the defect; name that run.
 Anything else is inferred from the code or the history: say so. A
 check the project already has (its tests, a script, the command that
-showed the defect) may confirm it before you ask for the yes. Suggest
+showed the defect) may confirm it before the landing. Suggest
 no model or eval run beyond what the project's instructions already
 require; a fix still inferred keeps its bead open past the merge until
 the next real use of that prompt or path shows it, and the summary
@@ -439,16 +449,17 @@ run, prompt or path), and say plainly when that check is the human's
 to do rather than a script's or an eval's.
 
 A `workflow:worker` that ran with worktree isolation cannot reach the
-main checkout, so you land its commit yourself, as dispatch's "Land
-the feature" steps 5 and 8 do, with the worktree path and branch the
-worker's result names. Run each step from the main checkout, which is
-your own working directory, with main checked out there; if it is
-not, stop and tell the user rather than reach it with `cd` or `-C`.
+main checkout, so you land its branch yourself, once landing is
+allowed as above, following dispatch's "Land the feature" steps 5
+and 8, with the worktree path and branch the worker's result names.
+Run each step from the main checkout, which is your own working
+directory, with main checked out there; if it is not, stop and tell
+the user rather than reach it with `cd` or `-C`.
 If main has moved past the branch's base, first ask the worker that
 built it, by SendMessage, to rebase its branch onto main in its
 worktree, resolve any conflict, run the project's test command there,
-and fold any resolution or fix into the approved commit, which the
-user's yes still covers, or abort the rebase and report what it
+and fold any resolution or fix into its commit, which the landing's
+go-ahead still covers, or abort the rebase and report what it
 could not resolve. Ask the user nothing for it: the branch is
 unpushed, so the rebase rewrites nothing anyone else holds. Once main
 has not moved or the worker reports the suite passing, fast-forward
@@ -464,11 +475,13 @@ remove its worktree with
 its branch with `git branch -d`. If git refuses either because the
 harness has locked the worktree, leave the worktree and its branch,
 without forcing or unlocking, and name them to the user as open
-until "land the plane" cleans them up. The yes to that commit covers
+until "land the plane" cleans them up. The go-ahead to land covers
 these steps and nothing more: main is not pushed.
 
-A commit brief states the approval: the yes for this one commit, or
-the grant as the briefing rules say. It also names
+A brief for a worker that will commit says it may commit on its own
+branch without asking, or, where the project's instructions require
+a yes for such commits, to stop before each commit and report it
+ready, and commit only once the user's yes is relayed. It also names
 `workflow:commit-style` and the paths to stage, since the tree may
 hold changes that are not this thread's.
 
@@ -499,7 +512,8 @@ Applying the briefing rules in order:
    path, `shop/export.py`.
 4. The scope boundary, where to stop: "know why before anyone changes
    anything" stops at the cause, so "diagnose only: change no file".
-5. What not to touch: commits, so "commit nothing".
+5. What not to touch: step 4 changes no project file, so this is
+   "any other worker", which "commits nothing": "commit nothing".
 6. The skills to load, chosen by description: workflow:test-design
    loads "before ... reviewing ... tests" and excludes "flaky-test
    timeouts", which the brief has ruled out. "I suspect the test

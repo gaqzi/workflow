@@ -49,8 +49,9 @@ Test command: <the exact command; also lint or typecheck if required>
 Worktree: <the worktree for this brief, under .claude/worktrees/, and
 its branch, filled when the coordinator makes it; work and commit only
 there, by absolute path>
-Commits: the user approves every commit to this worktree's branch; make
-them without asking. Merging the branch is the coordinator's.
+Commits: commit to this worktree's branch freely, without asking,
+unless the project's instructions say otherwise. Merging the branch is
+the coordinator's.
 Tracker: the coordinator holds the story's tracker state; claim, close
 or update nothing in the tracker, whatever the project's instructions
 say about starting work. This brief carries what you need from it.

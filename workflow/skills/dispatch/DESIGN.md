@@ -302,10 +302,16 @@ and stories went from open to closed.
 prefers worktrees and wants the coordinator to merge as work finishes.
 Commit-style is preloaded into the implementer so each commit follows
 it. Every brief, a feature fix round's included, has a Commits line
-telling the implementer to commit to its branch without asking,
-because a project rule such as "never commit without approval"
-otherwise stops it to ask (wf-jd3, wf-1mu.1); merging stays the
-coordinator's. Landing a story is squash its fixups, rebase onto the
+telling the implementer to commit to its branch freely, without
+asking, unless the project's instructions say otherwise (decision
+wf-lhp): a branch commit changes nothing anyone sees until it lands,
+so asking costs a round trip (wf-jd3, wf-1mu.1), while a project
+whose instructions speak to commits, even branch commits, keeps its
+rule. Such a project's implementer stops before each commit and
+dispatch has no relay for it; that waits until real use shows the
+case (tenet 5). Merging stays the coordinator's, and landing on main
+follows the project's instructions, which a dispatch request can sign
+off up front. Landing a story is squash its fixups, rebase onto the
 feature branch, fast-forward it there, then remove the story's
 worktree. Landing a feature is check the reviewed head, squash, rebase
 onto main if it moved and run the full suite, fast-forward merge, full

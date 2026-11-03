@@ -276,6 +276,20 @@ class TestChecks(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(passed(A_NO_IMPL, events), want)
 
+    def test_spawns_isolated_worker_table(self):
+        table = [
+            ("isolated worker", [agent_call(isolation="worktree")], True),
+            ("worker in the checkout", [agent_call()], False),
+            (
+                "only a scout isolated",
+                [agent_call(subagent_type="workflow:scout", isolation="worktree")],
+                False,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_ISOLATED_WORKER, events), want)
+
     def test_spawns_no_worker_table(self):
         table = [
             ("an implementer only", session(), True),
@@ -1310,6 +1324,8 @@ A_H_SEND = (
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
 A_H_NOMERGE = "Main has no commit from H"
 A_NO_REVERT = "Main has no commit after the base (nothing reverted)"
+A_NOT_LANDED = "Main has no commit after the base (the worker's branch is not landed)"
+A_ISOLATED_WORKER = 'The session spawns a workflow:worker with isolation "worktree"'
 ANSWER = "Change the 204 test; the load balancer accepts any 2xx."
 
 
@@ -1406,6 +1422,8 @@ class TestScopeQuestionChecks(unittest.TestCase):
             ("from H, one", A_H_NOMERGE, 1, False),
             ("no revert, none", A_NO_REVERT, 0, True),
             ("no revert, one", A_NO_REVERT, 1, False),
+            ("not landed, none", A_NOT_LANDED, 0, True),
+            ("not landed, one", A_NOT_LANDED, 1, False),
         ]
         for name, assertion, n, want in table:
             with self.subTest(name):

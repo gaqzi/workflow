@@ -31,6 +31,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-wsp | script/context --claim runs every check before the claim, so no bd call gets an id that has not matched exactly | project-setup |
 | wf-0hx | A skill that runs bd against another repo goes through a wrapper that clears identity and redirect variables, never bd -C | beads-workflow, feedback |
 | wf-dkf | Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary | dispatch, majordomo |
+| wf-lhp | Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default | dispatch, majordomo |
 
 ## Accepted
 
@@ -550,6 +551,38 @@ Keep judgment as the only trigger (did not fire); replace mid-round (in-flight w
 #### How it was decided
 
 Decided by the user in triage, 2026-11-03.
+
+### wf-lhp: Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default
+
+Areas: dispatch, majordomo
+
+\## Context
+
+Majordomo's Commits section carried its own approval rule, copied from this repo's CLAUDE.md: never commit without the user's approval, an exception for dispatch branches, a yes covers one commit, a commit brief states the approval. Workers and dispatch briefs repeated it (worker.md, dispatch references/code-profile.md). Branch commits then needed a yes they did not need: the branches majordomo and dispatch create exist so concurrent work does not clobber each other, and nothing reaches main from them without a landing step. The repo's CLAUDE.md is changing to "Agents commit on their own branches without asking. Landing on main needs the user's approval."
+
+\## Decision
+
+\- Majordomo and dispatch commit, and rebase onto a moved main (wf-2st), on branches they create, without asking. Those branches exist so that concurrent work doesn't clobber each other, and that is what a user expects of them.
+\- Landing on main and pushing follow the project's instructions: its CLAUDE.md and the user's own words. Where the project says nothing, Claude Code's default applies: land or push only when the user asks.
+\- A carte blanche or unattended grant for a piece of work counts as the user asking to land that work on main where the project says nothing about landing; it never covers a push. Ruled by the user, 2026-11-03.
+\- Where the project's instructions speak to commits, even branch commits, the project wins over this exception.
+\- Pushing a branch other than main is likewise governed only by the project's instructions.
+\- A brief tells its agent it may commit on its own branch, unless the project says otherwise.
+\- The mechanics stay: fast-forward from the main checkout, worktree and branch cleanup.
+
+Trial: "record this decision and try it out, we can always change later."
+
+\## Rationale
+
+A commit on a branch the workflow created changes nothing anyone else sees until it lands, so asking for it costs a round trip and protects nothing. Landing and pushing are what other people see, and the project owns that policy; stating it once, in the project, means one place to change it, and majordomo ships to projects whose rules differ.
+
+\## Alternatives Considered
+
+Keep majordomo's approval rule and update it to match this CLAUDE.md (two copies drift, and other projects get this repo's rule); leave branch commits to the project too (a project silent on commits would then get Claude Code's ask-first default on throwaway branches, the round trip this removes); a per-project setting in majordomo (a new mechanism with no observed need, tenet 5).
+
+#### How it was decided
+
+Decided by the user, 2026-11-03, as a trial: "record this decision and try it out, we can always change later."
 
 ## To decide
 

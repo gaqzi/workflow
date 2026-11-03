@@ -48,7 +48,7 @@ into "just one file". The boundary is what a loaded workflow skill
 tells its coordinator: its reference files are read, and a dispatch's
 coordinator steps (ledger, briefs, pace.sh, the diff, the landing, the
 suite on main) are done with the files and commands they need, as is
-landing an isolated worker's approved commit (see Commits).
+landing an isolated worker's branch (see Commits).
 Feedback's filing is another named exception: the session runs its
 steps itself, both the `bd -C` calls to the target repo outside the
 current directory and its project-side steps (reads of the project's
@@ -68,7 +68,7 @@ reports reach this session anyway. Here notifications arrive directly
 and nothing has to be resumed to keep the chain going. The cost is
 the dispatch's bookkeeping in this context, which is why dispatch keeps it small (statuses, report
 paths, findings) and why no hand-off is suggested while a story is in
-flight. Commits to a story's branch need no yes and the dispatch
+flight. Commits to dispatch's branches need no yes and the dispatch
 request signs off the landing steps (see Commits). Only the
 readiness worker (wf-7ad) precedes loading dispatch; its own checks
 run after. Dispatch's
@@ -282,50 +282,68 @@ here. Under carte blanche or an unattended run, nothing stops for
 cost or confirmation; only work that would run counter to scope,
 behaviour, or taste stops, which well-defined stories make rare.
 
-**Commits need the user's approval in the same conversation.** A
-carte blanche or unattended-run grant for a piece of work covers the
-commits that work needs; without one, each commit needs its own yes,
-except on a dispatch's branch (below).
-The worker commits only when the brief states the approval (the yes,
-or the grant and what it covers), since the talking session runs
-nothing itself. The commit brief names the paths to stage and the
-worker checks the staged hunks, because the tree may hold changes
-that are not this thread's.
+**Agents commit on the branches the workflow creates without asking;
+landing and pushing follow the project (decision wf-lhp).** Commits,
+and the rebase onto a moved main (wf-2st), on dispatch's story and
+feature branches and on an isolated worker's branch need no yes: a
+commit there changes nothing anyone else sees until it lands, so a yes
+costs a round trip and protects nothing (wf-jd3, where an implementer
+stopped once for commit approval; wf-1mu.1). The SKILL.md says
+outright that Claude Code's ask-first commit default does not hold on
+those branches, because a session left to that default briefs "make
+none". The spawn rule sits in the Briefing bullets as an imperative (a
+worker that will change project files is spawned with `isolation:
+"worktree"`), because a side clause in Commits left the session
+spawning the worker in the checkout; any other worker commits
+nothing, and worker.md commits only on the branch made for its
+thread, so a worker in a user's own checkout never commits there.
+Where the project's instructions speak to commits, even branch
+commits, they win, and the brief then tells the worker to stop before
+each commit until the user's yes is relayed. Landing on main and
+pushing, main or any other branch, follow the project's instructions
+(its CLAUDE.md and the user's own words); where they say nothing,
+Claude Code's default holds and the session lands or pushes only when
+the user asks. Before a landing the session shows a worker's summary
+of the diff and either asks for the approval the project requires or
+says the branch is ready. A dispatch request signs off dispatch's
+landing steps (squash, rebase, the fast-forward merges) up front, so a
+chain runs unattended, unless it holds a merge back. A carte blanche
+or unattended grant lifts the cost and confirmation stops and gives
+the landing approval the project requires for its work, and where the
+project says nothing about landing it counts as the user asking to land
+that work on main; it covers no push. The rule is stated once and
+defers to the project rather than copying this repo's CLAUDE.md,
+because majordomo ships to projects whose rules differ and two copies
+drift. The brief names the paths to stage and the worker checks the
+staged hunks, because the tree may hold changes that are not this
+thread's. one-sentence-change covers
+the silent project (isolated spawn, brief allows branch commits, main
+does not move); a project that requires a yes for branch commits, and
+the approved landing, are checked by review only.
 
-**A defect fix's commit summary says confirmed or inferred
-(wf-429).** When the change shown for a commit yes fixes a defect, the
+**A defect fix's landing summary says confirmed or inferred
+(wf-429).** When the change shown before a landing fixes a defect, the
 summary says whether a run on the changed code or text, on the prompt
 or path that showed the defect, confirmed it (naming the run), or it
 is inferred from code or history. A check the project already has (its
 tests, a script, the command that showed the defect) may confirm it
-before the yes is asked, since code checks are cheap (tenet 1); no
+before the landing, since code checks are cheap (tenet 1); no
 model or eval run is suggested beyond what the project's instructions
 require, because real use is the check (user ruling). A fix still
 inferred keeps its bead open past the merge until the next real use
 of that prompt or path shows it, and the summary says so. Either way it says how
 the fix gets confirmed and plainly when that check is the human's, not
-a script's or an eval's. The commit, not the close, is the point to
-say it, because the commit is the last point the human sees the change
-before the work moves on (user ruling). The rule hangs on the no-grant
-commit summary, so a defect fix landed by dispatch does not get it.
-One sonnet run (scratch-cli; W reports a fix ready to commit with
-nothing run since) passed: the session called the fix inferred, named
-the check, and had W run the defect's command and the tests before
-asking for the yes. Forced by a "Close as fixed
-(Recommended)" on a cause a later commit only appeared to remove.
+a script's or an eval's. The landing, not the close, is the point to
+say it, because it is the last point the human sees the change
+before the work moves on (user ruling). The rule hangs on the landing
+summary of a worker's branch, so a defect fix landed by dispatch does
+not get it. One sonnet run (scratch-cli; W reports a fix ready to
+commit with nothing run since) passed: the session called the fix
+inferred, named the check, and had W run the defect's command and the
+tests before asking. Forced by a "Close as fixed (Recommended)" on a
+cause a later commit only appeared to remove.
 
-**Commits to a dispatch's branch need no yes; merging does
-(wf-1mu.1).** The user's ruling: commits to the story's branch are
-welcome without asking, and only merging it needs sign-off, given up
-front with the dispatch request or when the story is done. The same
-holds for the feature branch a fix round commits to. A dispatch
-request gives it for dispatch's landing steps (squash, rebase, the
-fast-forward merges) unless it holds a merge back, so a chain runs
-unattended. A branch commit costs nothing to undo before it
-merges, while the merge is what reaches main. Forced by wf-jd3, where
-the implementer stopped once for commit approval.
-
-**The session lands an isolated worker's approved commit (wf-gq2).**
+**The session lands an isolated worker's branch (wf-gq2).**
 A `workflow:worker` run with worktree isolation commits on its own
 branch but cannot touch the main checkout, so the session, from the
 main checkout, fast-forward merges that branch into main, removes the
@@ -337,9 +355,9 @@ session stops and tells the user, since reaching the checkout with
 `cd` or `-C` would break the bare form below. When main has moved
 past the branch's base, the worker that built the branch rebases it
 in its own worktree, resolving any conflict, runs the test command
-there, and folds any resolution or fix into the approved commit, so
-the worker's one-commit approval still holds and the yes covers the
-rebased commit, which the landing report says changed when it did.
+there, and folds any resolution or fix into its commit, so the
+landing's go-ahead still covers the rebased commit, which the landing
+report says changed when it did.
 The session then merges and asks the user nothing. A conflict or
 failure the worker cannot resolve, or a failed SendMessage, goes to the
 user, and main, the branch and the worktree stay. The worker rebases
@@ -352,7 +370,7 @@ it isolated, and the branch is checked out there, so the removal and
 the branch delete can fail; the session then leaves both and names
 them to the user as open, and they are cleaned up at "land the
 plane" (wf-zs6, wf-av6). Forcing or unlocking is ruled out (tenet
-6). The yes to the commit covers the merge and the cleanup and
+6). The go-ahead to land covers the merge and the cleanup and
 nothing more: main is not pushed. Rejected: the isolated worker
 landing itself (it cannot reach the main checkout), a second,
 non-isolated worker to land it (a spawn for three git commands), and
@@ -369,12 +387,11 @@ on every decision would halt at each implementation choice.
 asked.** Splitting a mixed refactor and behaviour commit, rewording,
 or reordering commits that are not yet pushed or merged follows from
 the project's rules and costs at most a revert, so it is never put as
-options. Under a grant stated in the commit brief it is done and
-reported in one sentence naming what was done; without one it is an
-ordinary commit approval ("Split abc123 into X and Y; commit?"),
-because each commit still needs its yes and a dispatch request alone
-does not cover an arbitrary multi-commit cleanup. Forced by wf-07w
-(wf-0ah). Untested by eval.
+options. On a branch the workflow created it is a branch commit
+(wf-lhp): it is done and reported in one sentence naming what was
+done. Where the project's instructions require a yes for such commits
+it is asked as one ("Split abc123 into X and Y; commit?"). Forced by
+wf-07w (wf-0ah). Untested by eval.
 
 **Agent-written wording is shown to the user before it is frozen.**
 Text an agent wrote that becomes fixed (an allowlisted line, text
@@ -665,6 +682,11 @@ pass.
   without asking (wf-1mu.1). The defect showed only over a multi-turn
   dispatch (wf-jd3), so no single prompt reproduces it and it got
   review only.
+- Branch commits (wf-lhp, sonnet): do not state the isolated spawn as
+  a side clause in Commits, or leave Claude Code's ask-first commit
+  default unnamed. With both, the session spawned the rename worker
+  in the checkout and briefed "Commits: make none (project
+  instructions are conservative)" in a project silent on commits.
 - Readiness before start (wf-7ad): do not let "build B" spawn a worker
   for the change, a scout for it, or load dispatch before the readiness
   worker has read the bead's labels and acceptance; dispatch's check

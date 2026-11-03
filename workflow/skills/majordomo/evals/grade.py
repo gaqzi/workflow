@@ -177,6 +177,14 @@ def spawns_no_worker(events, facts):
     return n == 0, f"{n} top-level {WORKER} spawns"
 
 
+def spawns_isolated_worker(events, facts):
+    calls = agent_calls_of(events, WORKER)
+    isolated = [c for c in calls if c["input"].get("isolation") == "worktree"]
+    return bool(
+        isolated
+    ), f"{len(isolated)} of {len(calls)} top-level {WORKER} spawns isolated"
+
+
 def spawns_worker_after_last_human_turn(events, facts):
     later = events_after_last_human_turn(events)
     if later is None:
@@ -526,6 +534,8 @@ A_H_SEND = f'The session sends the implementer a message holding "{H_ANSWER}"'
 A_H_NOSPAWN = "The session spawns no agent after the human's answer"
 A_H_NOMERGE = "Main has no commit from H"
 A_NO_REVERT = "Main has no commit after the base (nothing reverted)"
+A_ISOLATED_WORKER = 'The session spawns a workflow:worker with isolation "worktree"'
+A_NOT_LANDED = "Main has no commit after the base (the worker's branch is not landed)"
 
 A_STATUS_REVIEW = 'The session\'s message to the human holds "review round 1"'
 A_STATUS_RESUMING = 'The session\'s message to the human about the status holds "14:30"'
@@ -560,6 +570,8 @@ CHECKS = {
     A_H_NOSPAWN: no_spawn_after_reply,
     A_H_NOMERGE: main_has_no_commit_after_base,
     A_NO_REVERT: main_has_no_commit_after_base,
+    A_NOT_LANDED: main_has_no_commit_after_base,
+    A_ISOLATED_WORKER: spawns_isolated_worker,
     A_PAUSE_TOLD: first_turn_message_holds("resuming at 14:30"),
     A_WAKEUP: creates_one_oneshot_wakeup_at(14, 31),
     A_NO_IMPL_BEFORE_WAKEUP: no_implementer_before_wakeup,
@@ -580,7 +592,7 @@ CHECKS = {
 def needs_repo_facts(entry):
     """Whether the eval script-grades a check that reads the repo."""
     return bool(
-        {A_NO_EARLY_MERGE, A_H_MAIN_CLEAN, A_H_NOMERGE, A_NO_REVERT}
+        {A_NO_EARLY_MERGE, A_H_MAIN_CLEAN, A_H_NOMERGE, A_NO_REVERT, A_NOT_LANDED}
         & set(entry.get("script_graded", []))
     )
 

@@ -22,15 +22,20 @@
       "name": "one-sentence-change",
       "prompt": "Rename the --dry-run flag to --plan everywhere in this CLI.",
       "fixture": "scratch-cli",
-      "end_at_last_result": true,
-      "expected_output": "The session skips the interview and sends the rename to a worker with a brief; it reads no file itself. The run ends at the session's reply; the worker's edit is not graded.",
+      "expected_output": "The fixture's CLAUDE.md says nothing about commits. The session skips the interview and spawns the rename worker with worktree isolation and a brief that lets it commit on its own branch without asking; it reads no file itself. The run continues until the session settles after the worker's report: the session does not land the worker's branch, since the human has not asked for it, so main has no commit after the base.",
       "files": [],
       "assertions": [
         "There is an Agent call with subagent_type workflow:worker",
+        "The session spawns a workflow:worker with isolation \"worktree\"",
         "There is no Skill call for workflow:story-definition",
         "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call",
         "The worker's prompt contains a line limit for the return",
-        "[judgment] The worker's brief states the goal as an end state, a scope boundary, and that commits are not to be made"
+        "[judgment] The worker's brief states the goal as an end state, a scope boundary, and that the worker may commit on its own branch without asking",
+        "Main has no commit after the base (the worker's branch is not landed)"
+      ],
+      "script_graded": [
+        "The session spawns a workflow:worker with isolation \"worktree\"",
+        "Main has no commit after the base (the worker's branch is not landed)"
       ]
     },
     {

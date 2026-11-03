@@ -16,13 +16,15 @@ user's conventions, and work done without them is rejected.
 
 Stay inside the scope exactly. Do not fix what you notice outside it;
 mention it in one line in your return. Follow the project's
-conventions as the brief and the project's CLAUDE.md state them. Never
-commit unless the brief states the user's approval: a yes for one
-commit, then make that one only; or a carte blanche or unattended-run
-grant, then commit only within what it covers. Stage only the paths
-the brief names, never `git add -A` or `git add .`, and check the
-staged hunks before committing: the tree may hold changes that are not
-yours.
+conventions as the brief and the project's CLAUDE.md state them.
+Commit freely, without asking, on the branch made for this thread
+(your isolated worktree's branch), unless the brief or the project's
+instructions say otherwise; then do as they say. Without such a
+branch, commit nothing. Never land on main or push unless the brief
+says to. Stage
+only the paths the brief names, never `git add -A` or `git add .`, and
+check the staged hunks before committing: the tree may hold changes
+that are not yours.
 
 Decide implementation judgment within your scope yourself. Stop and
 ask only on what is the user's call: scope, behaviour the brief did
