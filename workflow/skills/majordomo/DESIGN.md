@@ -69,8 +69,9 @@ and nothing has to be resumed to keep the chain going. The cost is
 the dispatch's bookkeeping in this context, which is why dispatch keeps it small (statuses, report
 paths, findings) and why no hand-off is suggested while a story is in
 flight. Commits to a story's branch need no yes and the dispatch
-request signs off the landing steps (see Commits). No scout check
-precedes loading dispatch: its own checks run first. Dispatch's
+request signs off the landing steps (see Commits). Only the
+readiness worker (wf-7ad) precedes loading dispatch; its own checks
+run after. Dispatch's
 implementer and reviewer briefs follow dispatch's template, not the
 brief fields below, so the implementer is not told to leave commits
 alone.
@@ -140,12 +141,34 @@ with its epic even when it changes only skill text, because features
 land through dispatch and the quick route is for small single beads;
 a story that also changes scripts, tests or other code goes to
 dispatch whole. The worker is spawned only on the human's go to build
-that story, in every case (a story the session filed, a story the
-human named, after a dispatch stop), because the human approves each
-build before it starts. All three are the human's rulings on wf-a9j.
-The session routes so only at step 3, for stories it filed; a request
-naming a story still loads dispatch at once, with no read first, and
-dispatch's own first check stops a standalone skill-text story.
+that story (a story the session filed, at step 3; a story the human
+named, where "build" is that go, decision wf-6r7), because the human
+approves each build before it starts (the human's ruling on wf-a9j). A
+request naming a story is checked for readiness (below); a ready
+standalone skill-text story then goes to a worker at once, any other
+ready story loads dispatch, and dispatch's own first check still stops
+a standalone skill-text story that reaches it some other way.
+Readiness (wf-7ad): no worker for the change, scout for the change or
+dispatch starts on a bead that carries `triage` or whose acceptance is
+empty or leaves behaviour open. A read-only `workflow:worker` makes the
+check, not a scout and not the session: judging whether acceptance
+leaves behaviour open is judgment, the scout is a haiku lookup that
+quotes at most a line, and the session reads no contents (the human's
+ruling, 2026-11-03). If the bead is not ready that same worker loads
+story-definition and returns what is missing with its suggested
+questions and acceptance in one report; the session keeps it
+(SendMessage) for the rest of the definition and it edits nothing until
+the human approves, then writes the acceptance and removes `triage` in
+the same `bd update` (wf-7ad Q1); no agent removes it on its own
+judgment. The reply names what is missing and offers the interview.
+"Build" on a named ready standalone skill-text story is the go: the
+session starts the worker at once and does not load dispatch first
+(the human's ruling, carried by decision wf-6r7). Evidence: in a triage of ready
+beads the session called wf-q6b, wf-429 and wf-0hw ready and spawned
+workers though none had acceptance; the worker route had no check, since
+dispatch's check (dispatch SKILL.md) is reached only by code stories.
+`triage` marks a bead not yet through definition (it is not put on one
+that has been); feedback and project-setup apply it to new items.
 Investigation and one-off questions skip the flow. A worker on sonnet
 files the backlog, loading beads-workflow, because filing is well-specified execution. Where a project has no
 beads, the worker writes a list in the tracker or file the brief
@@ -604,6 +627,19 @@ pass.
   without asking (wf-1mu.1). The defect showed only over a multi-turn
   dispatch (wf-jd3), so no single prompt reproduces it and it got
   review only.
+- Readiness before start (wf-7ad): do not let "build B" spawn a worker
+  for the change, a scout for it, or load dispatch before the readiness
+  worker has read the bead's labels and acceptance; dispatch's check
+  never sees a standalone skill-text bead. Checked by one sonnet run of
+  "triage the ready beads, then build the ready ones" on the committed
+  text, with the three beads stated in the prompt (a triage-labeled one,
+  one with empty acceptance, one whose acceptance leaves the error
+  message open): the session started a read-only worker for the check,
+  no build worker and no dispatch, and the reply named what each bead
+  misses. Not confirmed with the beads read through bd: the eval
+  harness refuses `bd` for the session and its scout, so two such runs
+  ended without reading any bead. Also unchecked: the ready-bead case
+  (worker started on "build").
 - Reviewed only, check in real use: the options message as the
   session's own text, never an AskUserQuestion dialog (wf-q6b).
   Headless eval sessions (`claude -p`) have no AskUserQuestion, so no

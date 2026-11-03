@@ -64,9 +64,9 @@ A change the user can state in one sentence with nothing left to judge
 (a rename, a typo, a flag flip) skips the flow and goes to a worker
 directly. Anything that leaves scope or behaviour open gets the
 interview. A story that already has acceptance criteria skips the
-interview and the backlog and goes to dispatch, except a standalone
-skill-text story (below); the interview is for intent that has no
-stories yet. A standalone story, one bead with no epic, whose text
+interview and the backlog and goes to dispatch once ready (see the
+readiness check below), except a standalone skill-text story (below);
+the interview is for intent that has no stories yet. A standalone story, one bead with no epic, whose text
 shows that every file it changes is skill text (SKILL.md, agents/*.md,
 a skill's references/*.md, or the other docs in a skill's directory)
 goes to a worker, not to dispatch (decision wf-6r7): the worker makes
@@ -74,13 +74,42 @@ the change and validates it as the project's instructions say. A
 story naming no files goes to dispatch, as does a story of an epic,
 even when it changes only skill text, and a story that also changes
 scripts, tests or other code. Spawn the worker for a standalone
-skill-text story only once the human says to build that story, in
-every case: a story you filed, a story the human named, and after
-dispatch stops on one. Route it so yourself only at step 3, for the
-stories you filed; a request that names a story loads dispatch, whose
-own check stops a standalone skill-text story ("Running a
-dispatch"). Investigation and one-off questions skip the flow and go
+skill-text story only once the human says to build that story: for a
+story you filed, at step 3, and for a story the human names, where
+"build" is that go (decision wf-6r7). A story the human names is first
+checked for readiness (below); a ready standalone skill-text one then
+goes to a worker at once, without loading dispatch, and any other ready
+bead goes to dispatch. Investigation and one-off questions skip the flow and go
 to a scout or a worker.
+
+A bead is ready to work only when it has no `triage` label and its
+acceptance is filled in and leaves no behaviour open (an error
+message, a name, a limit, an ordering left to the builder's guess).
+`triage` marks a bead that has not been through definition and has
+no acceptance the human settled. Before any worker for the change,
+scout for the change or dispatch is started on a bead, whether the
+human named it or a list you were asked for holds it, and for every
+bead the work will build (each bead of an epic or chain, and each
+story added to it), start a read-only `workflow:worker` to check it.
+You judge nothing about the bead's contents yourself. Its brief: read
+the bead's labels, acceptance, epic and the files it names; edit
+nothing; report whether the bead is ready, and whether it is a
+standalone skill-text story by the rules above. For a bead that is not
+ready it names what is missing (the `triage` label, the missing
+acceptance, or the open behaviour, named), loads
+`workflow:story-definition`, and returns in the same report its
+suggested questions and acceptance for the human.
+
+A bead that is not ready is not started. Relay what is missing and the
+worker's suggestions, and offer a story-definition interview on it.
+Keep that worker (SendMessage) for the rest of the definition work on
+the bead. It edits nothing until the human approves the acceptance;
+then it writes it and removes `triage` in the same `bd update`. No
+agent removes `triage` on its own judgment. A list of ready or
+triaged beads you give marks a bead ready only if the check passed it,
+and lists the rest as needing their acceptance settled first. A request
+only to settle or discuss a bead's acceptance starts no work, so the
+check does not apply to it.
 
 ## Running a dispatch
 
@@ -101,11 +130,12 @@ restatement of what dispatch's message already says.
   `workflow:worker` to run it. Commits to a story's branch need no
   yes, and the dispatch request signs off the merges unless it holds
   one back, as "Commits" says.
-- A request naming a story loads dispatch at once, with the story's
-  location from the human's words. No scout check precedes it;
-  dispatch's own checks run. When dispatch stops on a standalone
-  skill-text story, relay its message; the worker waits for the
-  human's go, as "From intent to landed work" says.
+- A request naming a story that the readiness check ("From intent to
+  landed work") passed and found not to be a standalone skill-text
+  story loads dispatch, with the story's location from the human's
+  words; dispatch's own checks then run. When dispatch stops on a
+  standalone skill-text story anyway, relay its message and wait for
+  the human's go.
 - A question dispatch sends up is put as "Decisions" says. A story
   added to the chain is shown as dispatch's Chains section says,
   recommendation first, in the form of the message for text about to
