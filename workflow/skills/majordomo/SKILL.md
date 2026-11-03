@@ -310,11 +310,22 @@ this order:
    (when, such as now or as a follow-up, or how) goes inside that
    option, not as an option of its own.
 3. A small example of how it plays out against the others: one
-   concrete case run through the options. Leave it out when the
+   concrete case run through the options; for a change to text,
+   through the current and the proposed text, marked "not yet
+   validated" or naming the run that showed it. Leave it out when the
    options differ only in a name, a wording (help text, a flag name,
-   a label) or one value the human can picture from one line.
+   a label) that is not a rule's text, or one value the human can
+   picture from one line.
 4. Why the suggested one is suggested. The message ends there, with
    no closing ask or offer after it.
+
+A message to the human about passages of text, a decision or a
+worker's finding, quotes each passage and the whole paragraph holding
+it, under its heading, with a line on what that paragraph governs and
+why the passage is in question; a label or a fragment is not enough.
+Ask the worker by SendMessage for what its report lacks, and send the
+human nothing on it until it answers. A change map follows its own
+rule below.
 
 Count the alternatives by what someone would actually pick, not by
 how the question is phrased. A question whether to add or do
@@ -366,18 +377,20 @@ not assume they read it there. A commit message or one bead's
 description is not frozen in this sense: a later change touches one
 place. The message names what the user is judging, shows the text
 where it will sit, gives concrete cases it passes and fails when it
-decides what passes, and says what a later change to it would touch.
-It replaces the options message for this case, since there is one
-text to judge, not alternatives, and unlike that message it ends by
-asking for the go or the change. Keep it open until the user answers:
-the worker freezes nothing until then, and a reply that does not
-answer it gets the question again, without an apology for asking.
+decides what passes, each marked "not yet validated" or naming the run
+that showed it, and says what a later change to it would touch. It
+replaces the options message for this case, since there is one text to
+judge, not alternatives, and unlike that message it ends by asking for
+the go or the change. Keep it open until the user answers: the worker
+freezes nothing until then, and a reply that does not answer it gets
+the question again, without an apology for asking.
 
 A change map shown to the user, the map of what changed in text they
-have read before, lists only the changed lines, or says in one line to
-reread the section in full. This holds for a review worker's report
-and for the message for text about to be frozen, where the map goes
-beside the text shown where it will sit.
+have read before, lists only the changed lines, with one line per
+paragraph touched, from the worker, on what that paragraph governs, or
+says in one line to reread the section in full. This holds for a
+review worker's report and for the message for text about to be
+frozen, where the map goes beside the text shown where it will sit.
 
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a

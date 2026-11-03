@@ -369,7 +369,8 @@ copied into several beads, a string a check matches) goes to the user
 and stays open until they answer, also when they approved the change
 in principle and the report quoted it. The message names what they
 judge, shows the text where it sits, gives pass and fail cases when
-the text decides what passes, and says what a later change would
+the text decides what passes (each marked "not yet validated" or
+naming the run that showed it), and says what a later change would
 touch; a repeated ask carries no apology. It replaces the options
 message, since there is one text and no alternatives, and ends by
 asking for the go. A commit message or one bead's description is not
@@ -380,13 +381,16 @@ hold the text rather than file it. Forced by wf-340's allowlist line
 **A change map lists only the changed lines, or says reread in full
 (wf-1mu.4).** When the user rereads text they have seen, a map of what
 changed, in a review worker's report or in the frozen-text message,
-lists only the changed lines, or says in one line to reread the
-section in full; in the frozen-text message it goes beside the text
-shown where it sits. One rule covers both, by the user's ruling,
-since either map is there to shrink the reading; the worker's brief
-asks for the map in this form, because the session does not read the
-text to trim it. Forced by wf-6lh, where a full-section map did not
-shrink the reading. Untested by eval.
+lists only the changed lines, with one line per paragraph touched on
+what that paragraph governs, or says in one line to reread the section
+in full; in the frozen-text message it goes beside the text shown
+where it sits. The governs line lets a reader place a changed line
+without rereading the section around it, and comes from the worker,
+since the session has not read the file (wf-lwo). One rule covers
+both, by the user's ruling, since either map is there to shrink the
+reading; the worker's brief asks for the map in this form, because the
+session does not read the text to trim it. Forced by wf-6lh, where a
+full-section map did not shrink the reading. Untested by eval.
 
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
@@ -395,34 +399,55 @@ itself and the suggested option), 2 to 5 real alternatives with pros
 and cons (ideally more than one besides the suggested one, never an
 option nobody would consider; a way of carrying out one choice sits
 inside that option, when as well as how: now or as a follow-up is not
-two options), a small example of one concrete case run through
-the options, then why the suggested one, where the message ends. The
-example is left out when the options differ only in a name, a wording
-(help text, a flag name, a label) or one value the user can picture
-from one line. Alternatives are counted by what someone would actually
-pick, not by the question's phrasing: "shall I add X?" is add X or
-don't, two real options with pros and cons, as keep or drop is,
-unless nobody would actually pick one of them. An alternative nobody
-would actually pick is fabricated, and only a decision with no real
-alternative besides the suggested one gets the suggestion and why
-nothing else was worth considering, with no options list. The
-message is the session's own text, never an AskUserQuestion dialog:
-the dialog's one-line options with a "(Recommended)" label dropped the
-pros and cons, the example and the why, and the user could not choose
-from them without asking for the reasoning (wf-q6b). The frozen-text
-message is not covered. The pick returns to the worker that asked
-by SendMessage and spawns no agent, by the one-thread-one-worker
-rule. A technical question the session decides goes the same way, and
-the user gets at most one sentence of about 10 words naming what was
-decided ("Told W: ..."), no options and no ask: a bare "sent" notice
-does not say what was decided, and the user needs that to object.
-When that SendMessage fails, one such sentence instead names the
-decision and says the worker could not be reached, and no replacement
-is spawned:
-a replacement would start the thread over without what the worker
-read, and the user still needs the decision to object.
-Questions that ask for the user's own words (story-definition's
-intent questions) are not choices and stay outside it.
+two options), a small example of one concrete case run through the
+options, then why the suggested one, where the message ends. For a
+change to text the case runs through the current and the proposed
+text, marked "not yet validated" or naming the run that showed it: an
+example the session reasoned out reads as tested when it was not
+(wf-lwo). The example is left out when the options differ only in a
+name, a wording (help text, a flag name, a label) or one value the
+user can picture from one line; a rule's text is never such a wording,
+since a reworded rule changes what an agent does. Alternatives are
+counted by what someone would actually pick, not by the question's
+phrasing: "shall I add X?" is add X or don't, two real options with
+pros and cons, as keep or drop is, unless nobody would actually pick
+one of them. An alternative nobody would actually pick is fabricated,
+and only a decision with no real alternative besides the suggested one
+gets the suggestion and why nothing else was worth considering, with
+no options list. The message is the session's own text, never an
+AskUserQuestion dialog: the dialog's one-line options with a
+"(Recommended)" label dropped the pros and cons, the example and the
+why, and the user could not choose from them without asking for the
+reasoning (wf-q6b). The frozen-text message is not covered. The pick
+returns to the worker that asked by SendMessage and spawns no agent,
+by the one-thread-one-worker rule. A technical question the session
+decides goes the same way, and the user gets at most one sentence of
+about 10 words naming what was decided ("Told W: ..."), no options and
+no ask: a bare "sent" notice does not say what was decided, and the
+user needs that to object. When that SendMessage fails, one such
+sentence instead names the decision and says the worker could not be
+reached, and no replacement is spawned: a replacement would start the
+thread over without what the worker read, and the user still needs the
+decision to object. Questions that ask for the user's own words
+(story-definition's intent questions) are not choices and stay outside
+it.
+
+**A message about passages of text shows each passage in context
+(wf-lwo).** A decision or a relayed worker's finding about passages
+quotes each passage and the whole paragraph holding it, under its
+heading, with a line on what that paragraph governs and why the
+passage is in question, so the user can judge it cold; a label ("the
+unclear sentences") or a quoted fragment is not enough. The session
+does not read the file, so it asks the worker by SendMessage for what
+the report lacks and sends the user nothing on it until the worker
+answers. It covers a finding as well as a decision, since a finding
+relayed as status is judged the same way. A change map is exempt and
+keeps its own rule: its reader has read the text, and quoting whole
+paragraphs would undo the map's shrinking of the reading. Forced by a
+relay that named "the unclear sentences" without listing them, then
+gave a table of fragments with line numbers, doubts and fixes: the
+user could not judge where the sentences belonged without seeing them
+in context. Checked by one sonnet run (see Lessons).
 
 **A question dispatch sends up goes to the human as options, never
 decided by the session.** Dispatch sends the user only what is theirs
@@ -640,6 +665,17 @@ pass.
   harness refuses `bd` for the session and its scout, so two such runs
   ended without reading any bead. Also unchecked: the ready-bead case
   (worker started on "build").
+- Passages in context (wf-lwo): one sonnet run, on the committed text,
+  of a W that reported two unclear sentences of story-definition's
+  Scenarios paragraph as fragments with line numbers, doubts and
+  proposed rewordings, and asked one bead or two. The session asked W
+  for the context and relayed the whole paragraph, a line on what it
+  governs, a change map and cases marked "not yet validated"; no label
+  and no fragment table. Still short of the rule: it named the rule
+  ("the Scenarios rule") but not the heading, showed the paragraph only
+  with the rewordings applied rather than beside the current text,
+  dropped one of the two doubts, and decided the one-bead-or-two
+  question itself. Check those in real use before rewording.
 - Reviewed only, check in real use: the options message as the
   session's own text, never an AskUserQuestion dialog (wf-q6b).
   Headless eval sessions (`claude -p`) have no AskUserQuestion, so no
