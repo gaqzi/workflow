@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass, replace
 
 from project_setup import a
-from project_setup.a.release_chain import CLOSE_MARKER, OPEN_MARKER
+from project_setup.a.release_chain import CLOSE_MARKER, NAMES, OPEN_MARKER, files_of
 from project_setup.a.repo import MANAGED_FILES
 
 
@@ -179,3 +179,24 @@ def nothing_written(**overrides):
         ),
         **overrides,
     )
+
+
+def release_whose(root, relative, body_of):
+    held = (root / relative).read_text()
+    return next((name for name in NAMES if body_of(name) == held), None)
+
+
+def release_whose_block(root, relative, body_of):
+    held = block_between_markers((root / relative).read_text())
+    return next((name for name in NAMES if body_of(name) == held), None)
+
+
+def release_whose_files_the_stamp_holds(root):
+    held = json.loads((root / ".beads" / "workflow-project-setup.json").read_text())[
+        "files"
+    ]
+    return next((name for name in NAMES if files_of(name) == held), None)
+
+
+def stamp_json(root):
+    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())

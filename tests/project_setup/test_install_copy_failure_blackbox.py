@@ -16,7 +16,6 @@ the 2nd cp call (script/decisions, after script/context was copied) and
 runs the real cp otherwise.
 """
 
-import json
 import os
 import shutil
 from dataclasses import dataclass, replace
@@ -25,20 +24,22 @@ import pytest
 
 from project_setup import a
 from project_setup.a.release_chain import (
-    NAMES,
     claude_block_of,
     context_of,
     decisions_of,
-    files_of,
     prime_block_of,
 )
 from project_setup.installer import API_AND_WEB_AREAS, run_install_on_chain
 from project_setup.readback import (
-    block_between_markers,
     migrated,
     mode_of,
+    release_whose,
+    release_whose_block,
+    release_whose_files_the_stamp_holds,
+    stamp_json,
     stamp_release,
 )
+from project_setup.shims import command_failing_on, commands_failing_on
 
 pytestmark = pytest.mark.slow
 
@@ -74,27 +75,6 @@ def copy_outcome(**overrides):
         ),
         **overrides,
     )
-
-
-def release_whose(root, relative, body_of):
-    held = (root / relative).read_text()
-    return next((name for name in NAMES if body_of(name) == held), None)
-
-
-def release_whose_block(root, relative, body_of):
-    held = block_between_markers((root / relative).read_text())
-    return next((name for name in NAMES if body_of(name) == held), None)
-
-
-def release_whose_files_the_stamp_holds(root):
-    held = json.loads((root / ".beads" / "workflow-project-setup.json").read_text())[
-        "files"
-    ]
-    return next((name for name in NAMES if files_of(name) == held), None)
-
-
-def stamp_json(root):
-    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())
 
 
 def observe(root, *runs):
@@ -239,7 +219,7 @@ def test_a_failed_write_of_script_decisions_leaves_every_stamped_file_at_the_sta
         prime_block_of="R1",
         claude_block_of="R1",
         restore_lines=(
-            f"install: could not write {root}/script/decisions; the repo was restored to release R1",
+            f"install: could not write {root}/script/decisions; the scripts were restored to release R1",
         ),
     )
 
@@ -301,22 +281,9 @@ def test_a_rerun_after_a_failed_write_of_script_decisions_completes_the_upgrade(
     assert observe(root, failed, rerun) == copy_outcome(
         exits=(1, 0),
         restore_lines=(
-            f"install: could not write {root}/script/decisions; the repo was restored to release R1",
+            f"install: could not write {root}/script/decisions; the scripts were restored to release R1",
         ),
     )
-
-
-def command_failing_on(tmp_path, command, *globs):
-    """An env whose PATH starts with a command that fails when any argument matches a glob and runs the real one otherwise."""
-    shim = tmp_path / f"{command}-shim"
-    shim.mkdir()
-    (shim / command).write_text(
-        "#!/bin/sh\n"
-        f'for arg in "$@"; do case "$arg" in {"|".join(globs)}) exit 1;; esac; done\n'
-        f"exec '{shutil.which(command)}' \"$@\"\n"
-    )
-    (shim / command).chmod(0o755)
-    return {"PATH": f"{shim}:{os.environ['PATH']}"}
 
 
 def cat_failing_on(tmp_path, *globs):
@@ -353,7 +320,7 @@ def test_a_failed_write_of_script_context_names_it_and_leaves_every_stamped_file
         prime_block_of="R1",
         claude_block_of="R1",
         restore_lines=(
-            f"install: could not write {root}/script/context; the repo was restored to release R1",
+            f"install: could not write {root}/script/context; the scripts were restored to release R1",
         ),
     )
 
@@ -420,15 +387,6 @@ def test_a_failed_write_of_prime_md_after_the_scripts_were_written_leaves_every_
         claude_block_of="R1",
         restore_lines=("install: the scripts were restored to release R1",),
     )
-
-
-def commands_failing_on(tmp_path, *shims):
-    """An env whose PATH starts with every given (command, globs) shim, each failing on its globs."""
-    dirs = [
-        command_failing_on(tmp_path, command, *globs)["PATH"].split(":")[0]
-        for command, globs in shims
-    ]
-    return {"PATH": ":".join([*dirs, os.environ["PATH"]])}
 
 
 def test_a_failed_write_of_prime_md_whose_restore_of_script_decisions_also_fails_says_it_was_not_restored(
