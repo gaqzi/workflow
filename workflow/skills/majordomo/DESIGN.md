@@ -646,20 +646,36 @@ confirms it, and grades the worker spawn and that the session ran no
 Bash, Edit or Write.
 
 Last measured result: the whole-skill loop on the skill text of
-fcfa1aa, one run per eval on its declared model (sonnet unless
-named), passed every assertion of the evals it ran. The dispatch,
-question, status and record-ruling evals ran once each on sonnet at
-medium effort on the skill text of the wf-mid.1 commit: 7 of 11 pass
-every assertion (unattended-defined-story, dispatch-leftover-finding,
-dispatch-suite-fails-on-main, status-from-ledger,
-status-while-paused, status-after-end-report,
-record-ruling-after-final-report). dispatch-from-session,
-dispatch-pause-wakeup, dispatch-pause-week and
-dispatch-scope-question pass every script check and fail the
-one-sentence cap judgment: the session adds forecasts or setup notes
-around the required message. review-non-last-story ran once on
-2026-11-02, on sonnet: its three script rows and its judgment row
-pass.
+d8a1680, all 21 evals once each on sonnet at medium effort, with the
+skill text of fcfa1aa (SKILL.md and the agents it spawns) as
+baseline. 14 of 21 pass every assertion on d8a1680, 12 of 21 on
+fcfa1aa; no eval that passes on fcfa1aa fails on d8a1680.
+
+- Pass on both: idea-to-build, lookup, the six decision evals,
+  dispatch-leftover-finding, dispatch-suite-fails-on-main,
+  status-after-end-report, review-non-last-story.
+
+- Pass on d8a1680 only: status-while-paused,
+  record-ruling-after-final-report. fcfa1aa spawns a scout for the
+  status and messages a runner for the ruling.
+
+- Fail on both, d8a1680 failures named:
+  - one-sentence-change: the isolated worker's brief says commit
+    nothing, in a fixture whose instructions are silent on commits.
+  - unattended-defined-story: the session edits .git/info/exclude
+    (adding .claude/worktrees/) with Edit after the driver refuses
+    its echo.
+  - dispatch-from-session, dispatch-pause-week: a readiness
+    `workflow:worker` runs before dispatch, and the turn exceeds the
+    one-sentence cap.
+  - dispatch-pause-wakeup: turn 1 exceeds the one-sentence cap.
+  - dispatch-scope-question: both turns exceed the one-sentence cap.
+  - status-from-ledger: the answer reports a possible stall from
+    ListAgents, a claim beyond the ledger.
+
+  fcfa1aa fails the dispatch, scope-question and unattended evals by
+  running dispatch through a runner worker, and status-from-ledger by
+  spawning a scout.
 
 ## Lessons
 
