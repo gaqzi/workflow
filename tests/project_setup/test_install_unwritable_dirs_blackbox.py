@@ -1,4 +1,4 @@
-"""Black-box tests of a fresh install into a directory it cannot write.
+"""Black-box tests of an install into a directory it cannot write.
 
 Black-box only, with no unit layer beneath it: the refusal is a test inside
 an sh script, so the installer is run as a subprocess against a repo built
@@ -10,6 +10,10 @@ The default state is an unwritable .beads/; the table holds the other rows:
 an unwritable script/, a script/ that is writable but not searchable (mode
 0o600), and an absent script/ under an unwritable root. An unwritable and an
 unsearchable directory share one message, because the install needs both.
+The last table is the same refusal on an upgrade: a repo stamped at R1 with
+R2 current, whose .beads/ is read-only, exits 1 and changes no file, because
+the upgrade renames its files into .beads/ too. There is no unsearchable row:
+the stamp is then unreadable, so the install takes the fresh-install path.
 """
 
 import os
@@ -18,7 +22,11 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.installer import install_with_areas
+from project_setup.installer import (
+    API_AND_WEB_AREAS,
+    install_with_areas,
+    run_install_on_chain,
+)
 from project_setup.readback import (
     nothing_written,
     temp_files,
@@ -126,3 +134,48 @@ def test_an_install_that_cannot_write_script_is_refused_naming_it_before_anythin
     got = install_into_unwritable_dir(repo_root, start, dir_name)
 
     assert got == dir_refusal(output_lines_naming_the_dir=(line,))
+
+
+@dataclass(frozen=True)
+class UpgradeRefusal:
+    exit_code: int
+    output_lines_naming_the_dir: tuple
+    output_ends_nothing_was_written: bool
+    tree_drift: tuple
+
+
+def upgrade_refusal(**overrides):
+    return replace(
+        UpgradeRefusal(
+            exit_code=1,
+            output_lines_naming_the_dir=(
+                "install: .beads/ is not writable and searchable by this user; nothing was written",
+            ),
+            output_ends_nothing_was_written=True,
+            tree_drift=(),
+        ),
+        **overrides,
+    )
+
+
+def test_an_upgrade_with_a_read_only_beads_dir_is_refused_naming_it_and_changes_no_file(
+    tmp_path, repo_root
+):
+    chain = a.release_chain().with_current("R2").build(tmp_path / "releases")
+    a.repo().with_release_installed(chain, "R1").build(repo_root)
+    before = tree_snapshot(repo_root)
+    os.chmod(repo_root / ".beads", 0o555)
+
+    ran = run_install_on_chain(repo_root, chain, "--areas", API_AND_WEB_AREAS)
+
+    # writable again, so the tree can be read back; the mode is part of both snapshots
+    os.chmod(repo_root / ".beads", 0o755)
+    assert (
+        UpgradeRefusal(
+            ran.exit_code,
+            tuple(line for line in ran.output.splitlines() if ".beads/" in line),
+            ran.output.rstrip().endswith("nothing was written"),
+            tree_drift(before, tree_snapshot(repo_root)),
+        )
+        == upgrade_refusal()
+    )
