@@ -56,7 +56,7 @@ Non-goals:
   rule; an idea with none gives the later pass nothing to weigh. This
   narrows capture; it adds no confirmation step.
 - The skill an item concerns is the workflow skill whose rule or
-  behaviour the pushback is about, not merely one loaded at the time
+  text the pushback is about, not merely one loaded at the time
   (a dispatch session usually has several), named without the plugin prefix. That name is
   the area label, the scheme project-setup stamps on this repo (one
   area per workflow skill), so one scheme serves both.
@@ -97,8 +97,8 @@ Non-goals:
   worded as a title, answers both and flags only the defect each
   names; a check that needs "and" or "or" to cover both, or names
   one pushback's defect to fit the other, makes two beads. Its description is `Skill:`,
-  `Rule guess:` (a rule that applies beyond this feature), `Why:` (the
-  user's reasons and the edge cases the situations show), then one
+  `Rule guess:` (a rule that applies beyond this feature, within the
+  skill), `Why:` (the user's reasons and the edge cases the situations show), then one
   `Situation:` block per pushback with `Step:`, `Proposed:` and
   `User said:` holding the user's words verbatim.
 - A repeat joins the record that holds it. Once per run, after
@@ -146,9 +146,25 @@ Non-goals:
   filed`. With k at 0 the line keeps its plain form.
 - Routing: feedback about a workflow skill goes to the target;
   everything else belongs to the project at hand (the git repo the
-  session runs in) and never goes to the target. A pushback is about
-  the skill when its rule would hold in any project using it, and
-  about the project when the rule holds only there. A target holding
+  session runs in) and never goes to the target. A pushback is sorted
+  by which text covers the point the user corrected, as it stood when
+  the step ran, and a text covers it only when it states a rule or
+  default for that point, not merely for the activity it arose in: a
+  workflow skill's rule or default makes it the
+  skill's, whether the agent followed or broke it; the project's
+  instructions (its CLAUDE.md or a process document it points to), or
+  no text at all, make it the project's; both make it the project's,
+  since project instructions override a skill. A skill that CLAUDE.md
+  names stays the skill's text. The test asks which text covers the
+  point, not which could gain a rule, because any correction restated
+  broadly seems to hold in every project; and not which text produced
+  the output, because every gap comes from some step, and a broken
+  rule would then read as no rule. Evidence: wf-c2g, a reviewer
+  brief under a project's own review process that did not name the
+  document type's editor skill, filed as majordomo's: majordomo's rule
+  to name each skill whose description covers the work covers that
+  point, so it is the skill's unless the project's process said so at
+  the time. A target holding
   one project's convention would feed the later rule-processing pass
   corrections that are wrong for every other project.
 - A project item goes where the project keeps its decisions: the

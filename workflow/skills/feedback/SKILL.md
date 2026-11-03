@@ -37,24 +37,39 @@ An improvement idea of your own, with no observed cost, is not an item
 and is not filed. Agreement is not a pushback: an approval of what
 the skill proposed ("Looks right, continue") files nothing. A session with no items files nothing.
 
-The skill an item concerns is the workflow skill whose rule or
-behaviour the pushback is about, not merely one that was loaded: when
-several are loaded, a correction of how a brief was sliced belongs to
-the skill that sliced it. Name it without the plugin prefix:
-`story-definition`, not `workflow:story-definition`.
+The skill an item concerns is the workflow skill whose rule or text
+the pushback is about, not merely one that was loaded: when several
+are loaded, a correction of how a brief was sliced belongs to the
+skill whose text covers how it was sliced. Name it without the plugin
+prefix: `story-definition`, not `workflow:story-definition`.
 
 ## Whose item it is
 
 Feedback about a workflow skill goes to the target, below. Everything
 else the user corrected belongs to the project at hand, the git repo
-the session runs in, and never goes to the target. A pushback is about
-the skill when its rule would hold in any project that uses the skill;
-when it would hold only in the project where the session runs, it is
-the project's. One session usually has both kinds; sort
-each pushback, then group and file only the skill's, as below. Project
-items are not counted in `<n>`. When the project shares the target's
-beads database (the `project_id` check below), a project item never
-goes to a bead: it goes to the project's place for decisions.
+the session runs in, and never goes to the target.
+
+Sort a pushback by which text covers the point the user corrected, as
+that text stood when the step ran (a rule added after the correction
+does not count). A text covers the point when it states a rule or
+default for that point itself, not merely for the activity the point
+arose in: a project process that defines a review covers who reviews,
+not which skills a brief names, unless it says so. It is the skill's
+when a workflow skill's rule or default covers that point, whether the
+agent followed the rule or broke it. It is the project's when the
+project's instructions cover it (its CLAUDE.md, or a process document
+that file points to), or when no text covers it. When both cover it,
+it is the project's: the project's instructions override a skill's. A
+workflow skill that CLAUDE.md names is still the skill's text, not a
+project document. Ask which text covers the point, not which text
+could gain a rule: stated broadly enough, any correction seems to hold
+in every project, and that does not make it the skill's.
+
+One session usually has both kinds; sort each pushback, then group and
+file only the skill's, as below. Project items are not counted in
+`<n>`. When the project shares the target's beads database (the
+`project_id` check below), a project item never goes to a bead: it
+goes to the project's place for decisions.
 
 ## Feedback that leaves the project
 
@@ -286,7 +301,7 @@ block for each pushback in the concept:
 
 ```
 Skill: <skill-name>
-Rule guess: <one line: your guess at the rule, stated so that it applies beyond this feature>
+Rule guess: <one line: your guess at the rule, stated so that it applies beyond this feature, within the skill>
 Why: <the reasons the user gave, and the edge cases the situations show>
 Situation:
   Step: <the phase, section or checklist item it arose in>
