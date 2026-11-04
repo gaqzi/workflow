@@ -57,3 +57,15 @@ def load_script(name):
 
 def env_with_first_on_path(bin_dir, **extra):
     return {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", **extra}
+
+
+def load_skill_script(name):
+    """Load an extensionless python script from the skill's own script/ directory."""
+    path = SKILL_DIR / "script" / name
+    loader = importlib.machinery.SourceFileLoader(
+        f"project_setup_skill_script_{name.replace('-', '_')}", str(path)
+    )
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
