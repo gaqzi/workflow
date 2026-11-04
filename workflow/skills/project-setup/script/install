@@ -41,7 +41,11 @@
 # every refusal and before the first write; a plan error or a failing bd call
 # exits 1. --prefix on a stamped repo exits 2.
 #
-# Hooks step (right after the beads step, so exactly when it runs):
+# The three plans (hooks, beads, backup) are all made before the first
+# write; then come the beads writes (bd init and the config keys), the hooks
+# step and the backup step, in that order.
+#
+# Hooks step (right after the beads writes, so exactly when it runs):
 # script/hooks-plan is run before the first bd call and a plan error exits 1
 # with nothing written. bd init gets --skip-hooks --skip-agents. After the
 # config keys, `bd hooks install --beads` runs, core.hooksPath is set to the
@@ -50,7 +54,7 @@
 # that file cannot be written, install prints the hook JSON to add by hand
 # and goes on.
 #
-# Backup step (the end of the beads step): script/backup-plan --repo <repo>
+# Backup step (the last of the three): script/backup-plan --repo <repo>
 # [--remote X] is run before the first bd call, after the beads and hooks
 # plans. A plan error exits 1 with nothing written, and so does a plan that
 # asks (a repo with no git origin and no --remote), naming `--remote
@@ -448,12 +452,9 @@ run_hooks_step() {
   write_session_hook
 }
 
-# The beads step: plan it, run bd init when planned, plan again, then set
-# each key the plan says to add, in plan order, then the hooks step.
-run_beads_step() {
-  plan_hooks
-  plan_beads
-  refuse_unanswered_backup
+# The beads writes, from the plan in $plan: run bd init when planned and plan
+# again, then set each key the plan says to add, in plan order.
+run_beads_writes() {
   if [ "$(printf '%s\n' "$plan" | jq -r '.init')" = true ]; then
     chosen=$(printf '%s\n' "$plan" | jq -r '.writes[] | select(.key == "issue-prefix") | .wanted')
     run_bd_step "bd init" init --prefix "$chosen" --shared-server --non-interactive --skip-hooks --skip-agents
@@ -467,12 +468,15 @@ run_beads_step() {
         run_bd_step "bd config set $key" config set "$key" "$value"
       fi
     done
-  run_hooks_step
-  run_backup_step
 }
 
 if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then
-  run_beads_step
+  plan_hooks
+  plan_beads
+  refuse_unanswered_backup
+  run_beads_writes
+  run_hooks_step
+  run_backup_step
 fi
 
 # Every temp file is made, and the two shipped scripts are copied into their
