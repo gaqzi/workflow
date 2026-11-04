@@ -233,3 +233,65 @@ def test_no_unlogged_block_when_unlogged_is_empty_even_with_a_nonzero_cost():
         "#1 Load workflow:majordomo. Goal: run the whole-skill eval\n"
         "claude-opus-5-5  in 8  out 844  cr 138,217  cw 31,138  $0.29\n"
     )
+
+
+CONTROL_CHARACTERS = [
+    pytest.param(
+        "evil\x1b]0;pwned\x07title", "evil ]0;pwned title", id="escape_and_bell"
+    ),
+    pytest.param("a\nb\rc", "a b c", id="newline_and_carriage_return"),
+    pytest.param("a\tb\x00c", "a b c", id="tab_and_nul"),
+    pytest.param("a\x7fb", "a b", id="delete"),
+    pytest.param("a\x80b\x9bc\x9fd", "a b c d", id="c1_range_ends_and_csi"),
+    pytest.param("a\x1b\x1bb", "a  b", id="each_control_character_becomes_one_space"),
+]
+
+
+@pytest.mark.parametrize(("raw", "want"), CONTROL_CHARACTERS)
+def test_control_characters_in_the_session_title_are_each_replaced_by_a_space(
+    raw, want
+):
+    output = a.output().with_session(a.session().with_title(raw).build())
+
+    got = render.render(output.build())
+
+    assert got.split("\n")[0] == want
+
+
+@pytest.mark.parametrize(("raw", "want"), CONTROL_CHARACTERS)
+def test_control_characters_in_a_turn_headline_are_each_replaced_by_a_space(raw, want):
+    output = a.output().with_turns([a.turn().with_headline(raw).build()])
+
+    got = render.render(output.build())
+
+    assert got.split("\n")[2:3] == ["#1 " + want]
+
+
+@pytest.mark.parametrize(("raw", "want"), CONTROL_CHARACTERS)
+def test_control_characters_in_an_agent_label_are_each_replaced_by_a_space(raw, want):
+    turn = a.turn().with_agents([a.agent().with_label(raw).build()])
+
+    got = render.render(a.output().with_turns([turn.build()]).build())
+
+    assert got.split("\n")[4:5] == ["  " + want]
+
+
+@pytest.mark.parametrize(("raw", "want"), CONTROL_CHARACTERS)
+def test_control_characters_in_a_nested_agent_label_are_each_replaced_by_a_space(
+    raw, want
+):
+    child = a.agent().with_label(raw).build()
+    turn = a.turn().with_agents([a.agent().with_children([child]).build()])
+
+    got = render.render(a.output().with_turns([turn.build()]).build())
+
+    assert got.split("\n")[6:7] == ["    " + want]
+
+
+def test_a_headline_is_sanitized_before_it_is_cut_to_60_characters():
+    headline = "x" * 59 + "\n" + "y" * 10
+    output = a.output().with_turns([a.turn().with_headline(headline).build()])
+
+    got = render.render(output.build()).split("\n")[2]
+
+    assert got == "#1 " + "x" * 59 + " "

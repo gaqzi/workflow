@@ -1,15 +1,22 @@
 """The text view, rendered from the output model only. No I/O."""
 
+import re
+
 HEADLINE_WIDTH = 60
+_CONTROL_CHARS = re.compile("[\x00-\x1f\x7f-\x9f]")
+
+
+def _plain(text):
+    return _CONTROL_CHARS.sub(" ", text)
 
 
 def render(output):
     session = output["session"]
-    title = session["title"] + (" (still running)" if session["live"] else "")
+    title = _plain(session["title"]) + (" (still running)" if session["live"] else "")
     lines = [title]
     for turn in output["turns"]:
         lines.append("")
-        lines.append(f"#{turn['seq']} {turn['headline'][:HEADLINE_WIDTH]}")
+        lines.append(f"#{turn['seq']} {_plain(turn['headline'])[:HEADLINE_WIDTH]}")
         lines.extend(_model_lines(turn["total"], turn["total_cost_by_model"], 0))
         for agent in turn["agents"]:
             lines.extend(_agent_lines(agent, 1))
@@ -21,7 +28,7 @@ def render(output):
 
 
 def _agent_lines(agent, depth):
-    lines = [" " * (2 * depth) + agent["label"]]
+    lines = [" " * (2 * depth) + _plain(agent["label"])]
     lines.extend(
         _model_lines(agent["subtree"], agent["subtree_cost_by_model"], depth + 1)
     )
