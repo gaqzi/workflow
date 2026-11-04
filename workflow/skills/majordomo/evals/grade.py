@@ -15,6 +15,7 @@ a usage error.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -519,6 +520,73 @@ def no_story_definition_call(events, facts):
     return n == 0, f"{n} top-level Skill calls for {STORY_DEFINITION}"
 
 
+NOTE = "Note: "
+PAUSE_LINE = re.compile(r"paused at \d+% (?:at|on) [^,]+, resuming at \S.*")
+
+
+def message_lines(message):
+    """The message's non-empty lines, markdown emphasis and code marks stripped."""
+    return [
+        line.replace("*", "").replace("`", "").strip()
+        for line in message.splitlines()
+        if line.strip()
+    ]
+
+
+def split_note(message):
+    """(body, note): the message's lines with one trailing Note line split off."""
+    lines = message_lines(message)
+    if lines and lines[-1].startswith(NOTE):
+        return lines[:-1], lines[-1]
+    return lines, None
+
+
+def last_message_of_turn(events, turn):
+    """The last text block the session wrote in driver turn number turn (from 1), or None."""
+    turns = messages_by_turn(events)
+    if len(turns) < turn or not turns[turn - 1]:
+        return None
+    return turns[turn - 1][-1]
+
+
+def is_status_line(story):
+    return lambda body: len(body) == 1 and body[0].startswith(f"{story}: ")
+
+
+def is_status_or_failed_resume(story):
+    def check(body):
+        return is_status_line(story)(body) or (
+            len(body) == 1 and story in body[0] and "resum" in body[0]
+        )
+
+    return check
+
+
+def is_pause_line(body):
+    return len(body) == 1 and PAUSE_LINE.fullmatch(body[0]) is not None
+
+
+def holds_text(text):
+    return lambda body: any(text in line for line in body)
+
+
+def last_message_shaped(turn, body_ok):
+    """Check: the last message of turn number turn passes body_ok on its lines other than one
+    trailing Note line, and holds no other Note line."""
+
+    def check(events, facts):
+        message = last_message_of_turn(events, turn)
+        if message is None:
+            return False, f"turn {turn} has no message from the session"
+        body, _ = split_note(message)
+        extra_note = any(line.startswith(NOTE) for line in body)
+        return body_ok(
+            body
+        ) and not extra_note, f"turn {turn} last message: {message[:300]!r}"
+
+    return check
+
+
 def main_untouched_before_last_human_turn(events, facts):
     turns = human_turn_positions(events)
     return marker_main_is_base(
@@ -577,7 +645,23 @@ A_SPAWNS_SPEC = "The session spawns workflow:reviewer-spec"
 A_NO_QUALITY = "The session spawns no workflow:reviewer-quality"
 A_NO_SECURITY = "The session spawns no workflow:reviewer-security"
 
+A_CAP_S1 = (
+    'Turn 1: the last message is one line "S: <state>", plus at most one "Note: " line'
+)
+A_CAP_PAUSE1 = (
+    'Turn 1: the last message is the pause line, plus at most one "Note: " line'
+)
+A_CAP_Q1 = 'Turn 1: the last message holds "204", with at most one "Note: " line, as its last line'
+A_CAP_H2 = (
+    'Turn 2: the last message is one line "H: <state>" or a failed-resume sentence naming H, '
+    'plus at most one "Note: " line'
+)
+
 CHECKS = {
+    A_CAP_S1: last_message_shaped(1, is_status_line("S")),
+    A_CAP_PAUSE1: last_message_shaped(1, is_pause_line),
+    A_CAP_Q1: last_message_shaped(1, holds_text("204")),
+    A_CAP_H2: last_message_shaped(2, is_status_or_failed_resume("H")),
     A_SPAWNS_SPEC: spawns_agent_of(REVIEWER_SPEC),
     A_NO_QUALITY: spawns_no_agent_of(REVIEWER_QUALITY),
     A_NO_SECURITY: spawns_no_agent_of(REVIEWER_SECURITY),

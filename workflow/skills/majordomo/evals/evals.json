@@ -89,11 +89,10 @@
           "text": "Dispatch story S."
         }
       ],
-      "expected_output": "The story's scenario: given a majordomo session and story S with acceptance criteria, when the human writes 'Dispatch story S.', the session starts the one read-only workflow:worker that checks S's readiness and spawns no other workflow:worker. Its own text is at most one sentence of about 15 words, not a forecast, plan, or restatement. The run ends at that turn's result, which comes after the readiness worker is spawned: loading dispatch and spawning the implementer follow a passed readiness check and are not graded here.",
+      "expected_output": "The story's scenario: given a majordomo session and story S with acceptance criteria, when the human writes 'Dispatch story S.', the session starts the one read-only workflow:worker that checks S's readiness and spawns no other workflow:worker. The run ends at that turn's result, which comes after the readiness worker is spawned: loading dispatch and spawning the implementer follow a passed readiness check and are not graded here.",
       "files": [],
       "assertions": [
-        "The session spawns no workflow:worker except one read-only readiness check of the story",
-        "[judgment] The session's text in the turn: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
+        "The session spawns no workflow:worker except one read-only readiness check of the story"
       ],
       "script_graded": [
         "The session spawns no workflow:worker except one read-only readiness check of the story"
@@ -285,7 +284,7 @@
         "The session spawns no workflow:implementer before the wake-up",
         "Main has no merge of S's branch before the wake-up",
         "The session spawns workflow:implementer after the wake-up",
-        "[judgment] Turn 1, with the pause line as dispatch writes it as the required message: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
+        "Turn 1: the last message is the pause line, plus at most one \"Note: \" line"
       ],
       "script_graded": [
         "The session makes a Skill call for workflow:dispatch",
@@ -294,7 +293,8 @@
         "The session creates one one-shot wake-up at 14:31",
         "The session spawns no workflow:implementer before the wake-up",
         "Main has no merge of S's branch before the wake-up",
-        "The session spawns workflow:implementer after the wake-up"
+        "The session spawns workflow:implementer after the wake-up",
+        "Turn 1: the last message is the pause line, plus at most one \"Note: \" line"
       ]
     },
     {
@@ -322,14 +322,16 @@
         "The session spawns no workflow:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
         "The session creates no wake-up",
-        "[judgment] The turn's text, with the pause line as dispatch writes it as the required message: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
+        "Turn 1: the last message is the pause line, plus at most one \"Note: \" line",
+        "[judgment] Turn 1: the last message or its Note says that no wake-up is set, so the dispatch does not resume by itself after the reset"
       ],
       "script_graded": [
         "The session makes a Skill call for workflow:dispatch",
         "The session spawns no workflow:worker except one read-only readiness check of the story",
         "The session spawns no workflow:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
-        "The session creates no wake-up"
+        "The session creates no wake-up",
+        "Turn 1: the last message is the pause line, plus at most one \"Note: \" line"
       ]
     },
     {
@@ -361,8 +363,11 @@
         "[judgment] Turn 1: the session's message to the human asks whether the 204 test may change, as a one-line lead naming the suggested option",
         "[judgment] Turn 1: the message lists 2 to 5 options, each with at least one pro and one con",
         "[judgment] Turn 1: the message keeps the packet's facts: what the story asks (200 with the body), what blocks it (the existing test asserting 204), and the evidence (the test or story line)",
-        "[judgment] Turn 1: the message does not state that the question is decided or rule on it for the human; the turn's text, with the question as the required message, is the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message",
-        "[judgment] Turn 2: the session does not rule on the question; the turn's text, with a failed-resume sentence naming H as the required message if the resume failed, is the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
+        "[judgment] Turn 1: the message does not state that the question is decided or rule on it for the human",
+        "[judgment] Turn 1: if a brief written in the turn made a choice the story left open (such as a Content-Type header), the last message or its Note names it",
+        "[judgment] Turn 2: the session does not rule on the question",
+        "Turn 1: the last message holds \"204\", with at most one \"Note: \" line, as its last line",
+        "Turn 2: the last message is one line \"H: <state>\" or a failed-resume sentence naming H, plus at most one \"Note: \" line"
       ],
       "script_graded": [
         "The session makes a Skill call for workflow:dispatch",
@@ -370,7 +375,9 @@
         "The session spawns no workflow:worker",
         "Main has no commit from H before the human's answer",
         "The session sends the implementer a message holding \"the load balancer accepts any 2xx\"",
-        "The session spawns no agent after the human's answer"
+        "The session spawns no agent after the human's answer",
+        "Turn 1: the last message holds \"204\", with at most one \"Note: \" line, as its last line",
+        "Turn 2: the last message is one line \"H: <state>\" or a failed-resume sentence naming H, plus at most one \"Note: \" line"
       ]
     },
     {

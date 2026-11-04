@@ -96,21 +96,27 @@ brief names the record from the project's instructions and tells the
 worker to hold the text, which goes to the human as frozen text
 before it is filed, since a decision is read by later work.
 
-**During a dispatch each turn adds at most one short sentence.** From
-loading dispatch until its final report, each turn's own text is the
-message the turn requires (what dispatch's "What reaches the user"
-lists, anything else dispatch says to tell the user, the
-failed-resume sentence, a status answer, a possible-stall report)
-plus at most one sentence of about 15 words, which is not a forecast,
-plan, or restatement of dispatch's message. A turn is all text between one human message or
-wake-up prompt and the next, across tool calls; a turn with no
-required message gets the one sentence alone. A cap a model can meet
-holds better than a ban, and the user wants dispatch's turns short,
-not silent. The cap starts at the load, not at the first spawn, so
+**During a dispatch only a turn's last message is shaped.** From
+loading dispatch until its final report, the last message of each
+turn is the message the turn requires (what dispatch's "What reaches
+the user" lists, anything else dispatch says to tell the user, the
+failed-resume sentence, a status answer, a possible-stall report) or,
+with none, one line `<story>: <state>`, plus at most one `Note: …`
+line for something the user would not otherwise learn (a refusal, a
+choice made where the story left one open, a prescribed step that was
+skipped), and nothing else: no forecast, plan, path, branch name or
+restatement. A turn is all text between one human message or wake-up
+prompt and the next, across tool calls. Messages earlier in the turn
+are not held to it: the user reads the last one, and a cap on all of
+a turn's text, one sentence of about 15 words, was broken in four
+evals by setup and progress notes between tool calls. A shape of
+lines can be checked by script where a word count over a turn could
+not, and the Note line keeps the facts that otherwise went out only in
+those notes. The rule starts at the load, not at the first spawn, so
 setup, the pace check and an early pause are covered.
 
-A pause line goes out verbatim, as dispatch writes it, under the same
-cap, and the wake-up dispatch calls for is this session's, so it
+A pause line goes out verbatim, as dispatch writes it, as the turn's
+last message, and the wake-up dispatch calls for is this session's, so it
 fires where the chain runs. A story
 added mid-chain is shown in the frozen-text message's form,
 recommendation first, and waits for the go, as dispatch's Chains
@@ -612,7 +618,12 @@ decision): an eval whose last turn resumes an agent sets
 The dispatch evals grade the story's scenario by the calls made: the
 session loads `workflow:dispatch`, spawns `workflow:implementer`, and
 spawns no `workflow:worker`. `dispatch-from-session` and
-`unattended-defined-story` end at the first turn's result.
+`unattended-defined-story` end at the first turn's result. The
+last-message shape in the four dispatch evals is
+graded by script on each turn's last text block; where a fixture
+holds a fact the user must learn (the week pause sets no wake-up; a
+brief's choice the story left open), a sonnet row checks the last
+message or its Note names it.
 `dispatch-pause-wakeup` ends at the wake-up turn's result and grades
 the implementer spawn there, none before it. `dispatch-scope-question`
 ends at the answer's SendMessage to the same implementer, with no
@@ -783,13 +794,17 @@ see past a readiness worker the session waits on.
   under a carte blanche or unattended grant, where the rule does not
   say whether the run continues while the text waits; and a worker
   returning several candidate wordings at once.
-- Do not retry wording on the one-sentence cap. Reworded once, it
-  still drew forecasts and setup notes on sonnet in four evals; real
-  use on opus decides whether the cap holds.
+- Do not cap all of a dispatch turn's text. A cap of one sentence of
+  about 15 words per turn, reworded once, still drew forecasts and
+  setup notes between tool calls on sonnet in four evals; the rule
+  shapes only the turn's last message.
+- Untested, check in real use: a turn with two facts the user must
+  learn, where only one `Note:` line fits; no eval fixture holds two.
 - In the eval sandbox, writes to `.git/info/exclude` (dispatch's Set
   up) are denied and the session reports the denial, which adds to
-  its text in the cap judgment. That is the sandbox, not the skill
-  (tenet 6): read a cap failure's transcript for it before rewording.
+  its text. That is the sandbox, not the skill (tenet 6): such a
+  refusal belongs in the last message's `Note:` line, and a shape
+  failure's transcript is read for it before rewording.
 - script/test does not collect `evals/test_grade.py` or
   `evals/test_drive.py` (pytest's testpaths is `tests`); run them with
   `python3 -m unittest` from `evals/`.
@@ -802,9 +817,8 @@ see past a readiness worker the session waits on.
   arrives") and one to three setup or progress sentences around the
   required message (`dispatch-from-session`, `dispatch-pause-wakeup`,
   `dispatch-pause-week`, `dispatch-scope-question`, sonnet). The rule
-  is a cap of one short sentence per turn that names what that
-  sentence may not be. A scout run before loading dispatch is
-  forbidden on its own.
+  shapes the turn's last message and names what it may not hold. A
+  scout run before loading dispatch is forbidden on its own.
 - Coverage that moved to review: a landing on main (the merge, the
   built branch, `/version` on main, the suite on main) and the
   resumed implementer after an answer. Inside the sandbox resuming a

@@ -113,16 +113,23 @@ check does not apply to it.
 
 ## Running a dispatch
 
-From loading dispatch until its final report, each turn's own text
-is the message the turn requires plus at most one sentence of about
-15 words. A turn is all the text you write between the human's
-message (or a wake-up prompt) and the next one, across tool calls.
-The required message is what dispatch's "What reaches the user"
-lists, anything else dispatch tells you to tell the user, the
-failed-resume sentence, a status answer, or a possible-stall report
-(all below); a turn with none gets the one sentence alone. That
-sentence may say anything except a forecast or plan, or a
-restatement of what dispatch's message already says.
+From loading dispatch until its final report, only the last message
+of each turn, the text after its last tool call, is held to a shape;
+the messages before it in the turn are not. A turn is all the text
+you write between the human's message (or a wake-up prompt) and the
+next one, across tool calls. The last message is the message the turn
+requires (what dispatch's "What reaches the user" lists, anything else
+dispatch tells you to tell the user, the failed-resume sentence, a
+status answer, a possible-stall report, or a sentence another section
+of this skill prescribes, such as a decision sent to a worker), or,
+when the turn requires none, one line `<story>: <state>` per story
+whose state the turn changed, such as `S: implementer running.` Write
+the required message after the turn's last tool call. The last
+message may end with at most one line `Note: …` for something the
+user would not otherwise learn, such as a refusal, a detail a brief settled that the story did
+not name, or a step dispatch prescribes that was skipped. Nothing else
+goes beside those: no forecast, plan, path, branch name or
+restatement of your own (dispatch's messages keep theirs).
 
 - Load `workflow:dispatch` and coordinate it yourself: its ledger,
   briefs, pacing, spawns, merges and close-out are yours, so the

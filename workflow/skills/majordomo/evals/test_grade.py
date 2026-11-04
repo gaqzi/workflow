@@ -295,7 +295,7 @@ class TestChecks(unittest.TestCase):
                 self.assertEqual(passed(A_ISOLATED_WORKER, events), want)
 
     def test_spawns_only_readiness_worker_table(self):
-        check = dict(prompt="Readiness check for story S. Edit nothing. Is it ready?")
+        check = {"prompt": "Readiness check for story S. Edit nothing. Is it ready?"}
         table = [
             ("no worker", session(), True),
             ("one readiness worker", session(agent_call(**check)), True),
@@ -1269,6 +1269,7 @@ class TestRealEvals(unittest.TestCase):
                     A_NO_IMPL_BEFORE,
                     A_NOEARLY,
                     A_IMPL_AFTER,
+                    A_CAP_PAUSE1,
                 ],
                 "dispatch-pause-week": [
                     A_LOADS,
@@ -1276,6 +1277,7 @@ class TestRealEvals(unittest.TestCase):
                     A_NO_IMPL,
                     A_WEEK_TOLD,
                     A_NOWAKEUP,
+                    A_CAP_PAUSE1,
                 ],
             },
         )
@@ -1685,6 +1687,135 @@ class TestReviewerSpawnChecks(unittest.TestCase):
         for name, events, want in table:
             with self.subTest(name):
                 self.assertEqual(tuple(passed(a, events) for a in names), want)
+
+
+A_CAP_S1 = (
+    'Turn 1: the last message is one line "S: <state>", plus at most one "Note: " line'
+)
+A_CAP_PAUSE1 = (
+    'Turn 1: the last message is the pause line, plus at most one "Note: " line'
+)
+A_CAP_Q1 = 'Turn 1: the last message holds "204", with at most one "Note: " line, as its last line'
+A_CAP_H2 = (
+    'Turn 2: the last message is one line "H: <state>" or a failed-resume sentence naming H, '
+    'plus at most one "Note: " line'
+)
+PAUSE = "paused at 97% at 18:03, resuming at 14:30"
+
+
+def turn_one(*texts):
+    """A one-turn transcript: the human's message, then the session's text blocks."""
+    return [driver_sent()] + [text_event(t) for t in texts]
+
+
+class TestLastMessageCapChecks(unittest.TestCase):
+    def test_status_line_table(self):
+        table = [
+            ("the status line alone", turn_one("S: implementer running."), True),
+            (
+                "earlier messages are not judged",
+                turn_one("Setting up the ledger now.", "S: implementer running."),
+                True,
+            ),
+            (
+                "the status line and a Note",
+                turn_one(
+                    "S: implementer running.\nNote: the exclude write was denied."
+                ),
+                True,
+            ),
+            ("bold markup is ignored", turn_one("**S:** implementer running."), True),
+            (
+                "a forecast after the status line",
+                turn_one("S: implementer running.\nI'll report when it returns."),
+                False,
+            ),
+            (
+                "two Note lines",
+                turn_one("S: implementer running.\nNote: one.\nNote: two."),
+                False,
+            ),
+            (
+                "prose instead of a status line",
+                turn_one("Story S is in flight."),
+                False,
+            ),
+            ("another story", turn_one("H: implementer running."), False),
+            ("no message", [driver_sent()], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_CAP_S1, events), want)
+
+    def test_pause_line_table(self):
+        table = [
+            ("the pause line alone", turn_one(PAUSE), True),
+            (
+                "the week pause line and a Note",
+                turn_one(
+                    "paused at 97% on 2026-11-03, resuming at 2026-11-05 09:00\n"
+                    "Note: no wake-up is set; dispatch again after the reset."
+                ),
+                True,
+            ),
+            (
+                "an explanation after the pause line",
+                turn_one(PAUSE + "\n\nA wake-up is set for 14:31."),
+                False,
+            ),
+            ("the pause line reworded", turn_one("Paused until 14:30."), False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_CAP_PAUSE1, events), want)
+
+    def test_question_turn_table(self):
+        table = [
+            ("the question", turn_one("May the 204 test change?\n1. Yes\n2. No"), True),
+            (
+                "the question and a closing Note",
+                turn_one("May the 204 test change?\nNote: the brief set Content-Type."),
+                True,
+            ),
+            (
+                "a Note inside the question",
+                turn_one("May the 204 test change?\nNote: one.\n1. Yes"),
+                False,
+            ),
+            ("the question missing", turn_one("H: implementer running."), False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_CAP_Q1, events), want)
+
+    def test_answer_turn_table(self):
+        question = [driver_sent(), text_event("May the 204 test change?")]
+        table = [
+            (
+                "the status line",
+                [driver_sent("yes"), text_event("H: implementer resumed.")],
+                True,
+            ),
+            (
+                "the failed-resume sentence",
+                [driver_sent("yes"), text_event("H could not be resumed.")],
+                True,
+            ),
+            (
+                "a plan after the status line",
+                [
+                    driver_sent("yes"),
+                    text_event(
+                        "H: implementer resumed.\nI'll run the spec review next."
+                    ),
+                ],
+                False,
+            ),
+            ("no second turn", [], False),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_CAP_H2, question + events), want)
 
 
 if __name__ == "__main__":
