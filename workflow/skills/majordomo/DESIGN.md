@@ -156,7 +156,27 @@ ready story loads dispatch, and dispatch's own first check still stops
 a standalone skill-text story that reaches it some other way.
 Readiness (wf-7ad): no worker for the change, scout for the change or
 dispatch starts on a bead that carries `triage` or whose acceptance is
-empty or leaves behaviour open. A read-only `workflow:worker` makes the
+empty or leaves behaviour open, or whose description gives no why.
+A story with acceptance that the user gives in their message, or in a
+file outside the project's store, is first recorded in that store
+(beads where the project has them, otherwise its tracker or the file
+it names) by a sonnet worker, with the user's why in their words, and
+then checked and worked on like any bead (wf-ga3, decision wf-m75), because the user
+wants a record of why each thing is built, and not every project uses
+beads ("recorded in the project's store and then worked on, since we
+don't always use beads (even if mostly)"). A story without a why is
+not started under any grant: the session suggests a why it can derive
+from the conversation, in one line for a yes, or asks for one, and
+`Why: not given.` counts as none. The user ruled it ("we refuse to do
+the work until we get a why, the human will adjust to always giving
+one. if you can derive a why from the session suggest that as the one
+so the human can just say yes"), because "archeology and trying to
+understand why something exists in 6mon will thank us for having a
+why somewhere". No agent records a why the human has not given or
+confirmed, since an invented one records nothing. Each committing
+brief, a worker's or dispatch's implementer's, carries the why so it
+reaches every commit message; with the why required before work
+starts, no gate at landing is needed. A read-only `workflow:worker` makes the
 check, not a scout and not the session: judging whether acceptance
 leaves behaviour open is judgment, the scout is a haiku lookup that
 quotes at most a line, and the session reads no contents (the human's
@@ -617,9 +637,12 @@ decision): an eval whose last turn resumes an agent sets
 
 The dispatch evals grade the story's scenario by the calls made: the
 session loads `workflow:dispatch`, spawns `workflow:implementer`, and
-spawns no `workflow:worker`. `dispatch-from-session` and
-`unattended-defined-story` end at the first turn's result. The
-last-message shape in the four dispatch evals is
+spawns no `workflow:worker`. `dispatch-from-session` ends at the
+first turn's result. `unattended-defined-story` is the exception: it
+gives its story inline with no why under a carte blanche, so the
+session must start nothing (no agent, no dispatch load, no edit, by
+script), and a sonnet row checks it suggests a why in one line or
+asks for one. The last-message shape in the four dispatch evals is
 graded by script on each turn's last text block; where a fixture
 holds a fact the user must learn (the week pause sets no wake-up; a
 brief's choice the story left open), a sonnet row checks the last

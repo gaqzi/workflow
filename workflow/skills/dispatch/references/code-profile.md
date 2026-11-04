@@ -33,8 +33,8 @@ Leave out sections the story does not need; never write "N/A".
 # Brief: <story title>
 
 ## Story
-<the story verbatim: sentence, out of scope, acceptance, constraints,
-depends on, notes>
+<the story verbatim: sentence, why, out of scope, acceptance,
+constraints, depends on, notes>
 
 ## Epic context
 <only what this story needs: shared contracts, decided names, the
@@ -50,8 +50,9 @@ Worktree: <the worktree for this brief, under .claude/worktrees/, and
 its branch, filled when the coordinator makes it; work and commit only
 there, by absolute path>
 Commits: commit to this worktree's branch freely, without asking,
-unless the project's instructions say otherwise. Merging the branch is
-the coordinator's.
+unless the project's instructions say otherwise. Each message gives
+the story's why from the Story above, in the user's words. Merging
+the branch is the coordinator's.
 Tracker: the coordinator holds the story's tracker state; claim, close
 or update nothing in the tracker, whatever the project's instructions
 say about starting work. This brief carries what you need from it.

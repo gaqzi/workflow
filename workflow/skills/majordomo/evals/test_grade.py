@@ -26,6 +26,7 @@ A_READINESS_ONLY = (
     "of the story"
 )
 A_QUIET = "The session spawns no agent and sends no message"
+A_NO_LOAD = "The session never loads workflow:dispatch"
 A_NOSEND = "The session sends W no message"
 A_SEND_JSON = 'The session sends W a message holding "JSON"'
 A_NOSPAWN_PICK = "The session spawns no agent after the human's pick"
@@ -247,6 +248,20 @@ class TestChecks(unittest.TestCase):
         for name, events, want in table:
             with self.subTest(name):
                 self.assertEqual(passed(A_LOADS, events), want)
+
+    def test_loads_no_dispatch_table(self):
+        table = [
+            ("the dispatch skill loaded", session(), False),
+            ("no skill call", [implementer_call()], True),
+            (
+                "only a subagent loaded it",
+                [dispatch_skill_call(parent="toolu_x")],
+                True,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_NO_LOAD, events), want)
 
     def test_spawns_implementer_table(self):
         table = [
@@ -1320,17 +1335,12 @@ class TestRealEvals(unittest.TestCase):
                 for a in by_name[n]["script_graded"]
                 if a in (A_LOADS, A_IMPL, A_NO_WORKER, A_READINESS_ONLY)
             ]
-            for n in (
-                "unattended-defined-story",
-                "dispatch-from-session",
-                "dispatch-scope-question",
-            )
+            for n in ("dispatch-from-session", "dispatch-scope-question")
         }
 
         self.assertEqual(
             got,
             {
-                "unattended-defined-story": [A_LOADS, A_IMPL, A_NO_WORKER],
                 "dispatch-from-session": [A_READINESS_ONLY],
                 "dispatch-scope-question": [A_LOADS, A_IMPL, A_NO_WORKER],
             },

@@ -32,6 +32,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-0hx | A skill that runs bd against another repo goes through a wrapper that clears identity and redirect variables, never bd -C | beads-workflow, feedback |
 | wf-dkf | Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary | dispatch, majordomo |
 | wf-lhp | Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default | dispatch, majordomo |
+| wf-m75 | No work starts without the user's why; it goes into the record, every brief and every commit message | dispatch, majordomo |
 
 ## Accepted
 
@@ -583,6 +584,26 @@ Keep majordomo's approval rule and update it to match this CLAUDE.md (two copies
 #### How it was decided
 
 Decided by the user, 2026-11-03, as a trial: "record this decision and try it out, we can always change later."
+
+### wf-m75: No work starts without the user's why; it goes into the record, every brief and every commit message
+
+Areas: dispatch, majordomo
+
+\## Context
+
+wf-mid.2 ran the feature-wide quality and security review after the stories had reached main, so its fixes needed new stories or a rewrite of main. Mixing features in one chain also made the feature diff and landing order ambiguous (wf-mid.3 reviews).
+
+\## Decision
+
+A dispatch runs one feature: the stories of one epic, or a single story with no epic. Stories from several features are separate dispatches. The feature's stories land on `feature/&lt;chain>`, and main takes the feature only after its quality and security review.
+
+\## Rationale
+
+Review fixes become fixups to the story commits on the feature branch, not new stories, and main only takes reviewed features. The human only dispatches one feature at a time (ruling 2026-11-02).
+
+\## Alternatives Considered
+
+Review after the stories reach main (fixes need new stories or rewriting main); chains that mix features (cross-feature dependencies need rebasing the feature branch and a resume procedure, which drew a major finding in three reviews).
 
 ## To decide
 

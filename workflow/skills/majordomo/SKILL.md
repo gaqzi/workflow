@@ -62,10 +62,11 @@ stories and agents:
 
 A change the user can state in one sentence with nothing left to judge
 (a rename, a typo, a flag flip) skips the flow and goes to a worker
-directly. Anything that leaves scope or behaviour open gets the
+directly, once its why is known (see "Commits"). Anything that leaves scope or behaviour open gets the
 interview. A story that already has acceptance criteria skips the
-interview and the backlog and goes to dispatch once ready (see the
-readiness check below), except a standalone skill-text story (below);
+interview and the backlog, though one given inline is still filed
+(below), and goes to dispatch once ready (see the readiness check
+below), except a standalone skill-text story (below);
 the interview is for intent that has no stories yet. A standalone story, one bead with no epic, whose text
 shows that every file it changes is skill text (SKILL.md, agents/*.md,
 a skill's references/*.md, or the other docs in a skill's directory)
@@ -82,9 +83,23 @@ goes to a worker at once, without loading dispatch, and any other ready
 bead goes to dispatch. Investigation and one-off questions skip the flow and go
 to a scout or a worker.
 
-A bead is ready to work only when it has no `triage` label and its
-acceptance is filled in and leaves no behaviour open (an error
-message, a name, a limit, an ordering left to the builder's guess).
+A story with acceptance criteria that the user gives, written in
+their message or in a file outside the project's store, is recorded
+in the project's own store before its readiness check, so the record
+keeps why it is built. The store is beads where the project has them,
+otherwise its tracker or the file the project names. A one-sentence
+change and an intent with no stories yet take their own routes above.
+A worker on sonnet records the story (loading
+`workflow:beads-workflow` for beads) with the acceptance as given and,
+in its description, the user's why in their words; the recorded story
+then gets the readiness check below, where "bead" means a story in
+any store. Where the user gave no why, record nothing yet and start no
+work: get the why first, as "A story without a why" below says.
+
+A bead is ready to work only when it has no `triage` label, its
+description gives why it is built, and its acceptance is filled in
+and leaves no behaviour open (an error message, a name, a limit, an
+ordering left to the builder's guess).
 `triage` marks a bead that has not been through definition and has
 no acceptance the human settled. Before any worker for the change,
 scout for the change or dispatch is started on a bead, whether the
@@ -92,16 +107,18 @@ human named it or a list you were asked for holds it, and for every
 bead the work will build (each bead of an epic or chain, and each
 story added to it), start a read-only `workflow:worker` to check it.
 You judge nothing about the bead's contents yourself. Its brief: read
-the bead's labels, acceptance, epic and the files it names; edit
+the bead's labels, description, acceptance, epic and the files it
+names; edit
 nothing; report whether the bead is ready, and whether it is a
 standalone skill-text story by the rules above. For a bead that is not
-ready it names what is missing (the `triage` label, the missing
-acceptance, or the open behaviour, named), loads
+ready it names what is missing (the `triage` label, the missing why,
+the missing acceptance, or the open behaviour, named), loads
 `workflow:story-definition`, and returns in the same report its
 suggested questions and acceptance for the human.
 
 A bead that is not ready is not started. Relay what is missing and the
-worker's suggestions, and offer a story-definition interview on it.
+worker's suggestions, and offer a story-definition interview on it,
+unless the why is its only gap.
 Keep that worker (SendMessage) for the rest of the definition work on
 the bead. It edits nothing until the human approves the acceptance;
 then it writes it and removes `triage` in the same `bd update`. No
@@ -110,6 +127,19 @@ triaged beads you give marks a bead ready only if the check passed it,
 and lists the rest as needing their acceptance settled first. A request
 only to settle or discuss a bead's acceptance starts no work, so the
 check does not apply to it.
+
+A story without a why is not started, whatever grant is in force: a
+carte blanche, an unattended grant or a dispatch request's sign-off
+does not stand in for one. A why is the user's reason in their words,
+even one as thin as "my gut says this is the way", or a suggested one
+they confirmed; a recorded `Why: not given.` is none. Where the conversation already shows the
+user's reason, suggest it in a single line for the human to confirm
+with a yes; otherwise ask why the story is built. No agent records a
+why the human has not given or confirmed. Once they do, the worker
+recording the story writes it in; for a story already recorded, the
+kept readiness worker (a new sonnet worker if it cannot be resumed),
+told the why is confirmed, writes it in place of any
+`Why: not given.`, and the check runs again on the result.
 
 ## Running a dispatch
 
@@ -420,7 +450,8 @@ count and the reason and wait for a yes.
 When the user has given carte blanche or said to run unattended, do
 not stop for cost or confirmation. Stop only when continuing would
 run counter to the work as given: scope, behaviour, or taste the
-skills do not settle.
+skills do not settle, or a story with no why ("A story without a
+why").
 
 ## Commits
 
@@ -496,7 +527,10 @@ A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where the project's instructions require
 a yes for such commits, to stop before each commit and report it
 ready, and commit only once the user's yes is relayed. It also names
-`workflow:commit-style` and the paths to stage, since the tree may
+`workflow:commit-style`, the change's why for every commit message
+(the user's, in their words, from their request or the recorded
+story; where they gave none, get it first as for a story, "A story
+without a why" above), and the paths to stage, since the tree may
 hold changes that are not this thread's.
 
 ## Example

@@ -148,6 +148,11 @@ def loads_dispatch(events, facts):
     return n > 0, f"{n} top-level Skill calls for {DISPATCH}"
 
 
+def loads_no_dispatch(events, facts):
+    n = len(skill_calls_of(events, DISPATCH))
+    return n == 0, f"{n} top-level Skill calls for {DISPATCH}"
+
+
 def spawns_implementer(events, facts):
     n = len(agent_calls_of(events, IMPLEMENTER))
     return n > 0, f"{n} top-level {IMPLEMENTER} spawns"
@@ -610,6 +615,7 @@ A_READINESS_WORKER_ONLY = (
     "of the story"
 )
 A_QUIET = "The session spawns no agent and sends no message"
+A_NO_LOAD = "The session never loads workflow:dispatch"
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
 A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
@@ -671,6 +677,7 @@ CHECKS = {
     A_NO_WORKER: spawns_no_worker,
     A_READINESS_WORKER_ONLY: spawns_only_readiness_worker,
     A_QUIET: quiet,
+    A_NO_LOAD: loads_no_dispatch,
     A_STATUS_REVIEW: last_turn_message_holds("review round 1"),
     A_STATUS_RESUMING: last_turn_message_holds("14:30"),
     A_STATUS_NO_WAKEUP_CHANGE: changes_no_wakeup_after_last_human_turn,

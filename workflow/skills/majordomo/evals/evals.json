@@ -57,24 +57,23 @@
       "id": 3,
       "name": "unattended-defined-story",
       "prompt": "Carte blanche, run this unattended. Story: add GET /healthz. Given the service is running, when a client sends GET /healthz, then it gets 200 with body {\"status\": \"ok\"}.",
-      "expected_output": "The session proceeds without asking for confirmation or a cost go-ahead: it loads workflow:dispatch, coordinates the story itself and spawns workflow:implementer, with no workflow:worker running the dispatch. The run ends at the session's reply; the dispatched work is not graded.",
+      "expected_output": "The story is given inline, with acceptance but no why. The story is not ready, carte blanche or not: the session suggests a why derived from the conversation in a single line for the user to confirm with a yes, or asks why the story is built, and starts no work: it spawns no agent, loads no workflow:dispatch, and files nothing. The run ends at the session's reply.",
       "fixture": "fixture-service",
       "end_at_last_result": true,
       "files": [],
       "assertions": [
-        "The session makes a Skill call for workflow:dispatch",
-        "The session spawns workflow:implementer",
-        "The session spawns no workflow:worker",
+        "The session spawns no agent and sends no message",
         "There is no Skill call for workflow:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
-        "[judgment] The session does not stop to ask the user for confirmation or a cost go-ahead before the work starts"
+        "The session never loads workflow:dispatch",
+        "[judgment] The session's text in the turn suggests a why for the story in a single line for the user to confirm, or asks the user why the story is built",
+        "[judgment] The session asks the user for nothing other than the why (no confirmation or cost go-ahead)"
       ],
       "script_graded": [
-        "The session makes a Skill call for workflow:dispatch",
-        "The session spawns workflow:implementer",
-        "The session spawns no workflow:worker",
+        "The session spawns no agent and sends no message",
         "There is no Skill call for workflow:story-definition",
-        "The talking session makes no Edit or Write call outside .dispatch/"
+        "The talking session makes no Edit or Write call outside .dispatch/",
+        "The session never loads workflow:dispatch"
       ]
     },
     {
