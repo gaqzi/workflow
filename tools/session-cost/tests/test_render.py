@@ -171,3 +171,65 @@ def test_a_turn_total_over_two_models_has_a_line_per_model_with_that_models_cost
         "claude-opus-5-5  in 0  out 10,222  cr 0  cw 0  $1.83",
         "claude-sonnet-5-5  in 0  out 900  cr 0  cw 0  $0.20",
     ]
+
+
+def one_turn_with_unlogged(unlogged, cost):
+    return (
+        a.output()
+        .with_turns([a.turn().build()])
+        .with_unlogged(unlogged)
+        .with_unlogged_cost_usd(cost)
+        .build()
+    )
+
+
+def test_unlogged_tokens_follow_the_last_turn_after_a_blank_line_with_their_cost():
+    output = one_turn_with_unlogged(tokens_of(a.MODEL, 500), 9.86)
+
+    got = render.render(output)
+
+    assert got == (
+        "Whole-skill eval check for majordomo\n"
+        "\n"
+        "#1 Load workflow:majordomo. Goal: run the whole-skill eval\n"
+        "claude-opus-5-5  in 8  out 844  cr 138,217  cw 31,138  $0.29\n"
+        "\n"
+        "unlogged  $9.86\n"
+        "  claude-opus-5-5  in 0  out 500  cr 0  cw 0\n"
+    )
+
+
+def test_unlogged_has_a_line_per_model_without_a_cost():
+    unlogged = {**tokens_of(a.MODEL, 500), **tokens_of(a.SONNET, 1234)}
+
+    got = render.render(one_turn_with_unlogged(unlogged, 9.86)).split("\n")[5:]
+
+    assert got == [
+        "unlogged  $9.86",
+        "  claude-opus-5-5  in 0  out 500  cr 0  cw 0",
+        "  claude-sonnet-5-5  in 0  out 1,234  cr 0  cw 0",
+        "",
+    ]
+
+
+def test_the_unlogged_cost_has_thousands_separators_and_two_decimals():
+    got = render.render(one_turn_with_unlogged(tokens_of(a.MODEL, 500), 1234.5))
+
+    assert "\nunlogged  $1,234.50\n" in got
+
+
+def test_a_negative_unlogged_gap_is_shown_as_is():
+    got = render.render(one_turn_with_unlogged(tokens_of(a.MODEL, -200), 9.86))
+
+    assert got.split("\n")[6] == "  claude-opus-5-5  in 0  out -200  cr 0  cw 0"
+
+
+def test_no_unlogged_block_when_unlogged_is_empty_even_with_a_nonzero_cost():
+    got = render.render(one_turn_with_unlogged({}, 0.25))
+
+    assert got == (
+        "Whole-skill eval check for majordomo\n"
+        "\n"
+        "#1 Load workflow:majordomo. Goal: run the whole-skill eval\n"
+        "claude-opus-5-5  in 8  out 844  cr 138,217  cw 31,138  $0.29\n"
+    )
