@@ -1,15 +1,22 @@
 """Black-box: script/session-cost run as a process against the fake ccli.
 
-Only the scenarios the story marks black-box live here (the first scenario of
-the agents story included), so the file is small. Everything else moved to the layer that can see it: the text view and
-its rounding to render.py's solitary unit tests; folding, totals, the main-file
-count and the one-model rule to model.py and transcript.py solitary units; the
-data flow (show, then log by full id, then transcript reads, nothing on stdout
-before the model is built) to cli.py's sociable test with ccli.py mocked. The
-fake ccli is pinned to recorded real output by tests/contract. The refusal for
-an agent whose parent names no files[] entry is not here: model.py's solitary
-test pins the exit message and cli.py's sociable test pins that a refusal exits
-1 with stdout empty, so a process run would only repeat them.
+Five scenarios live here, each driven through the real entry point:
+
+- `show --json` lists each turn with its own tokens (the invariant test);
+- `show` refuses when ccli's log lacks a turn's tokens;
+- `show` refuses an unknown session with ccli's own message;
+- `show --json` nests an agent's child under it with the subtree and its cost;
+- `show --json` reports the gap between ccli and the turns as unlogged.
+
+The file is small because every other behaviour is tested in the lowest layer
+that can see it. The text view and its rounding are render.py's solitary unit
+tests. Folding, totals, the main-file count, the one-model rule, the refusal
+for turns that do not add up to the main transcript and the refusal for an
+agent whose parent names no files[] entry are model.py's and transcript.py's
+solitary unit tests. The data flow (show, then log by full id, then transcript
+reads, nothing on stdout before the model is built) and that a refusal exits 1
+with stdout empty are cli.py's sociable test with ccli.py mocked. The fake
+ccli is pinned to recorded real output by tests/contract.
 
 Style: expected values are built from the `a` builders (`a.output()`, ...);
 the invariant test comes first.
@@ -47,7 +54,7 @@ def session_with_agents():
     """Fixture session S: turn 6 started agent I (opus) and its child T (sonnet)."""
     show = a.show().with_files(
         [
-            a.show_file().build(),
+            a.show_file().with_tokens(only_output(6222)).build(),
             a.show_file().implementer().with_turn(6).build(),
             a.show_file().test_writer().with_turn(6).build(),
         ]
@@ -62,6 +69,32 @@ def session_with_agents():
             .build()
         ]
     )
+    return show.build(), log.build()
+
+
+def session_with_unlogged():
+    """Fixture session S: ccli counts opus 10000 and sonnet 900 output, the turns and agents 9500 and 900."""
+    show = (
+        a.show()
+        .with_by_model(
+            [
+                a.show_model().with_tokens(only_output(10000)).build(),
+                a.show_model()
+                .with_name(a.SONNET)
+                .with_tokens(only_output(900))
+                .build(),
+            ]
+        )
+        .with_unlogged_usd(9.86)
+        .with_files(
+            [
+                a.show_file().with_tokens(only_output(5500)).build(),
+                a.show_file().implementer().with_turn(1).build(),
+                a.show_file().test_writer().with_turn(1).build(),
+            ]
+        )
+    )
+    log = a.log().with_turns([a.log_turn().with_tokens(only_output(5500)).build()])
     return show.build(), log.build()
 
 
@@ -106,3 +139,22 @@ def test_show_json_nests_an_agent_s_child_under_it_with_the_subtree_and_its_cost
     got = observed_json(fake_ccli_on_path.run("show", SESSION, "--json"))
 
     assert got["turns"][0]["agents"] == [implementer.build()]
+
+
+def test_show_json_gives_the_gap_between_ccli_and_the_turns_as_unlogged(
+    fake_ccli_on_path,
+):
+    show, log = session_with_unlogged()
+    fake_ccli_on_path.serve(show=show, log=log, agent_models={"test": a.SONNET})
+    want = (
+        a.output()
+        .with_unlogged({a.MODEL: only_output(500)})
+        .with_unlogged_cost_usd(9.86)
+        .build()
+    )
+
+    got = observed_json(fake_ccli_on_path.run("show", SESSION, "--json"))
+
+    assert {key: got[key] for key in ("unlogged", "unlogged_cost_usd")} == {
+        key: want[key] for key in ("unlogged", "unlogged_cost_usd")
+    }

@@ -65,7 +65,12 @@ def collaborators(**answering):
 
 def happy():
     return collaborators(
-        show=shown(a.show().with_title(TITLE).build()),
+        show=shown(
+            a.show()
+            .with_title(TITLE)
+            .with_by_model([a.show_model().with_name(MAIN_MODEL).build()])
+            .build()
+        ),
         log=logged(a.log().build()),
         model_of=answers(MAIN_MODEL),
     )
@@ -83,7 +88,12 @@ def run(monkeypatch, capsys, answering, *argv):
 def expected_output():
     return (
         a.output()
-        .with_session(a.session().with_title(TITLE).build())
+        .with_session(
+            a.session()
+            .with_title(TITLE)
+            .with_totals({MAIN_MODEL: a.session().build()["totals"][a.MODEL]})
+            .build()
+        )
         .with_turns(
             [
                 a.turn().with_model(MAIN_MODEL).build(),

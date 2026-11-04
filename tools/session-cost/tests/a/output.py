@@ -251,6 +251,12 @@ class Output(Builder):
     def with_turns(self, value):
         return self._with(turns=value)
 
+    def with_unlogged(self, value):
+        return self._with(unlogged=value)
+
+    def with_unlogged_cost_usd(self, value):
+        return self._with(unlogged_cost_usd=value)
+
 
 def output():
     return Output()

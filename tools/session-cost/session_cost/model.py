@@ -277,14 +277,46 @@ def without_turn(node):
     return out
 
 
+def check_turns_add_up(show, log):
+    """Refuse when the log's turns do not sum to the main transcript's tokens."""
+    turns = [_read_turn(log, i) for i in range(len(need(log, "turns", list, "log")))]
+    main = main_file(show)["tokens"]
+    for name in CLASSES:
+        summed = sum(turn["tokens"][name] for turn in turns)
+        if summed != main[name]:
+            raise Refusal(
+                f"ccli log turns sum to {name} {summed}, main transcript has {main[name]}"
+            )
+
+
+def unlogged_tokens(totals, rows):
+    """Per model and class, the session totals minus the rows' totals; all-0 models left out."""
+    logged = {}
+    for row in rows:
+        logged = merge_tokens(logged, row["total"])
+    gaps = {}
+    for name in {**totals, **logged}:
+        have = totals.get(name, {})
+        spent = logged.get(name, {})
+        gaps.update(
+            token_map(
+                name,
+                {c: have.get(c, 0) - spent.get(c, 0) for c in CLASSES},
+            )
+        )
+    return gaps
+
+
 def build_output(show, log, models):
+    check_turns_add_up(show, log)
     rows = build_turns(log, models[main_file(show)["path"]])
     place_agents(rows, build_agent_trees(read_agents(show), models))
     for row in rows:
         row["agents"] = [without_turn(agent) for agent in row["agents"]]
+    session = build_session(show)
     return {
-        "session": build_session(show),
+        "session": session,
         "turns": rows,
-        "unlogged": {},
+        "unlogged": unlogged_tokens(session["totals"], rows),
         "unlogged_cost_usd": unlogged_cost_usd(show),
     }

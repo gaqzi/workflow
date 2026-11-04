@@ -13,6 +13,7 @@ def refused(call, *args):
 
 
 SONNET = a.SONNET
+SESSION_DEFAULT_TOKENS = a.session().build()["totals"][a.MODEL]
 
 
 def only_output(count):
@@ -36,8 +37,16 @@ def show_with(*agents):
     return a.show().with_files([a.show_file().build(), *[x.build() for x in agents]])
 
 
+def turns_sum(log):
+    """The log turns' tokens summed per class: the main entry's tokens when they add up."""
+    turns = log.build()["turns"]
+    return {name: sum(turn["tokens"][name] for turn in turns) for name in model.CLASSES}
+
+
 def build(show, log=None, models=None):
+    """build_output on a show whose main entry tokens equal the log turns' sum."""
     log = a.log() if log is None else log
+    show = show.with_main_tokens(turns_sum(log))
     models = a.models().for_show(show.build()) if models is None else models
     return model.build_output(show.build(), log.build(), models.build())
 
@@ -88,11 +97,14 @@ def test_build_output_reads_the_recorded_session_as_the_default_output():
 def test_a_turns_own_tokens_sit_under_the_transcripts_model():
     models = a.models().with_model(a.MAIN_PATH, SONNET)
 
-    got = build(a.show(), models=models)
+    show = a.show().with_by_model([a.show_model().with_name(SONNET).build()])
+
+    got = build(show, models=models)
 
     assert (
         got
         == a.output()
+        .with_session(a.session().with_totals({SONNET: SESSION_DEFAULT_TOKENS}).build())
         .with_turns(
             [
                 a.turn().with_model(SONNET).build(),
@@ -533,12 +545,7 @@ def test_an_agent_whose_turn_is_not_in_the_log_is_refused_naming_it(turn, words)
         [start_turn().build(), a.log_turn().build(), a.log_turn().bead().build()]
     )
 
-    got = refused(
-        model.build_output,
-        show.build(),
-        log.build(),
-        a.models().for_show(show.build()).build(),
-    )
+    got = refused(build, show, log)
 
     assert mentions(got, *words) == words
 
@@ -681,3 +688,181 @@ def test_an_agent_chains_summed_costs_are_rounded_to_six_decimals():
         "total_cost_usd": 0.9,
         "total_cost_by_model": {a.MODEL: 0.9},
     }
+
+
+def only_input(count):
+    return a.tokens().zero().with_input(count).build()
+
+
+def session_with(by_model, turn_tokens):
+    """A show and log whose one turn and main entry carry turn_tokens on the default model."""
+    show = a.show().with_by_model(by_model).with_main_tokens(turn_tokens)
+    log = a.log().with_turns([a.log_turn().with_tokens(turn_tokens).build()])
+    return show, log
+
+
+def opus(tokens):
+    return a.show_model().with_tokens(tokens).build()
+
+
+def sonnet(tokens):
+    return a.show_model().with_name(SONNET).with_tokens(tokens).build()
+
+
+def test_unlogged_is_ccli_by_model_minus_the_turns_and_agents_per_model_and_class():
+    show = (
+        show_with(
+            a.show_file().implementer().with_turn(1),
+            a.show_file().test_writer().with_turn(1),
+        )
+        .with_by_model([opus(only_output(10000)), sonnet(only_output(900))])
+        .with_main_tokens(only_output(5500))
+    )
+    log = a.log().with_turns([a.log_turn().with_tokens(only_output(5500)).build()])
+    models = a.models().for_show(show.build()).with_model(a.TEST_PATH, SONNET)
+
+    got = build(show, log, models)
+
+    assert got["unlogged"] == {a.MODEL: only_output(500)}
+
+
+def test_unlogged_cost_is_ccli_s_cost_unlogged_usd():
+    show = a.show().with_unlogged_usd(9.86)
+
+    got = build(show)
+
+    assert got["unlogged_cost_usd"] == 9.86
+
+
+@pytest.mark.parametrize(
+    ("by_model", "turn_tokens", "want"),
+    [
+        pytest.param(
+            [opus(only_output(900))],
+            only_output(900),
+            {},
+            id="a_session_that_adds_up_exactly_has_no_unlogged",
+        ),
+        pytest.param(
+            [opus(only_output(900))],
+            only_output(400),
+            {a.MODEL: only_output(500)},
+            id="the_gap_is_by_model_minus_the_turns",
+        ),
+        pytest.param(
+            [opus(only_output(100))],
+            only_output(300),
+            {a.MODEL: only_output(-200)},
+            id="a_negative_gap_is_shown_as_it_is",
+        ),
+        pytest.param(
+            [
+                opus(
+                    a.tokens().zero().with_input(10).build(),
+                )
+            ],
+            only_output(7),
+            {
+                a.MODEL: a.tokens().zero().with_input(10).with_output(-7).build(),
+            },
+            id="each_class_has_its_own_gap_and_sign",
+        ),
+        pytest.param(
+            [opus(only_output(900)), sonnet(only_output(900))],
+            only_output(900),
+            {SONNET: only_output(900)},
+            id="a_model_with_every_class_at_0_is_left_out_while_another_stays",
+        ),
+        pytest.param(
+            [sonnet(only_output(900))],
+            only_output(900),
+            {a.MODEL: only_output(-900), SONNET: only_output(900)},
+            id="a_model_only_in_the_turns_shows_negative",
+        ),
+    ],
+)
+def test_unlogged_per_model_and_class(by_model, turn_tokens, want):
+    show, log = session_with(by_model, turn_tokens)
+
+    got = model.build_output(
+        show.build(), log.build(), a.models().for_show(show.build()).build()
+    )
+
+    assert got["unlogged"] == want
+
+
+def main_entry_with(tokens):
+    return a.show().with_main_tokens(tokens)
+
+
+@pytest.mark.parametrize(
+    ("main_tokens", "want"),
+    [
+        pytest.param(
+            a.tokens()
+            .with_input(19)
+            .with_output(2937)
+            .with_cache_read(322300)
+            .with_cache_write(35426)
+            .build(),
+            "ccli log turns sum to input 18, main transcript has 19",
+            id="input_differs",
+        ),
+        pytest.param(
+            a.tokens()
+            .with_input(18)
+            .with_output(2938)
+            .with_cache_read(322300)
+            .with_cache_write(35426)
+            .build(),
+            "ccli log turns sum to output 2937, main transcript has 2938",
+            id="output_differs",
+        ),
+        pytest.param(
+            a.tokens()
+            .with_input(18)
+            .with_output(2937)
+            .with_cache_read(322301)
+            .with_cache_write(35426)
+            .build(),
+            "ccli log turns sum to cache_read 322300, main transcript has 322301",
+            id="cache_read_differs",
+        ),
+        pytest.param(
+            a.tokens()
+            .with_input(18)
+            .with_output(2937)
+            .with_cache_read(322300)
+            .with_cache_write(35427)
+            .build(),
+            "ccli log turns sum to cache_write 35426, main transcript has 35427",
+            id="cache_write_differs",
+        ),
+        pytest.param(
+            a.tokens()
+            .with_input(18)
+            .with_output(2940)
+            .with_cache_read(322300)
+            .with_cache_write(35430)
+            .build(),
+            "ccli log turns sum to output 2937, main transcript has 2940",
+            id="of_two_differing_classes_the_earlier_in_order_is_reported",
+        ),
+    ],
+)
+def test_turns_that_do_not_add_up_to_the_main_transcript_are_refused_naming_the_first_class(
+    main_tokens, want
+):
+    show = main_entry_with(main_tokens)
+
+    got = refused(model.build_output, show.build(), a.log().build(), a.models().build())
+
+    assert got == want
+
+
+def test_a_log_that_omits_a_turn_the_main_entry_counts_is_refused():
+    log = a.log().with_turns([a.log_turn().build()])
+
+    got = refused(model.build_output, a.show().build(), log.build(), a.models().build())
+
+    assert got == "ccli log turns sum to input 8, main transcript has 18"

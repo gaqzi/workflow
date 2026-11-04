@@ -128,6 +128,18 @@ class Show(Builder):
     def with_files(self, value):
         return self._with(files=value)
 
+    def with_unlogged_usd(self, value):
+        return self._with(cost={**self.fields["cost"], "unlogged_usd": value})
+
+    def with_main_tokens(self, value):
+        """The main files[] entry on these tokens; every other entry as it is."""
+        return self._with(
+            files=[
+                {**f, "tokens": value} if f["kind"] == "main" else f
+                for f in self.fields["files"]
+            ]
+        )
+
 
 def show():
     return Show()
