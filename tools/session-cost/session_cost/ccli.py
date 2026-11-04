@@ -14,6 +14,12 @@ def log(session_id):
     return _run(["log", session_id, "--json"])
 
 
+def failure_message(command, returncode, stderr):
+    if stderr.strip():
+        return stderr.rstrip("\n")
+    return f"{' '.join(command)} exited {returncode} with no message"
+
+
 def _run(args):
     command = ["ccli", *args]
     try:
@@ -21,7 +27,7 @@ def _run(args):
     except OSError as error:
         raise Refusal(f"cannot run {' '.join(command)}: {error}") from error
     if done.returncode != 0:
-        raise Refusal(done.stderr.rstrip("\n"))
+        raise Refusal(failure_message(command, done.returncode, done.stderr))
     try:
         return json.loads(done.stdout)
     except ValueError as error:
