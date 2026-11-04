@@ -36,6 +36,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-axw | The session's own prose is terse by default; the parts its rules require stay whole | majordomo |
 | wf-bj4 | session-cost assumes any ccli version works and refuses only when a key it reads is missing | session-cost |
 | wf-s81 | A tool bigger than one script lives in tools/&lt;name>/, with a thin script/&lt;name> and its tests beside it | repo-tooling, session-cost |
+| wf-5n2 | A cost an agent or the human hit in the work, which could change, is filed as a feedback item | feedback, project-setup |
 
 ## Accepted
 
@@ -675,6 +676,32 @@ One large file in script/ with tests under tests/.
 #### How it was decided
 
 Accepted by the human in session 2026-11-04 during wf-1ld's architecture pass.
+
+### wf-5n2: A cost an agent or the human hit in the work, which could change, is filed as a feedback item
+
+Areas: feedback, project-setup
+
+\## Context
+
+The PRIME block's decision test (project-setup PRIME.md.block) gives four outcomes: decision bead, memory, design field, handoff. None takes a correction the human made that no one has agreed is a rule, or a rough edge an agent hit outside its scope, such as a flaky test or a missing script. The feedback skill counted decision beads as "no place stated", so project items were asked about rather than recorded, and agents had nowhere to put what they noticed.
+
+\## Decision
+
+Something that cost the agent or the human during the work and could be changed (a correction the human made, a flaky test with what it failed with, an out-of-scope rough edge) is a feedback item: a bead labelled `feedback` and `triage`, holding what was seen and a suggested fix when there is one. An agent files it without asking; it is reviewed later. Only what was hit is filed: an idea with no observed cost is not. The PRIME block's test states this, and the feedback skill points to it.
+
+\## Rationale
+
+Agents telling the human what would improve the work is how it gets better, and they need a sink for it. A feedback item lands in a pile reviewed later, so filing it unasked is safe; a decision shapes design and work at once, so it still waits for the human's yes, as the PRIME block holds ("Only the human makes decisions"). Requiring an observed cost follows tenet 5 and keeps the pile to evidence.
+
+\## Alternatives Considered
+
+\- Ask the human for each item: slows the session close, which the feedback skill avoids for skill items.
+\- Corrections only: agent-found rough edges stay in chat and are lost.
+\- File ideas too: the pile grows with suggestions nobody paid for.
+
+#### How it was decided
+
+Accepted by the human in session 2026-11-04 while defining wf-d5c; wording trialled in two sonnet runs (labels named vs skill pointer), labels named chosen.
 
 ## To decide
 
