@@ -40,7 +40,10 @@ def transcripts(show):
 
 def read_tokens(obj, path, command):
     need(obj, path, dict, command)
-    return {name: need(obj, f"{path}.{name}", int, command) for name in CLASSES}
+    return {
+        token_class: need(obj, f"{path}.{token_class}", int, command)
+        for token_class in CLASSES
+    }
 
 
 def token_map(model, tokens):
@@ -57,9 +60,9 @@ def build_session(show):
     by_model = need(show, "by_model", list, "show")
     totals = {}
     for index in range(len(by_model)):
-        name = need(show, f"by_model[{index}].name", str, "show")
+        model = need(show, f"by_model[{index}].name", str, "show")
         tokens = read_tokens(show, f"by_model[{index}].tokens", "show")
-        totals.update(token_map(name, tokens))
+        totals.update(token_map(model, tokens))
     return {
         "id": need(show, "id", str, "show"),
         "title": need(show, "title", str, "show"),
@@ -126,8 +129,8 @@ def _row(turn):
 
 
 def _fold(row, turn):
-    for name in CLASSES:
-        row["tokens"][name] += turn["tokens"][name]
+    for token_class in CLASSES:
+        row["tokens"][token_class] += turn["tokens"][token_class]
     row["own_cost_usd"] += turn["cost"]
     row["total_cost_usd"] += turn["cost"]
     row["folded"].append(turn["seq"])
@@ -142,8 +145,9 @@ def merge_tokens(left, right):
     """Per-model, per-class sums of two {model: tokens} maps."""
     return {
         model: {
-            name: left.get(model, {}).get(name, 0) + right.get(model, {}).get(name, 0)
-            for name in CLASSES
+            token_class: left.get(model, {}).get(token_class, 0)
+            + right.get(model, {}).get(token_class, 0)
+            for token_class in CLASSES
         }
         for model in {**left, **right}
     }
@@ -229,9 +233,9 @@ def _node(agent, agents, models, built):
         for child in agents
         if child["parent"] == agent["agent_id"]
     ]
-    name = models[agent["path"]]
-    own = token_map(name, agent["tokens"])
-    own_by_model = cost_map(name, agent["cost"])
+    model = models[agent["path"]]
+    own = token_map(model, agent["tokens"])
+    own_by_model = cost_map(model, agent["cost"])
     subtree, by_model = own, own_by_model
     for child in children:
         subtree = merge_tokens(subtree, child["subtree"])
@@ -239,7 +243,7 @@ def _node(agent, agents, models, built):
     return {
         "agent_id": agent["agent_id"],
         "label": agent["label"],
-        "model": name,
+        "model": model,
         "own": own,
         "subtree": subtree,
         "own_cost_usd": usd(agent["cost"]),
@@ -288,11 +292,12 @@ def check_turns_add_up(show, log):
     """Refuse when the log's turns do not sum to the main transcript's tokens."""
     turns = [_read_turn(log, i) for i in range(len(need(log, "turns", list, "log")))]
     main = main_file(show)["tokens"]
-    for name in CLASSES:
-        summed = sum(turn["tokens"][name] for turn in turns)
-        if summed != main[name]:
+    for token_class in CLASSES:
+        summed = sum(turn["tokens"][token_class] for turn in turns)
+        if summed != main[token_class]:
             raise Refusal(
-                f"ccli log turns sum to {name} {summed}, main transcript has {main[name]}"
+                f"ccli log turns sum to {token_class} {summed}, "
+                f"main transcript has {main[token_class]}"
             )
 
 
@@ -302,13 +307,16 @@ def unlogged_tokens(totals, rows):
     for row in rows:
         logged = merge_tokens(logged, row["total"])
     gaps = {}
-    for name in {**totals, **logged}:
-        have = totals.get(name, {})
-        spent = logged.get(name, {})
+    for model in {**totals, **logged}:
+        have = totals.get(model, {})
+        spent = logged.get(model, {})
         gaps.update(
             token_map(
-                name,
-                {c: have.get(c, 0) - spent.get(c, 0) for c in CLASSES},
+                model,
+                {
+                    token_class: have.get(token_class, 0) - spent.get(token_class, 0)
+                    for token_class in CLASSES
+                },
             )
         )
     return gaps
