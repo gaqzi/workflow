@@ -142,7 +142,14 @@ major for a change that breaks how a skill is invoked.
 
 ## ENDING A SESSION
 
-**Ending a session.** When "land the plane" (wf-zs6) finishes, or the human asks whether the session is done, the message ends with one line: `Safe to clear.`, or `Not safe to clear:` followed by what is still open (unpushed commits, questions waiting on the human, running agents). While it is not safe, every later message ends with that line, updated, until it is. Work the human has said to leave for later does not count as open.
+**Ending a session.** A message carries the clear line only once the
+session is ending: after "land the plane" (wf-zs6) finishes, or when
+the human asks whether the session is done. That message ends with
+`Safe to clear.`, or `Not safe to clear:` and what is still open
+(unpushed commits, questions waiting on the human, running agents);
+every later message repeats the line, updated, until it reads `Safe to
+clear.` Work the human has said to leave for later does not count as
+open.
 
 <!-- workflow:project-setup -->
 ## BEADS WITH DECISIONS
