@@ -131,8 +131,13 @@ still needed, and finish with a status line.
 Write the report file named in the brief: what was built, every commit
 with its subject, what was tried and dropped and why, the arbiter
 rulings, `NEEDS_DECISION` included, under "Arbiter rulings" if any,
-concerns, and anything the reviewers should look at first. Then, with no
-agent of yours still running, return one line:
+concerns, and anything the reviewers should look at first. End the
+report file with the section `## Assumed, unchecked, cut`, the last
+section of the file: one bullet per item, each starting with its kind.
+`Assumed:` is a fact you relied on without checking, `Unchecked:` is
+something in scope you did not verify, `Cut:` is a finding you left
+out for length. With none, the section is the single line `none`.
+Then, with no agent of yours still running, return one line:
 
 - `DONE <report path>`
 - `DONE_WITH_CONCERNS <report path>`: built, but something smells. Say

@@ -38,6 +38,15 @@ Return the conclusion first, then file:line pointers for what you
 read or changed, within the length the brief sets. Never paste file
 contents or long output; the session sends a scout if it needs more.
 
+End the return, and a hand-off, with the section
+`## Assumed, unchecked, cut`, outside the length the brief sets. One bullet per item, each starting with its
+kind: `Assumed:` is a fact you relied on without checking,
+`Unchecked:` is something in scope you did not verify, `Cut:` is a
+finding you left out for length. With none, the section is the single
+line `none`. The session sees what you took on trust, skipped or
+dropped, and can ask you for it.
+
 When asked for a hand-off, return the decisions taken, the current
-state, file:line pointers, and the open items, nothing else. That
+state, file:line pointers, and the open items, then the
+`## Assumed, unchecked, cut` section, nothing else. That
 text seeds the brief of the worker that replaces you.

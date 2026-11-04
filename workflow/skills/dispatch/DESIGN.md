@@ -136,6 +136,15 @@ recommended option and why, then the alternatives with pros and cons,
 so the user reads the reason before the comparison; majordomo's
 "Decisions" holds the full form. Untested by eval.
 
+**The implementer's report ends with what it assumed, left unchecked or
+cut (wf-ejf).** `## Assumed, unchecked, cut` is the report file's last
+section; a missing section counts as `none`. The coordinator has an
+assumed or unchecked item checked and asks for a cut item only when a
+step that edits touches that file or output, by resuming the same
+implementer; when the next step is a review (the usual one after DONE)
+it carries the section into the reviewer's prompt and resumes nothing. Scouts and reviewers are deliberately out.
+Untested by eval.
+
 **Triage selects findings; not all are applied.** Order is spec, then
 security, then quality. Every `must` is selected; a `should` is
 selected when cheap and in the diff or flagged twice; the rest is

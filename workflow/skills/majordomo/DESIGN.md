@@ -542,6 +542,16 @@ review items in aggregate and suggest how to address when you show it to
 me. I don't want to have to ask you to suggest what we'll do and how."
 Untested by eval.
 
+**A worker's return ends with what it assumed, left unchecked or cut
+(wf-ejf).** The section `## Assumed, unchecked, cut` sits outside the
+brief's line cap; a return without it counts as `none`. The session
+has an assumed or unchecked item checked and asks for a cut item only
+when it concerns a file or output the next step edits or reads; a
+review step gets the section in the reviewer's prompt and the worker
+is resumed only before a step that edits. Scouts and dispatch's reviewers are deliberately out. Why:
+working with agents as with humans means they can say what they took
+on trust or dropped. Untested by eval.
+
 **A message about passages of text shows each passage in context
 (wf-lwo).** A decision or a relayed worker's finding about passages
 quotes each passage and the whole paragraph holding it, under its

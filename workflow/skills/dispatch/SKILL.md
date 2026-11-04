@@ -221,7 +221,16 @@ worktree under `.claude/worktrees/` in the repo.
    brief path. It works and commits only in the brief's worktree.
 
 It returns one line: a status and a report path. Read the report, not
-the transcript.
+the transcript. The report ends with `## Assumed, unchecked, cut`; a
+report without the section counts as `none`. An item bears on your
+next step when it concerns a file or output that step edits.
+Before a step that edits, resume the same implementer, under Fix
+rounds' rules (the 200,000-token replacement and the failed-resume
+stop), to have an `Assumed:` or `Unchecked:` item that bears on it
+checked and to give a `Cut:` item that bears on it. When the next step
+is a review, carry the section into the reviewer's prompt and resume
+nothing. An item that does not bear on the step does not hold it up.
+Reviewers' reports carry no such section.
 
 - `DONE` or `DONE_WITH_CONCERNS`: continue to review. Carry the
   concerns into the reviewer's prompt.

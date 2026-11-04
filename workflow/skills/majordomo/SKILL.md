@@ -264,6 +264,16 @@ no next step needs no hand-off. The count is the only size of a
 worker this session can see, and every resume costs more as it
 grows. A scout is one lookup and ends.
 
+A worker's return, and its hand-off, ends with
+`## Assumed, unchecked, cut`; a scout's does not. A return without
+the section counts as `none`. An item bears on your next step when it concerns a file or
+output that step edits or reads. Before taking the step, send a scout
+to check an `Assumed:` or `Unchecked:` item that bears on it, and ask
+the worker by SendMessage for a `Cut:` item that bears on it. When the
+next step is a review, carry the section into the reviewer's prompt
+instead, and resume the worker only before a step that edits. An item
+that does not bear on the step does not hold it up.
+
 ## Model tiers
 
 | Tier | Use for |
