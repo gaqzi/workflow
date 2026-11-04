@@ -42,19 +42,31 @@ class FakeCcli:
         (self.data / "unknown.exit").write_text(str(unknown_exit))
         self.serve()
 
-    def serve(self, show=None, log=None, transcript_model=MODEL):
-        """Answer with the given JSON (default: the recorded session), main transcript rewritten into tmp."""
+    def serve(self, show=None, log=None, transcript_model=MODEL, agent_models=None):
+        """Answer with the given JSON (default: the recorded session), transcripts rewritten into tmp.
+
+        The main entry reads main.jsonl on `transcript_model`; each subagent
+        entry gets its own file on `agent_models[agent_id]`, else the main model.
+        """
+        agent_models = agent_models or {}
         show = ccli_recorded.recorded_show() if show is None else show
         log = ccli_recorded.recorded_log() if log is None else log
-        self.transcript.write_text(
-            json.dumps({"type": "assistant", "message": {"model": transcript_model}})
-            + "\n"
-        )
+        self.transcript.write_text(self._line(transcript_model))
         for entry in show["files"]:
             entry["path"] = str(self.transcript)
+            if entry["kind"] == "subagent":
+                path = self.root / f"agent-{entry['agent_id']}.jsonl"
+                path.write_text(
+                    self._line(agent_models.get(entry["agent_id"], transcript_model))
+                )
+                entry["path"] = str(path)
         log["path"] = str(self.transcript)
         (self.data / "show.json").write_text(json.dumps(show))
         (self.data / "log.json").write_text(json.dumps(log))
+
+    @staticmethod
+    def _line(model):
+        return json.dumps({"type": "assistant", "message": {"model": model}}) + "\n"
 
     def run(self, *args):
         env = {
