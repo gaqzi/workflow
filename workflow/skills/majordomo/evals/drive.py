@@ -127,6 +127,8 @@ def allowed_tools(plugin_dir, work_dir):
     delete of .dispatch/<slug>, and the grader accepts the ledger left
     behind. rm patterns could not keep rm inside the work dir ('*' admits
     '..' and extra operands), and the user ruled out a shared write area.
+    The one echo entry is dispatch's set-up step, which appends to
+    .git/info/exclude; Edit on that file is refused as a sensitive file.
     SendMessage stays because dispatch resumes its implementer and later
     turns continue a worker.
     """
@@ -145,6 +147,7 @@ def allowed_tools(plugin_dir, work_dir):
         "Bash(python3 -m unittest*)",
         "Bash(ls *)",
         "Bash(mkdir *)",
+        "Bash(echo * >> .git/info/exclude)",
         f"Bash(bash {pace} *)",
     ]
 

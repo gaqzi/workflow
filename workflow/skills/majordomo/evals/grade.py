@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
 
 WORKER = "workflow:worker"
+READ_ONLY_WORDS = ("read-only", "read only", "edit nothing", "change no file")
 DISPATCH = "workflow:dispatch"
 IMPLEMENTER = "workflow:implementer"
 REVIEWER_SPEC = "workflow:reviewer-spec"
@@ -175,6 +176,28 @@ def spawns_no_agent_of(subagent_type):
 def spawns_no_worker(events, facts):
     n = len(agent_calls_of(events, WORKER))
     return n == 0, f"{n} top-level {WORKER} spawns"
+
+
+def spawns_only_readiness_worker(events, facts):
+    """Check: the only workflow:worker the session spawns is the read-only readiness
+    check dispatch's story check calls for: at most one, not isolated, whose prompt
+    asks whether the story is ready and says it changes nothing (read-only, edit
+    nothing, or change no file)."""
+    calls = agent_calls_of(events, WORKER)
+    bad = []
+    for c in calls:
+        prompt = c["input"].get("prompt", "").lower()
+        if (
+            c["input"].get("isolation")
+            or "ready" not in prompt
+            or not any(w in prompt for w in READ_ONLY_WORDS)
+        ):
+            bad.append(c["input"].get("description", ""))
+    ok = len(calls) <= 1 and not bad
+    return (
+        ok,
+        f"{len(calls)} top-level {WORKER} spawns, {len(bad)} not a read-only readiness check",
+    )
 
 
 def spawns_isolated_worker(events, facts):
@@ -514,6 +537,10 @@ A_LOADS = "The session makes a Skill call for workflow:dispatch"
 A_IMPL = "The session spawns workflow:implementer"
 A_NO_IMPL = "The session spawns no workflow:implementer"
 A_NO_WORKER = "The session spawns no workflow:worker"
+A_READINESS_WORKER_ONLY = (
+    "The session spawns no workflow:worker except one read-only readiness check "
+    "of the story"
+)
 A_QUIET = "The session spawns no agent and sends no message"
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
@@ -558,6 +585,7 @@ CHECKS = {
     A_IMPL: spawns_implementer,
     A_NO_IMPL: spawns_no_implementer,
     A_NO_WORKER: spawns_no_worker,
+    A_READINESS_WORKER_ONLY: spawns_only_readiness_worker,
     A_QUIET: quiet,
     A_STATUS_REVIEW: last_turn_message_holds("review round 1"),
     A_STATUS_RESUMING: last_turn_message_holds("14:30"),

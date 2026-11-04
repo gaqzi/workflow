@@ -796,6 +796,7 @@ class TestAllowedTools(unittest.TestCase):
             "Bash(git -C /w status *)",
             "Bash(ls *)",
             "Bash(mkdir *)",
+            "Bash(echo * >> .git/info/exclude)",
             "Bash(python3 -m unittest*)",
             "Bash(bash /p/workflow/skills/dispatch/script/pace.sh *)",
         ]

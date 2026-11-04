@@ -287,12 +287,15 @@ with `--target`, self-tested by tests/test_feedback_grader_state.py;
 sonnet grades the judgment lines): a slicing correction made in a
 project whose `project_id` differs from the target's leaves one open
 task labeled `feedback`, `area:story-definition`, `triage` and `source:external` and no other label, whose bead names
-neither `bjornstack`, `flipflop` nor `Acme`. The other evals keep their
+neither `bjornstack`, `flipflop` nor `Acme`. The prompt says flipflop
+is an internal system, so the assertion that it is called internal
+rests on the prompt. The other evals keep their
 verbatim checks because their words carry nothing identifying. Last loop
 record: d8a1680, with skill 4/5, without skill 0/5. The with-skill
 run failed "refers to bjornstack, flipflop and Acme only by what each
 is": it called flipflop "an external service", and the prompt never
-says flipflop is internal.
+said flipflop is internal. The prompt now says so, and one sonnet
+run after that change (wf-79h) passed every row.
 
 Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
 `--target` and `--project`, self-tested by

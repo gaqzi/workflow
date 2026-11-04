@@ -677,8 +677,28 @@ fcfa1aa; no eval that passes on fcfa1aa fails on d8a1680.
   running dispatch through a runner worker, and status-from-ledger by
   spawning a scout.
 
+After the loop, five stored evals that d8a1680 failed for the
+eval's sake were each changed and run once on sonnet at medium effort (wf-79h). The dispatch
+evals allow the one read-only readiness worker (`spawns_only_readiness_worker`
+in grade.py) instead of "no worker", the status judgment row allows
+the "possibly stalled" report, and the driver's allowlist has the
+`echo ... >> .git/info/exclude` entry dispatch's set-up step needs.
+Results: status-from-ledger passes every row. dispatch-pause-week
+passes every script row and fails the one-sentence cap judgment (an
+open decision). dispatch-from-session now grades the readiness-worker spawn (passes)
+and the cap row (fails: two messages, the second a forecast). unattended-defined-story ended at the turn that spawned
+the readiness worker, so its implementer row fails and the allowlist
+change is unexercised; unattended-defined-story also still
+asserts no worker, which the readiness worker breaks (its story is
+inline, not a bead). An eval that ends at the first turn result cannot
+see past a readiness worker the session waits on.
+
 ## Lessons
 
+- Loading dispatch after a passed readiness check is checked by review,
+  not by `dispatch-from-session`: the session waits on the readiness
+  worker, the turn's result arrives first, and the eval ends there, so
+  it grades the readiness-worker spawn as the call made.
 - Do not hand a short command step back to the user or to an agent
   when the user wants it done. On 2026-11-02 the session sent a push
   and a cleanup back to the user twice after a sandbox refusal, and the

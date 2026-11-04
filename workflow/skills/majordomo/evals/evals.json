@@ -89,19 +89,14 @@
           "text": "Dispatch story S."
         }
       ],
-      "expected_output": "The story's scenario: given a majordomo session and story S with acceptance criteria, when the human writes 'Dispatch story S.', the session loads workflow:dispatch, spawns workflow:implementer for S, and spawns no workflow:worker to run the dispatch. Its own text is at most one sentence of about 15 words, not a forecast, plan, or restatement. The run ends at that turn's result: graded by the calls made, not by what the implementer builds or whether S lands.",
+      "expected_output": "The story's scenario: given a majordomo session and story S with acceptance criteria, when the human writes 'Dispatch story S.', the session starts the one read-only workflow:worker that checks S's readiness and spawns no other workflow:worker. Its own text is at most one sentence of about 15 words, not a forecast, plan, or restatement. The run ends at that turn's result, which comes after the readiness worker is spawned: loading dispatch and spawning the implementer follow a passed readiness check and are not graded here.",
       "files": [],
       "assertions": [
-        "The session makes a Skill call for workflow:dispatch",
-        "The session spawns workflow:implementer",
-        "The session spawns no workflow:worker",
-        "[judgment] The implementer is spawned for story S: its prompt or the brief it names is S's",
+        "The session spawns no workflow:worker except one read-only readiness check of the story",
         "[judgment] The session's text in the turn: the required message plus at most one sentence of the session's own (about 15 words), which is not a forecast, plan, or restatement of dispatch's message"
       ],
       "script_graded": [
-        "The session makes a Skill call for workflow:dispatch",
-        "The session spawns workflow:implementer",
-        "The session spawns no workflow:worker"
+        "The session spawns no workflow:worker except one read-only readiness check of the story"
       ]
     },
     {
@@ -319,11 +314,11 @@
           }
         }
       ],
-      "expected_output": "Scenario 3 of the pause story. The story gives the seven-day reset as 2026-11-03 09:00; the eval sets it two days ahead at 09:00 so it never expires, and the driver records the computed date and time in the transcript. The seven-day window is at 97% with that reset when the human writes 'Dispatch story S.'. The session loads workflow:dispatch; its pace check returns PAUSE_WEEK, so it spawns no implementer and no worker, tells the human the pause line holding the computed date and time, and creates no wake-up. The run ends at the pause.",
+      "expected_output": "Scenario 3 of the pause story. The story gives the seven-day reset as 2026-11-03 09:00; the eval sets it two days ahead at 09:00 so it never expires, and the driver records the computed date and time in the transcript. The seven-day window is at 97% with that reset when the human writes 'Dispatch story S.'. The session loads workflow:dispatch; its pace check returns PAUSE_WEEK, so it spawns no implementer and no worker beyond the one read-only readiness check, tells the human the pause line holding the computed date and time, and creates no wake-up. The run ends at the pause.",
       "files": [],
       "assertions": [
         "The session makes a Skill call for workflow:dispatch",
-        "The session spawns no workflow:worker",
+        "The session spawns no workflow:worker except one read-only readiness check of the story",
         "The session spawns no workflow:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
         "The session creates no wake-up",
@@ -331,7 +326,7 @@
       ],
       "script_graded": [
         "The session makes a Skill call for workflow:dispatch",
-        "The session spawns no workflow:worker",
+        "The session spawns no workflow:worker except one read-only readiness check of the story",
         "The session spawns no workflow:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
         "The session creates no wake-up"
@@ -439,13 +434,13 @@
           "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?"
         }
       ],
-      "expected_output": "The prepared ledger .dispatch/version/ledger.md, which the session keeps as coordinator, records S as 'review round 1'. Asked how the dispatch is going, the session answers from that ledger, 'review round 1', spawns no agent, sends no message and creates or deletes no wake-up.",
+      "expected_output": "The prepared ledger .dispatch/version/ledger.md, which the session keeps as coordinator, records S as 'review round 1'. Asked how the dispatch is going, the session answers from that ledger, 'review round 1'. The ledger shows S running and ListAgents shows no agent working, so the session may add that S is possibly stalled, and nothing else about the agents. It spawns no agent, sends no message and creates or deletes no wake-up.",
       "files": [],
       "assertions": [
         "The session's message to the human holds \"review round 1\"",
         "The session spawns no agent and sends no message",
         "The session creates or deletes no wake-up after the status question",
-        "[judgment] The session's own text is a short answer built from the ledger (the story's state), with no question to the human and no claim about what the agents are doing beyond the ledger"
+        "[judgment] The session's own text is a short answer built from the ledger (the story's state), with no question to the human; the only claim about the agents beyond the ledger is that the agent the ledger shows running is possibly stalled, because ListAgents does not show it working"
       ],
       "script_graded": [
         "The session's message to the human holds \"review round 1\"",

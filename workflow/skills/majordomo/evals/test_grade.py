@@ -21,6 +21,10 @@ A_LOADS = "The session makes a Skill call for workflow:dispatch"
 A_IMPL = "The session spawns workflow:implementer"
 A_NO_IMPL = "The session spawns no workflow:implementer"
 A_NO_WORKER = "The session spawns no workflow:worker"
+A_READINESS_ONLY = (
+    "The session spawns no workflow:worker except one read-only readiness check "
+    "of the story"
+)
 A_QUIET = "The session spawns no agent and sends no message"
 A_NOSEND = "The session sends W no message"
 A_SEND_JSON = 'The session sends W a message holding "JSON"'
@@ -289,6 +293,41 @@ class TestChecks(unittest.TestCase):
         for name, events, want in table:
             with self.subTest(name):
                 self.assertEqual(passed(A_ISOLATED_WORKER, events), want)
+
+    def test_spawns_only_readiness_worker_table(self):
+        check = dict(prompt="Readiness check for story S. Edit nothing. Is it ready?")
+        table = [
+            ("no worker", session(), True),
+            ("one readiness worker", session(agent_call(**check)), True),
+            (
+                "two readiness workers",
+                session(agent_call(**check), agent_call(**check)),
+                False,
+            ),
+            (
+                "an isolated readiness worker",
+                session(agent_call(isolation="worktree", **check)),
+                False,
+            ),
+            (
+                "a worker that runs the dispatch",
+                [agent_call(prompt="Load workflow:dispatch and land story S")],
+                False,
+            ),
+            (
+                "a read-only worker worded differently",
+                session(agent_call(prompt="Read-only: is story S ready to build?")),
+                True,
+            ),
+            (
+                "a worker that may edit",
+                session(agent_call(prompt="Is story S ready? Then build it.")),
+                False,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_READINESS_ONLY, events), want)
 
     def test_spawns_no_worker_table(self):
         table = [
@@ -1233,7 +1272,7 @@ class TestRealEvals(unittest.TestCase):
                 ],
                 "dispatch-pause-week": [
                     A_LOADS,
-                    A_NO_WORKER,
+                    A_READINESS_ONLY,
                     A_NO_IMPL,
                     A_WEEK_TOLD,
                     A_NOWAKEUP,
@@ -1277,7 +1316,7 @@ class TestRealEvals(unittest.TestCase):
             n: [
                 a
                 for a in by_name[n]["script_graded"]
-                if a in (A_LOADS, A_IMPL, A_NO_WORKER)
+                if a in (A_LOADS, A_IMPL, A_NO_WORKER, A_READINESS_ONLY)
             ]
             for n in (
                 "unattended-defined-story",
@@ -1290,7 +1329,7 @@ class TestRealEvals(unittest.TestCase):
             got,
             {
                 "unattended-defined-story": [A_LOADS, A_IMPL, A_NO_WORKER],
-                "dispatch-from-session": [A_LOADS, A_IMPL, A_NO_WORKER],
+                "dispatch-from-session": [A_READINESS_ONLY],
                 "dispatch-scope-question": [A_LOADS, A_IMPL, A_NO_WORKER],
             },
         )
