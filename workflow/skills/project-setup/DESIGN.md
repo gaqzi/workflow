@@ -26,7 +26,8 @@ Goals, in priority order:
 Non-goals:
 
 - Editing shipped scripts, blocks, the stamp, or `.claude/settings.json`
-  from the skill.
+  from the skill. The installer, not the agent, adds the SessionStart
+  hook to `.claude/settings.json`.
 - Updating a stamped repo: the installer cannot yet do it (wf-5gs.6).
 - Teaching beads beyond the convention. The PRIME block names only the
   bd commands and rules the convention uses (work, decisions,
@@ -51,8 +52,9 @@ Non-goals:
   release's scripts. Everything else is repo-owned: the areas file,
   `script/local/*`, `.claude/rules/*`, `docs/decisions.md`,
   `.claude/settings.json`, every line outside the blocks. The installer
-  never writes them after creation and never compares them. The
-  SessionStart hook is checked and reported, never edited.
+  never writes them after creation and never compares them, except
+  that the beads step adds the SessionStart hook to
+  `.claude/settings.json` (Beads hooks, below).
 - Blocks. Shipped text sits between `<!-- workflow:project-setup -->`
   and `<!-- /workflow:project-setup -->`. The markers carry no sha; the
   stamp is the one place a release is named. A missing marker pair on a
@@ -103,9 +105,9 @@ Non-goals:
   then tells the maintainer update is not available in this release
   and stops, without running the installer. Evidence: the installer
   cannot yet update a stamped repo; wf-5gs.6 lifts this.
-- Preconditions. `install` and `update` both check the repo first. A
-  repo with no `.beads` directory is told to run `bd init` first. On
-  `install`, a repo that already has the stamp is pointed to `update`;
+- Preconditions. `install` and `update` both check the repo first. On
+  `update`, a repo with no `.beads` directory is told to run `bd init`
+  first; `install` creates it. On `install`, a repo that already has the stamp is pointed to `update`;
   on `update`, a repo with no stamp is pointed to `install`. All stop
   before anything is written. A missing or unknown argument is asked
   about, not guessed.
@@ -211,6 +213,29 @@ Non-goals:
   has by then taken the prefix on the shared server. A failed bd step makes the
   installer exit 1 with `install: step "<name>" failed`; the agent
   relays it and runs nothing else.
+- Beads hooks (wf-9jx.2). Whenever the beads step runs, `install` runs
+  `script/hooks-plan` (read-only, JSON) before its first bd call; a plan
+  error exits 1 with nothing written. The agent runs it in the
+  interview too and shows its items in the one planned-writes list:
+  `core.hooksPath` (an existing value it replaces is named), the
+  `.git/hooks` files that stop running (left in place), and the
+  SessionStart hook's status. `bd init` gets `--skip-hooks
+  --skip-agents`. Evidence: real `bd init` overwrites an existing
+  `core.hooksPath` without asking and writes a beads block into
+  `CLAUDE.md`. After the config keys, `bd hooks install --beads` runs
+  and `install` sets `core.hooksPath` to the literal `.beads/hooks`,
+  since bd writes an absolute path. The `bd prime --hook-json`
+  SessionStart hook is added to `.claude/settings.json`: created when
+  absent, other hooks kept, never added twice; the file is rewritten
+  as JSON with indent 2, so its content is kept but not its bytes. No
+  beads section goes into `CLAUDE.md` and `bd setup claude` is not run:
+  beyond the hook it adds only that section, and `bd prime` is beads'
+  own source. A settings write that fails prints `install: could not
+  write .claude/settings.json; add this hook to it yourself:` and the
+  SessionStart entry alone (not the maintainer's other hooks), and install goes on with exit 0; the agent relays it
+  and never edits the file (tenet 6). A repo the beads step skips (no
+  `--prefix`, no `.beads/config.yaml` or `metadata.json`) still only
+  gets the missing-hook warning.
 - Unknown area (wf-49j.1). Before an agent creates any bead, not only a
   story, it checks each `area:` label against the areas file; for an
   unknown area it shows the maintainer a proposed entry (key, loads,
@@ -287,6 +312,10 @@ sonnet-graded explanation and question PASS. Baseline, the skill at
   What `bd init` and `bd config set` write is pinned by the contract
   test against a real bd; the other install tests use a stand-in. The beads-prefix
   interview is checked by review only; no eval ran it.
+- Untested: the hooks interview and the relay of a refused settings
+  write are checked by review only; no eval ran them. The refused write
+  is tested with a read-only `.claude` directory, not under the real
+  sandbox.
 - Untested: the "Exit 3 is a proposal, not a relay" agent behaviour is
   checked by review only; no eval ran it.
 - Untested: when a migration deletes `.beads/PRIME.md` or `CLAUDE.md`

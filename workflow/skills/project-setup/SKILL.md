@@ -40,8 +40,14 @@ The skill's base directory is given when the skill loads. Quote the
 root, the base directory, and the JSON in single quotes; write any `'`
 in them as `'\''`.
 
-Relay what it prints as it is. If it warns that the SessionStart hook
-is missing, relay the warning and leave settings alone. On exit 2
+Relay what it prints as it is. The installer adds beads' SessionStart
+hook to `.claude/settings.json`; you never edit that file. If it prints
+`install: could not write .claude/settings.json; add this hook to it
+yourself:`, relay it as it is: show `.claude/settings.json` and the hook
+entry printed after that line, tell the maintainer to add it to the
+`hooks.SessionStart` list themselves, and say the install carried on. Do not rerun the installer for it. A
+warning that the SessionStart hook is missing is relayed the same way,
+with settings left alone. On exit 2
 caused by a command you built yourself (the JSON, its quoting), fix it,
 show it again, and ask again. An exit 2 whose message is about
 `--areas` (not a JSON document, keys outside the pattern) is yours when
@@ -159,7 +165,25 @@ built: each key with its wanted value and status. `add` will be
 written, `keep` is already so, `differs` is shown with its current
 value and left as it is; an existing key is never overwritten.
 
-Show this list together with the areas, once. One yes covers both and
+Then run `'<base-dir>/script/hooks-plan' --repo '<root>'` (quoted the
+same way). If it exits non-zero, prints something that is not JSON, or
+sets `error`, relay the output and stop. Add its items to the planned
+writes, as it reports them:
+
+- `core_hooks_path`: git's `core.hooksPath` set to its `wanted`
+  (`.beads/hooks`). For `replaces`, say the current value (`now`, such
+  as `.husky`) will be replaced; `keep` is already so.
+- `git_hooks_files`: name each path (such as `.git/hooks/pre-commit`)
+  as no longer running once `core.hooksPath` is set. The files are left
+  in place.
+- `session_hook`: the SessionStart hook running `bd prime --hook-json`
+  in its `file`, with its status: `create` makes the file, `add` adds
+  the hook and keeps the other hooks, `keep` is already there.
+
+No beads section is added to `CLAUDE.md`, and `bd setup claude` is not
+run: `bd prime`, through the hook, is beads' own guidance.
+
+Show these writes together with the areas, once. One yes covers both and
 runs the installer: the first form with `--prefix '<chosen>'`, or the
 second form when there is an existing prefix. A no stops and
 writes nothing; no `.beads` directory is created.
