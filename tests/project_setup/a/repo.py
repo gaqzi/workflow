@@ -115,6 +115,27 @@ class RepoBuilder:
             ".beads/metadata.json", f'{{"dolt_database": "{database}"}}\n'
         )
 
+    def with_git_repo(self):
+        """After the steps before it, the root is a git repo with no commits."""
+        self._steps.append(
+            lambda root: subprocess.run(
+                ["git", "init", "-q"], cwd=root, check=True, capture_output=True
+            )
+        )
+        return self
+
+    def with_git_config(self, key, value):
+        """After the steps before it, the repo's local git config sets key to value."""
+        self._steps.append(
+            lambda root: subprocess.run(
+                ["git", "config", "--local", key, value],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+        )
+        return self
+
     def with_script_dir(self):
         self._steps.append(lambda root: (root / "script").mkdir(exist_ok=True))
         return self
