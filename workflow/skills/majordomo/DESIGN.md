@@ -634,6 +634,15 @@ ruled out a shared write area. The sandbox is the outer limit. The list
 grows only by a need the user approves, because a wider list lets an
 eval session run commands nobody checked.
 
+**Agents open with the facts of their job.** Each file in
+workflow/agents/ states in its opening paragraph that the agent does
+one thread of work and may be continued, that its brief is its whole
+context, who lands its work (or that it changes nothing), who reads
+it, and in one sentence what the role's work enables. The human wants
+to work with agents the way they work with humans, so a new hire's
+orientation is the model (Counting House, wf-gfz). The enabling
+sentence names no target and no individual agent. (wf-b6o)
+
 ### Alternatives considered
 
 - Forking for context-heavy threads, and an index of every installed

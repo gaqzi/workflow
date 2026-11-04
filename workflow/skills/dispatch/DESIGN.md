@@ -499,6 +499,15 @@ is deleted at close-out and a ledger kept only for them would read as
 an open epic to the next dispatch. Matches majordomo's rule for a
 locked worktree. Forced by wf-07w and wf-r01-bump (wf-av6).
 
+**Agents open with the facts of their job.** Each file in
+workflow/agents/ states in its opening paragraph that the agent does
+one thread of work and may be continued, that its brief is its whole
+context, who lands its work (or that it changes nothing), who reads
+it, and in one sentence what the role's work enables. The human wants
+to work with agents the way they work with humans, so a new hire's
+orientation is the model (Counting House, wf-gfz). The enabling
+sentence names no target and no individual agent. (wf-b6o)
+
 ### Alternatives considered
 
 - Adopting superpowers or compound-engineering whole. Rejected: each
