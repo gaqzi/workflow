@@ -39,6 +39,7 @@ from project_setup.shims import (
     BEADS_HOOK_FILES,
     HOOKS_INSTALL_CALL,
     INIT_CALL,
+    REMOTE_LIST_CALL,
     SHARED_SERVER_CALL,
     bd_calls_path,
     fake_bd_env,
@@ -52,7 +53,13 @@ OWN_PRE_COMMIT = b"#!/bin/sh\necho our own pre-commit\n"
 REFUSAL = (
     "install: could not write .claude/settings.json; add this hook to it yourself:"
 )
-FIRST_RUN_CALLS = (INIT_CALL, SHARED_SERVER_CALL, AUTO_COMMIT_CALL, HOOKS_INSTALL_CALL)
+BEFORE_THE_BACKUP_PLAN = (
+    INIT_CALL,
+    SHARED_SERVER_CALL,
+    AUTO_COMMIT_CALL,
+    HOOKS_INSTALL_CALL,
+)
+FIRST_RUN_CALLS = (*BEFORE_THE_BACKUP_PLAN, REMOTE_LIST_CALL)
 NO_GLOBAL_GIT_CONFIG = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
 SESSION_START_ONLY = """\
 {
@@ -234,7 +241,9 @@ def hooks_install_of(
         ),
     }
 
-    ran = run_install(root, "--areas", API_AND_WEB_AREAS, *args, env=env)
+    ran = run_install(
+        root, "--areas", API_AND_WEB_AREAS, *args, "--remote", "skip", env=env
+    )
 
     calls_path = bd_calls_path(tmp_path)
     return HooksInstall(
@@ -325,6 +334,7 @@ ROWS = [
         {"fail_on": "hooks install"},
         hooks_install(
             exit_code=1,
+            bd_calls=BEFORE_THE_BACKUP_PLAN,
             hooks_path=None,
             beads_hook_files=(),
             settings=SettingsState("absent", None),
@@ -391,7 +401,16 @@ def test_a_written_settings_file_is_named_in_one_line_of_the_output(tmp_path):
     root = fresh().without_settings().build(tmp_path / "repo")
     env = {**fake_bd_env(tmp_path, shared_home(tmp_path)), **NO_GLOBAL_GIT_CONFIG}
 
-    ran = run_install(root, "--areas", API_AND_WEB_AREAS, "--prefix", "sh", env=env)
+    ran = run_install(
+        root,
+        "--areas",
+        API_AND_WEB_AREAS,
+        "--prefix",
+        "sh",
+        "--remote",
+        "skip",
+        env=env,
+    )
 
     naming_it = [
         line

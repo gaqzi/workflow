@@ -1,6 +1,6 @@
 #!/bin/sh
 # Usage: script/install [--to <repo>] --areas <json> [--release <name>]
-#                       [--prefix <prefix>]
+#                       [--prefix <prefix>] [--remote <url|skip>]
 #
 # Exit codes: 0 done, 1 refused or failed, 2 bad arguments, 3 .beads/PRIME.md
 # is a symlink or hard-linked to another file (refused before any write).
@@ -49,6 +49,17 @@
 # settings are written to .claude/settings.json (when the plan has any). If
 # that file cannot be written, install prints the hook JSON to add by hand
 # and goes on.
+#
+# Backup step (the end of the beads step): script/backup-plan --repo <repo>
+# [--remote X] is run before the first bd call, after the beads and hooks
+# plans. A plan error exits 1 with nothing written, and so does a plan that
+# asks (a repo with no git origin and no --remote), naming `--remote
+# <url|skip>`. After the hooks step it plans again. With skip it prints
+# "backup skipped" and does nothing else. Otherwise it removes the dolt
+# remote origin when the plan replaces it, adds it with --allow-git-origin
+# when the plan adds or replaces it, sets sync.remote unless the plan keeps
+# it, and always runs `bd dolt push`. A failing push exits 1 with bd's output
+# and the remote stays.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -56,6 +67,7 @@ to=$PWD
 areas=
 release=
 prefix=
+remote=
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -63,6 +75,7 @@ while [ $# -gt 0 ]; do
     --areas) [ $# -ge 2 ] || { echo "install: --areas needs a json document" >&2; exit 2; }; areas=$2; shift ;;
     --release) [ $# -ge 2 ] || { echo "install: --release needs a release name" >&2; exit 2; }; release=$2; shift ;;
     --prefix) [ $# -ge 2 ] || { echo "install: --prefix needs a prefix" >&2; exit 2; }; prefix=$2; shift ;;
+    --remote) [ $# -ge 2 ] || { echo "install: --remote needs a url or skip" >&2; exit 2; }; remote=$2; shift ;;
     *) echo "install: unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -366,6 +379,49 @@ plan_hooks() {
   fi
 }
 
+# Plans the dolt backup remote into $backup_plan; a plan that cannot proceed
+# exits 1.
+plan_backup() {
+  set -- --repo "$to"
+  [ -z "$remote" ] || set -- "$@" --remote "$remote"
+  backup_plan=$("$here/script/backup-plan" "$@") ||
+    { echo "install: backup-plan failed for $to; nothing was written" >&2; exit 1; }
+  backup_plan_error=$(printf '%s\n' "$backup_plan" | jq -r '.error // empty')
+  if [ -n "$backup_plan_error" ]; then
+    echo "install: $backup_plan_error; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# Refuses, before any write, a repo whose backup remote the plan has to ask for.
+refuse_unanswered_backup() {
+  plan_backup
+  if [ "$(printf '%s\n' "$backup_plan" | jq -r '.remote.status')" = ask ]; then
+    echo "install: $to has no git origin to back up to; pass --remote <url|skip>; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# The backup step: plan again now that bd init may have set the remote, then
+# make the dolt remote and sync.remote match the plan and push.
+run_backup_step() {
+  plan_backup
+  remote_status=$(printf '%s\n' "$backup_plan" | jq -r '.remote.status')
+  if [ "$remote_status" = skip ]; then
+    echo "backup skipped"
+    return
+  fi
+  wanted=$(printf '%s\n' "$backup_plan" | jq -r '.remote.wanted')
+  [ "$remote_status" != replaces ] || run_bd_step "bd dolt remote remove" dolt remote remove origin
+  case "$remote_status" in
+    add | replaces) run_bd_step "bd dolt remote add" dolt remote add origin "$wanted" --allow-git-origin ;;
+  esac
+  if [ "$(printf '%s\n' "$backup_plan" | jq -r '.sync_remote.status')" != keep ]; then
+    run_bd_step "bd config set sync.remote" config set sync.remote "$wanted"
+  fi
+  run_bd_step "bd dolt push" dolt push
+}
+
 # Writes the settings text the hooks plan holds, if any, to
 # .claude/settings.json; when that cannot be written, shows the text to add.
 write_session_hook() {
@@ -397,6 +453,7 @@ run_hooks_step() {
 run_beads_step() {
   plan_hooks
   plan_beads
+  refuse_unanswered_backup
   if [ "$(printf '%s\n' "$plan" | jq -r '.init')" = true ]; then
     chosen=$(printf '%s\n' "$plan" | jq -r '.writes[] | select(.key == "issue-prefix") | .wanted')
     run_bd_step "bd init" init --prefix "$chosen" --shared-server --non-interactive --skip-hooks --skip-agents
@@ -411,6 +468,7 @@ run_beads_step() {
       fi
     done
   run_hooks_step
+  run_backup_step
 }
 
 if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then

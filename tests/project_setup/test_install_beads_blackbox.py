@@ -37,6 +37,7 @@ from project_setup.shims import (
     BD_INIT_CONFIG,
     HOOKS_INSTALL_CALL,
     INIT_CALL,
+    REMOTE_LIST_CALL,
     SHARED_SERVER_CALL,
     bd_calls_path,
     fake_bd_env,
@@ -83,6 +84,7 @@ def beads_install(**overrides):
                 SHARED_SERVER_CALL,
                 AUTO_COMMIT_CALL,
                 HOOKS_INSTALL_CALL,
+                REMOTE_LIST_CALL,
             ),
             config=BD_INIT_CONFIG + PREFIX_SH + SHARED_SERVER_TRUE + AUTO_COMMIT_ON,
             beads_dir_exists=True,
@@ -117,7 +119,9 @@ def beads_install_of(start, tmp_path, args, needle="", fail_on="", taken=()):
     root = start.build(tmp_path / "repo")
     env = fake_bd_env(tmp_path, shared_home(tmp_path, *taken), fail_on)
 
-    ran = run_install(root, "--areas", API_AND_WEB_AREAS, *args, env=env)
+    ran = run_install(
+        root, "--areas", API_AND_WEB_AREAS, *args, "--remote", "skip", env=env
+    )
 
     return BeadsInstall(
         exit_code=ran.exit_code,
@@ -220,7 +224,13 @@ def test_an_install_with_no_prefix_and_no_config_skips_the_beads_step(tmp_path):
     assert got == beads_install(bd_calls=(), config=None)
 
 
-BD_INITIALISED_CALLS = (SHARED_SERVER_CALL, AUTO_COMMIT_CALL, HOOKS_INSTALL_CALL)
+BD_INITIALISED_CALLS = (
+    REMOTE_LIST_CALL,
+    SHARED_SERVER_CALL,
+    AUTO_COMMIT_CALL,
+    HOOKS_INSTALL_CALL,
+    REMOTE_LIST_CALL,
+)
 
 
 @pytest.mark.parametrize(
