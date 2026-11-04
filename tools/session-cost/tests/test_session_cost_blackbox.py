@@ -53,3 +53,9 @@ def test_show_refuses_when_ccli_log_lacks_a_turns_tokens(fake_ccli_on_path):
     got = observed_refusal(fake_ccli_on_path.run("show", SESSION))
 
     assert got == refusal(stderr="ccli log JSON lacks turns[1].tokens")
+
+
+def test_show_refuses_an_unknown_session_with_ccli_own_message(fake_ccli_on_path):
+    got = observed_refusal(fake_ccli_on_path.run("show", "zzzzzzzz"))
+
+    assert got == refusal(stderr='ccli: no session matches "zzzzzzzz"')
