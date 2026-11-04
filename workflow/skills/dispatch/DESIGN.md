@@ -145,6 +145,19 @@ implementer; when the next step is a review (the usual one after DONE)
 it carries the section into the reviewer's prompt and resumes nothing. Scouts and reviewers are deliberately out.
 Untested by eval.
 
+**Relayed frustration names the rule at fault, not the agent (wf-lq6).**
+Fix rounds holds the same rule as majordomo's Briefing: quote the
+rule at stake from the brief the agent actually holds (brief.md, fix-brief.md or
+the reviewer's spawn prompt), say what to do about the work, ask how to
+make sure the problem does not happen again (any kind of fix) without
+applying it; the suggestion goes to the user before anything acts on it;
+no brief rule means say so and propose one. It holds at any stage, Build
+included. A reviewer drops a finding only under a rule its prompt
+already holds; a rule the coordinator proposes goes to the user first,
+and a `must` is never withdrawn this way (it goes up as a finding to
+reject, with a recommendation). Nothing about the agent's care, effort or ability. Untested by
+eval.
+
 **Triage selects findings; not all are applied.** Order is spec, then
 security, then quality. Every `must` is selected; a `should` is
 selected when cheap and in the diff or flagged twice; the rest is

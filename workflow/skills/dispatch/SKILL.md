@@ -325,6 +325,27 @@ no status line (see Build), spawn no replacement: tell the user which
 story, or the feature's fix round, could not be resumed, and that
 story or the feature waits for their answer (decision wf-yiz).
 
+When the user's pushback is about an implementer's or a reviewer's
+work ("it keeps lumping commits together"), at any stage and Build
+included, the next message to that agent names the rule at fault, not
+the agent. Find the rule the work broke in the brief the agent
+actually holds (`brief.md` otherwise, `fix-brief.md` for a fresh
+implementer on a fix round, the spawn prompt for a reviewer); quote it
+as the rule at stake, say what to do about the work (split the commit
+into three; for a reviewer, drop or redo a finding only under a rule
+its prompt already holds), and ask the agent to suggest how to make
+sure the problem the pushback names does not happen again; any kind of
+fix will do. Ask it to return the suggestion without applying it; put
+it to the user before anything acts on it, and when it is a rule's
+text, an allowlist or a hook, show the text where it would sit and ask
+for the go or the change (majordomo's frozen-text message,
+"Decisions"). When the
+brief has no rule behind the complaint, say so, propose the rule in a
+line ("commit per change"), and ask the same. A rule you propose goes
+to the user before any reviewer drops a finding under it, and a `must`
+is never withdrawn this way: it goes to the user as a finding to
+reject, with your recommendation. Say nothing about the agent's care, effort or ability.
+
 A finding the implementer disputes is an escalation, not a debate. Put
 it to the user with both texts.
 

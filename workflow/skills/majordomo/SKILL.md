@@ -319,6 +319,21 @@ apply it, until the user approves. A brief for a review worker, or
 for a worker changing text the user has read, asks for a change map
 in the form "Decisions" gives.
 
+When the user's pushback is about an agent's work ("it keeps ignoring
+the scope"), the next message you send that agent names the rule at
+fault, not the agent. Find the rule the work broke in the agent's
+brief; quote it as the rule at stake, say what to do about the work
+(revert the out-of-scope edit), and ask the agent to suggest how to
+make sure the problem the pushback names does not happen again; any
+kind of fix will do. Ask it to return the suggestion without applying
+it; put it to the user before anything acts on it, through the
+frozen-text message ("Decisions") when it is a rule's text, an
+allowlist or a hook. When the brief has no rule behind the complaint,
+say so, propose the rule in a line, and ask the same. Say nothing about
+the agent's care, effort or ability. This applies to any agent you
+relay the user's pushback to; dispatch carries its own copy for its
+implementers and reviewers.
+
 These rules are for your workers and scouts. The briefs of dispatch's
 implementer and reviewers follow dispatch's template, not these rules.
 

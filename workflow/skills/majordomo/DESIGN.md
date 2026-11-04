@@ -552,6 +552,18 @@ is resumed only before a step that edits. Scouts and dispatch's reviewers are de
 working with agents as with humans means they can say what they took
 on trust or dropped. Untested by eval.
 
+**Relayed frustration names the rule at fault, not the agent (wf-lq6).**
+The next message to an agent the user pushed back on quotes the brief's
+rule it broke, says what to do about the work, and asks the agent how
+to make sure the problem does not happen again (any kind of fix, not
+only the rule or brief; the human does not necessarily know the
+perfect fix), returned without being applied and put to the user before
+anything acts on it; with no such rule it says so and proposes one. It
+never speaks of the agent's care, effort or ability. Why: a complaint
+is against the machine, a call to fix it (Counting House,
+"Remonstrance, not reprimands"). Lives in Briefing and dispatch's Fix
+rounds only (dispatch carries its own copy), no agent file. Untested by eval.
+
 **A message about passages of text shows each passage in context
 (wf-lwo).** A decision or a relayed worker's finding about passages
 quotes each passage and the whole paragraph holding it, under its
