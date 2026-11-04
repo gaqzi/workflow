@@ -3,8 +3,10 @@
 from itertools import takewhile
 
 import a
+import pytest
 from session_cost import render
 
+FIRST_HEADER = "#1 Load workflow:majordomo. Goal: run the whole-skill eval"
 BEAD_HEADER = "#2 the evals are supposed to be run because of a bead"
 
 
@@ -66,3 +68,106 @@ def test_numbers_above_a_thousand_have_separators():
     got = render.render(output.build()).split("\n")[3]
 
     assert got == "claude-opus-5-5  in 8  out 1,234,567  cr 138,217  cw 31,138  $0.29"
+
+
+def tokens_of(model, output):
+    return {model: a.tokens().zero().with_output(output).build()}
+
+
+def implementer_with_tester():
+    subtree = {**tokens_of(a.MODEL, 4000), **tokens_of(a.SONNET, 900)}
+    return (
+        a.agent()
+        .with_subtree(subtree)
+        .with_subtree_cost_by_model({a.MODEL: 1.5, a.SONNET: 0.2})
+        .with_children([a.agent().test_writer().build()])
+        .build()
+    )
+
+
+def turn_six():
+    total = {**tokens_of(a.MODEL, 10222), **tokens_of(a.SONNET, 900)}
+    return (
+        a.turn()
+        .with_seq(6)
+        .with_headline("1: yes, this is fair")
+        .with_total(total)
+        .with_total_cost_by_model({a.MODEL: 1.83, a.SONNET: 0.2})
+        .with_agents([implementer_with_tester()])
+        .build()
+    )
+
+
+def turn_six_text():
+    return render.render(a.output().with_turns([turn_six()]).build())
+
+
+def test_a_turn_with_agents_lists_them_depth_first_under_its_model_lines():
+    got = turn_six_text()
+
+    assert got == (
+        "Whole-skill eval check for majordomo\n"
+        "\n"
+        "#6 1: yes, this is fair\n"
+        "claude-opus-5-5  in 0  out 10,222  cr 0  cw 0  $1.83\n"
+        "claude-sonnet-5-5  in 0  out 900  cr 0  cw 0  $0.20\n"
+        "  workflow:implementer Implement zg-bam.15\n"
+        "    claude-opus-5-5  in 0  out 4,000  cr 0  cw 0  $1.50\n"
+        "    claude-sonnet-5-5  in 0  out 900  cr 0  cw 0  $0.20\n"
+        "    workflow:test-writer Write tests zg-bam.15\n"
+        "      claude-sonnet-5-5  in 0  out 900  cr 0  cw 0  $0.20\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("index", "indent"),
+    [
+        pytest.param(5, 2, id="a_depth_1_label_has_2_spaces"),
+        pytest.param(6, 4, id="a_depth_1_model_line_has_4_spaces"),
+        pytest.param(8, 4, id="a_depth_2_label_has_4_spaces"),
+        pytest.param(9, 6, id="a_depth_2_model_line_has_6_spaces"),
+    ],
+)
+def test_an_agent_line_is_indented_by_its_depth(index, indent):
+    line = turn_six_text().split("\n")[index]
+
+    assert len(line) - len(line.lstrip(" ")) == indent
+
+
+def test_a_turn_model_line_takes_its_cost_from_the_per_model_map_not_the_turn_total():
+    turn = a.turn().with_total_cost_usd(9.99).with_total_cost_by_model({a.MODEL: 0.29})
+
+    got = block(
+        render.render(a.output().with_turns([turn.build()]).build()), FIRST_HEADER
+    )
+
+    assert got[1] == "claude-opus-5-5  in 8  out 844  cr 138,217  cw 31,138  $0.29"
+
+
+def test_an_agent_model_line_takes_its_cost_from_the_subtree_per_model_map():
+    agent = (
+        a.agent().with_subtree_cost_usd(9.99).with_subtree_cost_by_model({a.MODEL: 1.5})
+    )
+    turn = a.turn().with_agents([agent.build()])
+
+    got = render.render(a.output().with_turns([turn.build()]).build()).split("\n")[5]
+
+    assert got == "    claude-opus-5-5  in 0  out 4,000  cr 0  cw 0  $1.50"
+
+
+def test_a_turn_total_over_two_models_has_a_line_per_model_with_that_models_cost():
+    total = {**tokens_of(a.MODEL, 10222), **tokens_of(a.SONNET, 900)}
+    turn = (
+        a.turn()
+        .with_total(total)
+        .with_total_cost_by_model({a.MODEL: 1.83, a.SONNET: 0.2})
+    )
+
+    got = block(
+        render.render(a.output().with_turns([turn.build()]).build()), FIRST_HEADER
+    )
+
+    assert got[1:] == [
+        "claude-opus-5-5  in 0  out 10,222  cr 0  cw 0  $1.83",
+        "claude-sonnet-5-5  in 0  out 900  cr 0  cw 0  $0.20",
+    ]

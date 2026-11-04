@@ -10,14 +10,26 @@ def render(output):
     for turn in output["turns"]:
         lines.append("")
         lines.append(f"#{turn['seq']} {turn['headline'][:HEADLINE_WIDTH]}")
-        lines.extend(_model_lines(turn["total"], turn["total_cost_usd"]))
+        lines.extend(_model_lines(turn["total"], turn["total_cost_by_model"], 0))
+        for agent in turn["agents"]:
+            lines.extend(_agent_lines(agent, 1))
     return "\n".join(lines) + "\n"
 
 
-def _model_lines(tokens_by_model, cost_usd):
-    # One transcript model so far, so the turn's whole cost is that model's.
+def _agent_lines(agent, depth):
+    lines = [" " * (2 * depth) + agent["label"]]
+    lines.extend(
+        _model_lines(agent["subtree"], agent["subtree_cost_by_model"], depth + 1)
+    )
+    for child in agent["children"]:
+        lines.extend(_agent_lines(child, depth + 1))
+    return lines
+
+
+def _model_lines(tokens_by_model, cost_by_model, depth):
+    indent = " " * (2 * depth)
     return [
-        f"{model}  in {t['input']:,}  out {t['output']:,}"
-        f"  cr {t['cache_read']:,}  cw {t['cache_write']:,}  ${cost_usd:,.2f}"
+        f"{indent}{model}  in {t['input']:,}  out {t['output']:,}"
+        f"  cr {t['cache_read']:,}  cw {t['cache_write']:,}  ${cost_by_model[model]:,.2f}"
         for model, t in tokens_by_model.items()
     ]
