@@ -1,5 +1,6 @@
 """PATH shims that fail one command, for the install failure tests."""
 
+import json
 import os
 import shutil
 
@@ -54,6 +55,10 @@ INIT_CALL = (
 SHARED_SERVER_CALL = "config set dolt.shared-server true"
 AUTO_COMMIT_CALL = "config set dolt.auto-commit on"
 HOOKS_INSTALL_CALL = "hooks install --beads"
+REMOTE_LIST_CALL = "dolt remote list --json"
+PUSH_CALL = "dolt push"
+# Where the shim keeps the dolt remotes of a repo, one "name url" per line.
+FAKE_DOLT_REMOTES = ".beads/fake-dolt-remotes"
 BEADS_HOOK_FILES = (
     "post-checkout",
     "post-merge",
@@ -64,6 +69,17 @@ BEADS_HOOK_FILES = (
 
 FAKE_BD = """#!/bin/sh
 echo "$*" >> "$BD_SHIM_LOG"
+store=.beads/fake-dolt-remotes
+derived_url() {
+  case "$1" in
+    https://*) echo "git+https://${1#https://}" ;;
+    http://*) echo "git+http://${1#http://}" ;;
+    ssh://*) echo "git+ssh://${1#ssh://}" ;;
+    file://*) echo "git+file://${1#file://}" ;;
+    /*) echo "git+file://$1" ;;
+    *:*) rest=${1#*:}; echo "git+ssh://${1%%:*}/${rest#/}" ;;
+  esac
+}
 [ "$1" = init ] && mkdir -p .beads
 case "$*" in "$BD_SHIM_FAIL"*) [ -n "$BD_SHIM_FAIL" ] && { echo boom; exit 1; };; esac
 case "$1" in
@@ -77,6 +93,51 @@ case "$1" in
     printf '# issue-prefix: ""\\n# dolt:\\n#   shared-server: false\\n' > .beads/config.yaml
     printf '{"dolt_database": "%s"}\\n' "$prefix" > .beads/metadata.json
     [ -z "$shared" ] || mkdir -p "$HOME/.beads/shared-server/dolt/$prefix"
+    origin=$(git config --get remote.origin.url 2>/dev/null)
+    if [ -n "$origin" ]; then
+      url=$(derived_url "$origin")
+      case "$origin" in
+        /*|file://*) printf 'sync:\\n    remote: %s\\n' "$origin" >> .beads/config.yaml ;;
+        *) printf 'sync:\\n    remote: "%s"\\n' "$url" >> .beads/config.yaml ;;
+      esac
+      echo "origin $url" > "$store"
+    fi
+    ;;
+  dolt)
+    case "$2 $3" in
+      "remote list")
+        if [ "$4" = --json ]; then
+          printf '['
+          sep=
+          [ ! -f "$store" ] || while read -r name url; do
+            printf '%s{"name": "%s", "url": "%s", "sql_url": "%s", "status": "ok"}' "$sep" "$name" "$url" "$url"
+            sep=,
+          done < "$store"
+          printf ']\\n'
+        elif [ -s "$store" ]; then
+          while read -r name url; do printf '%-20s %s\\n' "$name" "$url"; done < "$store"
+        else
+          echo "No remotes configured."
+        fi
+        ;;
+      "remote add")
+        name=$4
+        url=$5
+        allowed=
+        for arg in "$@"; do [ "$arg" = --allow-git-origin ] && allowed=1; done
+        origin=$(git config --get remote.origin.url 2>/dev/null)
+        if [ -n "$origin" ] && [ "$(derived_url "$origin")" = "$url" ] && [ -z "$allowed" ]; then
+          echo "Error: refusing to add \\"$url\\" as a Dolt remote - this URL matches the git origin." >&2
+          exit 1
+        fi
+        { grep -v "^$name " "$store" 2>/dev/null; echo "$name $url"; } > "$store.tmp"
+        mv "$store.tmp" "$store"
+        ;;
+      "remote remove")
+        grep -v "^$4 " "$store" > "$store.tmp"
+        mv "$store.tmp" "$store"
+        ;;
+    esac
     ;;
   hooks)
     mkdir -p .beads/hooks
@@ -93,6 +154,11 @@ case "$1" in
       dolt.*)
         grep -q '^dolt:' .beads/config.yaml || echo 'dolt:' >> .beads/config.yaml
         printf '    %s: %s\\n' "${key#dolt.}" "$value" >> .beads/config.yaml
+        ;;
+      sync.*)
+        grep -v -e '^sync:$' -e '^    remote: ' .beads/config.yaml > .beads/config.yaml.tmp
+        mv .beads/config.yaml.tmp .beads/config.yaml
+        printf 'sync:\\n    remote: %s\\n' "$value" >> .beads/config.yaml
         ;;
       *) printf '%s: %s\\n' "$key" "$value" >> .beads/config.yaml ;;
     esac
@@ -129,7 +195,19 @@ def fake_bd_env(tmp_path, home, fail_on=""):
     `bd hooks install --beads` makes .beads/hooks with the five hook files
     and sets core.hooksPath to the ABSOLUTE path of that directory, as real
     bd does;
-    `bd config set dolt.K V` writes K nested under dolt:. A call whose
+    `bd config set dolt.K V` writes K nested under dolt:; `sync.remote V`
+    writes `sync:` with `    remote: "V"` under it. In a git repo with
+    remote.origin.url set, `bd init` adds the dolt remote origin at the
+    origin's derived url (scp-like -> git+ssh://host/path keeping user@,
+    https -> git+https, absolute path or file:// -> git+file://path) and
+    writes it as sync.remote, except that a path or file:// origin is written
+    raw and unquoted, as real bd does; with no origin it does
+    neither (contract/test_dolt_remote_read.py). The dolt remotes live in
+    FAKE_DOLT_REMOTES: `bd dolt remote list [--json]` reads them (a JSON list
+    of name/url entries), `remote add NAME URL [--allow-git-origin]` refuses
+    the origin's derived url without the flag and otherwise records it
+    (replacing the same name), `remote remove NAME` drops it, and `bd dolt
+    push` succeeds. A call whose
     arguments start with fail_on prints boom and exits 1 (init has made
     .beads first). HOME is `home`, where beads-plan looks for the shared
     dolt server by default.
@@ -148,3 +226,28 @@ def fake_bd_env(tmp_path, home, fail_on=""):
 
 def bd_calls_path(tmp_path):
     return tmp_path / "bd-calls.log"
+
+
+def bd_listing_dolt_remotes(tmp_path, remotes):
+    """An env whose PATH starts with a bd that answers `dolt remote list --json` with remotes (a list of dicts) and fails every other call."""
+    shim = tmp_path / "bd-remote-shim"
+    shim.mkdir()
+    (shim / "bd").write_text(
+        "#!/bin/sh\n"
+        'case "$*" in "dolt remote list --json") cat <<\'JSON\'\n'
+        f"{json.dumps(remotes)}\n"
+        "JSON\n"
+        "exit 0;; esac\n"
+        "exit 1\n"
+    )
+    (shim / "bd").chmod(0o755)
+    return {"PATH": f"{shim}:{os.environ['PATH']}"}
+
+
+def bd_printing(tmp_path, text, status):
+    """An env whose PATH starts with a bd that prints text and exits with status, whatever it is asked."""
+    shim = tmp_path / "bd-printing-shim"
+    shim.mkdir()
+    (shim / "bd").write_text(f"#!/bin/sh\necho '{text}'\nexit {status}\n")
+    (shim / "bd").chmod(0o755)
+    return {"PATH": f"{shim}:{os.environ['PATH']}"}
