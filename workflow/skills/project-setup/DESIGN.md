@@ -189,6 +189,28 @@ Non-goals:
   `.beads/PRIME.md` instead of its default text when the file exists,
   so the block replaced bd's own memory guidance and agents had no
   home for verified gotchas.
+- Beads prefix (wf-9jx). `install` works on a repo with no `.beads`;
+  it no longer stops to ask for `bd init`. The interview starts with
+  the prefix, planned by `script/beads-plan`, which is read-only and
+  prints JSON; `script/install` is the only thing that runs bd. A
+  candidate comes from `beads-plan` (initials, then letter pairs, at
+  least two letters, none taken). Taken
+  means a directory under `~/.beads/shared-server/dolt` other than
+  `bd_3d` and `beads_global`. The agent never invents a candidate. The
+  planned writes (issue-prefix, `dolt.shared-server` true,
+  `dolt.auto-commit` "on") are shown once and one yes runs the
+  installer. A key the config already holds is never overwritten; a
+  differing value is shown and left. The repo's existing prefix is
+  config's issue-prefix, else `.beads/metadata.json` `dolt_database`
+  (bd's database, kept as the prefix, not checked against taken, no
+  init); a different `--prefix` is refused, and an unreadable
+  metadata.json exits 1. Real `bd init` leaves
+  issue-prefix out of `config.yaml` (and `bd config set issue-prefix`
+  is refused), so `install` appends the `issue-prefix: "<prefix>"` line
+  itself, after planning again with `--prefix-checked` because `bd init`
+  has by then taken the prefix on the shared server. A failed bd step makes the
+  installer exit 1 with `install: step "<name>" failed`; the agent
+  relays it and runs nothing else.
 - Unknown area (wf-49j.1). Before an agent creates any bead, not only a
   story, it checks each `area:` label against the areas file; for an
   unknown area it shows the maintainer a proposed entry (key, loads,
@@ -260,6 +282,11 @@ sonnet-graded explanation and question PASS. Baseline, the skill at
   or the eval no longer tests generalisation.
 - `bd prime` replaces its default text with `.beads/PRIME.md`, so any bd
   guidance the convention relies on must be in the block.
+- Untested: the taken-prefix rule is assumed, not checked against a
+  real shared dolt server, and shared-server mode itself is not checked.
+  What `bd init` and `bd config set` write is pinned by the contract
+  test against a real bd; the other install tests use a stand-in. The beads-prefix
+  interview is checked by review only; no eval ran it.
 - Untested: the "Exit 3 is a proposal, not a relay" agent behaviour is
   checked by review only; no eval ran it.
 - Untested: when a migration deletes `.beads/PRIME.md` or `CLAUDE.md`

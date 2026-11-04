@@ -29,8 +29,12 @@ fails, say this is not a git repo and stop. Every check below is made
 at that root. Then run the installer from it, without `--to`:
 
 ```
+cd '<root>' && '<base-dir>/script/install' --areas '<json>' --prefix '<prefix>'
 cd '<root>' && '<base-dir>/script/install' --areas '<json>'
 ```
+
+The first form is for a repo with no existing prefix; the second, with
+no `--prefix`, is for a repo whose existing prefix beads-plan reports.
 
 The skill's base directory is given when the skill loads. Quote the
 root, the base directory, and the JSON in single quotes; write any `'`
@@ -42,7 +46,10 @@ caused by a command you built yourself (the JSON, its quoting), fix it,
 show it again, and ask again. An exit 2 whose message is about
 `--areas` (not a JSON document, keys outside the pattern) is yours when
 you built the JSON from an answer, and the maintainer's when it came
-from their file. On any other non-zero exit, and on the
+from their file. An exit 1 whose output starts `install: step "<name>" failed` is a
+bd step that failed: relay the step's name and bd's output, stop, and
+run nothing else. Tell the maintainer that running install again
+resumes from whatever bd left. On any other non-zero exit, and on the
 maintainer's, relay the output and stop: a refusal names what it found, and
 you do not work around it.
 
@@ -87,7 +94,6 @@ Keys match `[a-z0-9][a-z0-9_-]*`. Every area has all three fields; use
 
 Check the repo first.
 
-- No `.beads` directory: say `bd init` must run first, and stop.
 - `.beads/workflow-project-setup.json` exists: the repo is already set
   up. Point the maintainer to `/project-setup update`, noting it is not
   available yet, and stop.
@@ -115,6 +121,48 @@ Check the repo first.
   decision will carry an `area:<name>` label. Ask which areas the repo
   has. You may propose candidates from what you see in the repo, but
   they are suggestions. Then wait for the answer.
+
+### The beads prefix
+
+The interview asks for the prefix first, then the areas. It applies in
+every branch above that goes on to install. A repo with no `.beads`
+directory, or none with a `.beads/config.yaml`, is not a stop: the
+installer creates it. Branch on whether the repo has an
+existing prefix, not on whether `config.yaml` exists. The existing prefix
+comes from beads-plan's output: the config's `issue-prefix`, else the
+repo's bd database named in `.beads/metadata.json`.
+
+Run `'<base-dir>/script/beads-plan' --repo '<root>'` (quoted as the
+installer is) and read its JSON. If it exits non-zero or prints
+something that is not JSON, relay the output and stop.
+
+- No existing prefix (neither a config `issue-prefix` nor a bd database
+  in `.beads/metadata.json`, for example a config holding only
+  `dolt.auto-commit`): this first call always sets
+  `error` to "a prefix is needed" and lists `candidates`. That error is
+  expected; read the candidates anyway. Any other `error`: relay it and
+  stop. The `candidates` are the only suggestions. Offer the first,
+  list the others, and let the maintainer pick one or type their own.
+  Never invent a candidate yourself. Check a typed prefix with
+  `beads-plan --repo '<root>' --prefix '<typed>'`; if `error` is set,
+  relay it (for a taken prefix it says the prefix is already used on
+  the shared dolt server), ask again, and write nothing.
+- An existing prefix (beads-plan's `error` is null; the prefix is the
+  `issue-prefix` write's `wanted`): show it and offer no new one. If the
+  maintainer names a different prefix, run beads-plan with it, relay its
+  `error` and stop. Any `error` from beads-plan: relay it and stop.
+
+Once the prefix is chosen, run beads-plan again with
+`--prefix '<chosen>'` (no `--prefix` when there is an
+existing prefix) and show its `writes` as they are, never a list you
+built: each key with its wanted value and status. `add` will be
+written, `keep` is already so, `differs` is shown with its current
+value and left as it is; an existing key is never overwritten.
+
+Show this list together with the areas, once. One yes covers both and
+runs the installer: the first form with `--prefix '<chosen>'`, or the
+second form when there is an existing prefix. A no stops and
+writes nothing; no `.beads` directory is created.
 
 In the no-areas branch (including a `{}` file), when areas are named,
 in the invocation or in an answer, turn each name into a key matching
