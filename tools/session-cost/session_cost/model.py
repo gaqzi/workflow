@@ -1,6 +1,6 @@
 """ccli's parsed show and log JSON to the output model. No I/O."""
 
-from session_cost.shape import Refusal, need
+from session_cost.shape import Refusal, need, opt
 
 CLASSES = ("input", "output", "cache_read", "cache_write")
 NUMBER = (int, float)
@@ -26,6 +26,18 @@ def main_file(show):
     }
 
 
+def transcripts(show):
+    """The path and tokens of every files[] entry, in ccli's order."""
+    files = need(show, "files", list, "show")
+    return [
+        {
+            "path": need(show, f"files[{index}].path", str, "show"),
+            "tokens": read_tokens(show, f"files[{index}].tokens", "show"),
+        }
+        for index in range(len(files))
+    ]
+
+
 def read_tokens(obj, path, command):
     need(obj, path, dict, command)
     return {name: need(obj, f"{path}.{name}", int, command) for name in CLASSES}
@@ -34,6 +46,11 @@ def read_tokens(obj, path, command):
 def token_map(model, tokens):
     """{model: tokens}, empty when all four classes are 0."""
     return {model: tokens} if any(tokens.values()) else {}
+
+
+def usd(cost):
+    """A summed cost rounded to 6 decimals, as every output cost is."""
+    return round(cost, 6)
 
 
 def build_session(show):
@@ -78,6 +95,9 @@ def build_turns(log, model):
     for row in rows:
         row["own"] = token_map(model, row.pop("tokens"))
         row["total"] = row["own"]
+        row["own_cost_usd"] = usd(row["own_cost_usd"])
+        row["total_cost_usd"] = usd(row["total_cost_usd"])
+        row["total_cost_by_model"] = cost_map(model, row["own_cost_usd"])
     return rows
 
 
@@ -113,10 +133,158 @@ def _fold(row, turn):
     row["folded"].append(turn["seq"])
 
 
-def build_output(show, log, model):
+def cost_map(model, cost_usd):
+    """{model: cost}, empty for a transcript with no model."""
+    return {model: cost_usd} if model else {}
+
+
+def merge_tokens(left, right):
+    """Per-model, per-class sums of two {model: tokens} maps."""
+    return {
+        model: {
+            name: left.get(model, {}).get(name, 0) + right.get(model, {}).get(name, 0)
+            for name in CLASSES
+        }
+        for model in {**left, **right}
+    }
+
+
+def merge_costs(left, right):
+    """Per-model sums of two {model: cost} maps."""
+    return {
+        model: usd(left.get(model, 0) + right.get(model, 0))
+        for model in {**left, **right}
+    }
+
+
+def read_agents(show):
+    """One dict per files[] entry of kind subagent, in ccli's order."""
+    files = need(show, "files", list, "show")
+    agents = []
+    for index in range(len(files)):
+        entry = f"files[{index}]"
+        if need(show, f"{entry}.kind", str, "show") != "subagent":
+            continue
+        agents.append(
+            {
+                "agent_id": need(show, f"{entry}.agent_id", str, "show"),
+                "parent": opt(show, f"{entry}.parent", str, "show"),
+                "turn": need(show, f"{entry}.turn", int, "show"),
+                "path": need(show, f"{entry}.path", str, "show"),
+                "tokens": read_tokens(show, f"{entry}.tokens", "show"),
+                "cost": need(show, f"{entry}.cost", NUMBER, "show"),
+                "label": agent_label(show, entry),
+            }
+        )
+    return agents
+
+
+def agent_label(show, entry):
+    """The type (else attribution, else 'agent'), then the description (else task)."""
+    kind = opt(show, f"{entry}.agent_type", str, "show") or opt(
+        show, f"{entry}.attribution", str, "show"
+    )
+    words = opt(show, f"{entry}.description", str, "show") or opt(
+        show, f"{entry}.task", str, "show"
+    )
+    return f"{kind or 'agent'} {words}" if words else kind or "agent"
+
+
+def build_agent_trees(agents, models):
+    """The depth-1 agents as nodes with their children nested, in files order.
+
+    Each node also carries its "turn". A parent that names no agent, or parents
+    that form a cycle, are refused.
+    """
+    ids = {agent["agent_id"] for agent in agents}
+    for agent in agents:
+        if agent["parent"] and agent["parent"] not in ids:
+            raise Refusal(
+                f"agent {agent['agent_id']} names parent {agent['parent']}, "
+                "which is no file entry in ccli show JSON"
+            )
+    built = []
+    roots = [agent for agent in agents if not agent["parent"]]
+    trees = [_node(root, agents, models, built) for root in roots]
+    cyclic = [agent["agent_id"] for agent in agents if agent["agent_id"] not in built]
+    if cyclic:
+        raise Refusal(
+            f"agents {', '.join(cyclic)} cannot be reached from a depth-1 agent: "
+            "their parents form a cycle"
+        )
+    return trees
+
+
+def _node(agent, agents, models, built):
+    built.append(agent["agent_id"])
+    children = [
+        _node(child, agents, models, built)
+        for child in agents
+        if child["parent"] == agent["agent_id"]
+    ]
+    name = models[agent["path"]]
+    own = token_map(name, agent["tokens"])
+    own_by_model = cost_map(name, agent["cost"])
+    subtree, by_model = own, own_by_model
+    for child in children:
+        subtree = merge_tokens(subtree, child["subtree"])
+        by_model = merge_costs(by_model, child["subtree_cost_by_model"])
+    return {
+        "agent_id": agent["agent_id"],
+        "label": agent["label"],
+        "model": name,
+        "own": own,
+        "subtree": subtree,
+        "own_cost_usd": usd(agent["cost"]),
+        "subtree_cost_usd": usd(
+            agent["cost"] + sum(c["subtree_cost_usd"] for c in children)
+        ),
+        "subtree_cost_by_model": by_model,
+        "children": children,
+        "turn": agent["turn"],
+    }
+
+
+def place_agents(rows, trees):
+    """Nest each depth-1 tree under the row holding its turn; add it to the row's total."""
+    row_of = {}
+    for row in rows:
+        for seq in [row["seq"], *row["folded"]]:
+            row_of[seq] = row
+    for tree in trees:
+        if tree["turn"] == 0:
+            raise Refusal(
+                f"agent {tree['agent_id']} names turn 0, which belongs to no turn"
+            )
+        row = row_of.get(tree["turn"])
+        if row is None:
+            raise Refusal(
+                f"agent {tree['agent_id']} names turn {tree['turn']}, "
+                "which no human turn of ccli log holds"
+            )
+        row["agents"].append(tree)
+        row["total"] = merge_tokens(row["total"], tree["subtree"])
+        row["total_cost_usd"] = usd(row["total_cost_usd"] + tree["subtree_cost_usd"])
+        row["total_cost_by_model"] = merge_costs(
+            row["total_cost_by_model"], tree["subtree_cost_by_model"]
+        )
+
+
+def without_turn(node):
+    """The node as output: the turn only places a depth-1 agent."""
+    out = {key: value for key, value in node.items() if key != "turn"}
+    out["children"] = [without_turn(child) for child in node["children"]]
+    return out
+
+
+def build_output(show, log, models):
+    rows = build_turns(log, models[main_file(show)["path"]])
+    place_agents(rows, build_agent_trees(read_agents(show), models))
+    for row in rows:
+        row["agents"] = [without_turn(agent) for agent in row["agents"]]
     return {
         "session": build_session(show),
-        "turns": build_turns(log, model),
+        "turns": rows,
         "unlogged": {},
         "unlogged_cost_usd": unlogged_cost_usd(show),
     }

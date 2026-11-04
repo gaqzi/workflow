@@ -5,8 +5,6 @@ import pytest
 from session_cost import model
 from session_cost.shape import Refusal
 
-SONNET = "claude-sonnet-5-5"
-
 
 def refused(call, *args):
     with pytest.raises(Refusal) as raised:
@@ -14,10 +12,34 @@ def refused(call, *args):
     return str(raised.value)
 
 
-def zero_tokens():
-    return (
-        a.tokens().with_input(0).with_output(0).with_cache_read(0).with_cache_write(0)
-    )
+SONNET = a.SONNET
+
+
+def only_output(count):
+    return a.tokens().zero().with_output(count).build()
+
+
+def placement(output):
+    """Each turn's agents as nested [agent_id, children], by turn seq."""
+
+    def nodes(agents):
+        return [[agent["agent_id"], nodes(agent["children"])] for agent in agents]
+
+    return {turn["seq"]: nodes(turn["agents"]) for turn in output["turns"]}
+
+
+def mentions(message, *words):
+    return [word for word in words if word in message]
+
+
+def show_with(*agents):
+    return a.show().with_files([a.show_file().build(), *[x.build() for x in agents]])
+
+
+def build(show, log=None, models=None):
+    log = a.log() if log is None else log
+    models = a.models().for_show(show.build()) if models is None else models
+    return model.build_output(show.build(), log.build(), models.build())
 
 
 def task_turn(**overrides):
@@ -58,28 +80,48 @@ def start_turn():
 
 
 def test_build_output_reads_the_recorded_session_as_the_default_output():
-    got = model.build_output(a.show().build(), a.log().build(), a.MODEL)
+    got = model.build_output(a.show().build(), a.log().build(), a.models().build())
 
     assert got == a.output().build()
 
 
 def test_a_turns_own_tokens_sit_under_the_transcripts_model():
-    log = a.log().build()
+    models = a.models().with_model(a.MAIN_PATH, SONNET)
 
-    got = model.build_turns(log, SONNET)
+    got = build(a.show(), models=models)
 
-    assert got == [
-        a.turn().with_model(SONNET).build(),
-        a.turn().bead().with_model(SONNET).build(),
-    ]
+    assert (
+        got
+        == a.output()
+        .with_turns(
+            [
+                a.turn().with_model(SONNET).build(),
+                a.turn().bead().with_model(SONNET).build(),
+            ]
+        )
+        .build()
+    )
 
 
 def test_a_turn_with_zero_tokens_has_no_own_tokens():
-    log = a.log().with_turns([a.log_turn().with_tokens(zero_tokens().build()).build()])
+    log = a.log().with_turns(
+        [a.log_turn().with_tokens(a.tokens().zero().build()).build()]
+    )
 
-    got = model.build_turns(log.build(), a.MODEL)
+    got = build(a.show(), log)
 
-    assert got == [a.turn().with_no_tokens().build()]
+    assert got["turns"] == [a.turn().with_no_tokens().build()]
+
+
+def test_a_transcript_with_no_model_gives_a_turn_no_tokens_and_no_cost_entry():
+    log = a.log().with_turns(
+        [a.log_turn().with_tokens(a.tokens().zero().build()).build()]
+    )
+    models = a.models().with_model(a.MAIN_PATH, None)
+
+    got = build(a.show(), log, models)
+
+    assert got["turns"] == [a.turn().with_model(None).with_no_tokens().build()]
 
 
 def test_a_task_turn_after_turn_2_folds_into_turn_2():
@@ -91,9 +133,9 @@ def test_a_task_turn_after_turn_2_folds_into_turn_2():
         ]
     )
 
-    got = model.build_turns(log.build(), a.MODEL)
+    got = build(a.show(), log)
 
-    assert got == [
+    assert got["turns"] == [
         a.turn().build(),
         a.turn()
         .bead()
@@ -116,9 +158,9 @@ def test_a_start_turn_before_turn_1_folds_forward_into_turn_1():
         [start_turn().build(), a.log_turn().build(), a.log_turn().bead().build()]
     )
 
-    got = model.build_turns(log.build(), a.MODEL)
+    got = build(a.show(), log)
 
-    assert got == [
+    assert got["turns"] == [
         a.turn()
         .with_tokens(
             a.tokens()
@@ -219,3 +261,362 @@ def test_main_file_refuses_an_unknown_file_kind_naming_its_path():
     got = refused(model.main_file, show.build())
 
     assert "/odd.jsonl" in got
+
+
+def test_transcripts_are_the_path_and_tokens_of_the_one_main_entry():
+    got = model.transcripts(a.show().build())
+
+    assert got == [
+        {
+            "path": a.MAIN_PATH,
+            "tokens": a.tokens()
+            .with_input(18)
+            .with_output(2937)
+            .with_cache_read(322300)
+            .with_cache_write(35426)
+            .build(),
+        }
+    ]
+
+
+def test_transcripts_list_every_file_entry_in_files_order():
+    show = a.show().with_files(
+        [
+            a.show_file().implementer().build(),
+            a.show_file().with_path("/main.jsonl").with_tokens(only_output(7)).build(),
+            a.show_file().test_writer().build(),
+        ]
+    )
+
+    got = model.transcripts(show.build())
+
+    assert got == [
+        {"path": a.IMPL_PATH, "tokens": only_output(4000)},
+        {"path": "/main.jsonl", "tokens": only_output(7)},
+        {"path": a.TEST_PATH, "tokens": only_output(900)},
+    ]
+
+
+def test_an_agent_and_its_child_nest_with_subtree_sums_and_a_turn_total():
+    show = show_with(
+        a.show_file().implementer().with_turn(6),
+        a.show_file().test_writer().with_turn(6),
+    )
+    log = a.log().with_turns(
+        [
+            a.log_turn()
+            .with_seq(6)
+            .with_headline("1: yes, this is fair")
+            .with_tokens(only_output(6222))
+            .with_cost(0.25)
+            .build()
+        ]
+    )
+    models = a.models().for_show(show.build()).with_model(a.TEST_PATH, SONNET)
+    child = a.agent().test_writer().build()
+    implementer = (
+        a.agent()
+        .with_children([child])
+        .with_subtree({a.MODEL: only_output(4000), SONNET: only_output(900)})
+        .with_subtree_cost_usd(1.7)
+        .with_subtree_cost_by_model({a.MODEL: 1.5, SONNET: 0.2})
+    )
+
+    got = build(show, log, models)
+
+    assert got["turns"] == [
+        a.turn()
+        .with_seq(6)
+        .with_headline("1: yes, this is fair")
+        .with_tokens(only_output(6222))
+        .with_cost_usd(0.25)
+        .with_agents([implementer.build()])
+        .with_total({a.MODEL: only_output(10222), SONNET: only_output(900)})
+        .with_total_cost_usd(1.95)
+        .with_total_cost_by_model({a.MODEL: 1.75, SONNET: 0.2})
+        .build()
+    ]
+
+
+def test_a_turn_that_started_no_agents_has_agents_empty_and_total_equal_to_own():
+    got = build(show_with())
+
+    assert got["turns"][0] == a.turn().with_agents([]).build()
+
+
+def test_an_agent_on_a_model_with_no_name_has_no_tokens_and_no_cost_entry():
+    show = show_with(a.show_file().implementer().with_tokens(a.tokens().zero().build()))
+    models = a.models().for_show(show.build()).with_model(a.IMPL_PATH, None)
+    node = a.agent().with_model(None).with_tokens(a.tokens().zero().build())
+
+    got = build(show, models=models)
+
+    assert (
+        got["turns"][0]
+        == a.turn().with_agents([node.build()]).with_total_cost_usd(1.79).build()
+    )
+
+
+def test_an_agent_with_zero_tokens_has_no_own_tokens_but_a_cost_entry():
+    show = show_with(a.show_file().implementer().with_tokens(a.tokens().zero().build()))
+    node = a.agent().with_tokens(a.tokens().zero().build())
+
+    got = build(show)
+
+    assert got["turns"][0] == (
+        a.turn()
+        .with_agents([node.build()])
+        .with_total_cost_usd(1.79)
+        .with_total_cost_by_model({a.MODEL: 1.79})
+        .build()
+    )
+
+
+@pytest.mark.parametrize(
+    ("agent_type", "attribution", "description", "task", "want"),
+    [
+        pytest.param(
+            "workflow:implementer",
+            "",
+            "",
+            "",
+            "workflow:implementer",
+            id="type_alone_is_the_label",
+        ),
+        pytest.param(
+            "workflow:implementer",
+            "",
+            "Implement zg-bam.15",
+            "",
+            "workflow:implementer Implement zg-bam.15",
+            id="type_and_description",
+        ),
+        pytest.param(
+            "",
+            "zg-skill",
+            "Implement zg-bam.15",
+            "",
+            "zg-skill Implement zg-bam.15",
+            id="attribution_stands_in_for_a_missing_type",
+        ),
+        pytest.param(
+            "workflow:implementer",
+            "zg-skill",
+            "",
+            "",
+            "workflow:implementer",
+            id="type_wins_over_attribution",
+        ),
+        pytest.param(
+            "",
+            "",
+            "",
+            "",
+            "agent",
+            id="no_type_and_no_attribution_reads_agent",
+        ),
+        pytest.param(
+            "workflow:implementer",
+            "",
+            "",
+            "Implement from task",
+            "workflow:implementer Implement from task",
+            id="task_stands_in_for_a_missing_description",
+        ),
+        pytest.param(
+            "workflow:implementer",
+            "",
+            "Implement zg-bam.15",
+            "Implement from task",
+            "workflow:implementer Implement zg-bam.15",
+            id="description_wins_over_task",
+        ),
+    ],
+)
+def test_an_agents_label_is_its_type_then_its_description(
+    agent_type, attribution, description, task, want
+):
+    show = show_with(
+        a.show_file()
+        .implementer()
+        .with_agent_type(agent_type)
+        .with_attribution(attribution)
+        .with_description(description)
+        .with_task(task)
+    )
+
+    got = build(show)
+
+    assert got["turns"][0]["agents"][0] == a.agent().with_label(want).build()
+
+
+def test_an_agent_started_in_a_folded_turn_sits_under_the_row_that_holds_it():
+    log = a.log().with_turns(
+        [
+            a.log_turn().build(),
+            task_turn().with_seq(2).build(),
+        ]
+    )
+    show = show_with(a.show_file().implementer().with_turn(2))
+
+    got = build(show, log)
+
+    assert placement(got) == {1: [["impl", []]]}
+
+
+def test_an_agent_started_in_a_later_human_turn_sits_under_that_turn():
+    show = show_with(a.show_file().implementer().with_turn(2))
+
+    got = build(show)
+
+    assert placement(got) == {1: [], 2: [["impl", []]]}
+
+
+def test_a_child_nests_under_its_parent_whatever_turn_it_started_in():
+    show = show_with(
+        a.show_file().implementer(),
+        a.show_file().test_writer().with_turn(2),
+    )
+
+    got = build(show)
+
+    assert placement(got) == {1: [["impl", [["test", []]]]], 2: []}
+
+
+def test_siblings_keep_files_order():
+    show = show_with(
+        a.show_file().implementer().with_agent_id("b").with_path("/b.jsonl"),
+        a.show_file().implementer().with_agent_id("a").with_path("/a.jsonl"),
+    )
+
+    got = build(show)
+
+    assert placement(got) == {1: [["b", []], ["a", []]], 2: []}
+
+
+def test_an_agent_whose_parent_has_no_file_entry_is_refused_naming_both():
+    show = show_with(
+        a.show_file().implementer().with_agent_id("orphan").with_parent("ghost-parent")
+    )
+
+    got = refused(
+        model.build_output,
+        show.build(),
+        a.log().build(),
+        a.models().for_show(show.build()).build(),
+    )
+
+    assert mentions(got, "orphan", "ghost-parent") == ["orphan", "ghost-parent"]
+
+
+def cyclic(agent_id, parent):
+    return (
+        a.show_file()
+        .implementer()
+        .with_agent_id(agent_id)
+        .with_path(f"/{agent_id}.jsonl")
+        .with_parent(parent)
+    )
+
+
+@pytest.mark.parametrize(
+    ("agents", "message"),
+    [
+        pytest.param(
+            [cyclic("loop-a", "loop-b"), cyclic("loop-b", "loop-a")],
+            "agents loop-a, loop-b cannot be reached from a depth-1 agent:"
+            " their parents form a cycle",
+            id="two_agents_naming_each_other",
+        ),
+        pytest.param(
+            [
+                cyclic("loop-a", "loop-b"),
+                cyclic("loop-b", "loop-a"),
+                cyclic("tail-c", "loop-a"),
+            ],
+            "agents loop-a, loop-b, tail-c cannot be reached from a depth-1 agent:"
+            " their parents form a cycle",
+            id="a_third_agent_hanging_off_the_cycle",
+        ),
+    ],
+)
+def test_agents_that_cannot_be_reached_from_depth_1_are_refused_naming_them(
+    agents, message
+):
+    show = show_with(*agents)
+
+    got = refused(
+        model.build_output,
+        show.build(),
+        a.log().build(),
+        a.models().for_show(show.build()).build(),
+    )
+
+    assert got == message
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["agent_id", "turn", "tokens", "cost", "path"],
+)
+def test_a_subagent_entry_missing_a_required_key_is_refused_naming_it(field):
+    show = show_with(a.show_file().implementer().without(field))
+
+    got = refused(model.build_output, show.build(), a.log().build(), a.models().build())
+
+    assert got == f"ccli show JSON lacks files[1].{field}"
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["parent", "agent_type", "description"],
+)
+def test_a_subagent_entry_with_a_wrong_typed_optional_key_is_refused_naming_it(field):
+    show = show_with(getattr(a.show_file().implementer(), f"with_{field}")(7))
+
+    got = refused(model.build_output, show.build(), a.log().build(), a.models().build())
+
+    assert got == f"ccli show JSON lacks files[1].{field}"
+
+
+def test_a_turns_summed_costs_are_rounded_to_six_decimals_across_folded_turns():
+    log = a.log().with_turns(
+        [
+            a.log_turn().with_cost(0.1).build(),
+            task_turn().with_seq(2).with_cost(0.2).build(),
+        ]
+    )
+
+    got = build(show_with(), log)
+
+    assert {
+        key: got["turns"][0][key]
+        for key in ("own_cost_usd", "total_cost_usd", "total_cost_by_model")
+    } == {
+        "own_cost_usd": 0.3,
+        "total_cost_usd": 0.3,
+        "total_cost_by_model": {a.MODEL: 0.3},
+    }
+
+
+def test_an_agent_chains_summed_costs_are_rounded_to_six_decimals():
+    show = show_with(
+        a.show_file().implementer().with_cost(0.7),
+        a.show_file().test_writer().with_cost(0.1),
+    )
+    log = a.log().with_turns([a.log_turn().with_cost(0.1).build()])
+
+    got = build(show, log)
+
+    turn = got["turns"][0]
+    assert {
+        "subtree_cost_usd": turn["agents"][0]["subtree_cost_usd"],
+        "subtree_cost_by_model": turn["agents"][0]["subtree_cost_by_model"],
+        "total_cost_usd": turn["total_cost_usd"],
+        "total_cost_by_model": turn["total_cost_by_model"],
+    } == {
+        "subtree_cost_usd": 0.8,
+        "subtree_cost_by_model": {a.MODEL: 0.8},
+        "total_cost_usd": 0.9,
+        "total_cost_by_model": {a.MODEL: 0.9},
+    }

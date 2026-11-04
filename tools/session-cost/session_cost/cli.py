@@ -35,6 +35,8 @@ def _build(ref):
     show = ccli.show(ref)
     session_id = model.build_session(show)["id"]
     log = ccli.log(session_id)
-    main = model.main_file(show)
-    main_model = transcript.model_of(main["path"], main["tokens"])
-    return model.build_output(show, log, main_model)
+    models = {
+        t["path"]: transcript.model_of(t["path"], t["tokens"])
+        for t in model.transcripts(show)
+    }
+    return model.build_output(show, log, models)

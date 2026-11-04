@@ -5,6 +5,11 @@ from typing import ClassVar
 from a.builder import Builder
 from a.output import MODEL, Tokens
 
+MAIN_PATH = "/sessions/42c4bb07.jsonl"
+IMPL_PATH = "/sessions/42c4bb07/agent-impl.jsonl"
+TEST_PATH = "/sessions/42c4bb07/agent-test.jsonl"
+NULL = "\0null"
+
 SESSION_TOKENS = Tokens(input=18, output=2937, cache_read=322300, cache_write=35426)
 
 
@@ -24,7 +29,7 @@ def show_model():
 
 class ShowFile(Builder):
     DEFAULTS: ClassVar[dict] = {
-        "path": "/sessions/42c4bb07.jsonl",
+        "path": MAIN_PATH,
         "kind": "main",
         "tokens": SESSION_TOKENS.build(),
     }
@@ -37,6 +42,64 @@ class ShowFile(Builder):
 
     def with_tokens(self, value):
         return self._with(tokens=value)
+
+    def with_agent_id(self, value):
+        return self._with(agent_id=value)
+
+    def with_parent(self, value):
+        return self._with(parent=value)
+
+    def with_null_parent(self):
+        return self._with(parent=NULL)
+
+    def with_turn(self, value):
+        return self._with(turn=value)
+
+    def with_cost(self, value):
+        return self._with(cost=value)
+
+    def with_agent_type(self, value):
+        return self._with(agent_type=value)
+
+    def with_description(self, value):
+        return self._with(description=value)
+
+    def with_attribution(self, value):
+        return self._with(attribution=value)
+
+    def with_task(self, value):
+        return self._with(task=value)
+
+    def implementer(self):
+        """Agent I: started in turn 1, no parent, 4000 output tokens, $1.50."""
+        return self._with(
+            path=IMPL_PATH,
+            kind="subagent",
+            agent_id="impl",
+            turn=1,
+            tokens=Tokens().zero().with_output(4000).build(),
+            cost=1.5,
+            agent_type="workflow:implementer",
+            description="Implement zg-bam.15",
+        )
+
+    def test_writer(self):
+        """Agent T: I's child, 900 output tokens, $0.20."""
+        return self._with(
+            path=TEST_PATH,
+            kind="subagent",
+            agent_id="test",
+            parent="impl",
+            turn=1,
+            tokens=Tokens().zero().with_output(900).build(),
+            cost=0.2,
+            agent_type="workflow:test-writer",
+            description="Write tests zg-bam.15",
+        )
+
+    def build(self):
+        built = super().build()
+        return {k: (None if v == NULL else v) for k, v in built.items()}
 
 
 def show_file():
@@ -118,3 +181,23 @@ class Log(Builder):
 
 def log():
     return Log()
+
+
+class Models(Builder):
+    """The model of each transcript, by path: what cli reads from the files."""
+
+    DEFAULTS: ClassVar[dict] = {MAIN_PATH: MODEL}
+
+    def with_model(self, path, name):
+        return self._with(**{path: name})
+
+    def for_show(self, show):
+        """Every files[] path of the show on the default model."""
+        return Models(**{f["path"]: MODEL for f in show["files"]})
+
+    def build(self):
+        return dict(self.fields)
+
+
+def models():
+    return Models()

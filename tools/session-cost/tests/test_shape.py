@@ -82,8 +82,8 @@ def test_need_accepts_any_of_a_tuple_of_types():
     assert got == 0.65
 
 
-def test_opt_reads_a_present_key():
-    got = opt({"parent": "abc"}, "parent", str, "show")
+def test_opt_reads_a_present_value_at_a_path():
+    got = opt({"files": [{}, {"parent": "abc"}]}, "files[1].parent", str, "show")
 
     assert got == "abc"
 
@@ -91,17 +91,17 @@ def test_opt_reads_a_present_key():
 @pytest.mark.parametrize(
     "obj",
     [
-        pytest.param({}, id="an_absent_key_reads_as_empty"),
-        pytest.param({"parent": None}, id="a_null_key_reads_as_empty"),
+        pytest.param({"files": [{}, {}]}, id="an_absent_key_reads_as_empty"),
+        pytest.param({"files": [{}, {"parent": None}]}, id="a_null_key_reads_as_empty"),
     ],
 )
 def test_opt_reads_empty_as_an_empty_string(obj):
-    got = opt(obj, "parent", str, "show")
+    got = opt(obj, "files[1].parent", str, "show")
 
     assert got == ""
 
 
-def test_opt_refuses_a_value_of_the_wrong_type():
-    got = refused(opt, {"parent": 7}, "parent", str, "show")
+def test_opt_refuses_a_value_of_the_wrong_type_naming_the_full_path():
+    got = refused(opt, {"files": [{}, {"parent": 7}]}, "files[1].parent", str, "show")
 
-    assert got == "ccli show JSON lacks parent"
+    assert got == "ccli show JSON lacks files[1].parent"

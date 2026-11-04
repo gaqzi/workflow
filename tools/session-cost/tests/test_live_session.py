@@ -7,7 +7,7 @@ LIVE_SHOW = a.show().with_live(True)
 
 
 def live_output():
-    return model.build_output(LIVE_SHOW.build(), a.log().build(), a.MODEL)
+    return model.build_output(LIVE_SHOW.build(), a.log().build(), a.models().build())
 
 
 def test_a_live_session_lists_its_turn_blocks_exactly_as_a_finished_one_does():

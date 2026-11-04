@@ -42,11 +42,14 @@ def need(obj, path, kind, command):
     return value
 
 
-def opt(obj, key, kind, command):
-    """A key ccli leaves out when empty: absent or null reads as ''."""
-    value = obj.get(key)
+def opt(obj, path, kind, command):
+    """A value ccli leaves out when empty: absent or null reads as ''."""
+    try:
+        value = _lookup(obj, path)
+    except KeyError:
+        return ""
     if value is None:
         return ""
     if not _has_type(value, kind):
-        raise Refusal(f"ccli {command} JSON lacks {key}")
+        raise Refusal(f"ccli {command} JSON lacks {path}")
     return value
