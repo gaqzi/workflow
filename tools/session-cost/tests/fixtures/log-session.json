@@ -1,0 +1,34 @@
+{
+  "path": "/Users/ba/.claude/projects/-Users-ba-workspace-skills--private/42c4bb07-92d9-4623-920b-16106dd84199.jsonl",
+  "transcript_missing": false,
+  "turns": [
+    {
+      "seq": 1,
+      "kind": "human",
+      "at": "2026-11-03T17:48:03.215+01:00",
+      "headline": "Load workflow:majordomo. Goal: run the whole-skill eval",
+      "tokens": {
+        "input": 8,
+        "output": 844,
+        "cache_read": 138217,
+        "cache_write": 31138
+      },
+      "cost": 0.29,
+      "agent_cost": 0
+    },
+    {
+      "seq": 2,
+      "kind": "human",
+      "at": "2026-11-03T17:48:45.003+01:00",
+      "headline": "the evals are supposed to be run because of a bead",
+      "tokens": {
+        "input": 10,
+        "output": 2093,
+        "cache_read": 184083,
+        "cache_write": 4288
+      },
+      "cost": 0.11,
+      "agent_cost": 0
+    }
+  ]
+}

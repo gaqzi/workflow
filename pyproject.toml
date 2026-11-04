@@ -17,12 +17,15 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = [
     "tests",
+    "tools/session-cost/tests",
     "workflow/skills/majordomo/evals/test_drive.py",
     "workflow/skills/majordomo/evals/test_grade.py",
     "workflow/skills/majordomo/evals/files/fixture-service/test_app.py",
 ]
 pythonpath = [
     "tests",
+    "tools/session-cost/tests",
+    "tools/session-cost",
     "workflow/skills/majordomo/evals",
     "workflow/skills/majordomo/evals/files/fixture-service",
 ]
@@ -35,7 +38,7 @@ markers = [
 [tool.ruff]
 target-version = "py39"
 include = ["*.py"]
-extend-include = ["script/bump", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan"]
+extend-include = ["script/bump", "script/session-cost", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan"]
 extend-exclude = [".claude", "workflow/skills/*/evals/files"]
 
 [tool.ruff.lint]

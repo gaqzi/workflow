@@ -1,0 +1,40 @@
+{
+  "id": "42c4bb07-92d9-4623-920b-16106dd84199",
+  "title": "Whole-skill eval check for majordomo",
+  "live": false,
+  "by_model": [
+    {
+      "name": "claude-opus-5-5",
+      "tokens": {
+        "input": 18,
+        "output": 2937,
+        "cache_read": 322300,
+        "cache_write": 35426
+      },
+      "cost": 0.4,
+      "sessions": 1
+    }
+  ],
+  "cost": {
+    "usd": 0.65,
+    "unlogged_usd": 0.25,
+    "unpriced": 0
+  },
+  "files": [
+    {
+      "path": "/Users/ba/.claude/projects/-Users-ba-workspace-skills--private/42c4bb07-92d9-4623-920b-16106dd84199.jsonl",
+      "kind": "main",
+      "turn": 0,
+      "responses": 6,
+      "tokens": {
+        "input": 18,
+        "output": 2937,
+        "cache_read": 322300,
+        "cache_write": 35426
+      },
+      "cost": 0.4,
+      "started": "2026-11-03T17:48:01.697+01:00",
+      "last": "2026-11-04T10:26:21.588+01:00"
+    }
+  ]
+}
