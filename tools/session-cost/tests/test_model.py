@@ -494,6 +494,67 @@ def test_siblings_keep_files_order():
     assert placement(got) == {1: [["b", []], ["a", []]], 2: []}
 
 
+def test_children_of_one_parent_keep_files_order():
+    show = show_with(
+        a.show_file().implementer(),
+        a.show_file().test_writer().with_agent_id("zeta").with_path("/zeta.jsonl"),
+        a.show_file().test_writer().with_agent_id("alpha").with_path("/alpha.jsonl"),
+    )
+
+    got = build(show)
+
+    assert placement(got) == {1: [["impl", [["zeta", []], ["alpha", []]]]], 2: []}
+
+
+@pytest.mark.parametrize(
+    "agent",
+    [
+        pytest.param(a.show_file().implementer(), id="parent_absent"),
+        pytest.param(a.show_file().implementer().with_parent(""), id="parent_empty"),
+        pytest.param(a.show_file().implementer().with_null_parent(), id="parent_null"),
+    ],
+)
+def test_an_agent_with_no_parent_sits_under_its_turn(agent):
+    got = build(show_with(agent))
+
+    assert placement(got) == {1: [["impl", []]], 2: []}
+
+
+@pytest.mark.parametrize(
+    ("turn", "words"),
+    [
+        pytest.param(99, ["lost", "99"], id="a_turn_the_log_does_not_have"),
+    ],
+)
+def test_an_agent_whose_turn_is_not_in_the_log_is_refused_naming_it(turn, words):
+    show = show_with(a.show_file().implementer().with_agent_id("lost").with_turn(turn))
+
+    log = a.log().with_turns(
+        [start_turn().build(), a.log_turn().build(), a.log_turn().bead().build()]
+    )
+
+    got = refused(
+        model.build_output,
+        show.build(),
+        log.build(),
+        a.models().for_show(show.build()).build(),
+    )
+
+    assert mentions(got, *words) == words
+
+
+def test_an_agent_naming_turn_0_is_refused_saying_turn_0_belongs_to_no_turn():
+    show = show_with(a.show_file().implementer().with_agent_id("lost").with_turn(0))
+
+    log = a.log().with_turns(
+        [start_turn().build(), a.log_turn().build(), a.log_turn().bead().build()]
+    )
+
+    got = refused(build, show, log)
+
+    assert got == "agent lost names turn 0, which belongs to no turn"
+
+
 def test_an_agent_whose_parent_has_no_file_entry_is_refused_naming_both():
     show = show_with(
         a.show_file().implementer().with_agent_id("orphan").with_parent("ghost-parent")
