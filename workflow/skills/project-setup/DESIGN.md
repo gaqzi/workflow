@@ -209,8 +209,11 @@ Non-goals:
   metadata.json exits 1. Real `bd init` leaves
   issue-prefix out of `config.yaml` (and `bd config set issue-prefix`
   is refused), so `install` appends the `issue-prefix: "<prefix>"` line
-  itself, after planning again with `--prefix-checked` because `bd init`
-  has by then taken the prefix on the shared server. A failed bd step makes the
+  itself, after planning again; the re-plan reads the prefix from the
+  `dolt_database` in the `metadata.json` that `bd init` has just written,
+  so it is not checked against the shared server (which `bd init` has by
+  then taken it on). Without `--dolt-dir`, `beads-plan` finds the server
+  directory under `$HOME` and exits 1 naming HOME when it is unset. A failed bd step makes the
   installer exit 1 with `install: step "<name>" failed`; the agent
   relays it and runs nothing else.
 - Beads hooks (wf-9jx.2). Whenever the beads step runs, `install` runs
@@ -236,6 +239,29 @@ Non-goals:
   and never edits the file (tenet 6). A repo the beads step skips (no
   `--prefix`, no `.beads/config.yaml` or `metadata.json`) still only
   gets the missing-hook warning.
+- Beads backup (wf-9jx.3). Beads' dolt database is backed up through
+  the repo's git remote. `script/backup-plan` (read-only, JSON) derives
+  the dolt URL from the git origin by its transport: scp-like and
+  `ssh://` give `git+ssh://`, `https://` gives `git+https://` (what
+  real bd derives itself; a plain `https://` dolt remote is not a git
+  remote). It reports the remote and `sync.remote` as add, keep,
+  replaces, skip or ask. With a git origin `bd init` sets the remote
+  and `sync.remote` itself, so the interview shows what bd will set and
+  offers no "skip"; `--remote` is refused there. With no origin the
+  agent asks for the URL, "skip" allowed, and `install` refuses
+  (exit 1, before any write) without `--remote <url|skip>`. After the
+  hooks step `install` plans again, removes a different dolt origin,
+  adds the remote with `--allow-git-origin` (bd refuses a URL equal to
+  the git origin otherwise), sets `sync.remote` unless kept, and runs
+  `bd dolt push`; a push failure exits 1 through the failed-step path,
+  leaving the remote. A git origin, `--remote` url or existing dolt remote with a password or
+  token (userinfo with a colon, or any userinfo on http(s); a bare `git@`
+  is fine) is a plan error that names which one but not the url (the plan shows none of them), since
+  `sync.remote` lives in the tracked `config.yaml` (tenet 8: refused, not
+  stripped). A `sync` block of `config.yaml` that cannot be read (flow
+  form, `remote` twice) is a plan error too (wf-clc). `install` refuses a
+  symlinked `.beads/config.yaml`, `.claude` or `.claude/settings.json`
+  before its first write. Out of scope: `bd backup`, scheduled pushes.
 - Unknown area (wf-49j.1). Before an agent creates any bead, not only a
   story, it checks each `area:` label against the areas file; for an
   unknown area it shows the maintainer a proposed entry (key, loads,
@@ -316,6 +342,8 @@ sonnet-graded explanation and question PASS. Baseline, the skill at
   write are checked by review only; no eval ran them. The refused write
   is tested with a read-only `.claude` directory, not under the real
   sandbox.
+- Untested: the backup interview is checked by review only; the first
+  push is tested against a local `git+file://` remote, not GitHub.
 - Untested: the "Exit 3 is a proposal, not a relay" agent behaviour is
   checked by review only; no eval ran it.
 - Untested: when a migration deletes `.beads/PRIME.md` or `CLAUDE.md`

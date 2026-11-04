@@ -33,6 +33,9 @@ cd '<root>' && '<base-dir>/script/install' --areas '<json>' --prefix '<prefix>'
 cd '<root>' && '<base-dir>/script/install' --areas '<json>'
 ```
 
+Add `--remote '<url|skip>'` to either form when the repo has no git
+origin (see The backup remote).
+
 The first form is for a repo with no existing prefix; the second, with
 no `--prefix`, is for a repo whose existing prefix beads-plan reports.
 
@@ -180,8 +183,43 @@ writes, as it reports them:
   in its `file`, with its status: `create` makes the file, `add` adds
   the hook and keeps the other hooks, `keep` is already there.
 
+Then run `'<base-dir>/script/backup-plan' --repo '<root>'` the same
+way (see The backup remote below) and add its items to the same list.
+
 No beads section is added to `CLAUDE.md`, and `bd setup claude` is not
 run: `bd prime`, through the hook, is beads' own guidance.
+
+### The backup remote
+
+Beads' database is backed up through the repo's git remote. Read
+`backup-plan`'s JSON from the first call (no `--remote`); relay a
+non-zero exit, non-JSON output, or an `error` from it and stop.
+
+- `origin` is set: `bd init` sets the dolt remote itself from it. Show
+  `remote.wanted` as the remote that will be set (it follows the
+  origin's transport: `git+ssh://` or `git+https://`), and offer no
+  "skip". By `remote.status`: `add` is new, `keep` is already so,
+  `replaces` means the current `remote.now` will be replaced. Show
+  `sync_remote` (the `sync.remote` in `.beads/config.yaml`) the same
+  way; unlike the beads keys above, `replaces` there is overwritten.
+  Say the install ends with `bd dolt push`, which runs every time.
+- No `origin` and a dolt remote already set (`remote.status` is
+  `keep`): show it and `sync_remote` as above, ask nothing, and pass no
+  `--remote`.
+- No `origin` and no dolt remote (`remote.status` is `ask`): ask the maintainer for the remote URL, and say they
+  may answer "skip". Check a typed URL with `backup-plan --repo '<root>'
+  --remote '<url>'`; if its `error` is set, relay it and ask again.
+  Once it passes, show its `remote` and `sync_remote` as above (a
+  scp-like URL becomes `git+ssh://`). Pass the answer to the installer
+  as `--remote '<url>'`, or `--remote skip` for a skip. After a skip,
+  show "backup skipped" in the planned writes and write nothing for
+  it.
+
+If a step of the backup fails, the installer exits 1 with
+`install: step "<name>" failed` and bd's error (the push is
+`bd dolt push`): relay it as the other failed steps are. The remote
+stays configured, the areas step did not run, and running install
+again resumes.
 
 Show these writes together with the areas, once. One yes covers both and
 runs the installer: the first form with `--prefix '<chosen>'`, or the
