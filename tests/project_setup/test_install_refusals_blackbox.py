@@ -228,6 +228,7 @@ FILE_LINKS = [
         id=".beads/workflow-project-setup.json",
     ),
     pytest.param(".beads/config.yaml", file_link(), id=".beads/config.yaml"),
+    pytest.param(".claude/settings.json", file_link(), id=".claude/settings.json"),
     # CLAUDE.md is the link itself, so reading it reads the outside file
     pytest.param("CLAUDE.md", file_link(claude_md=OUTSIDE_TEXT), id="CLAUDE.md"),
 ]
@@ -247,6 +248,7 @@ def test_an_install_refuses_when_a_managed_file_is_a_symlink_to_a_file_outside_t
 DIR_LINKS = [
     pytest.param("script", dir_link(), id="script"),
     pytest.param(".beads", dir_link(), id=".beads"),
+    pytest.param(".claude", dir_link(), id=".claude"),
 ]
 
 

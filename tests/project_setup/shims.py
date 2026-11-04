@@ -47,6 +47,21 @@ def mv_failing_on_calls(tmp_path, *rules):
 # comments only. The prefix lives in .beads/metadata.json, not in the config.
 BD_INIT_CONFIG = '# issue-prefix: ""\n# dolt:\n#   shared-server: false\n'
 
+# The bd calls the install makes, as the shim logs them (arguments joined by spaces).
+INIT_CALL = (
+    "init --prefix sh --shared-server --non-interactive --skip-hooks --skip-agents"
+)
+SHARED_SERVER_CALL = "config set dolt.shared-server true"
+AUTO_COMMIT_CALL = "config set dolt.auto-commit on"
+HOOKS_INSTALL_CALL = "hooks install --beads"
+BEADS_HOOK_FILES = (
+    "post-checkout",
+    "post-merge",
+    "pre-commit",
+    "pre-push",
+    "prepare-commit-msg",
+)
+
 FAKE_BD = """#!/bin/sh
 echo "$*" >> "$BD_SHIM_LOG"
 [ "$1" = init ] && mkdir -p .beads
@@ -62,6 +77,14 @@ case "$1" in
     printf '# issue-prefix: ""\\n# dolt:\\n#   shared-server: false\\n' > .beads/config.yaml
     printf '{"dolt_database": "%s"}\\n' "$prefix" > .beads/metadata.json
     [ -z "$shared" ] || mkdir -p "$HOME/.beads/shared-server/dolt/$prefix"
+    ;;
+  hooks)
+    mkdir -p .beads/hooks
+    for hook in pre-commit post-merge pre-push post-checkout prepare-commit-msg; do
+      printf '#!/bin/sh\\n' > ".beads/hooks/$hook"
+      chmod +x ".beads/hooks/$hook"
+    done
+    git config core.hooksPath "$PWD/.beads/hooks"
     ;;
   config)
     key=$3
@@ -96,10 +119,16 @@ def dolt_dir(tmp_path, *prefixes):
 def fake_bd_env(tmp_path, home, fail_on=""):
     """An env whose PATH starts with a bd that logs every call to bd_calls_path(tmp_path).
 
-    The shim mirrors the real bd (see BD_INIT_CONFIG and
-    contract/test_beads_init_read.py): `bd init --prefix P` writes a
-    config.yaml of comments only, .beads/metadata.json with dolt_database P,
-    and with --shared-server a directory P in $HOME's shared dolt dir;
+    The shim mirrors the real bd (see BD_INIT_CONFIG,
+    contract/test_beads_init_read.py and contract/test_beads_hooks_read.py):
+    `bd init --prefix P` writes a config.yaml of comments only,
+    .beads/metadata.json with dolt_database P, and with --shared-server a
+    directory P in $HOME's shared dolt dir; with --skip-hooks --skip-agents
+    (which it ignores) real bd installs no git hooks and writes no CLAUDE.md
+    block or settings.json, so the shim writes none either;
+    `bd hooks install --beads` makes .beads/hooks with the five hook files
+    and sets core.hooksPath to the ABSOLUTE path of that directory, as real
+    bd does;
     `bd config set dolt.K V` writes K nested under dolt:. A call whose
     arguments start with fail_on prints boom and exits 1 (init has made
     .beads first). HOME is `home`, where beads-plan looks for the shared

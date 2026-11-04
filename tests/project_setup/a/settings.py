@@ -13,6 +13,10 @@ HOOK_TEXT_IN_OTHER_FIELDS = (
     '{"hooks":{"SessionStart":[{"matcher":"bd prime --hook-json","hooks":'
     '[{"type":"command","command":"bd prime","description":"bd prime --hook-json"}]}]}}'
 )
+PRE_TOOL_USE_ONLY = (
+    '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":'
+    '[{"type":"command","command":"./check.sh"}]}]}}'
+)
 
 
 class SettingsBuilder:
@@ -31,6 +35,11 @@ class SettingsBuilder:
     def hook_text_in_other_fields(self):
         """ "bd prime --hook-json" appears in matcher and description, not in command."""
         self._text = HOOK_TEXT_IN_OTHER_FIELDS
+        return self
+
+    def pre_tool_use_only(self):
+        """A PreToolUse hook of the project's own and no SessionStart hook."""
+        self._text = PRE_TOOL_USE_ONLY
         return self
 
     def build(self):

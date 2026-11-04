@@ -10,9 +10,12 @@ outside the repo's files, so the test reads the shim's call log. That read
 is a deliberate exception to "compare only state", not a default; the calls
 (which ones ran, in which order, and which did not) are part of the story.
 
-The shim mirrors the real bd (contract/test_beads_init_read.py pins that):
-bd init leaves a config of comments only, the prefix is not set through bd,
-so the install appends the issue-prefix line itself.
+The shim mirrors the real bd (contract/test_beads_init_read.py and
+contract/test_beads_hooks_read.py pin that): bd init leaves a config of
+comments only, the prefix is not set through bd, so the install appends the
+issue-prefix line itself; bd hooks install --beads is the last bd call of the
+step (its effects are tested in test_install_hooks_blackbox.py), so the
+repos here are git repos, as the hooks step needs.
 
 Cases: the fresh install with a picked prefix (the invariant), a typed prefix
 that is taken, a partial config, a partial config without a prefix (the line
@@ -30,7 +33,11 @@ from project_setup import a
 from project_setup.installer import API_AND_WEB_AREAS, run_install
 from project_setup.readback import tree_drift, tree_snapshot
 from project_setup.shims import (
+    AUTO_COMMIT_CALL,
     BD_INIT_CONFIG,
+    HOOKS_INSTALL_CALL,
+    INIT_CALL,
+    SHARED_SERVER_CALL,
     bd_calls_path,
     fake_bd_env,
     shared_home,
@@ -38,9 +45,6 @@ from project_setup.shims import (
 
 pytestmark = pytest.mark.slow
 
-INIT_CALL = "init --prefix sh --shared-server --non-interactive"
-SHARED_SERVER_CALL = "config set dolt.shared-server true"
-AUTO_COMMIT_CALL = "config set dolt.auto-commit on"
 PREFIX_SH = 'issue-prefix: "sh"\n'
 SHARED_SERVER_TRUE = "dolt:\n    shared-server: true\n"
 AUTO_COMMIT_ON = '    auto-commit: "on"\n'
@@ -74,7 +78,12 @@ def beads_install(**overrides):
     return replace(
         BeadsInstall(
             exit_code=0,
-            bd_calls=(INIT_CALL, SHARED_SERVER_CALL, AUTO_COMMIT_CALL),
+            bd_calls=(
+                INIT_CALL,
+                SHARED_SERVER_CALL,
+                AUTO_COMMIT_CALL,
+                HOOKS_INSTALL_CALL,
+            ),
             config=BD_INIT_CONFIG + PREFIX_SH + SHARED_SERVER_TRUE + AUTO_COMMIT_ON,
             beads_dir_exists=True,
             output_holds_needle=True,
@@ -124,14 +133,16 @@ def beads_install_of(start, tmp_path, args, needle="", fail_on="", taken=()):
 def test_a_fresh_install_with_prefix_sh_inits_beads_and_adds_auto_commit_before_the_rest(
     tmp_path,
 ):
-    got = beads_install_of(a.repo().without_beads_dir(), tmp_path, ("--prefix", "sh"))
+    got = beads_install_of(
+        a.repo().without_beads_dir().with_git_repo(), tmp_path, ("--prefix", "sh")
+    )
 
     assert got == beads_install()
 
 
 def test_a_typed_prefix_that_is_taken_is_refused_before_any_bd_call_or_write(tmp_path):
     got = beads_install_of(
-        a.repo().without_beads_dir(),
+        a.repo().without_beads_dir().with_git_repo(),
         tmp_path,
         ("--prefix", "wf"),
         needle='"wf" is already used on the shared dolt server',
@@ -146,24 +157,24 @@ def test_a_typed_prefix_that_is_taken_is_refused_before_any_bd_call_or_write(tmp
 def test_a_partial_config_gets_auto_commit_added_with_its_prefix_kept_and_no_init(
     tmp_path,
 ):
-    start = a.repo().with_beads_config(a.beads_config(prefix="wf"))
+    start = a.repo().with_git_repo().with_beads_config(a.beads_config(prefix="wf"))
 
     got = beads_install_of(start, tmp_path, ())
 
     assert got == beads_install(
-        bd_calls=(AUTO_COMMIT_CALL,),
+        bd_calls=(AUTO_COMMIT_CALL, HOOKS_INSTALL_CALL),
         config=a.beads_config(prefix="wf") + AUTO_COMMIT_ON,
     )
 
 
 def test_a_partial_config_without_shared_server_gets_only_that_key_added(tmp_path):
     config = a.beads_config(prefix="wf", shared_server=None, auto_commit="on")
-    start = a.repo().with_beads_config(config)
+    start = a.repo().with_git_repo().with_beads_config(config)
 
     got = beads_install_of(start, tmp_path, ())
 
     assert got == beads_install(
-        bd_calls=(SHARED_SERVER_CALL,),
+        bd_calls=(SHARED_SERVER_CALL, HOOKS_INSTALL_CALL),
         config=config + "    shared-server: true\n",
     )
 
@@ -172,31 +183,35 @@ def test_a_partial_config_without_a_prefix_gets_the_issue_prefix_line_appended_a
     tmp_path,
 ):
     config = a.beads_config(prefix=None, auto_commit="on")
-    start = a.repo().with_beads_config(config)
+    start = a.repo().with_git_repo().with_beads_config(config)
 
     got = beads_install_of(start, tmp_path, ("--prefix", "sh"))
 
-    assert got == beads_install(bd_calls=(), config=config + PREFIX_SH)
+    assert got == beads_install(
+        bd_calls=(HOOKS_INSTALL_CALL,), config=config + PREFIX_SH
+    )
 
 
 def test_a_config_without_a_final_newline_gets_one_before_the_issue_prefix_line(
     tmp_path,
 ):
     config = a.beads_config(prefix=None, auto_commit="on").rstrip("\n")
-    start = a.repo().with_beads_config(config)
+    start = a.repo().with_git_repo().with_beads_config(config)
 
     got = beads_install_of(start, tmp_path, ("--prefix", "sh"))
 
-    assert got == beads_install(bd_calls=(), config=config + "\n" + PREFIX_SH)
+    assert got == beads_install(
+        bd_calls=(HOOKS_INSTALL_CALL,), config=config + "\n" + PREFIX_SH
+    )
 
 
 def test_a_config_with_auto_commit_batch_keeps_it_and_runs_no_bd_call(tmp_path):
     config = a.beads_config(prefix="wf", auto_commit="batch")
-    start = a.repo().with_beads_config(config)
+    start = a.repo().with_git_repo().with_beads_config(config)
 
     got = beads_install_of(start, tmp_path, ())
 
-    assert got == beads_install(bd_calls=(), config=config)
+    assert got == beads_install(bd_calls=(HOOKS_INSTALL_CALL,), config=config)
 
 
 def test_an_install_with_no_prefix_and_no_config_skips_the_beads_step(tmp_path):
@@ -205,7 +220,7 @@ def test_an_install_with_no_prefix_and_no_config_skips_the_beads_step(tmp_path):
     assert got == beads_install(bd_calls=(), config=None)
 
 
-BD_INITIALISED_CALLS = (SHARED_SERVER_CALL, AUTO_COMMIT_CALL)
+BD_INITIALISED_CALLS = (SHARED_SERVER_CALL, AUTO_COMMIT_CALL, HOOKS_INSTALL_CALL)
 
 
 @pytest.mark.parametrize(
@@ -218,7 +233,7 @@ BD_INITIALISED_CALLS = (SHARED_SERVER_CALL, AUTO_COMMIT_CALL)
 def test_a_bd_initialised_repo_keeps_its_prefix_runs_no_init_and_appends_issue_prefix(
     tmp_path, args
 ):
-    start = a.repo().with_bd_initialised("sh")
+    start = a.repo().with_git_repo().with_bd_initialised("sh")
 
     got = beads_install_of(start, tmp_path, args, taken=("sh",))
 
@@ -228,7 +243,7 @@ def test_a_bd_initialised_repo_keeps_its_prefix_runs_no_init_and_appends_issue_p
 def test_a_different_prefix_on_a_bd_initialised_repo_is_refused_before_any_bd_call_or_write(
     tmp_path,
 ):
-    start = a.repo().with_bd_initialised("sh")
+    start = a.repo().with_git_repo().with_bd_initialised("sh")
 
     got = beads_install_of(
         start,
@@ -273,7 +288,7 @@ def test_a_failing_bd_step_is_named_with_its_output_and_no_later_step_runs(
     tmp_path, fail_on, needle, calls, config
 ):
     got = beads_install_of(
-        a.repo().without_beads_dir(),
+        a.repo().without_beads_dir().with_git_repo(),
         tmp_path,
         ("--prefix", "sh"),
         needle=needle,

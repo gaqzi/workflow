@@ -40,6 +40,15 @@
 # .beads/config.yaml itself; other keys are set with `bd config set`. It runs after
 # every refusal and before the first write; a plan error or a failing bd call
 # exits 1. --prefix on a stamped repo exits 2.
+#
+# Hooks step (right after the beads step, so exactly when it runs):
+# script/hooks-plan is run before the first bd call and a plan error exits 1
+# with nothing written. bd init gets --skip-hooks --skip-agents. After the
+# config keys, `bd hooks install --beads` runs, core.hooksPath is set to the
+# literal .beads/hooks, and the plan's SessionStart "bd prime --hook-json"
+# settings are written to .claude/settings.json (when the plan has any). If
+# that file cannot be written, install prints the hook JSON to add by hand
+# and goes on.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -205,7 +214,7 @@ if [ -f "$prime" ] && [ -n "$(find "$prime" -links +1)" ]; then
   exit 3
 fi
 
-for managed in script script/context script/decisions .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml; do
+for managed in script script/context script/decisions .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -345,13 +354,52 @@ plan_beads() {
   fi
 }
 
+# Plans the git hooks and the SessionStart hook into $hooks_plan; a plan that
+# cannot proceed exits 1.
+plan_hooks() {
+  hooks_plan=$("$here/script/hooks-plan" --repo "$to") ||
+    { echo "install: hooks-plan failed for $to; nothing was written" >&2; exit 1; }
+  hooks_plan_error=$(printf '%s\n' "$hooks_plan" | jq -r '.error // empty')
+  if [ -n "$hooks_plan_error" ]; then
+    echo "install: $hooks_plan_error; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# Writes the settings text the hooks plan holds, if any, to
+# .claude/settings.json; when that cannot be written, shows the text to add.
+write_session_hook() {
+  settings_after=$(printf '%s\n' "$hooks_plan" | jq -r '.session_hook.settings_after // empty')
+  [ -n "$settings_after" ] || return 0
+  settings_next=
+  if mkdir -p "$to/.claude" 2>/dev/null &&
+    settings_next=$(mktemp "$to/.claude/.settings.json.XXXXXX" 2>/dev/null) &&
+    printf '%s\n' "$settings_after" > "$settings_next" &&
+    mv "$settings_next" "$to/.claude/settings.json" 2>/dev/null; then
+    echo "added the SessionStart hook to .claude/settings.json"
+  else
+    [ -z "$settings_next" ] || rm -f "$settings_next"
+    echo "install: could not write .claude/settings.json; add this hook to it yourself:" >&2
+    printf '%s\n' "$settings_after" | jq '.hooks.SessionStart[-1]' >&2
+  fi
+}
+
+# The hooks step: install beads' git hooks, point git at them, then add the
+# SessionStart hook.
+run_hooks_step() {
+  run_bd_step "bd hooks install" hooks install --beads
+  git -C "$to" config core.hooksPath .beads/hooks
+  write_session_hook
+}
+
 # The beads step: plan it, run bd init when planned, plan again, then set
-# each key the plan says to add, in plan order.
+# each key the plan says to add, in plan order, then the hooks step.
 run_beads_step() {
+  plan_hooks
   plan_beads
   if [ "$(printf '%s\n' "$plan" | jq -r '.init')" = true ]; then
     chosen=$(printf '%s\n' "$plan" | jq -r '.writes[] | select(.key == "issue-prefix") | .wanted')
-    run_bd_step "bd init" init --prefix "$chosen" --shared-server --non-interactive
+    run_bd_step "bd init" init --prefix "$chosen" --shared-server --non-interactive --skip-hooks --skip-agents
     plan_beads
   fi
   printf '%s\n' "$plan" | jq -r '.writes[] | select(.status == "add") | [.key, .wanted] | @tsv' |
@@ -362,6 +410,7 @@ run_beads_step() {
         run_bd_step "bd config set $key" config set "$key" "$value"
       fi
     done
+  run_hooks_step
 }
 
 if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then
