@@ -24,7 +24,8 @@
       ],
       "rules": [],
       "dirs": [
-        "workflow/skills/dispatch/"
+        "workflow/skills/dispatch/",
+        "workflow/agents/"
       ]
     },
     "hear-me-out": {
@@ -42,7 +43,8 @@
       ],
       "rules": [],
       "dirs": [
-        "workflow/skills/majordomo/"
+        "workflow/skills/majordomo/",
+        "workflow/agents/"
       ]
     },
     "project-setup": {
