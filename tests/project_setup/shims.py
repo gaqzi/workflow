@@ -41,3 +41,81 @@ def mv_failing_on_calls(tmp_path, *rules):
     (shim / "mv").write_text("\n".join(lines) + "\n")
     (shim / "mv").chmod(0o755)
     return {"PATH": f"{shim}:{os.environ['PATH']}"}
+
+
+# What the real bd 1.3.3 leaves in config.yaml after `bd init --prefix P`:
+# comments only. The prefix lives in .beads/metadata.json, not in the config.
+BD_INIT_CONFIG = '# issue-prefix: ""\n# dolt:\n#   shared-server: false\n'
+
+FAKE_BD = """#!/bin/sh
+echo "$*" >> "$BD_SHIM_LOG"
+[ "$1" = init ] && mkdir -p .beads
+case "$*" in "$BD_SHIM_FAIL"*) [ -n "$BD_SHIM_FAIL" ] && { echo boom; exit 1; };; esac
+case "$1" in
+  init)
+    shared=
+    while [ $# -gt 0 ]; do
+      [ "$1" = --prefix ] && prefix=$2
+      [ "$1" = --shared-server ] && shared=1
+      shift
+    done
+    printf '# issue-prefix: ""\\n# dolt:\\n#   shared-server: false\\n' > .beads/config.yaml
+    printf '{"dolt_database": "%s"}\\n' "$prefix" > .beads/metadata.json
+    [ -z "$shared" ] || mkdir -p "$HOME/.beads/shared-server/dolt/$prefix"
+    ;;
+  config)
+    key=$3
+    case "$4" in true|false) value=$4;; *) value="\\"$4\\"";; esac
+    case "$key" in
+      dolt.*)
+        grep -q '^dolt:' .beads/config.yaml || echo 'dolt:' >> .beads/config.yaml
+        printf '    %s: %s\\n' "${key#dolt.}" "$value" >> .beads/config.yaml
+        ;;
+      *) printf '%s: %s\\n' "$key" "$value" >> .beads/config.yaml ;;
+    esac
+    ;;
+esac
+"""
+
+
+def shared_home(tmp_path, *prefixes):
+    """A HOME holding the shared dolt server, with one database directory per prefix."""
+    home = tmp_path / "home"
+    directory = home / ".beads" / "shared-server" / "dolt"
+    directory.mkdir(parents=True)
+    for prefix in prefixes:
+        (directory / prefix).mkdir()
+    return home
+
+
+def dolt_dir(tmp_path, *prefixes):
+    """The shared dolt server directory of shared_home, for beads-plan's --dolt-dir."""
+    return shared_home(tmp_path, *prefixes) / ".beads" / "shared-server" / "dolt"
+
+
+def fake_bd_env(tmp_path, home, fail_on=""):
+    """An env whose PATH starts with a bd that logs every call to bd_calls_path(tmp_path).
+
+    The shim mirrors the real bd (see BD_INIT_CONFIG and
+    contract/test_beads_init_read.py): `bd init --prefix P` writes a
+    config.yaml of comments only, .beads/metadata.json with dolt_database P,
+    and with --shared-server a directory P in $HOME's shared dolt dir;
+    `bd config set dolt.K V` writes K nested under dolt:. A call whose
+    arguments start with fail_on prints boom and exits 1 (init has made
+    .beads first). HOME is `home`, where beads-plan looks for the shared
+    dolt server by default.
+    """
+    shim = tmp_path / "bd-shim"
+    shim.mkdir()
+    (shim / "bd").write_text(FAKE_BD)
+    (shim / "bd").chmod(0o755)
+    return {
+        "PATH": f"{shim}:{os.environ['PATH']}",
+        "BD_SHIM_LOG": str(bd_calls_path(tmp_path)),
+        "BD_SHIM_FAIL": fail_on,
+        "HOME": str(home),
+    }
+
+
+def bd_calls_path(tmp_path):
+    return tmp_path / "bd-calls.log"

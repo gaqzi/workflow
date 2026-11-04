@@ -2,6 +2,7 @@
 
 from project_setup.a.areas import areas, areas_file
 from project_setup.a.bead import bead
+from project_setup.a.beads_config import beads_config
 from project_setup.a.beads_init import (
     BEADS_SECTION,
     bd_init_claude_md,
@@ -23,6 +24,7 @@ __all__ = [
     "bd_init_claude_md",
     "bd_init_settings",
     "bead",
+    "beads_config",
     "claude_md",
     "decision",
     "empty_index",

@@ -1,5 +1,6 @@
 #!/bin/sh
 # Usage: script/install [--to <repo>] --areas <json> [--release <name>]
+#                       [--prefix <prefix>]
 #
 # Exit codes: 0 done, 1 refused or failed, 2 bad arguments, 3 .beads/PRIME.md
 # is a symlink or hard-linked to another file (refused before any write).
@@ -28,18 +29,31 @@
 # After each migration that completes it writes only "migrated", the last
 # release whose migration completed, so a run that fails midway names the
 # files' release and a retry runs only the migrations after "migrated".
+#
+# Beads step (fresh install only): when --prefix is given or
+# .beads/config.yaml or .beads/metadata.json exists, script/beads-plan plans the beads setup and bd
+# runs it in the repo root: `bd init` when there is no config, then the plan
+# is made again; bd init has just written .beads/metadata.json, so the
+# re-plan reads the prefix from its dolt_database and does not check it
+# against the shared server. Real bd init does not write issue-prefix to config.yaml,
+# so when the plan says to add it, install appends `issue-prefix: "P"` to
+# .beads/config.yaml itself; other keys are set with `bd config set`. It runs after
+# every refusal and before the first write; a plan error or a failing bd call
+# exits 1. --prefix on a stamped repo exits 2.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 to=$PWD
 areas=
 release=
+prefix=
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --to) [ $# -ge 2 ] || { echo "install: --to needs a repo path" >&2; exit 2; }; to=$2; shift ;;
     --areas) [ $# -ge 2 ] || { echo "install: --areas needs a json document" >&2; exit 2; }; areas=$2; shift ;;
     --release) [ $# -ge 2 ] || { echo "install: --release needs a release name" >&2; exit 2; }; release=$2; shift ;;
+    --prefix) [ $# -ge 2 ] || { echo "install: --prefix needs a prefix" >&2; exit 2; }; prefix=$2; shift ;;
     *) echo "install: unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -191,7 +205,7 @@ if [ -f "$prime" ] && [ -n "$(find "$prime" -links +1)" ]; then
   exit 3
 fi
 
-for managed in script script/context script/decisions .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json; do
+for managed in script script/context script/decisions .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -255,6 +269,10 @@ if [ -e "$stamp" ] && [ -n "$migrated_type" ]; then
   exit 1
 fi
 migrated=$(jq -r 'if (.migrated | type) == "string" then .migrated else empty end' "$stamp" 2>/dev/null || true)
+if [ -n "$stamped" ] && [ -n "$prefix" ]; then
+  echo "install: --prefix applies only to a fresh install, and this repo is already installed" >&2
+  exit 2
+fi
 if [ "$stamped" = "$release" ] && [ -z "$migrated" ]; then
   echo "already at release $(short_name "$release")"
   exit 0
@@ -286,6 +304,68 @@ else
       exit 1
     fi
   done
+fi
+
+# Runs one bd step in the repo root; a failure names the step and shows bd's
+# output.
+run_bd_step() {
+  name=$1
+  shift
+  if ! bd_output=$(cd "$to" && bd "$@" 2>&1); then
+    echo "install: step \"$name\" failed" >&2
+    printf '%s\n' "$bd_output" >&2
+    exit 1
+  fi
+}
+
+# Appends the issue-prefix line to .beads/config.yaml, starting a new line
+# first when the file does not end with one.
+write_issue_prefix() {
+  config=$to/.beads/config.yaml
+  if ! write_error=$({
+    if [ -s "$config" ] && [ -n "$(tail -c 1 "$config")" ]; then echo; fi
+    printf 'issue-prefix: "%s"\n' "$1"
+  } 2>&1 >> "$config"); then
+    echo "install: step \"write issue-prefix\" failed" >&2
+    printf '%s\n' "$write_error" >&2
+    exit 1
+  fi
+}
+
+# Plans the beads setup into $plan; a plan that cannot proceed exits 1.
+plan_beads() {
+  set -- --repo "$to"
+  [ -z "$prefix" ] || set -- "$@" --prefix "$prefix"
+  plan=$("$here/script/beads-plan" "$@") ||
+    { echo "install: beads-plan failed for $to; nothing was written" >&2; exit 1; }
+  plan_error=$(printf '%s\n' "$plan" | jq -r '.error // empty')
+  if [ -n "$plan_error" ]; then
+    echo "install: $plan_error; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# The beads step: plan it, run bd init when planned, plan again, then set
+# each key the plan says to add, in plan order.
+run_beads_step() {
+  plan_beads
+  if [ "$(printf '%s\n' "$plan" | jq -r '.init')" = true ]; then
+    chosen=$(printf '%s\n' "$plan" | jq -r '.writes[] | select(.key == "issue-prefix") | .wanted')
+    run_bd_step "bd init" init --prefix "$chosen" --shared-server --non-interactive
+    plan_beads
+  fi
+  printf '%s\n' "$plan" | jq -r '.writes[] | select(.status == "add") | [.key, .wanted] | @tsv' |
+    while IFS="$(printf '\t')" read -r key value; do
+      if [ "$key" = issue-prefix ]; then
+        write_issue_prefix "$value"
+      else
+        run_bd_step "bd config set $key" config set "$key" "$value"
+      fi
+    done
+}
+
+if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then
+  run_beads_step
 fi
 
 # Every temp file is made, and the two shipped scripts are copied into their

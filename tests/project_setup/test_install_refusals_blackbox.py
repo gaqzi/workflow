@@ -227,6 +227,7 @@ FILE_LINKS = [
         file_link(),
         id=".beads/workflow-project-setup.json",
     ),
+    pytest.param(".beads/config.yaml", file_link(), id=".beads/config.yaml"),
     # CLAUDE.md is the link itself, so reading it reads the outside file
     pytest.param("CLAUDE.md", file_link(claude_md=OUTSIDE_TEXT), id="CLAUDE.md"),
 ]

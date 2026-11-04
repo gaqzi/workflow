@@ -16,6 +16,9 @@ from project_setup.a.release_chain import (
     sha256_of,
 )
 
+# What the real bd leaves in config.yaml after bd init: comments only.
+BD_INIT_CONFIG = '# issue-prefix: ""\n# dolt:\n#   shared-server: false\n'
+
 TEXT, ABSENT, FIFO, DIRECTORY = "text", "absent", "fifo", "directory"
 
 MANAGED_FILES = (
@@ -64,6 +67,12 @@ class RepoBuilder:
         self._settings = (TEXT, bd_init_settings())
         self._steps = []
         self._root_mode = None
+        self._beads_dir = True
+
+    def without_beads_dir(self):
+        """The repo root has no .beads at all, as before the first bd init."""
+        self._beads_dir = False
+        return self
 
     def with_claude_md(self, text):
         self._claude_md = (TEXT, text)
@@ -95,6 +104,16 @@ class RepoBuilder:
     def with_fifo_settings(self):
         self._settings = (FIFO, None)
         return self
+
+    def with_beads_config(self, text):
+        """.beads/config.yaml holds text, as a bd init left it."""
+        return self.with_file_text(".beads/config.yaml", text)
+
+    def with_bd_initialised(self, database):
+        """What real bd init --prefix leaves: a comment-only config and metadata.json naming the database."""
+        return self.with_beads_config(BD_INIT_CONFIG).with_file_text(
+            ".beads/metadata.json", f'{{"dolt_database": "{database}"}}\n'
+        )
 
     def with_script_dir(self):
         self._steps.append(lambda root: (root / "script").mkdir(exist_ok=True))
@@ -339,7 +358,9 @@ class RepoBuilder:
 
     def build(self, root):
         """Creates the repo at root, which the caller owns; returns root."""
-        (root / ".beads").mkdir(parents=True)
+        root.mkdir(parents=True)
+        if self._beads_dir:
+            (root / ".beads").mkdir()
         (root / ".claude").mkdir()
         self._write(root / "CLAUDE.md", *self._claude_md, mode=self._claude_md_mode)
         self._write(root / ".claude" / "settings.json", *self._settings)
