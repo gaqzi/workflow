@@ -34,6 +34,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-lhp | Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default | dispatch, majordomo |
 | wf-m75 | No work starts without the user's why; it goes into the record, every brief and every commit message | dispatch, majordomo |
 | wf-axw | The session's own prose is terse by default; the parts its rules require stay whole | majordomo |
+| wf-bj4 | session-cost assumes any ccli version works and refuses only when a key it reads is missing | session-cost |
+| wf-s81 | A tool bigger than one script lives in tools/&lt;name>/, with a thin script/&lt;name> and its tests beside it | repo-tooling, session-cost |
 
 ## Accepted
 
@@ -625,6 +627,54 @@ The user is content with the amount of quoting and needs the decision parts, so 
 \## Alternatives Considered
 
 Cutting quotes or options for length (the user ruled the quoting stays); a word cap per message (it would cut required parts as readily as padding).
+
+### wf-bj4: session-cost assumes any ccli version works and refuses only when a key it reads is missing
+
+Areas: session-cost
+
+\## Context
+
+ccli's JSON is not a promised schema. session-cost reads a small set of keys from `ccli show` and `ccli log` and is built against v0.1.0.
+
+\## Decision
+
+session-cost checks no ccli version. Every key it reads is required, and a missing key or one of the wrong type exits 1 with `ccli &lt;command> JSON lacks &lt;path>`. The exceptions are the keys v0.1.0 drops when empty, which read as "" (on files[]: `parent`, `agent_type`, `description`, `attribution`, `task`, `skill`). Keys it does not read are ignored.
+
+\## Rationale
+
+Tools tend to add to their output, not break it. Pinning a version would refuse every compatible upgrade. A real break still shows as a loud refusal, never as quietly wrong totals.
+
+\## Alternatives Considered
+
+Pin an exact version through `ccli version` (refuses safe upgrades); allow a semver range (still guesses at compatibility); parse the transcripts ourselves (the parser this epic avoids).
+
+#### How it was decided
+
+Accepted by the human in session 2026-11-04 during wf-1ld's architecture pass.
+
+### wf-s81: A tool bigger than one script lives in tools/&lt;name>/, with a thin script/&lt;name> and its tests beside it
+
+Areas: repo-tooling, session-cost
+
+\## Context
+
+session-cost has several modules and fixtures; script/ holds single-file entry points (wf-w63).
+
+\## Decision
+
+The code and its tests go in tools/&lt;name>/; script/&lt;name> only runs it; pyproject's testpaths, pythonpath and ruff extend-include list it; the areas file maps it.
+
+\## Rationale
+
+script/ stays a list of entry points; each tool's tests and fixtures stay with it.
+
+\## Alternatives Considered
+
+One large file in script/ with tests under tests/.
+
+#### How it was decided
+
+Accepted by the human in session 2026-11-04 during wf-1ld's architecture pass.
 
 ## To decide
 

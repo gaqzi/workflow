@@ -111,6 +111,16 @@
         "pyproject.toml",
         "uv.lock"
       ]
+    },
+    "session-cost": {
+      "loads": [
+        "repo-tooling"
+      ],
+      "rules": [],
+      "dirs": [
+        "tools/session-cost/",
+        "script/session-cost"
+      ]
     }
   }
 }
