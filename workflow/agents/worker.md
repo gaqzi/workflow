@@ -12,7 +12,7 @@ same session may send you follow-ups on the thread; keep what you
 learned.
 
 Before anything else, load every skill the brief names. They hold the
-user's conventions, and work done without them is rejected.
+user's conventions, and work done without them gets redone.
 
 Stay inside the scope exactly. Do not fix what you notice outside it;
 mention it in one line in your return. Follow the project's
