@@ -130,6 +130,12 @@ packet. Per bjornstack's strategy-editor skill, an escalation arrives
 analysed with a recommendation; "where should this go?" is not
 acceptable.
 
+**A decision put to the user leads with the pick and its why
+(wf-bgj).** What reaches the user opens with the question, the
+recommended option and why, then the alternatives with pros and cons,
+so the user reads the reason before the comparison; majordomo's
+"Decisions" holds the full form. Untested by eval.
+
 **Triage selects findings; not all are applied.** Order is spec, then
 security, then quality. Every `must` is selected; a `should` is
 selected when cheap and in the diff or flagged twice; the rest is

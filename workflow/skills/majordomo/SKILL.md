@@ -364,28 +364,27 @@ settings.json commit".
 A worker decides implementation judgment within its scope. It stops
 only on what is the user's call: scope, behaviour the brief did not
 define, or a taste trade-off the loaded skills do not settle. When a
-worker surfaces a question, decide it yourself when it is technical
-or the user's instructions already answer it. A question that asks
-for the user's own words (who it is for, why they want it) is not a
-choice and is asked as the interview asks it. A question dispatch
-sends up (an escalation packet, leftover findings after round five,
-a disputed finding, a failing suite on main) is never decided here,
-also when it is technical or the instructions seem to answer it:
-dispatch sends up only what is the human's. It goes to the human as
-the message below, one message per leftover finding. The lead states
-the question and the packet's recommendation as the suggested option
-(without one, name your own from the packet). Asked and Blocked by
-go in the options' pros and cons or the example, and Evidence in the
-example or after the options. Leftover findings have the options fix
-now, land and file, and reject the finding. Until the human answers,
-take no step the question holds back, a failing suite on main
-included: no fix round, no landing, no revert.
-Take the rest of scope, behaviour, and taste to the user, even a
-small choice of wording the user will see, as a message built in
-this order:
+worker surfaces a question, decide it yourself when it is technical or
+the user's instructions already answer it. A question that asks for
+the user's own words (who it is for, why they want it) is not a choice
+and is asked as the interview asks it. A question dispatch sends up
+(an escalation packet, leftover findings after round five, a disputed
+finding, a failing suite on main) is never decided here, also when it
+is technical or the instructions seem to answer it: dispatch sends up
+only what is the human's. It goes to the human as the message below,
+one message per leftover finding. The lead states the question and the
+packet's recommendation as the suggested option, with its why (without
+one, name your own from the packet). Asked and Blocked by go in the
+options' pros and cons or the example, and Evidence in the example or
+after the options. Leftover findings have the options fix now, land
+and file, and reject the finding. Until the human answers, take no
+step the question holds back, a failing suite on main included: no fix
+round, no landing, no revert. Take the rest of scope, behaviour, and
+taste to the user, even a small choice of wording the user will see,
+as a message built in this order:
 
-1. A one-line lead that states the question itself and names the
-   suggested option.
+1. A lead of one or two lines that states the question itself, names
+   the suggested option and gives why it is suggested.
 2. The real alternatives, 2 to 5, each with its pros and cons.
    Ideally more than one besides the suggested one, but never an
    option nobody would consider. A way of carrying out one choice
@@ -399,9 +398,11 @@ this order:
    a label) that is not a rule's text, or one value the human can
    picture from one line, or, for anything but a rule's text, when the
    pros and cons already run one concrete case through each option.
-4. Why the suggested one is suggested. The message ends on that why:
-   no line after it asks for the pick, offers another path, or says
-   what you will do with the answer.
+
+The why is in the lead and is not repeated after the example. The
+message ends with the example, or the options when the example is left
+out: no line after it asks for the pick, offers another path, or says
+what you will do with the answer.
 
 A message to the human about passages of text, a decision or a
 worker's finding, quotes each passage and the whole paragraph holding
@@ -418,7 +419,7 @@ and cons, so it gets those two options, unless nobody would actually
 pick one of them. An alternative nobody would actually pick is
 fabricated. A decision with no real alternative besides the
 suggested one gets the suggestion and why no other alternative was
-worth considering, with no options list, and ends on that why.
+worth considering, with no options list.
 
 Write this message as your own text, never as an AskUserQuestion
 dialog: a dialog's one-line options leave out the pros and cons, the
@@ -477,6 +478,21 @@ changed line or governs line the message already gives; a map left
 with nothing is left out. This holds for a review worker's report
 and for the message for text about to be frozen, where the map goes
 beside the text shown where it will sit.
+
+Relayed review findings or eval failures come grouped behind a plan,
+without the human asking for one. Group review findings by the edit
+that fixes them, and an eval run's failing assertions by the cause
+they failed from. Open the message with the plan: one fix per group,
+in the order to apply them. Under it list each group with its findings
+or assertions, each under its id; the passage-in-context and
+change-map rules above still apply within a group. When all of them
+form one group, the opening is one line naming that fix, and the
+message has no group headings. The plan covers the findings you
+decide: act on it now and report it, without waiting for a go,
+except a fix that freezes agent-written wording or changes a
+permission or a hook: that goes through the frozen-text message and waits for
+the user's go. Leftover findings and any other question that is the human's call stay
+one decision message each, as above, and are not grouped.
 
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a

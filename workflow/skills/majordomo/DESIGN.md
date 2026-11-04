@@ -480,23 +480,24 @@ Untested by eval.
 
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
-decision with real alternatives is a one-line lead (the question
-itself and the suggested option), 2 to 5 real alternatives with pros
-and cons (ideally more than one besides the suggested one, never an
-option nobody would consider; a way of carrying out one choice sits
-inside that option, when as well as how: now or as a follow-up is not
-two options), a small example of one concrete case run through the
-options, then why the suggested one, where the message ends. For a
-change to text the case runs through the current and the proposed
-text, marked "not yet validated" or naming the run that showed it: an
-example the session reasoned out reads as tested when it was not
-(wf-lwo). The example is left out when the options differ only in a
-name, a wording (help text, a flag name, a label) or one value the
+decision with real alternatives is a lead of one or two lines (the
+question itself, the suggested option and why it is suggested), 2 to 5
+real alternatives with pros and cons (ideally more than one besides the
+suggested one, never an option nobody would consider; a way of
+carrying out one choice sits inside that option, when as well as how:
+now or as a follow-up is not two options), then a small example of one
+concrete case run through the options. For a change to text the case
+runs through the current and the proposed text, marked "not yet
+validated" or naming the run that showed it: an example the session
+reasoned out reads as tested when it was not (wf-lwo). The example is
+left out when the options differ only in a name, a wording (help text, a flag name, a label) or one value the
 user can picture from one line; a rule's text is never such a wording,
 since a reworded rule changes what an agent does. Except for a rule's
 text, it is also left out when the pros and cons already run one
 concrete case through each option, since it would only repeat them
-(the A/B run's judge named it as padding). Nothing follows the why: no
+(the A/B run's judge named it as padding). The why leads, in the
+opening, because the human reads the pick and its reason before the
+comparison (wf-bgj). Nothing follows the message: no
 line asking for the pick, offering another path, or saying what the
 session will do with the answer, each named because a closing "Tell
 me which one ... I'll pass your answer to W" passed a bare "no closing
@@ -524,6 +525,22 @@ thread over without what the worker read, and the user still needs the
 decision to object. Questions that ask for the user's own words
 (story-definition's intent questions) are not choices and stay outside
 it.
+
+**Relayed review findings and eval failures come grouped behind a
+plan (wf-bgj).** The human's review of worker results is mostly how to
+handle them, so the session groups findings by the edit that fixes them
+(failing assertions by cause) and opens with the plan, one fix per
+group in order, without being asked, and acts on the plan and
+reports it rather than waiting for a go, except a fix that freezes
+agent-written wording or changes a permission or a hook, which goes through the
+frozen-text message and waits for the go; a
+single group is one line with no headings; each group lists its
+findings under their ids, passage-in-context rules still applying. Leftover findings and other questions that are the human's
+call stay one decision message each, outside the plan (coordinator
+ruling). Why, in the human's words: "I think you should look at the
+review items in aggregate and suggest how to address when you show it to
+me. I don't want to have to ask you to suggest what we'll do and how."
+Untested by eval.
 
 **A message about passages of text shows each passage in context
 (wf-lwo).** A decision or a relayed worker's finding about passages

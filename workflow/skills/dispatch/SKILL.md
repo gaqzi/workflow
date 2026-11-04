@@ -539,7 +539,10 @@ the tracker refused at landing.
 
 ## What reaches the user
 
-Only these, and always with a recommendation first:
+Only these, and always with a recommendation first. A decision put to
+the user opens with the question, the recommended option and why it
+is recommended, then the alternatives with their pros and cons
+(majordomo's "Decisions" gives the form):
 
 - An escalation packet from the arbiter or the implementer.
 - Leftover findings after round five, or a disputed finding.
