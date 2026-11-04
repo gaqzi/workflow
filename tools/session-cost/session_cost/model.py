@@ -196,7 +196,14 @@ def build_agent_trees(agents, models):
     Each node also carries its "turn". A parent that names no agent, or parents
     that form a cycle, are refused.
     """
-    ids = {agent["agent_id"] for agent in agents}
+    ids = set()
+    for agent in agents:
+        if agent["agent_id"] in ids:
+            raise Refusal(
+                f"agent {agent['agent_id']} appears in more than one files[] "
+                "entry of ccli show JSON"
+            )
+        ids.add(agent["agent_id"])
     for agent in agents:
         if agent["parent"] and agent["parent"] not in ids:
             raise Refusal(

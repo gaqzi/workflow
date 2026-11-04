@@ -587,6 +587,26 @@ def cyclic(agent_id, parent):
     )
 
 
+def test_two_file_entries_sharing_an_agent_id_are_refused_naming_the_id():
+    show = show_with(
+        a.show_file().implementer().with_agent_id("twin").with_path("/twin-1.jsonl"),
+        a.show_file()
+        .implementer()
+        .with_agent_id("twin")
+        .with_path("/twin-2.jsonl")
+        .with_parent("twin"),
+    )
+
+    got = refused(
+        model.build_output,
+        show.build(),
+        a.log().build(),
+        a.models().for_show(show.build()).build(),
+    )
+
+    assert got == "agent twin appears in more than one files[] entry of ccli show JSON"
+
+
 @pytest.mark.parametrize(
     ("agents", "message"),
     [
