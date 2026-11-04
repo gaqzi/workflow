@@ -288,10 +288,18 @@ and the rebase onto a moved main (wf-2st), on dispatch's story and
 feature branches and on an isolated worker's branch need no yes: a
 commit there changes nothing anyone else sees until it lands, so a yes
 costs a round trip and protects nothing (wf-jd3, where an implementer
-stopped once for commit approval; wf-1mu.1). The SKILL.md says
-outright that Claude Code's ask-first commit default does not hold on
-those branches, because a session left to that default briefs "make
-none". The spawn rule sits in the Briefing bullets as an imperative (a
+stopped once for commit approval; wf-1mu.1). The user's design: a
+branch the worker or dispatch created exists only because of them, so
+their commits let the work happen, and nothing is merged without
+approval in some form, which mimics the ask-first commit rule; more
+than one commit may land, but only when asked and with a chance to
+review (wf-0g9). So the SKILL.md says outright that Claude Code's
+ask-first commit default, stated in its system prompt and tool
+descriptions, is kept at landing rather than on those branches, and
+that this holds whether or not the project has a CLAUDE.md, because a
+session left to that default briefs "make none", and one that saw the
+rule in its system prompt took it for the project's and briefed "do
+NOT commit" (wf-0g9). The spawn rule sits in the Briefing bullets as an imperative (a
 worker that will change project files is spawned with `isolation:
 "worktree"`), because a side clause in Commits left the session
 spawning the worker in the checkout; any other worker commits
@@ -299,8 +307,10 @@ nothing, and worker.md commits only on the branch made for its
 thread, so a worker in a user's own checkout never commits there.
 Where the project's instructions speak to commits, even branch
 commits, they win, and the brief then tells the worker to stop before
-each commit until the user's yes is relayed. Landing on main and
-pushing, main or any other branch, follow the project's instructions
+each commit until the user's yes is relayed; the project's
+instructions are its CLAUDE.md files and the user's own words.
+Landing on main and pushing, main or any other branch,
+follow the project's instructions
 (its CLAUDE.md and the user's own words); where they say nothing,
 Claude Code's default holds and the session lands or pushes only when
 the user asks. Before a landing the session shows a worker's summary
@@ -723,6 +733,13 @@ see past a readiness worker the session waits on.
   default unnamed. With both, the session spawned the rename worker
   in the checkout and briefed "Commits: make none (project
   instructions are conservative)" in a project silent on commits.
+  Naming the default is not enough without saying where it lives:
+  the session still briefed "the project's instructions require a
+  yes for commits, so do NOT commit" in the same silent project,
+  reading Claude Code's own ask-first rule as the project's (wf-0g9).
+  Do not split branch commits on whether the project has a CLAUDE.md:
+  the user ruled the ask-first default is honoured at landing, not on
+  the branch (wf-0g9).
 - Readiness before start (wf-7ad): do not let "build B" spawn a worker
   for the change, a scout for it, or load dispatch before the readiness
   worker has read the bead's labels and acceptance; dispatch's check

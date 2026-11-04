@@ -128,7 +128,8 @@ restatement of what dispatch's message already says.
   briefs, pacing, spawns, merges and close-out are yours, so the
   implementer's and reviewers' reports reach you directly. Spawn no
   `workflow:worker` to run it. Commits to dispatch's branches need no
-  yes, and its landing on main follows "Commits": the dispatch request
+  yes unless the project's instructions require one ("Commits"), and
+  its landing on main follows "Commits": the dispatch request
   signs it off up front unless it holds a merge back.
 - A request naming a story that the readiness check ("From intent to
   landed work") passed and found not to be a standalone skill-text
@@ -418,10 +419,16 @@ skills do not settle.
 
 Agents commit, and rebase onto a moved main, without asking on the
 branches the workflow creates: dispatch's story and feature branches,
-and an isolated worker's worktree branch. Claude Code's default of
-committing only when asked does not hold there: nothing on them
-reaches anyone until it lands. Where the project's instructions speak
-to commits, even branch commits, they win.
+and an isolated worker's worktree branch. Such a branch exists only
+for the work that made it, and nothing on it reaches anyone until it
+lands. Claude Code's default of committing only when asked, which its
+system prompt and tool descriptions state, is kept at landing
+instead: nothing lands on main without the approval the next
+paragraph sets out, a yes or a dispatch request's sign-off up front.
+This holds whether or not the project has a CLAUDE.md of its own.
+Where the project's instructions (its CLAUDE.md files and the user's
+own words) speak to commits, even branch commits, they win: commits
+they require a yes for wait for one.
 
 Landing on main and pushing, main or any other branch, follow the
 project's instructions, its CLAUDE.md and the user's own words; where
