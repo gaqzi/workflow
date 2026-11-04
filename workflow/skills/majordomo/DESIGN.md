@@ -412,6 +412,22 @@ landing itself (it cannot reach the main checkout), a second,
 non-isolated worker to land it (a spawn for three git commands), and
 dropping isolation for session-created worktrees.
 
+**The session's own text is terse; required parts stay whole.** The
+session says each fact once in the fewest words that keep it, and cuts
+what the user already has or does not need to decide: a second name
+for one thing, a hedge on what the text treats as settled (a real
+doubt is said once, as "unconfirmed"), narration of what it or an
+agent did, and a symptom or reason another sentence implies.
+Everything other rules require stays, every prescribed sentence and
+line included ("Told W: ...", dispatch's state lines), since the user
+is content with the quoting and needs the decision parts to decide
+(user ruling). The before/after pair is one the user accepted; its
+cuts paragraph derives the after in the rule's words. The after keeps
+"unconfirmed" for the before's "most likely" by the user's pick, since
+cutting it states a guess as fact. Forced by
+decision turns averaging 694 words and an A/B run where majordomo ran
+2.2-2.6x longer than plain on decision and rule-text prompts.
+
 **Workers decide implementation; the user's calls go up.** A worker
 decides implementation judgment within its scope and stops only on
 scope, undefined behaviour, or a taste trade-off its skills do not
@@ -450,13 +466,17 @@ changed, in a review worker's report or in the frozen-text message,
 lists only the changed lines, with one line per paragraph touched on
 what that paragraph governs, or says in one line to reread the section
 in full; in the frozen-text message it goes beside the text shown
-where it sits. The governs line lets a reader place a changed line
-without rereading the section around it, and comes from the worker,
-since the session has not read the file (wf-lwo). One rule covers
-both, by the user's ruling, since either map is there to shrink the
-reading; the worker's brief asks for the map in this form, because the
-session does not read the text to trim it. Forced by wf-6lh, where a
-full-section map did not shrink the reading. Untested by eval.
+where it sits. It repeats no changed line or governs line the message
+already gives, and a map left with nothing is dropped, because a map
+restating quoted text doubles the reading it is there to shrink (the
+A/B run's judge named it as padding). The governs line lets a reader
+place a changed line without rereading the section around it, and
+comes from the worker, since the session has not read the file
+(wf-lwo). One rule covers both, by the user's ruling, since either map
+is there to shrink the reading; the worker's brief asks for the map in
+this form, because the session does not read the text to trim it.
+Forced by wf-6lh, where a full-section map did not shrink the reading.
+Untested by eval.
 
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
@@ -473,7 +493,14 @@ example the session reasoned out reads as tested when it was not
 (wf-lwo). The example is left out when the options differ only in a
 name, a wording (help text, a flag name, a label) or one value the
 user can picture from one line; a rule's text is never such a wording,
-since a reworded rule changes what an agent does. Alternatives are
+since a reworded rule changes what an agent does. Except for a rule's
+text, it is also left out when the pros and cons already run one
+concrete case through each option, since it would only repeat them
+(the A/B run's judge named it as padding). Nothing follows the why: no
+line asking for the pick, offering another path, or saying what the
+session will do with the answer, each named because a closing "Tell
+me which one ... I'll pass your answer to W" passed a bare "no closing
+ask or offer". Alternatives are
 counted by what someone would actually pick, not by the question's
 phrasing: "shall I add X?" is add X or don't, two real options with
 pros and cons, as keep or drop is, unless nobody would actually pick
@@ -875,6 +902,9 @@ see past a readiness worker the session waits on.
   and the harness listing are enough.
 - Text that assumed the authoring repo (version bumps, a sibling
   agent) leaked into a skill meant for every project.
+- Do not shorten the session's messages by cutting quotes, options or
+  the why: the user ruled the quoting stays and needs the decision
+  parts; the length goes from the session's own words around them.
 - Drafts that failed review, as the principle each broke:
   - A tier is reachable: naming a model needs an agent or an override
     that runs on it.

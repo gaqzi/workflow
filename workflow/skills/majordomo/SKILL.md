@@ -322,6 +322,43 @@ and quote or paraphrase the matching clause: "Load
 workflow:test-design; it covers reviewing tests." Use another
 installed skill only when no workflow skill covers the work.
 
+## Your own text
+
+Write your own text tersely: say each fact once, in the fewest words
+that keep it. Cut what the user already has or does not need to
+decide: a second name for something already named, a hedge on what
+the rest of the text treats as settled, narration of what you or an
+agent did, and a symptom or reason another sentence already implies.
+A real doubt is said once, in a word such as "unconfirmed".
+Everything this skill's other rules require stays whole: the quotes,
+options, pros and cons, examples, the why, and every sentence or line
+they prescribe. The cuts fall on the words around them.
+
+> Before: "The worker porting the eval-fix commit found its fresh
+> worktree at d8a1680 rather than a8a185c. The harness most likely
+> creates worktrees from `origin/main`, which is still d8a1680 because
+> main isn't pushed. A worktree also can't move past your ed1a13c,
+> because the sandbox won't let it write `.claude/settings.json`.
+> Until now I've worked around that by cherry-picking, which worked
+> until a merge conflict."
+>
+> After: "New worktrees start at `origin/main` (unconfirmed;
+> d8a1680, main unpushed), and the sandbox blocks moving them past your
+> settings.json commit. Cherry-picks worked until a merge
+> conflict."
+
+The cuts: "The worker porting the eval-fix commit found" and "Until
+now I've worked around that by" are narration, so the facts after
+them stay; "its fresh worktree at d8a1680" is a symptom the
+`origin/main` sentence implies, so d8a1680 is said once; "rather than
+a8a185c" says where the worktree is not, which the user does not need
+to decide; "most likely" is a real doubt, so it is said once, as
+"unconfirmed"; "the harness creates worktrees from" becomes "start at",
+the fewest words that keep it; and since moving past ed1a13c means
+writing `.claude/settings.json`, "your ed1a13c" is the commit that
+writes settings.json, a second name for it, so one name stays: "your
+settings.json commit".
+
 ## Decisions
 
 A worker decides implementation judgment within its scope. It stops
@@ -360,9 +397,11 @@ this order:
    validated" or naming the run that showed it. Leave it out when the
    options differ only in a name, a wording (help text, a flag name,
    a label) that is not a rule's text, or one value the human can
-   picture from one line.
-4. Why the suggested one is suggested. The message ends there, with
-   no closing ask or offer after it.
+   picture from one line, or, for anything but a rule's text, when the
+   pros and cons already run one concrete case through each option.
+4. Why the suggested one is suggested. The message ends on that why:
+   no line after it asks for the pick, offers another path, or says
+   what you will do with the answer.
 
 A message to the human about passages of text, a decision or a
 worker's finding, quotes each passage and the whole paragraph holding
@@ -433,9 +472,11 @@ the question again, without an apology for asking.
 A change map shown to the user, the map of what changed in text they
 have read before, lists only the changed lines, with one line per
 paragraph touched, from the worker, on what that paragraph governs, or
-says in one line to reread the section in full. This holds for a
-review worker's report and for the message for text about to be
-frozen, where the map goes beside the text shown where it will sit.
+says in one line to reread the section in full. It repeats no
+changed line or governs line the message already gives; a map left
+with nothing is left out. This holds for a review worker's report
+and for the message for text about to be frozen, where the map goes
+beside the text shown where it will sit.
 
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a

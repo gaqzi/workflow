@@ -33,6 +33,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-dkf | Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary | dispatch, majordomo |
 | wf-lhp | Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default | dispatch, majordomo |
 | wf-m75 | No work starts without the user's why; it goes into the record, every brief and every commit message | dispatch, majordomo |
+| wf-axw | The session's own prose is terse by default; the parts its rules require stay whole | majordomo |
 
 ## Accepted
 
@@ -604,6 +605,26 @@ Review fixes become fixups to the story commits on the feature branch, not new s
 \## Alternatives Considered
 
 Review after the stories reach main (fixes need new stories or rewriting main); chains that mix features (cross-feature dependencies need rebasing the feature branch and a resume procedure, which drew a major finding in three reviews).
+
+### wf-axw: The session's own prose is terse by default; the parts its rules require stay whole
+
+Areas: majordomo
+
+\## Context
+
+Decision turns in a working session averaged 694 words, and 15% of all words were trailer lines. In an A/B run, majordomo ran 2.2-2.6x longer than plain Claude on decision and rule-text prompts; the judge named the padding as a worked example the options already showed, a change map repeating quoted text, and pass cases restating the rule. The user: "my main concern is just the standard verbosity, I would like to reduce the amount of text I read overall. But I need the information I need to make decisions. Can be said more tersely, though."
+
+\## Decision
+
+The session says each fact once, in the fewest words that keep it, and cuts what the user already has or does not need to decide: a second name for one thing, a hedge on what the text treats as settled, narration of what it or an agent did, and a symptom or reason another sentence implies. A real doubt is said once, as "unconfirmed". Everything the skill's other rules require stays whole: quotes, options, pros and cons, examples, the why, and every prescribed sentence or line. The options message leaves out its example when the pros and cons already run a case through each option (never for a rule's text) and ends on the why. A change map repeats nothing the message already gives.
+
+\## Rationale
+
+The user is content with the amount of quoting and needs the decision parts, so the length comes from the session's own words around them. The cuts are the padding the A/B judge named.
+
+\## Alternatives Considered
+
+Cutting quotes or options for length (the user ruled the quoting stays); a word cap per message (it would cut required parts as readily as padding).
 
 ## To decide
 
