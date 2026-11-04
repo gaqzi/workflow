@@ -37,6 +37,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-bj4 | session-cost assumes any ccli version works and refuses only when a key it reads is missing | session-cost |
 | wf-s81 | A tool bigger than one script lives in tools/&lt;name>/, with a thin script/&lt;name> and its tests beside it | repo-tooling, session-cost |
 | wf-5n2 | A cost an agent or the human hit in the work, which could change, is filed as a feedback item | feedback, project-setup |
+| wf-hvf | A test fake of an external tool models only behaviour a contract test has checked against the real tool | repo, session-cost |
 
 ## Accepted
 
@@ -702,6 +703,32 @@ Agents telling the human what would improve the work is how it gets better, and 
 #### How it was decided
 
 Accepted by the human in session 2026-11-04 while defining wf-d5c; wording trialled in two sonnet runs (labels named vs skill pointer), labels named chosen.
+
+### wf-hvf: A test fake of an external tool models only behaviour a contract test has checked against the real tool
+
+Areas: repo, session-cost
+
+\## Context
+
+Story wf-9jx.1 (epic wf-9jx, clean beads install) wrote a new fake bd in tests/project_setup/shims.py. A verified fake already existed beside it: tests/project_setup/fake_bd.py, paired with contract tests against real bd through the real_bd_dir fixture (tests/project_setup/conftest.py:62-95). The new fake assumed that `bd init` writes issue-prefix to config.yaml. Real bd keeps it in the `dolt_database` field of .beads/metadata.json. The mismatch cost three fix rounds. Once this rule was in the briefs for wf-9jx.2 and wf-9jx.3, implementers probed real bd before building. They found two mismatches before any code relied on them: `bd init` overwrites core.hooksPath, and an https origin produces a git+https URL. Some tools cannot run in the agent sandbox at all: ccli, faked on PATH in the session-cost tests (wf-1ld), fails there with "unable to open database file (14)".
+
+\## Decision
+
+A test fake of an external tool models only behaviour that a contract test has checked against the real tool. Extend the verified fake rather than start a parallel one. Write the contract test before the first test that relies on a new fake behaviour. When the real tool cannot run in the agent sandbox, the contract test is still written and marked as needing the real tool. The human or the coordinator runs it outside the sandbox once per feature, as one of tenet 3's real runs. Until then, the fake is pinned to recorded real output.
+
+\## Rationale
+
+A fake built on assumptions passes its own tests and fails against the real tool, and that failure surfaces late, at review or the merge. A contract test turns each assumption into a checked fact before any code depends on it. One shared fake keeps that checking in one place. Recorded output keeps a fake honest when the tool cannot run in the sandbox, and it does so without a workaround (tenet 6).
+
+\## Alternatives Considered
+
+\- Let each story write its own fake as needed: this is what wf-9jx.1 did, and it cost three fix rounds.
+\- Test only against the real tool, with no fakes: slow tests break wf-ml0's 15 s fast loop, and tools that fail in the sandbox could not be tested at all.
+\- Rely on review to catch fake drift: review checks the diff, not the real tool, so drift stays silent.
+
+#### How it was decided
+
+Accepted by the human in session 2026-11-04 after wf-9jx's dispatch showed the cost of an unverified fake bd.
 
 ## To decide
 
