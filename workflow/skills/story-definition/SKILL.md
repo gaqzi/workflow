@@ -40,11 +40,19 @@ and stop.
 acceptance first. Ask only about the gaps.
 
 **When the user cannot answer** (they are away, or the session is
-non-interactive): record each question with the assumption you made
-under a heading "Assumptions made in the user's absence", say which
-stories the assumption affects, and continue. Stop only when the
-assumption would change the feature's goal, not merely its shape, or
-when the question is a spike, as above.
+non-interactive): sort each question by what would answer it. A fact
+the code does not settle but the user's setup or docs would is
+recorded with the assumption you made under a heading "Assumptions
+made in the user's absence". What the system should do in a case the
+request did not cover, such as an upload in a file format the request
+never named, is a decision the user has not made: write it as a
+question under a heading "Open decisions for the user", not as an
+assumption and not only as an out-of-scope line, which would decide
+it. Each entry says which stories it affects; continue. Stop only
+when an assumption or an open decision would change the feature's
+goal, not merely its shape, when a story assumes a capability no
+story provides, as The story says, or when the question is a spike,
+as above.
 
 **Short path.** For a single story, a bug, or filling one acceptance
 field, skip to [The story](#the-story) and the handoff checklist. The
@@ -114,7 +122,7 @@ Write each story in this shape. Leave out fields the story doesn't
 need; don't fill them with "N/A".
 
 ```
-Title: <what the actor gains, one line, no "and">
+Title: <what the actor gains, one line>
 
 As a <role>, I need <capability>, so that <outcome>.
 
@@ -209,6 +217,29 @@ face the code and belong in the commit subject.
 
   Story:  Refuse a contact submission we cannot reply to
   Commit: Validate contact form email and address
+
+An "and" in a title is a signal to stop and ask, not a ban: could
+each half ship and be checked without the other? If both could, they
+are two rules and two stories. If one half is only seen through the
+other, or both halves name one reason from two sides, it is one
+behaviour and the "and" stays.
+
+  Two rules:  Pin a note and share it with a colleague
+  Split:      Keep a note at the top of my list while it is pinned
+              Share a note with a colleague
+  One rule:   Pin a note and see it first in my list
+
+Taking it apart: the first title has an "and", so ask of each half
+whether it could ship and be checked without the other. Pinning could,
+checked by the pinned note coming first in the list, with nothing
+shared; sharing could, checked by the colleague reading the note, with
+nothing pinned. Both could, so they are two rules and two stories,
+each titled by what its half gains. The last title has an "and" too,
+so ask the same. Pinning could not be checked without the second
+half: a pin is only seen through the note coming first, and seeing a
+note first shows nothing without a pin. The first half is only seen
+through the other, so it is one behaviour and the "and" stays. It is the same
+rule as the first Split title, and either title will do.
 
 The sentence follows the method in Goal: ask why until one reason
 remains, name the capability that gives it, put the checks in the
@@ -392,9 +423,11 @@ message was already quoted.
 When one rule has many instances (validation rules, thresholds, a
 calculation over cases), write a Scenario Outline with an Examples
 table: one row per instance, every row a requirement. The outline
-counts as one scenario however long the table is. Say in one line at
-the end of the acceptance, as the outline example below does, which
-rows or scenarios run through the black-box layer, or that none do.
+counts as one scenario however long the table is. Say in one line,
+the last line of the acceptance, which rows or scenarios run through
+the black-box layer, or that none do. It comes after every scenario
+and every checklist item, as in the sorted example under The story,
+and outside the gherkin fence when there is one.
 A story adds one only when the epic's black-box pair cannot show its
 rule, and prefers none; a story with no epic carries that pair
 itself, one scenario per side of its rule. The rest are pinned in
@@ -435,9 +468,10 @@ Scenario Outline: an invalid field is refused with its reason
     | email   | "bjorn.example" | must contain @              |
     | address | "Oslo, Norway"  | must be in Sweden           |
     | robot   | unchecked       | confirm you are not a robot |
-
-Black-box: none.
 ```
+
+followed, outside the fence, by the acceptance's last line,
+`Black-box: none.`
 
 **Scenario example:**
 
@@ -493,8 +527,12 @@ Per story:
   not what the user wants? Read each scenario as an adversary looking
   for the laziest passing implementation. If one exists, the acceptance
   is too loose. The usual leaks: an assertion of the form "is not X",
-  which anything else satisfies, so state the expected value; and a
-  story wholly true today or once another story lands, which has
+  which anything else satisfies, so state the expected value; a rule
+  left to a model's judgment where a model drives the system, which
+  passes every scenario and can be talked out of the rule, so a
+  constraint says that code decides it on the value the model
+  extracted; and a story wholly true today or once another story
+  lands, which has
   nothing of its own to build; its lines belong in the story whose
   rule they show.
 - Does every rule about time, limits, or retries have a scenario at
@@ -551,7 +589,8 @@ When stories are stored as beads, load the beads-workflow skill and
 follow its create checklist. The mapping is:
 
 - The feature's story sentence and out-of-scope lines go in the epic's
-  `--description`.
+  `--description`, followed by its assumptions and open decisions
+  under their headings; a story with no epic carries them in its own.
 - The verification decisions from phase 2 (entry point, observed state,
   stubs, the feature-level happy and unhappy scenarios) go in the
   epic's `--acceptance`. That is the evaluation protocol, which
@@ -570,7 +609,8 @@ follow its create checklist. The mapping is:
 - Scenarios, in the epic's acceptance and in a story's, go inside one
   fenced ```gherkin block holding the Background, the scenarios and
   any Examples table. The other verification decisions, checklist
-  items and the black-box line stay outside it as plain lines. `bd
+  items and the black-box line stay outside it as plain lines, the
+  black-box line last. `bd
   show` renders the field as markdown and drops the indentation of
   plain lines; the fence keeps it. A field holding backticks is
   passed through a quoted heredoc, with the terminator on its own

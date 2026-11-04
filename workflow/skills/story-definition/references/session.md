@@ -19,12 +19,15 @@ message consumer, or the database itself when the guarantee lives
 there), what state it observes to judge the result, and what is stubbed
 at the network boundary, which may be nothing. A feature boundary is
 where a consumer-visible capability enters the system: two endpoints
-serving one capability share a boundary, and one capability may have
-several.
+serving one capability share a boundary, and so do every method and
+action on it. One capability has a second boundary only when it is
+reached through a second kind of entry point, such as an endpoint and
+a message consumer.
 
-Write one happy and one unhappy scenario per boundary at this level.
-These are the feature's definition of done, the tests to write failing
-first, not a cap on what the stories may say. Each story expresses
+Write one happy and one unhappy scenario per boundary at this level,
+and no more: the unhappy one is the top failure in the ranking below.
+The pair is the feature's definition of done, the tests to write
+failing first, not a cap on what the stories may say. Each story expresses
 the whole of its rule; a story scenario that already holds stays, and
 its test passes from the start. The black-box budget is decided
 separately, below.
@@ -41,9 +44,16 @@ Take the top one. For a "remember me" login:
   The cookie drops its Secure flag:
     degraded, no wrong outcome yet
 
-Lower-ranked failures either become scenarios on a later story or go in
-the out-of-scope list, so they are decided rather than forgotten. If the
-ranking is ambiguous, show the top two with the reasoning.
+Every other failure, however high it ranks, either becomes a scenario
+of the story whose rule it shows, whose black-box line adds it when the
+epic's pair cannot show it, or goes in the out-of-scope list, so it is
+decided rather than forgotten. Out of scope is for a failure the user
+or the request has ruled out; one the request did not settle and no story's rule
+shows, while the user is away, is an open decision, as Before starting
+in SKILL.md says. If the ranking is ambiguous, show the top two with
+the reasoning, and the user's pick is the one unhappy scenario; while
+the user is away, take the top one and list the choice as an open
+decision.
 
 Watch for error handling that is really a feature. "Return a clear error
 when the fraud service is down" is the payment feature's unhappy path.
@@ -237,7 +247,8 @@ SKILL.md says, not filed as a story.
 
 Signs a story is too big, and what they mean:
 
-- The title needs "and": two rules.
+- The title needs an "and" whose halves could each ship and be checked
+  on their own: two rules.
 - You could not pause after it and hand the next story to someone
   else: it is not a real boundary.
 - The Given sets up more than three things that differ from the

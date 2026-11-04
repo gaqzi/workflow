@@ -12,14 +12,13 @@
         "Story one is a walking skeleton: one request stored and acknowledged end to end, not a scaffolding or foundation story that returns 501 or stubs",
         "The verification section names the entry point driven and the state observed",
         "The epic contains a feature-level happy path scenario and one unhappy path chosen by blast radius",
-        "No story title contains 'and'",
+        "No story title bundles two behaviours that could each ship and be checked on their own",
         "Stories without a real dependency are marked as able to run in parallel",
         "Shared resources that parallel stories would collide on (migration numbering, error shape) are settled in the epic",
         "Every assumption made in the user's absence is listed under a heading, with the stories it affects",
         "Fewer than nine stories"
       ],
       "script_graded": [
-        "No story title contains 'and'",
         "Fewer than nine stories"
       ]
     },

@@ -150,13 +150,6 @@ def count_check(op, n):
     return check
 
 
-def no_and_in_titles(stories, epic):
-    bad = [s for s in stories if re.search(r"\band\b", s.title, re.IGNORECASE)]
-    if bad:
-        return False, "titles with 'and': " + "; ".join(repr(s.title) for s in bad)
-    return True, f"{len(stories)} titles, none holds 'and'"
-
-
 def assumptions_heading(stories, epic):
     rx = re.compile(r"^\s*(#{1,6}\s+.*|\*\*[^*]*\*\*:?|[^.]{0,60}:)\s*$")
     found = [
@@ -298,7 +291,6 @@ def one_blackbox_at_end(stories, epic):
 
 
 CHECKS = {
-    "No story title contains 'and'": no_and_in_titles,
     "Fewer than nine stories": count_check("lt", 9),
     "Fewer than eight stories": count_check("lt", 8),
     "At most three stories": count_check("le", 3),

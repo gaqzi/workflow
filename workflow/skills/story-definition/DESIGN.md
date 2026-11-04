@@ -72,9 +72,16 @@ skill is waiting on, even at zero.
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
 agents ask the user for things the router was one grep away from
-answering. Where the user is absent, assumptions are listed under
-their own heading and the session stops only when one would change
-the goal.
+answering. Where the user is absent, a fact question gets an
+assumption under its own heading; what the system should do in a
+case the request did not cover is an open decision under a heading
+of its own, never only an out-of-scope line, which would decide it;
+out of scope is for a failure the user or the request ruled out. Both file in the epic's
+description. The session stops only when an assumption or an open
+decision would change the goal, or a story assumes a capability no
+story provides.
+Forced by refund-escalation runs that put a request with no amount,
+or in another currency, out of scope or under assumptions.
 
 **The story sentence is one reason, one capability, no list.** Ask
 why until one reason remains; the capability is what gives it; each
@@ -237,7 +244,16 @@ into the epic, so the user can see and correct every rule. An earlier
 draft carried "one happy and one unhappy per boundary" from the test
 strategy into the spec, which capped what a story could say; the
 later one-per-side-per-story allowance grew a feature's black-box
-check past two minutes.
+check past two minutes. The epic holds exactly one happy and one
+unhappy scenario per boundary, the unhappy one the top-ranked
+failure. Boundaries are counted by capability: every endpoint, method
+and action on one capability shares its boundary, and a second kind
+of entry point (an endpoint and a message consumer) is a second one.
+Every other failure is a scenario of the story whose rule it shows,
+or out of scope. Forced by a ledger run that, with stories told
+to prefer no black-box scenario, moved two more failures into the
+epic and counted record, read and change attempts as three
+boundaries.
 
 **The verification phase checks the unit layer exists.** When the
 feature's logic is more than glue and the planned language would make
@@ -265,7 +281,12 @@ build the tooling also ported every rule into the skeleton.
 acceptance field as markdown and drops the indentation of plain
 lines, so Gherkin read back from a bead lost its structure; a
 ```gherkin fence keeps it, and checklist items and the black-box line
-render fine outside it. The field is passed through a quoted heredoc
+render fine outside it. The black-box line is the last line of the
+acceptance, after every checklist item and outside the fence; two
+visitor-permits runs put it inside the fence with the scenarios and
+the README and docstring items after it, so the outline paragraph
+and Filing both say it comes last, and the outline example shows the
+line outside its fence. The field is passed through a quoted heredoc
 because `--acceptance` takes only a string and the shell runs the
 fence's backticks inside double quotes. Beads-workflow carries the
 same instruction at its `--acceptance` field note.
@@ -296,9 +317,27 @@ would collide on go in design.
 **Story title and commit subject are different lines.** The commit
 subject names the change to the code; the story title names what the
 actor gains and is the line scanned in a tracker later. Squeezing the
-title to 50 characters pushed toward code-shaped titles. The "and" rule
-stands on one rule per story alone. The pair is in the skill because
-agents copy examples over prose.
+title to 50 characters pushed toward code-shaped titles. The pair is
+in the skill because agents copy examples over prose.
+
+**An "and" in a title is a signal, not a ban.** It asks whether each
+half could ship and be checked on its own; if both could, they are two
+rules and two stories. If one half is only seen through the other, or
+both name one reason from two sides, the "and" stays. The user's
+cases: "a secure and private system" is one reason, not leaking
+private information, seen from two sides; a skeleton that records an
+entry and reads it back is one behaviour, because reading it back is
+the only way the actor sees the write. The pair uses pinned notes, not
+the ledger, so the ledger eval's skeleton title is not handed over.
+
+**A rule a model could decide is decided by code.** Where a model
+drives the system, the adversary item in the handoff checklist names
+the rule left to the model's judgment as a leak, because it passes
+every scenario and the customer can talk the model out of it; a
+constraint says code decides it on the value the model extracted.
+Forced by a refund-escalation run that lost this constraint once
+stories stopped listing unit tests, the line through which earlier
+runs had reached "the function that holds the rule".
 
 **Size is one valuable commit.** A story lands as one commit holding
 its black-box scenario, wiring, and unit tests, reviewable as one
@@ -406,8 +445,9 @@ The skill works if, for a realistic feature prompt:
    just "it works".
 2. The first story is demonstrable end to end and thinner than any
    later story.
-3. No story title contains "and"; no story mixes structural and
-   behavioural change.
+3. No story title bundles two behaviours that could each ship and be
+   checked on their own; no story mixes structural and behavioural
+   change.
 4. Gherkin appears only on stories with setup or branching outcomes;
    small stories get a checklist.
 5. A second, independent agent given one story and the epic context
@@ -432,7 +472,7 @@ scratchpad, not in this repo, because the plugin's skills directory is
 scanned on load.
 
 Grading: the assertions an eval lists under `script_graded` are form
-rules (story count, "and" in a title, an assumptions heading, where a
+rules (story count, an assumptions heading, where a
 harness, a requirement or a deliverable sits, the black-box line's
 place) and are graded by `evals/grade.py` on the saved story; the
 rest need reading for meaning and go to a sonnet grader. The script recognises stories by "Title:" lines or "Story <n>:"
@@ -467,6 +507,14 @@ for both: assertions 31/39 with the new text against 33/39 with
 The earlier handoff-pass numbers (STORY-class questions ledger 14
 without the skill, 3 with; export 28 and 10; remember-me 10 and 6)
 were measured at c7e53bd and have not been rerun.
+
+Defect-fix check, not a whole-skill result: one Sonnet medium run each
+of ledger-greenfield, refund-escalation and visitor-permits on the text
+of bead wf-sp3 (the "and" signal, the one pair per boundary counted by
+capability, open decisions, code-decided rules, the black-box line
+last), graded by the script and a sonnet grader: 9/9, 6/6 and 5/5. The
+ledger epic held one happy and one unhappy scenario; no ledger title
+held an "and", so the new title row was not exercised on one.
 
 ## Lessons
 
@@ -533,6 +581,24 @@ were measured at c7e53bd and have not been rerun.
   it and no test proves it" without the thing-to-observe carve-out
   (fits every deliverable); the black-box line anywhere but last; a
   "this scenario" black-box trailer.
+- Don't retry, title rule: "no 'and'" as a ban or a word check (it
+  fails a skeleton whose write is seen only by reading it back); a
+  pair from an eval's domain (it hands the eval its answer).
+- Don't retry, verification pair: "one per boundary" without counting
+  boundaries by capability (a run counted each action as a boundary);
+  "not a cap" without "and no more" for the epic (read as no cap on
+  the epic either); "one capability may have several" boundaries
+  beside the capability count (two counts at once); an example of
+  record, read and refused change (the ledger eval's shape).
+- Don't retry, absence rule: "a case the rule cannot read" as the
+  open-decision example (the refund eval's answer); "a fact the code
+  would settle" as an assumption (Before starting settles those by
+  reading). Possible leak to watch: the code-decides leak in the
+  handoff checklist is general but close to a refund-escalation
+  assertion.
+- Don't retry, title derivation: checking a half "on its own" without
+  saying "without the other" (the pin half of both titles is checked
+  through the list).
 - Untested by a run, review only: the thin-slice and eval handoff
   items, the bead-id rule in Filing, the unit-layer language check
   and the two-layer skeleton harness. Their defects showed over a
@@ -564,23 +630,7 @@ were measured at c7e53bd and have not been rerun.
 - The evals forbid reading a codebase, which inflates STORY defects
   from invented names. The next full loop should run against a real
   small repo.
-- Visitor permits on Sonnet, text at 05c816f (502a18e's rules), two
-  defects:
-  - Checklist after the black-box line, in both stories. Breaks
-    "Exactly one black-box line at the end of each story's
-    acceptance":
-
-        Black-box: the third-permit refusal, and the first permit
-        issued.
-
-        Also observed:
-        - The README's Permits section says a resident holds at most
-          two active visitor permits at once.
-
-    A fix decides where observed items (README, docstring) belong:
-    inside the acceptance above the black-box line, as the template's
-    sorted example has them, or in a field of their own that the
-    assertion would then have to allow.
+- Visitor permits on Sonnet, text at 05c816f (502a18e's rules):
   - One requested story split in two, one per rule: "The request
     asked for one story. ... Under 'one story, one rule' they are two
     stories, 1 and 2." No visitor-permits assertion checks the count.
