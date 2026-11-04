@@ -168,3 +168,28 @@ def test_a_depth_2_subagent_names_the_agent_id_of_another_files_entry_as_parent(
     got = [e["agent_id"] for e in entries if "parent" in e and e["parent"] not in ids]
 
     assert got == []
+
+
+def real_finished_session_id():
+    """Id of the newest recent session that is not live, or a skip."""
+    for session in real_json("sessions", "-n", "30", "--json")["sessions"]:
+        if not real_json("show", session["id"], "--json")["live"]:
+            return session["id"]
+    pytest.skip("no recent session is finished")
+
+
+def test_log_turns_tokens_sum_per_class_to_the_main_entry_tokens_in_show(real_ccli):
+    session = real_finished_session_id()
+    want = next(
+        f["tokens"]
+        for f in real_json("show", session, "--json")["files"]
+        if f["kind"] == "main"
+    )
+
+    turns = real_json("log", session, "--json")["turns"]
+    got = {
+        cls: sum(t["tokens"][cls] for t in turns)
+        for cls in ("input", "output", "cache_read", "cache_write")
+    }
+
+    assert got == want
