@@ -66,3 +66,23 @@ def shape(value):
     if isinstance(value, (int, float)):
         return "number"
     return type(value).__name__
+
+
+SUBAGENT_REQUIRED = ("kind", "path", "agent_id", "turn", "tokens", "cost")
+SUBAGENT_OPTIONAL = ("parent", "agent_type", "description", "attribution", "task")
+
+
+def recorded_subagent_entries():
+    """Two recorded files[] subagent entries: a depth-1 agent and its depth-2 child."""
+    return json.loads((FIXTURES / "show-subagents.json").read_text())
+
+
+def subagent_read(entry):
+    """The part of a files[] subagent entry session-cost reads.
+
+    ccli drops empty keys, so the optional ones appear only when present.
+    """
+    return {
+        **pick(entry, SUBAGENT_REQUIRED),
+        **{key: entry[key] for key in SUBAGENT_OPTIONAL if key in entry},
+    }

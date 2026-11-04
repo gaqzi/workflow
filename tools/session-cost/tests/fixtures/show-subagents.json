@@ -1,0 +1,37 @@
+[
+  {
+    "kind": "subagent",
+    "path": "/Users/ba/.claude/projects/-Users-ba-workspace-skills--private/42c4bb07-92d9-4623-920b-16106dd84199/subagents/agent-a7a1bf27b05e44fc6.jsonl",
+    "agent_id": "a7a1bf27b05e44fc6",
+    "turn": 6,
+    "tokens": {
+      "input": 92,
+      "output": 14242,
+      "cache_read": 3606019,
+      "cache_write": 147794
+    },
+    "cost": 1.7453817999999999,
+    "agent_type": "workflow:worker",
+    "description": "Eval loop: ***REMOVED***",
+    "attribution": "workflow:worker",
+    "task": "Goal: run the whole-skill eval loop for the ***REMOVED*** skill (workflow/skill"
+  },
+  {
+    "kind": "subagent",
+    "path": "/Users/ba/.claude/projects/-Users-ba-workspace-skills--private/42c4bb07-92d9-4623-920b-16106dd84199/subagents/agent-a65de1292b8f8463b.jsonl",
+    "agent_id": "a65de1292b8f8463b",
+    "turn": 6,
+    "tokens": {
+      "input": 10,
+      "output": 3265,
+      "cache_read": 124112,
+      "cache_write": 46209
+    },
+    "cost": 0.1730149,
+    "parent": "a7a1bf27b05e44fc6",
+    "agent_type": "general-purpose",
+    "description": "Eval 1 with skill",
+    "attribution": "general-purpose",
+    "task": "You are running one eval. First read the skill at /Users/ba/workspace/skills--pr"
+  }
+]

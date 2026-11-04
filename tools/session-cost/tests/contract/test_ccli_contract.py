@@ -13,14 +13,19 @@ reads, taken from real output for the newest session, with the recorded one.
 import json
 import subprocess
 
+import pytest
 from ccli_recorded import (
+    SUBAGENT_OPTIONAL,
+    SUBAGENT_REQUIRED,
     UNKNOWN_REF,
     log_read,
     recorded_log,
     recorded_show,
+    recorded_subagent_entries,
     recorded_unknown,
     shape,
     show_read,
+    subagent_read,
 )
 
 
@@ -66,3 +71,100 @@ def test_show_accepts_the_first_8_characters_of_an_id_and_returns_the_same_sessi
     got = real_json("show", real_ccli[:8], "--json")["id"]
 
     assert got == real_json("show", real_ccli, "--json")["id"]
+
+
+def real_subagent_entries():
+    """files[] subagent entries of the newest recent session that has depth-2 agents, or a skip."""
+    for session in real_json("sessions", "-n", "30", "--json")["sessions"]:
+        files = real_json("show", session["id"], "--json")["files"]
+        entries = [f for f in files if f["kind"] == "subagent"]
+        if any("parent" in e for e in entries):
+            return entries
+    pytest.skip("no recent session has depth-2 subagents")
+
+
+def test_recorded_subagent_entries_have_the_keys_and_types_the_wrapper_reads():
+    depth1, depth2 = recorded_subagent_entries()
+
+    got = [shape(subagent_read(depth1)), shape(subagent_read(depth2))]
+
+    assert got == [
+        {
+            "kind": "str",
+            "path": "str",
+            "agent_id": "str",
+            "turn": "number",
+            "tokens": {
+                "input": "number",
+                "output": "number",
+                "cache_read": "number",
+                "cache_write": "number",
+            },
+            "cost": "number",
+            "agent_type": "str",
+            "description": "str",
+            "attribution": "str",
+            "task": "str",
+        },
+        {
+            "kind": "str",
+            "path": "str",
+            "agent_id": "str",
+            "turn": "number",
+            "tokens": {
+                "input": "number",
+                "output": "number",
+                "cache_read": "number",
+                "cache_write": "number",
+            },
+            "cost": "number",
+            "parent": "str",
+            "agent_type": "str",
+            "description": "str",
+            "attribution": "str",
+            "task": "str",
+        },
+    ]
+
+
+def test_show_json_subagent_entries_have_the_required_keys_and_types_recorded(
+    real_ccli,
+):
+    required = {
+        key: shape(value)
+        for key, value in recorded_subagent_entries()[0].items()
+        if key in SUBAGENT_REQUIRED
+    }
+
+    got = [
+        {
+            key: shape(value)
+            for key, value in subagent_read(e).items()
+            if key in SUBAGENT_REQUIRED
+        }
+        for e in real_subagent_entries()
+    ]
+
+    assert got == [required] * len(got)
+
+
+def test_show_json_subagent_entries_carry_optional_keys_only_as_strings(real_ccli):
+    got = [
+        key
+        for entry in real_subagent_entries()
+        for key, value in subagent_read(entry).items()
+        if key in SUBAGENT_OPTIONAL and not isinstance(value, str)
+    ]
+
+    assert got == []
+
+
+def test_a_depth_2_subagent_names_the_agent_id_of_another_files_entry_as_parent(
+    real_ccli,
+):
+    entries = real_subagent_entries()
+    ids = {e["agent_id"] for e in entries}
+
+    got = [e["agent_id"] for e in entries if "parent" in e and e["parent"] not in ids]
+
+    assert got == []
