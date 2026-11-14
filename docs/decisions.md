@@ -136,8 +136,8 @@ and autosquash conflicted when fixups touched other commits' files
 \## Decision
 
 Any correction to a commit not yet pushed or released, from review or
-otherwise, is a git commit --fixup to that commit's original sha,
-touching only its files. A fix that adds behaviour or proof no commit had
+otherwise, is a git commit --fixup to the commit that introduced the lines it
+changes (git blame &lt;base>..HEAD names it), touching only its files. A fix that adds behaviour or proof no commit had
 is a new commit, not a fixup. Fixups are autosquashed before the commits
 leave the branch (a push, a merge, a release), from a clean tree, with a
 check that the tree is identical before and after. A conflict is resolved
@@ -147,8 +147,10 @@ rewritten; a correction to it is a normal commit.
 
 commit-style owns the mechanics and works without dispatch. dispatch owns
 who and when: implementers only create fixups; the coordinator squashes at
-landing, after the last re-review and before the rebase onto main, and a
-conflict there goes back to the implementer as a fix round.
+landing, after the last re-review and before the rebase onto main, and
+runs the test command on every commit with `git rebase --exec`; a
+conflict or a failing commit there goes back to the implementer as a fix
+round.
 
 \## Rationale
 
@@ -161,12 +163,14 @@ ones.
 
 Stacking fix commits on top; amending in place (reviewers lose the fix
 diff); fixups for review fixes only (wf-hik: other corrections still
-stacked); running the tests on each commit during the squash (declined:
-commit-style never ran tests).
+stacked); running the tests on each commit inside commit-style
+(declined: commit-style runs no tests; dispatch runs them at landing,
+decided by the user 2026-11-14).
 
 #### How it was decided
 
 Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its fixup part. The scope part is wf-njm.
+Per-commit tests at landing and the blame target decided by the user, 2026-11-14.
 
 ### wf-njm: One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits
 
