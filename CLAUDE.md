@@ -67,6 +67,9 @@ decide case by case.
      collector, not into a fix.
    - Good: the same finding once a customer's latin1 file crashes it.
      Now real data demonstrates it, so it is fixed.
+10. Before relying on a claim that every item in a group has some
+    property ("every agent file declares a model"), check each item.
+    One or two items, or the group's name, is not a check.
 
 ## SKILL TEXT CHANGES
 
