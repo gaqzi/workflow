@@ -274,11 +274,14 @@ story's worktree, and the diff. It returns findings with severity or
 its own; those lenses run once per feature (see Feature review).
 
 Triage before any fix. Take findings by lens: spec, then security,
-then quality. Every `must` is selected. A `should` is selected when it
-is cheap and in the diff, or when two findings flag the same place;
-otherwise it goes in the story ledger as deferred with a line saying
-why. Do not forward everything: rounds converge on edge cases, and an
-implementer handed twelve findings fixes the easy nine.
+then quality. Every `must` is selected. A `should` is selected when
+the finding or the code it points at shows it occurs in normal use or
+abuse, is a security issue, or shows a run or real data hitting it;
+otherwise it is deferred with a line saying why, in the story ledger
+and, when the project's tracker is beads, on its below-bar collector
+(code-profile, "Below-bar collector"). Do not forward everything:
+rounds converge on edge cases, and an implementer handed twelve
+findings fixes the easy nine.
 
 ## Fix rounds
 

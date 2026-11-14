@@ -138,6 +138,37 @@ Reviewers return findings as:
 Triage records, per finding, one of `selected`, `deferred: <why>`,
 `rejected: <why>` in the ledger before the fix round starts.
 
+## Below-bar collector
+
+When the project's tracker is beads, a deferred finding also goes to
+the project's below-bar collector: its one unclosed bead labelled
+`review:below-bar`, found with
+`bd list --label review:below-bar --status deferred`. When there is
+none, create it first, adding any labels the project requires on
+every bead:
+`bd create "Below-bar review findings" -l review:below-bar --status deferred`.
+The deferred status keeps it out of `bd ready`. Add the finding as one
+comment, `bd comments add <id> "<comment>"`:
+
+```
+Finding: <the finding in one line>
+Where: <feature or story bead id>, <file>:<line>
+Below bar: normal use? <why not>. Abuse? <why not>. Security? No.
+  Run or data? None.
+Reviewer: <the reviewer that raised it>
+Promote when: <the run or data that would show it>
+```
+
+For example: "Finding: a latin1-encoded file crashes the parser.
+Where: wf-abc.2, parse/reader.py:41. Below bar: normal use? No, the
+world uses UTF-8. Abuse? No. Security? No. Run or data? None.
+Reviewer: reviewer-quality. Promote when: a customer's latin1 file
+crashes it."
+
+A periodic triage turns each finding worth doing into its own bead
+and closes the collector; the next deferred finding starts a fresh
+one. With any other tracker, the ledger record is the only one.
+
 ## Ledger
 
 ```

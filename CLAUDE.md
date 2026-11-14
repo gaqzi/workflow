@@ -55,6 +55,18 @@ decide case by case.
    not carry), it stops before its first write and says what it found
    and why it stopped. It never guesses, matches loosely, corrects the
    input on its own, or builds workarounds to deliver something close.
+9. Fix a `should` or lesser review finding when it would occur in
+   normal use or abuse, or is a security issue; otherwise fix it only
+   once a run or real data demonstrates it. Record a finding below
+   that bar as a comment on the project's below-bar collector bead (see `review:below-bar` in
+   LABELS), the one exception to tenet 5, so a periodic triage can
+   sluice the tailings for gold.
+   - Bad: fixing "a latin1-encoded file crashes the parser".
+     Derivation: normal use? No, the world uses UTF-8. Abuse? No.
+     Security? No. A run or real data? None. So it goes to the
+     collector, not into a fix.
+   - Good: the same finding once a customer's latin1 file crashes it.
+     Now real data demonstrates it, so it is fixed.
 
 ## SKILL TEXT CHANGES
 
@@ -183,3 +195,12 @@ Labels this project uses beyond the workflow's own (`feedback`,
   turns it into a rule. `bd list --label feedback:uncovered` lists what
   the distill pass reads; `bd list --label-pattern 'feedback:*'` lists
   every label the feedback process owns.
+- `review:below-bar` (owned by dispatch's review triage, and by any
+  review that defers a finding under tenet 9): the one unclosed
+  collector bead, "Below-bar review findings", labelled `area:repo`
+  too, holding the findings deferred under tenet 9. Its status is
+  deferred, which keeps it out of `bd ready`. How to find or create
+  it, the comment template, and how triage closes it are in dispatch's
+  `workflow/skills/dispatch/references/code-profile.md`, "Below-bar
+  collector". `bd list --label review:below-bar` lists every
+  collector, closed ones included.

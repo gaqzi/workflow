@@ -160,12 +160,22 @@ eval.
 
 **Triage selects findings; not all are applied.** Order is spec, then
 security, then quality. Every `must` is selected; a `should` is
-selected when cheap and in the diff or flagged twice; the rest is
-deferred with a reason in the story ledger. The coordinator triages
-because findings are short and the judgement is the coordinator's job.
-The user's CLAUDE.md says select findings, because rounds converge on
-edge cases and an implementer handed twelve findings fixes the easy
-nine.
+selected when the finding or the code shows it occurs in normal use
+or abuse, is a security issue, or shows a run or real data hitting it;
+the rest is deferred with a reason in the story ledger and, when the
+project's tracker is beads, on its below-bar collector. A `must` is
+selected whatever the bar, since the reviewers' `must` criteria are
+narrow (user ruling). The bar is set by the user so that an
+agreed story is built without back-and-forth (user ruling); the
+collector, one deferred bead labelled `review:below-bar` per project,
+keeps what falls below it for a periodic triage. Its definition lives
+in code-profile because dispatch ships to projects whose instructions
+do not define it. The coordinator judges the bar from the finding and
+the code, since the reviewer prompts do not ask for it. The
+coordinator triages because findings are short and the judgement is
+the coordinator's job. The user's CLAUDE.md says select findings,
+because rounds converge on edge cases and an implementer handed twelve
+findings fixes the easy nine.
 
 **Per story, spec review; per feature, quality and security once.**
 A story gets code checks and `workflow:reviewer-spec`, which asks
