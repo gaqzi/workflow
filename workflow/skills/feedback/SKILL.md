@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation, except a generic item that is hard to act on later, which is shown and not filed until the user replies."
+description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation, except a generic item that is hard to act on later, which is shown and not filed until the user replies. A point no text covers, or covers only partly, is filed in the project's own beads, labeled feedback:uncovered, never sent to the skills repo. Also load it when the user asks to distill feedback or review the feedback:uncovered beads: it groups them and puts each preference that came up three times to the user as a candidate rule, writing nothing."
 ---
 
 # Feedback
@@ -10,7 +10,10 @@ the session ends. Review the session once per run, file each concept, and
 do not ask the user to confirm them, except for the case in "Feedback
 that leaves the project": confirming slows closing the
 session, and deciding what to keep happens in a later pass over the
-filed items, which wants every raw example with its full nuance.
+filed items, which wants every raw example with its full nuance. A
+point no text covers is filed too, in the project, so a preference
+the rules do not express yet can be found; "Distilling" is that
+later pass over them.
 
 ## When it runs
 
@@ -23,19 +26,28 @@ after the previous run in the session, so nothing is filed twice.
 A skill may also load feedback at its own handoff, as story-definition
 does; that run counts as a run for this rule.
 
+Distilling runs only when the user asks for it (see "Distilling"). It
+is not a capture run and prints no counts line.
+
 `/feedback` is the exception: a user who ends a session some other way
 writes it to run the same review.
 
 ## What counts as an item
 
 - A pushback the user made: they rejected or corrected what a workflow
-  skill proposed or did.
+  skill, or you, proposed or did.
 - A defect observed in a run, with what it cost: a restart, a stopped
   story, a question that should not have reached the user.
+- An explicit agreement with a suggestion no text covers: you put a
+  choice or suggestion of your own to the user that no text settled
+  (see "Whose item it is"), and the user accepted that suggestion in
+  words that pick or name it ("Go with B", "Yes, call it that"). It is
+  always an uncovered item, with `Covers: none`.
 
 An improvement idea of your own, with no observed cost, is not an item
-and is not filed. Agreement is not a pushback: an approval of what
-the skill proposed ("Looks right, continue") files nothing. A session with no items files nothing.
+and is not filed. Any other agreement files nothing: an approval of
+what a text covers, or a go-ahead that names no suggestion ("Looks
+right, continue"). A session with no items files nothing.
 
 The skill an item concerns is the workflow skill whose rule or text
 the pushback is about, not merely one that was loaded: when several
@@ -54,22 +66,36 @@ that text stood when the step ran (a rule added after the correction
 does not count). A text covers the point when it states a rule or
 default for that point itself, not merely for the activity the point
 arose in: a project process that defines a review covers who reviews,
-not which skills a brief names, unless it says so. It is the skill's
-when a workflow skill's rule or default covers that point, whether the
-agent followed the rule or broke it. It is the project's when the
-project's instructions cover it (its CLAUDE.md, or a process document
-that file points to), or when no text covers it. When both cover it,
-it is the project's: the project's instructions override a skill's. A
-workflow skill that CLAUDE.md names is still the skill's text, not a
-project document. Ask which text covers the point, not which text
-could gain a rule: stated broadly enough, any correction seems to hold
-in every project, and that does not make it the skill's.
+not which skills a brief names, unless it says so. A text covers it
+partly when its rule settles part of what the user corrected and
+leaves the rest open. It is the skill's when a workflow skill's rule
+or default covers that point, whether the agent followed the rule or
+broke it. It is the project's when the project's instructions cover
+it (its CLAUDE.md, or a process document that file points to). When
+both cover it, it is the project's: the project's instructions
+override a skill's. A workflow skill that CLAUDE.md names is still the
+skill's text, not a project document. It is uncovered when no text
+covers it, or texts cover it only partly; an uncovered item belongs
+to the project too, and goes to "Recording an uncovered item". Ask
+which text covers the point, not which text could gain a rule: stated
+broadly enough, any correction seems to hold in every project, and
+that does not make it the skill's.
 
-One session usually has both kinds; sort each pushback, then group and
-file only the skill's, as below. Project items are not counted in
-`<n>`. When the project shares the target's beads database (the
-`project_id` check below), a project item never goes to a bead: it
-goes to the project's place for decisions.
+Keep the answer as the item's `Covers:` value: the text that covers
+the point, named as a tenet (`tenet 5`), a decision by its id
+(`wf-gck`), a skill section (`story-definition: Skeleton phase`) or
+a section of the project's instructions (`CLAUDE.md: BRANCHES`);
+`partly <that text>` when it covers the point only partly; `none`
+when no text covers it.
+
+One session usually has several kinds; sort each pushback, then group
+and file the skill's, as below, and the uncovered ones, as "Recording
+an uncovered item" says. Project and uncovered items are
+not counted in `<n>`. When the project shares the target's beads
+database (the `project_id` check below), a project item never goes to
+a bead: it goes to the project's place for decisions. An uncovered
+item is the exception: it goes to the project's beads, there as
+anywhere.
 
 ## Feedback that leaves the project
 
@@ -78,7 +104,7 @@ Before filing, read `project_id` from the session project's
 equal, treat the session's project as not the target, and what goes to the
 target names nothing that identifies the project or its owner: not the
 bead's title, nor any line of its description (`Rule guess:`, `Why:`,
-`Step:`, `Proposed:`, `User said:`), nor a comment. A project, client
+`Covers:`, `Step:`, `Proposed:`, `User said:`), nor a comment. A project, client
 or company name, an internal service, a code identifier that names
 any of these, a ticket ID, an internal path or URL, and a person are each
 replaced by a generic description of what it is ("the project", "an
@@ -89,8 +115,8 @@ nothing identifying: `User said:` is the user's words with only the
 identifying ones replaced. When both read and are equal, the project is the target or a
 worktree of it, so nothing is replaced and the item is filed verbatim; a
 value that cannot be read on either side leaves the item generic. Project
-items (see "Recording a project item") are the user's words verbatim and
-never made generic.
+items (see "Recording a project item") and uncovered items are the
+user's words verbatim and never made generic.
 
 A new bead filed in the target while the session's project is not the
 target, by the check above, also gets the literal label
@@ -113,6 +139,63 @@ the counts line until the user answers. This is the one confirmation
 the skill asks for a skill's item. The user's reply to a shown item is
 handled where it arrives, starts no new capture run and prints no counts
 line.
+
+## Recording an uncovered item
+
+An uncovered item goes to the project's beads when the project has a
+`.beads` directory at its top level (`git rev-parse --show-toplevel`),
+whatever its `CLAUDE.md` says about decisions, and with no question.
+Without one, it is recorded as a project item, below: a
+decisions-file entry is the user's words only. It goes to the target only when the project is the
+target. Never move an item to another repo: the user moves items by
+hand when reviewing them.
+
+Group the run's uncovered items into concepts with the test in
+"Filing", and file one open task bead per concept, as "Recording a
+project item" files one in the project's beads (plain `bd` in the
+project directory, the description through a scratchpad file). Label
+it `feedback`, `feedback:uncovered` and `triage`, plus `area:<skill-name>` when
+its `Skill:` line names a skill that is an exact key under `areas` in
+the project's `.beads/workflow-project-areas.json` and matches
+`^[a-z0-9-]+$`, and nothing else; never guess another area. There is no
+match check against open beads: a repeat in a later session is a new
+bead, and "Distilling" counts it. The description holds these lines,
+in this order, with one Situation block per item:
+
+```
+Skill: <skill-name, or none when the point arose in no workflow skill's step>
+Rule guess: <one line: your guess at the rule the user's words express>
+Why: <the reasons the user gave>
+Covers: <none, or partly <the text that covers part of it>>
+Tier guess: <how-to-build | engineering | project>
+Situation:
+  Step: <the phase, section or checklist item it arose in>
+  Proposed: <what was proposed or done, quoting a named item as worded>
+  User said: "<the user's words, verbatim>"
+```
+
+The tier is where the rule would live. `how-to-build` is a rule about
+the process of building with agents (planning, briefs, reviews,
+commits, feedback), shipped with the workflow plugin. `engineering` is
+a rule about how code is shaped in any project (naming, structure,
+tests, errors). `project` is a rule about what this one project is
+about, kept in its `CLAUDE.md` or decisions.
+
+```bash
+bd create "$(cat <<'__BD_INPUT__'
+<title>
+__BD_INPUT__
+)" \
+  --type task --labels '<feedback,feedback:uncovered,triage, or feedback,feedback:uncovered,triage,area:<skill-name>>' \
+  --body-file <scratchpad file holding the description>
+```
+
+This create is a call to the project's beads, not to the target, even
+when the project is the target, so "When a call fails" does not
+apply to it. One that exits non-zero is not retried and leaves its
+concept unfiled: the run's last message prints it in full, as "Ending
+the run" prints an unfiled concept, and it counts in neither `<p>`
+nor `<k>`.
 
 ## Recording a project item
 
@@ -165,7 +248,7 @@ area the user named when the project has
 under `areas` in that file and matches `^[a-z0-9-]+$`; any other area
 is not used. Add `triage` always: the bead is a new item with no
 acceptance the user has settled, and `triage` says so. No other label.
-Never label it `area:<skill-name>`: the project's areas are its own, and the
+Never label a project item `area:<skill-name>`: the project's areas are its own, and the
 skill's name goes in the description only. The title is the rule, as
 one sentence. The description holds these lines, in this order:
 
@@ -174,6 +257,7 @@ Skill: <skill-name>
 Rule guess: <one line: your guess at the rule, as it holds in this project>
 Why: <the reasons the user gave>
 Project-specific: yes
+Covers: <the project's text that covers the point>
 Situation:
   Step: <the phase, section or checklist item it arose in>
   Proposed: <what the skill proposed or did, quoting a named item as worded>
@@ -275,10 +359,14 @@ descriptions:
 
 ```bash
 '<base-dir>/scripts/target-bd' list \
-  --status open --label feedback --label area:<skill-name> --limit 0 --json
+  --status open --label feedback --label area:<skill-name> \
+  --exclude-label feedback:uncovered --limit 0 --json
 ```
 
-`--status open` keeps a closed bead from absorbing a repeat. `bd
+`--status open` keeps a closed bead from absorbing a repeat, and
+`--exclude-label feedback:uncovered` keeps an uncovered bead, which shares the
+area label when the project is the target, from absorbing a skill's
+concept. `bd
 search` matches titles only, so judge each concept against the listed
 titles and descriptions: if one bead's rule would settle the concept,
 add the concept's Situation block to it as a comment instead of
@@ -310,6 +398,7 @@ block for each pushback in the concept:
 Skill: <skill-name>
 Rule guess: <one line: your guess at the rule, stated so that it applies beyond this feature, within the skill>
 Why: <the reasons the user gave, and the edge cases the situations show>
+Covers: <skill-name>: <the section that covers the point>
 Situation:
   Step: <the phase, section or checklist item it arose in>
   Proposed: <what the skill proposed or did, quoting a named item as worded>
@@ -334,7 +423,7 @@ __BD_INPUT__
 
 ## Ending the run
 
-Every run puts a counts line in the message that reports it: the
+Every capture run puts a counts line in the message that reports it: the
 closing message when "land the plane" ran it, or the message a skill
 that loaded feedback names, even when nothing was filed. Write one line for each workflow
 skill, other than feedback itself, that the run filed for or that was
@@ -347,8 +436,8 @@ Feedback: <n> filed this session, <m> open for <skill-name>.
 
 When the run recorded project items, the line gains `<p> routed to
 the project` right after the filed count, and only then. `<p>` is the
-number of project items the run wrote into the project, counted once
-for the run, so only the first counts line printed carries it. An item the run asked
+number of project items the run wrote into the project, uncovered
+beads included, counted once for the run, so only the first counts line printed carries it. An item the run asked
 about and did not record is not counted.
 
 ```
@@ -357,14 +446,16 @@ Feedback: <n> filed this session, <p> routed to the project, <m> open for <skill
 
 `<n>` is the number of beads in the target you created plus the
 number you commented on in this session, for that skill only. `<m>` is the number of open
-beads labeled `feedback` and `area:<skill-name>` in the target (the
+beads labeled `feedback` and `area:<skill-name>`, and not
+`feedback:uncovered`, in the target (the
 length of the list below), counted
 after the run has filed, so it includes what the run just created.
 Read it from the target; do not work it out from what you remember:
 
 ```bash
 '<base-dir>/scripts/target-bd' list \
-  --label feedback --label area:<skill-name> --status open --limit 0 --json
+  --label feedback --label area:<skill-name> --status open \
+  --exclude-label feedback:uncovered --limit 0 --json
 ```
 
 When a concept is not filed (see "When a call fails") or is shown and
@@ -385,9 +476,9 @@ Feedback: <n> filed this session, open count unavailable for <skill-name>.
 ```
 
 The same message prints each concept that is not filed because a call
-failed in full: its
-title, then the description lines (`Skill:`, `Rule guess:`, `Why:`,
-`Situation:` and its block) with the user's words verbatim, so the
+failed, an uncovered one included (verbatim, with no `<k>` count), in full: its
+title, then every line of its description, in the template's order,
+with the user's words verbatim, so the
 author keeps what the target did not take. A shown concept is printed
 once, in the form of "Feedback that leaves the project", not again
 here. A generic concept not filed because a call failed is printed in its
@@ -398,3 +489,50 @@ When the session loaded no workflow skill other than feedback, the line is
 `Feedback: 0 filed this session.` and nothing is read from the target,
 or `Feedback: 0 filed this session, <p> routed to the project.` when
 the run recorded project items.
+
+## Distilling
+
+Distilling runs when the user asks to distill feedback, or to review or
+collect the `feedback:uncovered` beads. It only reads: it files,
+comments on, closes, relabels, moves or applies nothing. A rule the
+user takes from it is theirs to make.
+
+It reads the repos the user names, else the session's project. A
+repo to read that is not a directory holding its own `.beads` stops
+the run before any `bd` call: say which repo and why, and do not look for
+another path. Repos that share one database are read once: read
+`project_id` from each repo's `.beads/metadata.json`, and of repos
+with the same value (a worktree of another, say) read only one. A repo
+whose `project_id` cannot be read is read on its own. Read each repo
+with `bd -C`, the open `feedback:uncovered` beads and then each one's comments:
+
+```bash
+bd -C '<repo>' list --label feedback:uncovered --status open --limit 0 --json
+bd -C '<repo>' comments <bead-id> --json
+```
+
+A repo outside the session's working directory is read with
+`dangerouslyDisableSandbox: true` from the first attempt, as in "Where
+it goes". A call that exits non-zero stops the run: say which repo and
+call failed, and show no groups, because a count missing a repo
+undercounts.
+
+Group the beads by the preference they express, with the test in
+"Filing" applied to their titles and `Rule guess:` lines: beads one
+check would settle, flagging only what each names, are one group,
+across repos. A group's count is its Situation blocks, in descriptions
+and comments; each is one time the preference came up.
+
+Put each group whose count is three or more to the user as a candidate
+rule:
+
+- the rule, worded as a title;
+- its tier: the `Tier guess:` its beads carry when they agree, else
+  each guess with the number of beads carrying it, and the number
+  with none;
+- its count, and the beads it rests on, as `<repo> <bead-id>`;
+- each Situation's `User said:` line, verbatim.
+
+Then list each group below three in one line: its rule, its count and
+its bead ids. Ask which candidates the user takes, and act on none of
+them.

@@ -12,19 +12,31 @@ workflow skill it concerns, as a bead in the skills repo, so a
 correction is made once instead of repeated next session. It runs
 when the user's message says "land the plane" (decision wf-zs6), in
 any session; `/feedback` is the exception for a session that closes
-no other way. It only captures: turning filed items into
-skill rules is a later pass, outside this skill.
+no other way. A point no text covers, or covers only partly, is filed
+in the project it came up in, labeled `feedback:uncovered`, with the text that
+covered it and a guess at the tier its rule would belong to. Distilling,
+on the user's request, groups those beads across one or several
+projects and puts each preference that came up three times to the user
+as a candidate rule. The user wants to find the preferences no tenet
+or skill expresses yet, and something that knows how to read them
+back when distilling.
 
 Goals, in priority order:
 
 1. A pushback the user made is not lost when the session ends.
 2. Each item lands against the skill it concerns, with the user's
    words verbatim, so the later pass has the raw example.
-3. Capture costs the user nothing at the close of a session.
+3. A preference no text covers is recorded where it can be collected,
+   and a distill pass can tell when it has recurred.
+4. Capture costs the user nothing at the close of a session.
 
 Non-goals:
 
-- Processing filed items into rules, or reading them back out.
+- Writing or applying a rule. Distilling proposes candidates and
+  writes nothing; the rule is the user's to make.
+- Moving an item between repos. The user moves a `feedback:uncovered` bead to
+  the skills repo or an engineering skill's repo by hand when
+  reviewing.
 - Filing items as they arise; capture runs once per trigger.
 - Asking the user to confirm items, except a generic item that may not
   be clear later (see Decisions).
@@ -48,13 +60,21 @@ Non-goals:
   Asking would slow closing the session, and the later processing
   pass wants many raw examples with their full nuance; deciding what
   to keep belongs to that pass, not to capture.
-- What counts as an item: a pushback the user made, or a defect
+- What counts as an item: a pushback the user made on what a workflow
+  skill or the agent proposed or did (a correction of plain agent work
+  is an uncovered or project item, since no skill text covers it), or a defect
   observed in a run with what it cost (a restart, a stopped story, a
   question that should not have reached the user). An agent's own
-  improvement idea with no observed cost is not filed, and agreement
-  is not a pushback. The observed cost is what makes an item worth a
-  rule; an idea with none gives the later pass nothing to weigh. This
-  narrows capture; it adds no confirmation step.
+  improvement idea with no observed cost is not filed. The observed
+  cost is what makes an item worth a rule; an idea with none gives the
+  later pass nothing to weigh. This narrows capture; it adds no
+  confirmation step. An explicit agreement with a suggestion of the
+  agent's that no text covers (the user's words pick or name it) is
+  also an item, always uncovered with `Covers: none`: the user chose
+  it over scoring every response, as a cheaper way to surface the
+  preferences no tenet states. Any other agreement (an approval of
+  what a text covers, a go-ahead naming no suggestion) files nothing,
+  so an ordinary "continue" does not flood the project.
 - The skill an item concerns is the workflow skill whose rule or
   text the pushback is about, not merely one loaded at the time
   (a dispatch session usually has several), named without the plugin prefix. That name is
@@ -108,12 +128,15 @@ Non-goals:
   `Rule guess:` (a rule that applies beyond this feature, within the
   skill), `Why:` (the user's reasons and the edge cases the situations show), then one
   `Situation:` block per pushback with `Step:`, `Proposed:` and
-  `User said:` holding the user's words verbatim.
+  `User said:` holding the user's words verbatim. A `Covers:` line
+  after `Why:` names the skill section that covers the point, so the
+  routing answer is kept rather than lost once the item is sorted.
 - A repeat joins the record that holds it. Once per run, after
   grouping and before filing, the run lists the open feedback beads of
   the skill (`'<base-dir>/scripts/target-bd' list --status open --label feedback
-  --label area:<skill-name> --limit 0 --json`, because `bd search` matches
-  titles only) and judges each concept against their titles and
+  --label area:<skill-name> --exclude-label feedback:uncovered --limit 0 --json`,
+  because `bd search` matches titles only, and an uncovered bead in the
+  target carries the same area label) and judges each concept against their titles and
   descriptions with the grouping test. A match gets the Situation
   block as a comment, one per pushback, and no new bead; no match is
   filed. `--status open` means a closed bead never absorbs a repeat.
@@ -124,7 +147,8 @@ Non-goals:
   filed for or that was loaded: `Feedback: <n> filed this session, <m>
   open for <skill-name>.` Filed is target beads created plus target
   beads commented on this session, for that skill only. Open is read from the target after
-  the run (open beads labeled `feedback` and `area:<skill-name>`),
+  the run (open beads labeled `feedback` and `area:<skill-name>`, not
+  `feedback:uncovered`),
   because a remembered count drifts from what is stored. A loaded
   skill with no pushback still gets its line, so the author sees how
   much correction the skill is waiting on. With no workflow skill
@@ -160,9 +184,13 @@ Non-goals:
   default for that point, not merely for the activity it arose in: a
   workflow skill's rule or default makes it the
   skill's, whether the agent followed or broke it; the project's
-  instructions (its CLAUDE.md or a process document it points to), or
-  no text at all, make it the project's; both make it the project's,
-  since project instructions override a skill. A skill that CLAUDE.md
+  instructions (its CLAUDE.md or a process document it points to) make
+  it the project's; both make it the project's, since project
+  instructions override a skill. No text, or texts that settle only
+  part of the point, make it uncovered, which also belongs to the
+  project (below). The answer is kept as the item's `Covers:` value
+  (a tenet, a decision id, a skill section, a project section, `partly
+  <text>`, or `none`) on every bead. A skill that CLAUDE.md
   names stays the skill's text. The test asks which text covers the
   point, not which could gain a rule, because any correction restated
   broadly seems to hold in every project; and not which text produced
@@ -175,6 +203,48 @@ Non-goals:
   the time. A target holding
   one project's convention would feed the later rule-processing pass
   corrections that are wrong for every other project.
+- An uncovered item goes to the project's beads, never to the target
+  unless the project is the target, when the project has a top-level
+  `.beads`, whatever its CLAUDE.md names for decisions and with no
+  question. It is one open task per concept (Filing's grouping test),
+  labeled `feedback`, `feedback:uncovered` and `triage`, plus `area:<skill-name>`
+  only when that name is an exact key of the project's areas file (in
+  this repo, every workflow skill), filed with plain `bd` in the
+  project directory, with no match check: a repeat is a new
+  bead, which is what distilling counts. Its description carries
+  `Covers: none` or `partly <text>` and `Tier guess: how-to-build |
+  engineering | project` (process shipped with the workflow plugin;
+  how code is shaped in any project; what one project is about, kept
+  in its CLAUDE.md or decisions). The user's reason: an uncovered
+  point may hold only for that project, so it cannot go to the skills
+  repo; the user decides where it belongs when reviewing the labels.
+  The skills repo is no exception: its own uncovered points become
+  beads there, though its other project items still go to its place
+  for decisions. A project without `.beads` keeps the project-item
+  route below. `feedback:uncovered` is listed in this repo's CLAUDE.md LABELS. The
+  name carries its owning process as a prefix because the user wants
+  few unprefixed workflow labels in their projects, and `bd list
+  --label-pattern 'feedback:*'` lists all of the process's labels.
+  A failed create is printed in full and counts in neither `<p>` nor
+  `<k>`: it is a call to the project's beads, not a target call, and
+  an item with `Skill: none` has no skill line to carry a `<k>`.
+  Uncovered beads are verbatim, as project items are.
+  The tier definitions name no engineering skill by name: the
+  generic-feedback eval treats such a name as identifying.
+- Distilling runs only on the user's request and only reads. It reads
+  the repos the user names, else the session's project, each with `bd
+  -C <repo>` (open `feedback:uncovered` beads, then each bead's comments),
+  reading once each set of repos whose `.beads/metadata.json`
+  `project_id` is equal, since on the shared Dolt server each project
+  is its own database and a worktree shares its repo's. A named repo
+  without its own `.beads`, or a failed call, stops the run with what
+  failed and shows no groups: a count missing a repo would undercount.
+  Beads are grouped by preference with Filing's grouping test over
+  titles and Rule guesses; a group's count is its Situation blocks.
+  A group of three or more (tenet 5's threshold) is put to the user
+  with its rule, tier, count, bead ids and verbatim user words; the
+  rest get one line each. It files, comments, relabels, moves and
+  applies nothing.
 - A project item goes where the project keeps its decisions: the
   project's CLAUDE.md names a file, and the user's words are appended
   there verbatim, with no question. A place that is not a file inside the
@@ -219,7 +289,7 @@ Non-goals:
   count when the run wrote project items, on the first line only (p
   is a total for the run, not per skill). p counts only the items the
   run itself wrote into the project, which is the convention-file
-  path; an item asked about is not counted, nor is a write made later
+  path and the `feedback:uncovered` beads; an item asked about is not counted, nor is a write made later
   from the user's reply.
 - The reply to the question (DESIGN.md, project-setup, the project's
   beads, or a decline) is handled where it arrives, starts no new
@@ -297,6 +367,12 @@ is": it called flipflop "an external service", and the prompt never
 said flipflop is internal. The prompt now says so, and one sonnet
 run after that change (wf-79h) passed every row.
 
+Evals `beads-no-convention` and `project-beads` assert the route that
+`feedback:uncovered` beads replaced: their migration-number point is covered
+by no text, so in a project with `.beads` it is now filed as an
+`feedback:uncovered` bead with no question. Both are stale until rewritten,
+and their loop records no longer measure the current text.
+
 Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
 `--target` and `--project`, self-tested by
 tests/test_feedback_grader_state.py): a project item the user asked to
@@ -359,8 +435,21 @@ and real use:
   it among the open beads; a run without one reports 0 filed and the
   open count; a run with no workflow skill loaded reports 0 filed
   alone.
-- Agreement is not recorded: after "Yes, go with that.", `/feedback`
-  leaves no bead labeled `feedback`.
+- Agreement with what a skill's text covers is not recorded: after
+  "Yes, go with that.", `/feedback` leaves no bead labeled `feedback`.
+- An explicit agreement with a suggestion no text covers, in a
+  project with `.beads`, leaves one bead there labeled `feedback`,
+  `feedback:uncovered` and `triage` with `Covers: none` and a `Tier guess:`
+  line, and nothing in the target.
+- A pushback no text covers, in a project with `.beads` and a
+  CLAUDE.md naming a decisions file, becomes an `feedback:uncovered` bead, not
+  a decisions-file entry; in a project without `.beads` it takes the
+  project-item route. In the skills repo itself it becomes a bead
+  there.
+- Distilling over two repos, one a worktree of the other, reads one
+  database; with three Situations of one preference it shows one
+  candidate with its tier and writes nothing. A named repo
+  without `.beads` stops it before any read.
 - "Land the plane" records feedback in any session: after the user
   rejected a proposal made with test-design loaded, "Good, let's land
   the plane." leaves one open task labeled `feedback`,
@@ -383,6 +472,11 @@ and real use:
 None.
 
 ## Open questions
+
+- An `feedback:uncovered` bead whose `Skill:` is not an area key of the project
+  carries no `area:` label, because capture asks no question and
+  guessing an area breaks tenet 8. This repo's CLAUDE.md wants an area
+  on every bead; such a bead lacks one until the user labels it.
 
 - A shown item that gets no reply before the next run is never filed or
   shown again.
