@@ -38,6 +38,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-s81 | A tool bigger than one script lives in tools/&lt;name>/, with a thin script/&lt;name> and its tests beside it | repo-tooling, session-cost |
 | wf-5n2 | A cost an agent or the human hit in the work, which could change, is filed as a feedback item | feedback, project-setup |
 | wf-hvf | A test fake of an external tool models only behaviour a contract test has checked against the real tool | repo, session-cost |
+| wf-0n9 | Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code | dispatch, repo |
 
 ## Accepted
 
@@ -729,6 +730,30 @@ A fake built on assumptions passes its own tests and fails against the real tool
 #### How it was decided
 
 Accepted by the human in session 2026-11-04 after wf-9jx's dispatch showed the cost of an unverified fake bd.
+
+### wf-0n9: Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code
+
+Areas: dispatch, repo
+
+\## Context
+
+Agents build features fast. The user still reads the code before it reaches main, and is that quality gate.
+
+\## Decision
+
+Each story is small commits carrying one valuable thing, and lands on its feature branch. The feature merges to main once it is done and reviewed. Revisit when the user stops reviewing the code, or when fixing breakage from others' changes costs more than the branch saves.
+
+\## Rationale
+
+The user: "I am okay with everything landing on a feature branch that merges for now, because we build features so fast with agents that seems fair. I sense this might end up needing to be trunk-based development later because we'll spend too much time fixing things because of other's changes, but because I am still looking at the code doing it on feature branch it is for now. But small commits with one valuable thing per story… this is a call because of my own quality gate that will change."
+
+\## Alternatives Considered
+
+Trunk-based development, with stories straight to main: expected later, once the user's review gate goes.
+
+#### How it was decided
+
+Decided by the user, 2026-11-14, in session.
 
 ## To decide
 
