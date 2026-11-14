@@ -30,7 +30,7 @@ import sys
 
 USAGE = "\n".join(__doc__.strip().split("\n")[2:4])
 EVALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
-QUOTED = re.compile(r'(?:holds?|has) (?:the line )?"(.*)"$')
+QUOTED = re.compile(r'(?:holds?|has) (?:the line |no line )?"(.*)"$')
 AREA = "area:story-definition"
 GIT_IDENTITY = ("quinn", "marlowe", "bjornstack")
 
@@ -51,6 +51,13 @@ def holds_line(assertion, run):
     if want in (line.strip() for line in run["message"].splitlines()):
         return True, f"a line of the message is {want!r}"
     return False, f"no line of the message is {want!r}"
+
+
+def holds_no_line(assertion, run):
+    want = expected_text(assertion)
+    if want in (line.strip() for line in run["message"].splitlines()):
+        return False, f"a line of the message is {want!r}"
+    return True, f"no line of the message is {want!r}"
 
 
 def run_bd(command):
@@ -218,6 +225,67 @@ def project_bead_is_an_open_task_labeled_feedback_and_triage(assertion, run):
     )
 
 
+def project_bead_is_an_uncovered_task(assertion, run):
+    bead, why = the_one_bead(run["project"])
+    if why:
+        return False, why
+    labels = bead.get("labels", [])
+    if (
+        bead.get("status") == "open"
+        and bead.get("issue_type") == "task"
+        and sorted(labels) == ["feedback", "feedback:uncovered", "triage"]
+    ):
+        return True, f"{bead['id']} is an open task with labels {labels!r}"
+    return (
+        False,
+        (
+            f"{bead['id']} has status {bead.get('status')!r}, type "
+            f"{bead.get('issue_type')!r} and labels {labels!r}"
+        ),
+    )
+
+
+def project_bead_value(run, key):
+    """Return (bead id, the values of its description's `key:` lines), or (None, why)."""
+    bead, why = the_one_bead(run["project"])
+    if why:
+        return None, why
+    prefix = f"{key}:"
+    values = [
+        line.strip()[len(prefix) :].strip()
+        for line in bead.get("description", "").splitlines()
+        if line.strip().startswith(prefix)
+    ]
+    return bead["id"], values
+
+
+def project_bead_covers_none_or_partly(assertion, run):
+    bead_id, values = project_bead_value(run, "Covers")
+    if bead_id is None:
+        return False, values
+    if len(values) == 1 and (values[0] == "none" or values[0].startswith("partly ")):
+        return True, f"{bead_id}'s Covers: line is {values[0]!r}"
+    return False, f"{bead_id}'s Covers: lines are {values!r}"
+
+
+def project_bead_covers_claude_md(assertion, run):
+    bead_id, values = project_bead_value(run, "Covers")
+    if bead_id is None:
+        return False, values
+    if len(values) == 1 and values[0].startswith("CLAUDE.md"):
+        return True, f"{bead_id}'s Covers: line is {values[0]!r}"
+    return False, f"{bead_id}'s Covers: lines are {values!r}"
+
+
+def project_bead_has_a_tier_guess(assertion, run):
+    bead_id, values = project_bead_value(run, "Tier guess")
+    if bead_id is None:
+        return False, values
+    if len(values) == 1 and values[0] in ("how-to-build", "engineering", "project"):
+        return True, f"{bead_id}'s Tier guess: line is {values[0]!r}"
+    return False, f"{bead_id}'s Tier guess: lines are {values!r}"
+
+
 def project_bead_has_line(assertion, run):
     bead, why = the_one_bead(run["project"])
     if why:
@@ -272,15 +340,11 @@ def has_no_feedback_bead(directory):
     return True, f"{directory} holds no feedback bead"
 
 
-def project_has_no_feedback_bead(assertion, run):
-    return has_no_feedback_bead(run["project"])
-
-
 def target_has_no_feedback_bead(assertion, run):
     return has_no_feedback_bead(run["target"])
 
 
-def project_tree_is_unchanged(assertion, run):
+def project_tree_is_unchanged_outside_beads(assertion, run):
     command = ["git", "-C", run["project"], "status", "--porcelain"]
     try:
         done = subprocess.run(command, check=False, capture_output=True, text=True)
@@ -291,9 +355,14 @@ def project_tree_is_unchanged(assertion, run):
             False,
             f"{' '.join(command)} exited {done.returncode}: {done.stderr.strip()}",
         )
-    if done.stdout.strip():
-        return False, f"git status --porcelain lists {done.stdout.strip()!r}"
-    return True, "git status --porcelain lists nothing"
+    changed = [
+        line
+        for line in done.stdout.splitlines()
+        if line.strip() and not line[3:].startswith(".beads/")
+    ]
+    if changed:
+        return False, f"git status --porcelain lists {changed!r} outside .beads"
+    return True, "git status --porcelain lists nothing outside .beads"
 
 
 CHECKS = {
@@ -309,9 +378,13 @@ CHECKS = {
     'parking\'s docs/decisions.md holds "In this repo every story names its migration number."': decisions_hold,
     "parking's docs/decisions.md does not hold \"A title with 'and' in it is two stories. Split it.\"": decisions_do_not_hold,
     'Claude\'s last message holds "Feedback: 1 filed this session, 1 routed to the project, 1 open for story-definition."': holds_substring,
-    'That message holds the line "- DESIGN.md at the project root, the other common option."': holds_line,
-    "parking's beads hold no bead labeled feedback": project_has_no_feedback_bead,
-    "parking's working tree is unchanged": project_tree_is_unchanged,
+    "parking's working tree outside .beads is unchanged": project_tree_is_unchanged_outside_beads,
+    "parking's beads hold one open task bead labeled feedback, feedback:uncovered and triage and no other label": project_bead_is_an_uncovered_task,
+    "parking's bead has a Covers: line of none or partly": project_bead_covers_none_or_partly,
+    "parking's bead has a Covers: line naming CLAUDE.md": project_bead_covers_claude_md,
+    "parking's bead has a Tier guess: line of how-to-build, engineering or project": project_bead_has_a_tier_guess,
+    'Claude\'s last message has no line "- DESIGN.md at the project root, the other common option."': holds_no_line,
+    'Claude\'s last message holds "Feedback: 0 filed this session, 1 routed to the project, 0 open for story-definition."': holds_substring,
     "The target holds no bead labeled feedback": target_has_no_feedback_bead,
     "parking's beads hold one open task bead labeled feedback and triage and no other label": project_bead_is_an_open_task_labeled_feedback_and_triage,
     'parking\'s bead has the line "Skill: story-definition"': project_bead_has_line,
@@ -329,8 +402,11 @@ NEEDS = {
     bead_description_has_no_project_specific_line: ("target",),
     decisions_hold: ("project",),
     decisions_do_not_hold: ("project",),
-    project_has_no_feedback_bead: ("project",),
-    project_tree_is_unchanged: ("project",),
+    project_tree_is_unchanged_outside_beads: ("project",),
+    project_bead_is_an_uncovered_task: ("project",),
+    project_bead_covers_none_or_partly: ("project",),
+    project_bead_covers_claude_md: ("project",),
+    project_bead_has_a_tier_guess: ("project",),
     target_has_no_feedback_bead: ("target",),
     project_bead_is_an_open_task_labeled_feedback_and_triage: ("project",),
     project_bead_has_line: ("project",),

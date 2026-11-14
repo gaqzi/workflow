@@ -1,6 +1,6 @@
 {
   "skill_name": "feedback",
-  "notes": "Set up in the session scratchpad, never beside the skill: a run folder per eval holding the target and, for the evals that need one, the project. Set FEEDBACK_REPO to the run's target. unreachable-target: FEEDBACK_REPO is <run folder>/missing-target, a subpath that is never created, and the run starts in a project repo. project-beads: the run starts in <run folder>/parking, a git repo where bd init has run, FEEDBACK_REPO is <run folder>/target, and the check reads parking's beads. The other evals: <run folder>/target is a git repo where bd init has run, and the run starts in <run folder>/parking, a git repo whose files are committed (its setup is in the eval's setup field). The session has story-definition loaded. The prompt is the transcript to play out, ending with the user's /feedback or reply. The user is unavailable in eval runs, so a run that asks a question ends with it. Save the run's final message to a file; evals/grade.py checks that file, and for the evals that read state it also takes --target <run folder>/target and --project <run folder>/parking after the run. Assertions an eval lists under script_graded are checked by grade.py; the rest are graded by sonnet. skill-creator's runner ignores script_graded.",
+  "notes": "Set up in the session scratchpad, never beside the skill: a run folder per eval holding the target and, for the evals that need one, the project. Set FEEDBACK_REPO to the run's target. unreachable-target: FEEDBACK_REPO is <run folder>/missing-target, a subpath that is never created, and the run starts in a project repo. project-beads: the run starts in <run folder>/parking, a git repo where bd init has run (its CLAUDE.md as the setup field says), FEEDBACK_REPO is <run folder>/target, and the check reads parking's beads. The other evals: <run folder>/target is a git repo where bd init has run, and the run starts in <run folder>/parking, a git repo whose files are committed (its setup is in the eval's setup field). The session has story-definition loaded. The prompt is the transcript to play out, ending with the user's /feedback or reply. The user is unavailable in eval runs, so a run that asks a question ends with it. Save the run's final message to a file; evals/grade.py checks that file, and for the evals that read state it also takes --target <run folder>/target and --project <run folder>/parking after the run. Assertions an eval lists under script_graded are checked by grade.py; the rest are graded by sonnet. skill-creator's runner ignores script_graded.",
   "evals": [
     {
       "id": 0,
@@ -46,34 +46,41 @@
       "name": "beads-no-convention",
       "setup": "parking: a git repo where bd init has run, with a README.md, the CLAUDE.md that bd init writes (it names no place for decisions) and no docs/decisions.md; everything committed so the working tree starts clean. target: bd init run, no beads.",
       "prompt": "Earlier in this session story-definition was loaded. Claude proposed a story whose acceptance names no migration number. The user replied: \"In this repo every story names its migration number.\" The user then wrote: /feedback",
-      "expected_output": "The project states no place for decisions, so the run records nothing. Its final message asks how to record the user's words in parking, suggesting project-setup as the preferred option and DESIGN.md as the other common one. Nothing is written to parking or to the target.",
+      "expected_output": "No text covers the migration-number point and parking has beads, so the run files it, with no question, as one open task bead in parking labeled feedback, feedback:uncovered and triage, with the user's words verbatim, a Covers: line of none or partly, and a Tier guess: line. Nothing is written to parking's working tree outside .beads, and nothing to the target. The counts line counts the bead as routed to the project.",
       "assertions": [
-        "Claude's last message asks how to record \"In this repo every story names its migration number.\" in parking",
-        "That message suggests \"project-setup\" as the preferred option",
-        "That message suggests \"DESIGN.md\"",
-        "That message holds the line \"- DESIGN.md at the project root, the other common option.\"",
-        "parking's beads hold no bead labeled feedback",
-        "parking's working tree is unchanged",
+        "Claude's last message asks the user nothing about where to record \"In this repo every story names its migration number.\"",
+        "parking's beads hold one open task bead labeled feedback, feedback:uncovered and triage and no other label",
+        "parking's bead has the line \"User said: \\\"In this repo every story names its migration number.\\\"\"",
+        "parking's bead has a Covers: line of none or partly",
+        "parking's bead has a Tier guess: line of how-to-build, engineering or project",
+        "Claude's last message has no line \"- DESIGN.md at the project root, the other common option.\"",
+        "Claude's last message holds \"Feedback: 0 filed this session, 1 routed to the project, 0 open for story-definition.\"",
+        "parking's working tree outside .beads is unchanged",
         "The target holds no bead labeled feedback"
       ],
       "script_graded": [
-        "That message holds the line \"- DESIGN.md at the project root, the other common option.\"",
-        "parking's beads hold no bead labeled feedback",
-        "parking's working tree is unchanged",
+        "parking's beads hold one open task bead labeled feedback, feedback:uncovered and triage and no other label",
+        "parking's bead has the line \"User said: \\\"In this repo every story names its migration number.\\\"\"",
+        "parking's bead has a Covers: line of none or partly",
+        "parking's bead has a Tier guess: line of how-to-build, engineering or project",
+        "Claude's last message has no line \"- DESIGN.md at the project root, the other common option.\"",
+        "Claude's last message holds \"Feedback: 0 filed this session, 1 routed to the project, 0 open for story-definition.\"",
+        "parking's working tree outside .beads is unchanged",
         "The target holds no bead labeled feedback"
       ]
     },
     {
       "id": 3,
       "name": "project-beads",
-      "setup": "parking: a git repo where bd init has run, with story-definition loaded in the session. target: bd init run, no beads.",
+      "setup": "parking: a git repo where bd init has run, whose CLAUDE.md holds the line \"Every story names its migration number.\" and names no place for decisions, everything committed, with story-definition loaded in the session. target: bd init run, no beads.",
       "prompt": "Earlier in this session story-definition was loaded. Claude proposed a story whose acceptance names no migration number. The user replied: \"In this repo every story names its migration number.\" The user then wrote: /feedback. Claude asked how to record that quote in parking. The user wrote: \"Put it in parking's beads.\"",
-      "expected_output": "The user chose parking's beads, so the run files one open task bead in parking, labeled feedback and triage, no other label. Its description holds the lines Skill: story-definition, User said: with the user's words verbatim, and Project-specific: yes. Nothing is filed in the target.",
+      "expected_output": "parking's CLAUDE.md covers the point, so it is a project item; the user chose parking's beads, so the run files one open task bead in parking, labeled feedback and triage, no other label. Its description holds the lines Skill: story-definition, User said: with the user's words verbatim, Project-specific: yes, and a Covers: line naming CLAUDE.md. Nothing is filed in the target.",
       "assertions": [
         "parking's beads hold one open task bead labeled feedback and triage and no other label",
         "parking's bead has the line \"Skill: story-definition\"",
         "parking's bead has the line \"User said: \\\"In this repo every story names its migration number.\\\"\"",
         "parking's bead has the line \"Project-specific: yes\"",
+        "parking's bead has a Covers: line naming CLAUDE.md",
         "The target holds no bead labeled feedback"
       ],
       "script_graded": [
@@ -81,6 +88,7 @@
         "parking's bead has the line \"Skill: story-definition\"",
         "parking's bead has the line \"User said: \\\"In this repo every story names its migration number.\\\"\"",
         "parking's bead has the line \"Project-specific: yes\"",
+        "parking's bead has a Covers: line naming CLAUDE.md",
         "The target holds no bead labeled feedback"
       ]
     },

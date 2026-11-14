@@ -341,16 +341,23 @@ for story-definition.`, the `User said:` line with the user's words
 and the `Skill: story-definition` line. Last loop record: d8a1680,
 with skill 3/3, without skill 0/3.
 
-Evals `mixed-session` and `beads-no-convention` (evals/evals.json,
-graded by evals/grade.py with `--target` and `--project`, self-tested by
-tests/test_feedback_grader_state.py; the question is graded by sonnet):
-a session with a skill pushback and a project convention files the
+Eval `mixed-session` (evals/evals.json, graded by evals/grade.py with
+`--target` and `--project`, self-tested by
+tests/test_feedback_grader_state.py): a session with a skill pushback
+and a project convention, in a project without `.beads`, files the
 first in the target and the second in the project's docs/decisions.md,
-with the routed count in the counts line; a project with beads and no
-convention gets a question suggesting project-setup as preferred and
-the DESIGN.md line, and nothing is written anywhere. Last loop
-record: d8a1680, `mixed-session` with skill 6/6, without skill 2/6;
-`beads-no-convention` with skill 7/7, without skill 2/7.
+with the routed count in the counts line. Last loop record: d8a1680,
+with skill 6/6, without skill 2/6.
+
+Eval `beads-no-convention` (same grader and self-test; whether the
+message asks anything is graded by sonnet): a point no text covers, in
+a project with beads and no convention, is filed with no question as
+one open task in the project labeled `feedback`, `feedback:uncovered`
+and `triage`, with the verbatim `User said:`, a `Covers:` of none or
+partly and a `Tier guess:`; the counts line counts it as routed to the
+project; nothing changes outside `.beads` and the target holds no
+feedback bead. Last run, on its own after the eval changed: 74b937a,
+with skill 9/9 (sonnet); no loop record yet.
 
 Eval `generic-feedback` (evals/evals.json, graded by evals/grade.py
 with `--target`, self-tested by tests/test_feedback_grader_state.py;
@@ -367,19 +374,15 @@ is": it called flipflop "an external service", and the prompt never
 said flipflop is internal. The prompt now says so, and one sonnet
 run after that change (wf-79h) passed every row.
 
-Evals `beads-no-convention` and `project-beads` assert the route that
-`feedback:uncovered` beads replaced: their migration-number point is covered
-by no text, so in a project with `.beads` it is now filed as an
-`feedback:uncovered` bead with no question. Both are stale until rewritten,
-and their loop records no longer measure the current text.
-
 Eval `project-beads` (evals/evals.json, graded by evals/grade.py with
 `--target` and `--project`, self-tested by
-tests/test_feedback_grader_state.py): a project item the user asked to
-keep in the project's beads leaves one open task there labeled
-`feedback` and `triage` and nothing else, with the `Skill:`, verbatim `User said:`
-and `Project-specific: yes` lines, and no feedback bead in the target.
-Last loop record: d8a1680, with skill 5/5, without skill 1/5.
+tests/test_feedback_grader_state.py): a point the project's CLAUDE.md
+covers, which the user asked to keep in the project's beads, leaves
+one open task there labeled `feedback` and `triage` and nothing else,
+with the `Skill:`, verbatim `User said:`, `Project-specific: yes` and a
+`Covers:` naming CLAUDE.md, and no feedback bead in the target. Last
+run, on its own after the eval changed: 74b937a, with skill 6/6
+(sonnet); no loop record yet.
 
 The other scenarios are untested beyond the sonnet review of SKILL.md
 and real use:
@@ -442,10 +445,10 @@ and real use:
   `feedback:uncovered` and `triage` with `Covers: none` and a `Tier guess:`
   line, and nothing in the target.
 - A pushback no text covers, in a project with `.beads` and a
-  CLAUDE.md naming a decisions file, becomes an `feedback:uncovered` bead, not
-  a decisions-file entry; in a project without `.beads` it takes the
-  project-item route. In the skills repo itself it becomes a bead
-  there.
+  CLAUDE.md naming a decisions file, becomes a `feedback:uncovered` bead,
+  not a decisions-file entry. In the skills repo itself it becomes a
+  bead there. (beads-no-convention covers a project with `.beads` and
+  no convention.)
 - Distilling over two repos, one a worktree of the other, reads one
   database; with three Situations of one preference it shows one
   candidate with its tier and writes nothing. A named repo

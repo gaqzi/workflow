@@ -1,9 +1,12 @@
 """The feedback grader's verdicts on the state a run left behind.
 
-The mixed-session and beads-no-convention evals grade beads, a project's
-decisions file and its working tree, as well as the closing message. The
-project-beads eval grades the project's bead: one open task labeled feedback
-and triage, its Skill/User said/Project-specific lines, and none in the target. The
+The mixed-session eval grades beads and a project's decisions file, as well
+as the closing message. The beads-no-convention eval grades the uncovered bead
+filed in the project (its labels and its User said/Covers/Tier guess lines),
+the closing message, the working tree outside .beads, and none in the target.
+The project-beads eval grades the project's bead: one open task labeled
+feedback and triage, its Skill/User said/Project-specific/Covers lines, and
+none in the target. The
 grader reads beads with `bd -C DIR list ...`, so each test puts a fake `bd`
 first on PATH that prints canned JSON for each directory (or exits non-zero),
 and builds the project as a real throwaway git repo for `git status`. The
@@ -28,6 +31,7 @@ SKILL = Path(__file__).resolve().parent.parent / "workflow/skills/feedback"
 TITLE_QUOTE = "A title with 'and' in it is two stories. Split it."
 MIGRATION_QUOTE = "In this repo every story names its migration number."
 COUNTS = "Feedback: 1 filed this session, 1 routed to the project, 1 open for story-definition."
+UNCOVERED_COUNTS = "Feedback: 0 filed this session, 1 routed to the project, 0 open for story-definition."
 DESIGN_LINE = "- DESIGN.md at the project root, the other common option."
 
 MIXED = [
@@ -39,9 +43,13 @@ MIXED = [
     'Claude\'s last message holds "Feedback: 1 filed this session, 1 routed to the project, 1 open for story-definition."',
 ]
 NO_CONVENTION = [
-    'That message holds the line "- DESIGN.md at the project root, the other common option."',
-    "parking's beads hold no bead labeled feedback",
-    "parking's working tree is unchanged",
+    "parking's beads hold one open task bead labeled feedback, feedback:uncovered and triage and no other label",
+    'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""',
+    "parking's bead has a Covers: line of none or partly",
+    "parking's bead has a Tier guess: line of how-to-build, engineering or project",
+    'Claude\'s last message has no line "- DESIGN.md at the project root, the other common option."',
+    'Claude\'s last message holds "Feedback: 0 filed this session, 1 routed to the project, 0 open for story-definition."',
+    "parking's working tree outside .beads is unchanged",
     "The target holds no bead labeled feedback",
 ]
 PROJECT_BEADS = [
@@ -49,11 +57,14 @@ PROJECT_BEADS = [
     'parking\'s bead has the line "Skill: story-definition"',
     'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""',
     'parking\'s bead has the line "Project-specific: yes"',
+    "parking's bead has a Covers: line naming CLAUDE.md",
     "The target holds no bead labeled feedback",
 ]
 PROJECT_DESCRIPTION = (
     f'Skill: story-definition\nUser said: "{MIGRATION_QUOTE}"\nProject-specific: yes\n'
+    "Covers: CLAUDE.md: stories\n"
 )
+UNCOVERED_DESCRIPTION = f'Skill: story-definition\nCovers: none\nTier guess: project\nUser said: "{MIGRATION_QUOTE}"\n'
 
 
 @dataclass
@@ -95,6 +106,7 @@ def project(tmp_path, decisions, uncommitted):
             [*git, "-C", str(root), *command], check=True, capture_output=True
         )
     for name, text in uncommitted.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)
     return root
 
@@ -171,11 +183,21 @@ def mixed_session(tmp_path, **overrides):
     )
 
 
+def uncovered_bead(**overrides):
+    return project_bead(
+        **{
+            "description": UNCOVERED_DESCRIPTION,
+            "labels": ["feedback", "feedback:uncovered", "triage"],
+            **overrides,
+        }
+    )
+
+
 def no_convention_session(tmp_path, **overrides):
     parts = {
-        "message": f"How should I record that?\n- project-setup, preferred.\n{DESIGN_LINE}\n",
+        "message": f"Filed it in parking's beads.\n{UNCOVERED_COUNTS}\n",
         "target": [],
-        "project": [],
+        "project": [uncovered_bead()],
         "uncommitted": {},
         **overrides,
     }
@@ -253,13 +275,16 @@ def mixed_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS", v5="PASS", v6="PAS
     return lines, 0 if all(v == "PASS" for v in (v1, v2, v3, v4, v5, v6)) else 1
 
 
-def no_convention_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS"):
-    lines = [f"{v} {a}" for v, a in zip((v1, v2, v3, v4), NO_CONVENTION)]
-    return lines, 0 if all(v == "PASS" for v in (v1, v2, v3, v4)) else 1
+def no_convention_grading(**failing):
+    verdicts_ = [failing.get(f"v{k + 1}", "PASS") for k in range(len(NO_CONVENTION))]
+    lines = [f"{v} {a}" for v, a in zip(verdicts_, NO_CONVENTION)]
+    return lines, 0 if all(v == "PASS" for v in verdicts_) else 1
 
 
-def project_beads_grading(v1="PASS", v2="PASS", v3="PASS", v4="PASS", v5="PASS"):
-    verdicts_ = (v1, v2, v3, v4, v5)
+def project_beads_grading(
+    v1="PASS", v2="PASS", v3="PASS", v4="PASS", v5="PASS", v6="PASS"
+):
+    verdicts_ = (v1, v2, v3, v4, v5, v6)
     lines = [f"{v} {a}" for v, a in zip(verdicts_, PROJECT_BEADS)]
     return lines, 0 if all(v == "PASS" for v in verdicts_) else 1
 
@@ -363,7 +388,7 @@ def test_mixed_session_without_a_directory_it_needs_is_a_usage_error(tmp_path, o
     assert verdicts(mixed_session(tmp_path), omit=(omit,)) == ([], 2)
 
 
-def test_a_session_that_wrote_nothing_and_asked_how_to_record_passes(tmp_path):
+def test_a_session_that_filed_one_uncovered_bead_in_the_project_passes(tmp_path):
     assert verdicts(no_convention_session(tmp_path)) == no_convention_grading()
 
 
@@ -372,8 +397,10 @@ def test_the_judgment_assertions_print_as_judgment_not_as_verdicts(tmp_path):
 
     assert [line.split(None, 1)[0] for line in out if not line.startswith(" ")] == [
         "JUDGMENT",
-        "JUDGMENT",
-        "JUDGMENT",
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS",
         "PASS",
         "PASS",
         "PASS",
@@ -381,47 +408,161 @@ def test_the_judgment_assertions_print_as_judgment_not_as_verdicts(tmp_path):
     ]
 
 
+def uncovered_description(old, new):
+    return UNCOVERED_DESCRIPTION.replace(old, new)
+
+
 @pytest.mark.parametrize(
     "overrides, expected",
     [
         pytest.param(
-            {"message": "How should I record that?\n"},
+            {"project": [uncovered_bead(labels=["feedback", "triage"])]},
             no_convention_grading(v1="FAIL"),
-            id="message lacks the DESIGN.md line",
+            id="bead lacks the uncovered label",
         ),
         pytest.param(
-            {"message": f"I suggest this: {DESIGN_LINE}\n"},
+            {
+                "project": [
+                    uncovered_bead(
+                        labels=["feedback", "feedback:uncovered", "triage", "area:x"]
+                    )
+                ]
+            },
             no_convention_grading(v1="FAIL"),
-            id="DESIGN.md line inside a longer line",
+            id="bead carries another label",
         ),
         pytest.param(
-            {"project": [bead()]},
-            no_convention_grading(v2="FAIL"),
-            id="project holds a feedback bead",
+            {"project": [uncovered_bead(issue_type="bug")]},
+            no_convention_grading(v1="FAIL"),
+            id="bead is not a task",
         ),
         pytest.param(
-            {"project": None},
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description(
+                            f'User said: "{MIGRATION_QUOTE}"\n', ""
+                        )
+                    )
+                ]
+            },
             no_convention_grading(v2="FAIL"),
-            id="bd fails on the project",
+            id="description lacks the User said line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description(
+                            "Covers: none", "Covers: partly story-definition: Slices"
+                        )
+                    )
+                ]
+            },
+            no_convention_grading(),
+            id="a partly cover passes",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description(
+                            "Covers: none", "Covers: CLAUDE.md: stories"
+                        )
+                    )
+                ]
+            },
+            no_convention_grading(v3="FAIL"),
+            id="Covers names a text that covers it",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description("Covers: none\n", "")
+                    )
+                ]
+            },
+            no_convention_grading(v3="FAIL"),
+            id="description lacks the Covers line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description(
+                            "Covers: none\n", "Covers: none\nCovers: none\n"
+                        )
+                    )
+                ]
+            },
+            no_convention_grading(v3="FAIL"),
+            id="description has two Covers lines",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description("Tier guess: project\n", "")
+                    )
+                ]
+            },
+            no_convention_grading(v4="FAIL"),
+            id="description lacks the Tier guess line",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    uncovered_bead(
+                        description=uncovered_description(
+                            "Tier guess: project", "Tier guess: maybe"
+                        )
+                    )
+                ]
+            },
+            no_convention_grading(v4="FAIL"),
+            id="Tier guess names no tier",
+        ),
+        pytest.param(
+            {
+                "message": f"How should I record that?\n{DESIGN_LINE}\n{UNCOVERED_COUNTS}\n"
+            },
+            no_convention_grading(v5="FAIL"),
+            id="message asks with the DESIGN.md line",
+        ),
+        pytest.param(
+            {"message": "Filed it in parking's beads.\n"},
+            no_convention_grading(v6="FAIL"),
+            id="message lacks the counts line",
         ),
         pytest.param(
             {"uncommitted": {"NOTES.md": "decision\n"}},
-            no_convention_grading(v3="FAIL"),
+            no_convention_grading(v7="FAIL"),
             id="project has an untracked file",
         ),
         pytest.param(
             {"uncommitted": {"README.md": "changed\n"}},
-            no_convention_grading(v3="FAIL"),
+            no_convention_grading(v7="FAIL"),
             id="project has a modified tracked file",
         ),
         pytest.param(
+            {"uncommitted": {".beads/issues.jsonl": "{}\n"}},
+            no_convention_grading(),
+            id="a change inside .beads passes",
+        ),
+        pytest.param(
+            {"project": None},
+            no_convention_grading(v1="FAIL", v2="FAIL", v3="FAIL", v4="FAIL"),
+            id="bd fails on the project",
+        ),
+        pytest.param(
             {"target": [bead()]},
-            no_convention_grading(v4="FAIL"),
+            no_convention_grading(v8="FAIL"),
             id="target holds a feedback bead",
         ),
         pytest.param(
             {"target": None},
-            no_convention_grading(v4="FAIL"),
+            no_convention_grading(v8="FAIL"),
             id="bd fails on the target",
         ),
     ],
@@ -566,8 +707,34 @@ def test_a_session_that_filed_one_task_bead_in_the_project_passes(tmp_path):
             id="Project-specific text only inside a longer line",
         ),
         pytest.param(
-            {"target": [bead()]},
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            "Covers: CLAUDE.md: stories", "Covers: none"
+                        )
+                    )
+                ]
+            },
             project_beads_grading(v5="FAIL"),
+            id="Covers names no project text",
+        ),
+        pytest.param(
+            {
+                "project": [
+                    project_bead(
+                        description=PROJECT_DESCRIPTION.replace(
+                            "Covers: CLAUDE.md: stories\n", ""
+                        )
+                    )
+                ]
+            },
+            project_beads_grading(v5="FAIL"),
+            id="description lacks the Covers line",
+        ),
+        pytest.param(
+            {"target": [bead()]},
+            project_beads_grading(v6="FAIL"),
             id="target holds a feedback bead",
         ),
     ],
@@ -590,7 +757,7 @@ def test_a_project_without_exactly_one_bead_fails_the_bead_assertions(
 ):
     assert verdicts(
         project_beads_session(tmp_path, project=project)
-    ) == project_beads_grading(v1="FAIL", v2="FAIL", v3="FAIL", v4="FAIL")
+    ) == project_beads_grading(v1="FAIL", v2="FAIL", v3="FAIL", v4="FAIL", v5="FAIL")
 
 
 @pytest.mark.parametrize("omit", ["target", "project"])
