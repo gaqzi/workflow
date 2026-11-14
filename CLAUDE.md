@@ -159,6 +159,14 @@ Areas and their directories are in `.beads/workflow-project-areas.json`; every b
 After changing a decision, run `script/decisions` and include `docs/decisions.md` in that change.
 <!-- /workflow:project-setup -->
 
+## BEADS AS FILED
+
+When work is split, merged or landed differently from how it was
+filed, the beads stay as filed: their parents, ids and history.
+Agents re-parent, renumber, close and refile, or otherwise restructure
+existing beads only when the user says so; otherwise they fit the
+process to the beads, or ask.
+
 ## LABELS
 
 Labels this project uses beyond the workflow's own (`feedback`,
