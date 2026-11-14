@@ -340,11 +340,18 @@ dispatch has no relay for it; that waits until real use shows the
 case (tenet 5). Merging stays the coordinator's, and landing on main
 follows the project's instructions, which a dispatch request can sign
 off up front. Landing a story is squash its fixups, rebase onto the
-feature branch, fast-forward it there, then remove the story's
-worktree. Landing a feature is check the reviewed head, squash, rebase
-onto main if it moved and run the full suite, fast-forward merge, full
-suite on main, then remove the feature's worktree. A failing suite on main is a stop,
-not an automatic revert.
+feature branch with the test command run on every commit
+(`git rebase --exec`), fast-forward it there, then remove the story's
+worktree. Landing a feature is check the reviewed head, squash, run
+the test command on every commit the same way, rebase onto main if it
+moved (again with the test command on every commit) and run the full
+suite, fast-forward merge, full suite on main, then remove the
+feature's worktree. A failing suite on main is a stop, not an
+automatic revert. The per-commit run keeps every commit green, so git
+bisect stays cheap (tenet 3) and a squash that left a broken commit
+mid-history is caught before main (user ruling). With nothing to
+replay, `git rebase --exec` rewrites no commit (see Sources); a
+failing commit goes back as a fix round like a conflict.
 
 **Fix rounds commit per commit-style; the coordinator squashes at
 landing.** A fix that corrects an earlier commit is a fixup to it; a fix
@@ -553,6 +560,10 @@ sentence names no target and no individual agent. (wf-b6o)
 
 ### Sources
 
+- git 2.53.0, probed: `git rebase --exec '<cmd>' <base>` on a branch
+  already on `<base>` keeps every commit hash; `git blame
+  <base>..HEAD` names the latest commit in the range for a line
+  changed twice, and marks a line older than the range with `^`.
 - obra/superpowers, subagent-driven-development: brief and report
   files, status protocol, fix-round ladder with tier escalation at
   four and a stop at five, the git-ignored ledger for compaction

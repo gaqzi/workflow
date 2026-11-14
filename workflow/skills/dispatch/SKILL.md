@@ -358,7 +358,11 @@ When a story's review is clean:
    base taken against the feature branch before the rebase. A conflict
    there stops as its "To stop" says, then goes back to the
    implementer as a fix round; you do not fix code.
-   Then rebase the branch onto the feature branch.
+   Then rebase it onto the feature branch with the test command run on
+   every commit: `git rebase --exec '<test command>' <feature branch>`.
+   A failing commit is aborted as "To stop" says, which leaves the
+   branch at its head before the squash, and goes back to the
+   implementer as a fix round.
 2. In the feature branch's worktree, fast-forward merge the story's
    branch. Main does not move.
 3. Append the implementer's ledger, `.dispatch/ledger.md` in the
@@ -426,11 +430,19 @@ feature.
    commit-style, with the main head the chain ledger recorded as the
    base. A conflict is aborted as commit-style's "To stop" says, so
    the branch is back at the reviewed head, and goes to step 4.
+   Then run the test command on every commit:
+   `git rebase --exec '<test command>' <recorded main head>`; a
+   failing commit is aborted the same way, back at the reviewed head,
+   and goes to step 4. Skip this run when main has moved past the
+   recorded head; step 3 runs it.
 3. If main has moved past the recorded head, record main's head in
    the chain ledger, the base for any later feature review, and
-   rebase the feature branch onto it in its worktree; a conflict is
-   aborted as commit-style's "To stop" says. Then run the full test
-   command in the feature's worktree.
+   rebase the feature branch onto it in its worktree with the test
+   command run on every commit:
+   `git rebase --exec '<test command>' <main head>`; a conflict or a
+   failing commit is aborted with `git rebase --abort`, which leaves
+   the branch at the squashed head. Then run the full test command in
+   the feature's worktree.
 4. On a squash or rebase conflict or a failing suite, hand the branch
    to the feature's fix-round implementer, resumed, or spawned with a
    fix round brief as in Feature review if none ran, to squash the

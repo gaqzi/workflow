@@ -30,7 +30,11 @@ failing test, or your own second look, goes into the commit it
 corrects, not on top of it:
 
 - Commit it with `git commit --fixup=<sha>`, where `<sha>` is the
-  original commit's, one fixup per commit it corrects, touching only
+  commit that introduced the lines it changes
+  (`git blame <base>..HEAD -- <file>` names it, with `<base>` as in
+  "Squashing the fixups" step 2; for lines it only adds, the commit
+  whose change they extend), not the first commit touching the file,
+  one fixup per commit it corrects, touching only
   that commit's files. A fix and its test in two commits' files are
   two fixups. A correction that needs a file no commit touched joins
   the fixup of the commit whose change it corrects.
