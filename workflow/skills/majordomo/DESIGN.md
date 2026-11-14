@@ -497,9 +497,9 @@ text, it is also left out when the pros and cons already run one
 concrete case through each option, since it would only repeat them
 (the A/B run's judge named it as padding). The why leads, in the
 opening, because the human reads the pick and its reason before the
-comparison (wf-bgj). Nothing follows the message: no
-line asking for the pick, offering another path, or saying what the
-session will do with the answer, each named because a closing "Tell
+comparison (wf-bgj). Nothing follows the message but the open-asks
+list: no line asking for the pick, offering another path, or saying
+what the session will do with the answer, each named because a closing "Tell
 me which one ... I'll pass your answer to W" passed a bare "no closing
 ask or offer". Alternatives are
 counted by what someone would actually pick, not by the question's
@@ -525,6 +525,21 @@ thread over without what the worker read, and the user still needs the
 decision to object. Questions that ask for the user's own words
 (story-definition's intent questions) are not choices and stay outside
 it.
+
+**A reply is a pick only when it names one option; a yes/no question
+asks whether to do the suggestion.** A reply that names no option, or
+fits more than one, is asked again with the options quoted before any
+step it would decide. A yes/no question is worded so a bare yes adopts
+the suggestion and a bare no rejects it. Forced by "Does a feedback
+bead need your yes? Suggested: no.", where the user's bare "no" could
+mean agreement or rejection (user ruling).
+
+**Every message that leaves something waiting ends with an "Open for
+you:" list.** Each open ask, earlier ones included, gets one line with
+how to answer it, after everything else (the options message's
+example included) and before the clear line when the project uses
+one. It is the only line allowed after an options message. The user asked for it so every open ask is in
+one place to answer (user ruling).
 
 **Relayed review findings and eval failures come grouped behind a
 plan (wf-bgj).** The human's review of worker results is mostly how to

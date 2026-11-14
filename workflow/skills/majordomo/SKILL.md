@@ -384,6 +384,13 @@ writing `.claude/settings.json`, "your ed1a13c" is the commit that
 writes settings.json, a second name for it, so one name stays: "your
 settings.json commit".
 
+A message that leaves anything waiting on the user ends with every
+open ask, earlier ones included, as one list under "Open for you:",
+one line each: the ask and how to answer it ("wf-x options: reply A,
+B or C"). It comes after everything else, the options message's
+example included, and before the clear line when the project uses
+one.
+
 ## Decisions
 
 A worker decides implementation judgment within its scope. It stops
@@ -426,8 +433,8 @@ as a message built in this order:
 
 The why is in the lead and is not repeated after the example. The
 message ends with the example, or the options when the example is left
-out: no line after it asks for the pick, offers another path, or says
-what you will do with the answer.
+out: no line after it, except the open-asks list, asks for the pick,
+offers another path, or says what you will do with the answer.
 
 A message to the human about passages of text, a decision or a
 worker's finding, quotes each passage and the whole paragraph holding
@@ -450,6 +457,16 @@ Write this message as your own text, never as an AskUserQuestion
 dialog: a dialog's one-line options leave out the pros and cons, the
 example and the why. Never let a "(Recommended)" label stand in for
 the why.
+
+A reply that names no option, or fits more than one, is not a pick:
+ask again, quoting the options, before any step it would decide. Word
+a yes/no question so a bare yes or no has one meaning: ask whether to
+do the suggested thing.
+
+> Bad: "Does a feedback bead need your yes? Suggested: no." A bare
+> "no" can mean agreement or rejection. Asking whether to do the
+> suggestion gives "File a feedback bead without asking you first?",
+> where yes adopts it and no rejects it.
 
 Send the human's pick back to the same worker with SendMessage; the
 pick does not start a new agent. An answer to a question dispatch
