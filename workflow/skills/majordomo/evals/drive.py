@@ -658,6 +658,7 @@ def run_session(
                 take(line)
         except BaseException:
             proc.kill()
+            proc.wait()
             raise
         proc.stdin.close()
         try:
