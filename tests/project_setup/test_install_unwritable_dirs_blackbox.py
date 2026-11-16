@@ -164,12 +164,13 @@ def test_an_upgrade_with_a_read_only_beads_dir_is_refused_naming_it_and_changes_
     chain = a.release_chain().with_current("R2").build(tmp_path / "releases")
     a.repo().with_release_installed(chain, "R1").build(repo_root)
     before = tree_snapshot(repo_root)
+    original_mode = (repo_root / ".beads").stat().st_mode
     os.chmod(repo_root / ".beads", 0o555)
 
     ran = run_install_on_chain(repo_root, chain, "--areas", API_AND_WEB_AREAS)
 
     # writable again, so the tree can be read back; the mode is part of both snapshots
-    os.chmod(repo_root / ".beads", 0o755)
+    os.chmod(repo_root / ".beads", original_mode)
     assert (
         UpgradeRefusal(
             ran.exit_code,
