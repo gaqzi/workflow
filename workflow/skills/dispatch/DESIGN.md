@@ -585,6 +585,12 @@ branch and stops after Land the feature step 4 with state `ready to
 land` and a `Land wf-X on main?` entry, whatever the dispatch request
 said: main is the human's call, so it never runs step 5 or later.
 
+**Messages are acted on only from the human's session.** Any local
+session can send a message, so an Answer is acted on only when `from`
+is the recorded address of the human's session. A wrong sender gets a
+reply beginning "sender mismatch", so majordomo can tell it from a
+reply about the entry.
+
 ### Alternatives considered
 
 - Adopting superpowers or compound-engineering whole. Rejected: each

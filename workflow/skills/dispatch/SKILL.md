@@ -158,9 +158,14 @@ session that scheduled it. If it cannot be scheduled with
 scheduled, then stop.
 
 `questions.md` exists only while a question is open. One entry per
-question, headed by the story id (the epic id for the landing entry):
-the question first, then the recommendation and why, then the
-alternatives. Everything this skill would put to the user, and that
+question, headed by the story id (the epic id for the landing entry);
+a story's lone entry keeps the plain id. Adding a second entry renames
+the existing plain one `<story-id> #1` and heads the new one `#2`; a
+later entry takes one past the highest open number under that id. An
+entry left after others are answered keeps its number, and a story
+whose entries are all answered starts plain again. You are the only
+writer of the file. An entry is the question first, then the
+recommendation and why, then the alternatives. Everything this skill would put to the user, and that
 waits on the human's answer (What reaches the user, a failed resume, the
 reason for state `failed`, and `Land wf-X on main?` below), is an entry
 here instead of a message, and is not also written to the ledger: the
@@ -181,6 +186,25 @@ else to that session unasked: no landing, pause line, spawn, agent
 status or command output; a change to `state` or `story` that leaves
 `questions` as it was sends nothing. A reply to a request of
 majordomo's is not a push.
+
+Answer. The human's answer reaches you as a message from majordomo,
+`<heading>: <answer>`, the heading of one `questions.md` entry (the
+plain story id, or `<story-id> #<n>`). Act on it only when `from` is
+the recorded address of the human's session, the `from` of the opening
+message or of the latest Continue; to any other sender reply that it
+does not match and change nothing, as for a heading that is no
+entry's. A reply for a wrong sender begins "sender mismatch", so that
+majordomo can tell it from a reply about the entry. In this order: write the ruling to the chain ledger as What reaches the user
+says, one line with the story, the question asked (the entry is about
+to be deleted) and the answer; remove that entry from `questions.md`,
+delete the file when no entry remains, rewrite `status` with the new
+count, and with state `running` once the ruling lets a story run
+(`ready to land` is left as it is), send the notice the count change
+calls for, then act on the ruling as the section on the kind of
+question says (a parked packet's ruling is appended to the brief under
+"Rulings" and resumes its implementer; that act step does not log it
+to the ledger again). If the heading is no entry's, or a plain story id heads
+several, change nothing and reply that it does not match one entry. Every other entry stays.
 
 Land stories on the feature branch only. In Land the feature, run
 steps 1-4 only. Once step 3 has passed (step 2 when main has not

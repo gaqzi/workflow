@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, answering a dispatcher-run epic's status question, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status or listed-question answer, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -14,7 +14,9 @@ commit, do those coordinator steps yourself, with the files and
 commands they need (below). Another is answering a status question
 about a dispatcher-run epic: read its `status` and `questions.md`
 and run `claude agents --json --all` yourself (see "Running a
-dispatch"). A third exception is
+dispatch"). Routing the human's answer to a listed question of such an
+epic is the same: read its `questions.md` and `status` yourself and
+send it. A third exception is
 `workflow:feedback`'s filing: run its steps yourself, both its `bd -C`
 calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
@@ -170,6 +172,9 @@ to this shape too, with these last messages. A start turn's is the
 line `<epic-id>: dispatcher started.`, or the one sentence the start
 bullet below sets for a refused start or a failed opening message. A
 status answer's is the answer the "where are we?" bullet below sets.
+An answer turn's, one in which the human answers a listed question, is
+the line `<heading>: answer sent to dispatcher-<epic-id>.`, or the
+question or the one failure sentence the answer bullet below sets.
 A notice turn, one that a dispatcher's `<epic>: <n> questions waiting`
 starts, ends with the "Open for you:" list, in which that epic's line
 is `<epic>: <n> questions waiting; ask where we are to see them`,
@@ -251,6 +256,25 @@ message.
   but whose dispatcher that listing does not show running is reported
   as possibly stalled, never as progress. The answer sends no message
   to any dispatcher.
+- The human's answer to a question listed from an epic run by a
+  dispatcher reaches that dispatcher, never a ledger. Read each such
+  epic's `questions.md` and `status` in `.dispatch/<epic-id>-*/` at the
+  project root yourself. An answer headed `<heading>:`, where a
+  heading is a story id or `<story-id> #<n>` exactly as the file
+  shows it (a lone `#2` stays `#2`), that is exactly one open
+  entry's heading goes to that entry's epic; a bare answer
+  goes there only when exactly one entry is open across all epics, and
+  is sent with that entry's heading put in front. A plain story id
+  that several entries carry as `<story-id> #<n>` matches none. Otherwise it is not
+  an answer: ask which question it answers, quoting each open entry's
+  heading and question, and send nothing, as the rule on a reply that is not
+  a pick says. Send the dispatcher by the session id in its `status`,
+  not by name, one SendMessage `<heading>: <answer>`, the human's
+  words after the heading. Send no other dispatcher anything, and change no
+  file: the dispatcher records the ruling and removes the entry. If
+  that `status` has no `session` line or the send fails, say so in one
+  sentence and stop; build no workaround, and the entry stays. A
+  question whose dispatcher has stopped is not this bullet's.
 - A ruling the human confirms in reply to the final report goes where
   the project's instructions record decisions. When they name no
   record, the final report and the human's reply are the record, as

@@ -56,6 +56,10 @@ current directory and its project-side steps (reads of the project's
 `.beads/workflow-project-areas.json`, the append to the project's
 decisions file, a plain `bd create` in the project). Only the session
 holds the pushbacks, so no worker brief is shorter than doing it.
+Answering a status question about a dispatcher-run epic, routing the
+human's answer to one of its listed questions, landing one and resuming
+one read `status`, `questions.md` and, for landing and resume, the
+ledger the same way.
 Everything else goes to a scout or a worker.
 
 **A request to dispatch an epic runs in a dispatcher session.** For
@@ -650,6 +654,18 @@ with `claude agents --json --all`; a notice from a dispatcher gets no turn
 text beyond the "Open for you:" list, so the human sees results and
 decisions, not the coordination.**
 
+**An answer to a listed question goes to its dispatcher by session id,
+and majordomo changes no file.** The answer is sent as
+`<heading>: <answer>` to the session id in the epic's `status`, not the
+display name. A bare answer is matched only when one entry is open across
+all epics; with several, majordomo asks which one, quoting them, and sends
+nothing (the "not a pick" rule). No bead label or tracker record marks an
+open question: `questions.md` is what survives a crash. The dispatcher
+records the ruling and removes the entry, so the files stay one writer's.
+A story with several open entries has them numbered `<story-id> #<n>` (a second entry renames the plain one `#1`; a remaining entry keeps its number; all answered, the story starts plain)
+(the dispatcher alone writes the file), so an answer names one; a plain
+story id that several entries share is not a pick and is asked about.
+
 **A status question about a dispatch the session coordinates is
 answered from its own record and ListAgents.** The
 session keeps the chain ledger, which already holds the state
@@ -1018,6 +1034,8 @@ see past a readiness worker the session waits on.
   and similar) describe a dispatch that still holds for every request
   but an epic start. The answer-from-status path and the notice turn (only the "Open for
   you:" list) are likewise checked only by real use.
+  So is the answer path: that a SendMessage by session id reaches a
+  `--bg` dispatcher, and that the dispatcher acts on the message.
 - Commits' landing sign-off is scoped to a dispatch the coordinator
   runs; an epic run by a dispatcher lands on the human's answer to
   `Land wf-X on main?`.
