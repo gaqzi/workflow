@@ -518,9 +518,9 @@ spawn allowed just under it can still use more than the remaining
 slice, which the user accepts. Wake-up is a one-shot session cron at
 the reset plus a minute, with a background sleep as fallback; neither
 survives closing the terminal, and the ledger is the recovery. The
-coordinator is the session the human talks to, never a subagent
-(decision wf-jdc), so the wake-up it schedules fires where it is
-needed.
+coordinator, in a dispatch not run as a dispatcher, is the session
+the human talks to, never a subagent (decision wf-jdc), so the
+wake-up it schedules fires where it is needed.
 
 **The skill knows nothing about beads.** Where rulings and findings
 land is the project's decision, found in the project's instructions.
@@ -552,6 +552,38 @@ it, and in one sentence what the role's work enables. The human wants
 to work with agents the way they work with humans, so a new hire's
 orientation is the model (Counting House, wf-gfz). The enabling
 sentence names no target and no individual agent. (wf-b6o)
+
+**Dispatcher mode is marked by a trailing `as dispatcher`.** The
+session is a background session started by majordomo, one per epic,
+with no human in it. The marker is a suffix, not a story argument,
+because the argument is otherwise an epic id; it tells the same skill it
+runs with no human present, so every other dispatch is unchanged.
+
+**The dispatcher keeps `status` and `questions.md` in the ledger
+directory, so majordomo answers from files instead of the dispatcher's
+context.** `status` is rewritten whole on every change to any field, so
+it never shows a state the chain has left; `questions.md` exists only
+while a question is open. Everything dispatch would put to the user is an
+entry instead of a message and is not kept in the ledger too, and the
+only push is the one-line count notice (a failed send writes `failed`
+with an entry, no workaround), so a status question never needs the
+ledger. An answer is recorded in the chain ledger before its entry is
+removed, so a crash between the two cannot lose the ruling. SKILL.md has
+the formats and the order.
+
+**One general rule covers every stop.** Only `running`, `ready to land`,
+the two pauses and `failed` (`BLOCKED` or a broken environment, with the
+reason as an entry) are specified; every other stop writes `waiting on
+the human` and asks nothing in the session. A `PAUSE` schedules its own
+wake-up, since a wake-up fires only in the session that scheduled it,
+and writes `failed` with an entry if it cannot; a `PAUSE_WEEK` schedules
+nothing. Enumerating dispatch's tell-the-user sites would re-specify its
+stop rules (see Lessons).
+
+**The dispatcher never lands main.** It lands stories on the feature
+branch and stops after Land the feature step 4 with state `ready to
+land` and a `Land wf-X on main?` entry, whatever the dispatch request
+said: main is the human's call, so it never runs step 5 or later.
 
 ### Alternatives considered
 
@@ -720,8 +752,14 @@ defects that the close-out rules answer.
   sandbox cannot create `~/.claude/plugins/data/<plugin>`, so the hook
   fails before running. Probe with a renamed copy, outside the
   sandbox.
+- Enumerating dispatch's tell-the-user sites in the dispatcher section
+  re-specifies its stop rules there: state one general rule; do not
+  retry the enumeration.
 
 ## Open questions
+
+- Untested: the dispatcher mode is checked only by real use, since the
+  sandbox blocks the `claude --bg` start.
 
 - A worktree that outlives a chain (a parked story's, or the feature's
   after an unlanded fix round) keeps its `.dispatch/`. A later

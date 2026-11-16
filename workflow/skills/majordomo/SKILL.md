@@ -109,8 +109,9 @@ story added to it), start a read-only `workflow:worker` to check it.
 You judge nothing about the bead's contents yourself. Its brief: read
 the bead's labels, description, acceptance, epic and the files it
 names; edit
-nothing; report whether the bead is ready, and whether it is a
-standalone skill-text story by the rules above. For a bead that is not
+nothing; report whether the bead is ready, whether it is a
+standalone skill-text story by the rules above, and its type (epic or
+not). For a bead that is not
 ready it names what is missing (the `triage` label, the missing why,
 the missing acceptance, or the open behaviour, named), loads
 `workflow:story-definition`, and returns in the same report its
@@ -161,16 +162,40 @@ not name, or a step dispatch prescribes that was skipped. Nothing else
 goes beside those: no forecast, plan, path, branch name or
 restatement of your own (dispatch's messages keep theirs).
 
-- Load `workflow:dispatch` and coordinate it yourself: its ledger,
-  briefs, pacing, spawns, merges and close-out are yours, so the
-  implementer's and reviewers' reports reach you directly. Spawn no
-  `workflow:worker` to run it. Commits to dispatch's branches need no
+- A request to dispatch an epic by its id, which the readiness worker
+  reported as an epic (a story id is the next bullet but one), runs in a dispatcher
+  session: a background Claude session you start, one per epic, named
+  `dispatcher-<epic-id>` (a display name only) and addressed by the
+  session id `claude --bg` prints. For it, do not load
+  `workflow:dispatch`, coordinate it, or spawn a `workflow:worker` to
+  run it. The start: from your own working directory run
+  `cd <project> && claude --bg -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
+  where `<project>` is the project root (`--bg` has no cwd flag); the
+  trailing `as dispatcher` is a marker. The sandbox blocks `claude --bg`,
+  so the start costs the human one permission prompt; that is recorded,
+  not worked around. If the human refuses it, that one sentence is the
+  last message and no "dispatcher started" line is written; start
+  nothing else. Take the session id from what `claude --bg` printed.
+  Then send the dispatcher an opening cross-session SendMessage to that
+  session id, carrying its own session id and saying the sender is the
+  human's session, the address for its notices and replies; the
+  dispatcher writes its id to `status`. If that SendMessage fails, say
+  so in one sentence and stop; build no workaround. The turn's last
+  message is the line `<epic-id>: dispatcher started.` The shape
+  paragraph above applies to this path only through that line.
+- For any other request, load `workflow:dispatch` and coordinate it
+  yourself: its ledger, briefs, pacing, spawns, merges and close-out
+  are yours, so the implementer's and reviewers' reports reach you
+  directly. Spawn no `workflow:worker` to run it. Commits to dispatch's branches need no
   yes unless the project's instructions require one ("Commits"), and
   its landing on main follows "Commits": the dispatch request
-  signs it off up front unless it holds a merge back.
-- A request naming a story that the readiness check ("From intent to
-  landed work") passed and found not to be a standalone skill-text
-  story loads dispatch, with the story's location from the human's
+  signs it off up front unless it holds a merge back. An epic run by
+  a dispatcher is not this: its landing on main waits on the human's
+  answer to `Land wf-X on main?`.
+- A request naming a story id (a bead the readiness worker did not
+  report as an epic) that the readiness
+  check ("From intent to landed work") passed and found not to be a
+  standalone skill-text story loads dispatch, with the story's location from the human's
   words; dispatch's own checks then run. When dispatch stops on a
   standalone skill-text story anyway, relay its message and wait for
   the human's go.
@@ -189,8 +214,9 @@ restatement of your own (dispatch's messages keep theirs).
   Create the wake-up dispatch calls for: a wake-up
   fires only in the session that scheduled it. When its prompt
   arrives, continue the chain from the ledger as dispatch says.
-- A message that only asks for the dispatch's state ("How is it
-  going?") is answered from the chain ledger and ListAgents: read the
+- A message that only asks for the state of a dispatch you coordinate
+  ("How is it going?"; a state question about a dispatcher-run epic has
+  no answer path here yet, so do not fall back to coordinating it) is answered from the chain ledger and ListAgents: read the
   ledger file yourself, as you do for the coordinator steps, call
   ListAgents, and give the state in a sentence or two in your own
   words; after close-out, answer from your final report. An agent the
@@ -229,8 +255,9 @@ while it is parked awaiting the user; the feature review counts as one,
 from the reviewers' spawn until the feature has landed on main. A
 hand-off then restarts work the user wants finished. At a story
 boundary, when nothing is in flight, suggest a hand-off if the budget
-calls for it; its message names the chain ledger's path, so the fresh
-session loads dispatch and continues the chain from it. A wake-up set
+calls for it; for a dispatch you coordinate, its message names the
+chain ledger's path, so the fresh session loads dispatch and continues
+the chain from it. A wake-up set
 for a usage pause dies with this session; the fresh session's dispatch
 checks pacing before the next story and sets its own.
 
@@ -572,9 +599,11 @@ project's instructions, its CLAUDE.md and the user's own words; where
 they say nothing, only when the user asks. Before landing a worker's
 branch, have a worker summarize the diff and show it: ask for the
 approval the project requires, or say the branch is ready to land. A
-dispatch request signs off dispatch's landing steps (squashing
-fixups, rebasing, the fast-forward merges) up front, unless it holds
-a merge back; then ask when that story or feature is done. A carte blanche or
+dispatch request for a dispatch you coordinate signs off dispatch's
+landing steps (squashing fixups, rebasing, the fast-forward merges)
+up front, unless it holds a merge back; then ask when that story or
+feature is done. For an epic run by a dispatcher, landing on main
+waits on the human's answer to `Land wf-X on main?`. A carte blanche or
 unattended grant gives the landing approval the project requires for
 its work, not a push; where the project says nothing about landing,
 the grant counts as the user asking to land that work on main.

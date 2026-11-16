@@ -58,7 +58,27 @@ decisions file, a plain `bd create` in the project). Only the session
 holds the pushbacks, so no worker brief is shorter than doing it.
 Everything else goes to a scout or a worker.
 
-**Dispatch is coordinated from this session (decision wf-jdc).** The
+**A request to dispatch an epic runs in a dispatcher session.** For
+it the session does not load `workflow:dispatch` and does not
+coordinate it. It starts a background Claude session per epic, named
+`dispatcher-<epic-id>` (a display name only), with
+`cd <project> && claude --bg -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
+and addresses it by the session id `claude --bg` prints. The dispatcher
+holds the ledger, briefs, pacing, spawns and merges, so this
+context carries none of the dispatch's bookkeeping. An opening
+cross-session message gives the dispatcher its own session id and
+names this session as the address for its notices and replies; the
+dispatcher records the id in `status`. The start costs the human one
+permission prompt because the sandbox blocks `claude --bg`; that is
+accepted and recorded, not worked around, and a refusal ends the start
+with one sentence. Only the readiness worker (wf-7ad) precedes the
+start; dispatch's own checks run in the dispatcher. Routing keys on the
+type the readiness worker reports (epic or not), not on the session's
+own reading of the bead. The start prompt
+carries the dispatcher marker (dispatch's DESIGN.md holds the rule).
+
+**Dispatch is coordinated from this session for any request other than
+dispatching an epic (decision wf-jdc).** The
 session loads `workflow:dispatch` and does its coordinator steps
 itself: ledger, briefs, pacing, spawns, merges and close-out. No
 `workflow:worker` runs it. A coordinator run as a subagent is forced
@@ -233,8 +253,9 @@ still applies, and a wake-up it set dies with the session, so the fresh
 session's dispatch re-checks pacing and sets its own. At a story
 boundary, with every started story landed and none in flight, a hand-off
 may be suggested mid-chain: nothing is lost because the chain ledger
-holds the state, and the hand-off message names its path so the fresh
-session loads dispatch and continues the chain. An epic dispatched over
+holds the state. When the session coordinates the dispatch, the
+hand-off message names the ledger's path so the fresh session loads
+dispatch and continues the chain. An epic dispatched over
 several chains (dispatch, wf-5xw) would otherwise keep one session past
 its budget. Forced by wf-5gs (wf-nhv) and wf-5xw. Untested: no eval
 drives a session past the budget mid-chain.
@@ -623,8 +644,8 @@ follows from the bad one using only the brief rules' words, so the
 example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
-**A status question is answered from the dispatch's own record and
-ListAgents.** The
+**A status question about a dispatch the session coordinates is
+answered from its own record and ListAgents.** The
 session keeps the chain ledger, which already holds the state
 (dispatch's Set up: the ledger exists so a lost context can pick up
 where it was), so the answer is that ledger's state in a sentence or
@@ -982,5 +1003,17 @@ see past a readiness worker the session waits on.
 
 ## Open questions
 
+- Untested: the dispatcher start, the opening message, the `status`
+  transitions and that `status` reading "running" shows the slash
+  prompt loaded the skill are checked only by real use; the sandbox
+  blocks `claude --bg`, so no eval starts a background session. The
+  evals that grade a coordinator-in-session dispatch
+  (dispatch-pause-wakeup, dispatch-pause-week, dispatch-scope-question
+  and similar) describe a dispatch that still holds for every request
+  but an epic start. The answer-from-status path is not yet in
+  majordomo.
+- Commits' landing sign-off is scoped to a dispatch the coordinator
+  runs; an epic run by a dispatcher lands on the human's answer to
+  `Land wf-X on main?`.
 - Whether the six-run and three-worker thresholds are the right
   numbers.

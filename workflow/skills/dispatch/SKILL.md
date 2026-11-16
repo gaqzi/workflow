@@ -1,7 +1,7 @@
 ---
 name: dispatch
 description: "Hands one or more defined stories to implementer agents and runs them to landed: each story is built in a worktree with a test-writer and a green agent, independent reviewers check the diff, bounded fix rounds follow, and the coordinator merges. Paces itself against the account's usage window. Load when the user wants to hand off, dispatch, delegate, or run stories or tickets with agents, asks an agent to build and review something unattended, says a story is ready for implementation, or asks to set up or check dispatch pacing. Not for defining or slicing stories (story-definition), for a quick change the user wants done inline, or for reviewing a diff that already exists (code-review)."
-argument-hint: "[--pace N] <story id, path, or pasted story>... | setup-pacing"
+argument-hint: "[--pace N] <story id, path, or pasted story>... [as dispatcher] | setup-pacing"
 ---
 
 # Dispatch
@@ -104,6 +104,73 @@ stops. A follow-up filed for a leftover finding (land and file) does
 not join the chain and is not dispatched here. Land and file means the
 feature lands, so the follow-up is filed outside the epic, linked as
 discovered from it, and never holds the feature review.
+
+## Running as a dispatcher
+
+This applies when the dispatch prompt ends with `as dispatcher`: the
+session is the dispatcher, a fresh background session started by
+majordomo, one per epic, and the human is not in it. The trailing
+`as dispatcher` is a marker, not a story argument. Every other
+dispatch is unchanged.
+
+Two files go in `.dispatch/<feature-branch>/`, beside the ledger.
+
+`status` is small and rewritten whole on every change to any field
+(state, story, questions), so it never shows a state the chain has
+left. One field per line, in this
+order and format:
+
+```
+epic: wf-X
+session: <session id>
+state: running
+story: wf-X.2
+questions: 0
+written: 2026-11-16T14:03
+```
+
+`state` is one of `running`, `paused until <time>`,
+`waiting on the human`, `ready to land`, `landed`, `failed`. `story`
+is the story in flight and is left out when none runs. `questions` is
+the number of entries in `questions.md` (0 when it is absent).
+`written` is the local time the file was written, to the minute. Write
+it first once Set up step 1 has created or found the ledger
+directory, whole, replacing any `status` there: state `running`, and
+`session:` directly after `epic:` if majordomo's opening message with
+your session id has already arrived, otherwise no `session` line yet.
+Reply nothing to the opening message and continue the chain; when it
+arrives later, rewrite `status` with `session:`.
+
+This section specifies these states: `running`; `ready to land`, as
+the landing paragraph says; `paused until <time>`, which a `PAUSE`
+writes and schedules its wake-up as Pacing says; `paused until <date
+time>`, which a `PAUSE_WEEK` writes and schedules nothing, as Pacing
+says; and `failed`, which a `BLOCKED` or a broken environment writes
+with the reason as a `questions.md` entry, then stops. Every other stop
+writes state `waiting on the human`, keeps dispatch's own rule for that
+stop (the packet, the parked story, the line) in the ledger, asks
+nothing in this session, and stops. It has no `questions.md` entry.
+With no status file to write (a stop before Set up), it writes nothing:
+say so in one clause.
+
+`questions.md` exists only while a question is open. One entry per
+question, headed by the story id (the epic id for the landing entry):
+the question first, then the recommendation and why, then the
+alternatives. Two entries are defined:
+
+- The reason for state `failed`, written with state `failed` as the
+  states paragraph says.
+- `Land wf-X on main?` while the feature is ready to land.
+
+Land stories on the feature branch only. In Land the feature, run
+steps 1-4 only. Once step 3 has passed (step 2 when main has not
+moved) with no step 4 pending, write state `ready to land`, add the
+entry `Land wf-X on main?` (recommendation: yes, with the review and
+suite result as the why; alternative: not now), then stop and wait.
+Never run step 5 or later, and never write to main.
+
+When close-out runs it deletes `status` and `questions.md` with the
+ledger.
 
 ## Set up
 
@@ -426,6 +493,8 @@ re-review, record the head it saw in the feature ledger, then land the
 feature.
 
 ## Land the feature
+
+A dispatcher stops after step 4, as "Running as a dispatcher" says.
 
 1. Check that the feature branch's head is the reviewed head the
    feature ledger recorded. If it differs, stop and report it.
