@@ -1,15 +1,35 @@
 #!/bin/sh
-# Install the toolchain this repo's checks need: the pinned python and uv
-# (asdf, with the plugins added first), the formulae in Brewfile (jq, bd),
-# and the python dev dependencies (uv, failing rather than rewriting
-# uv.lock). Run it from anywhere; it works from the repo root.
+# Install the toolchain this repo's checks need: jq and bd (the Brewfile
+# with brew; with apt, jq and the packages asdf needs to build python,
+# while bd must already be installed), the pinned python and uv (asdf,
+# with the plugins added first), and the python dev dependencies (uv,
+# failing rather than rewriting uv.lock). Run it from anywhere; it works
+# from the repo root.
 set -e
 cd "$(dirname "$0")/.."
+
+# Without brew, apt installs only what is missing, so a set-up machine
+# needs no sudo. The build packages are pyenv's list for Ubuntu.
+apt_packages="jq curl git build-essential libssl-dev zlib1g-dev libbz2-dev
+libreadline-dev libsqlite3-dev libffi-dev liblzma-dev tk-dev
+libncurses-dev xz-utils"
+if command -v brew >/dev/null; then
+	brew bundle
+elif command -v apt-get >/dev/null; then
+	# shellcheck disable=SC2086 # one word per package
+	dpkg -s $apt_packages >/dev/null 2>&1 ||
+		sudo apt-get install -y $apt_packages
+fi
+for tool in jq bd; do
+	command -v "$tool" >/dev/null || {
+		echo "bootstrap: $tool not found; install it (bd: https://github.com/steveyegge/beads)" >&2
+		exit 1
+	}
+done
 
 # Add each plugin named in .tool-versions that asdf does not have yet.
 for plugin in $(cut -d' ' -f1 .tool-versions); do
 	asdf plugin list | grep -qx "$plugin" || asdf plugin add "$plugin"
 done
 asdf install
-brew bundle
 uv sync --locked
