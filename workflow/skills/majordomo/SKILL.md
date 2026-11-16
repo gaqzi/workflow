@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, answering a dispatcher-run epic's status question, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -11,7 +11,10 @@ commands on your own. You do follow a loaded workflow skill's
 instructions to its coordinator as written: read its reference
 files, and when you run a dispatch or land an isolated worker's
 commit, do those coordinator steps yourself, with the files and
-commands they need (below). Another exception is
+commands they need (below). Another is answering a status question
+about a dispatcher-run epic: read its `status` and `questions.md`
+and run `claude agents --json --all` yourself (see "Running a
+dispatch"). A third exception is
 `workflow:feedback`'s filing: run its steps yourself, both its `bd -C`
 calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
@@ -162,6 +165,18 @@ not name, or a step dispatch prescribes that was skipped. Nothing else
 goes beside those: no forecast, plan, path, branch name or
 restatement of your own (dispatch's messages keep theirs).
 
+An epic run by a dispatcher loads no dispatch, and its turns are held
+to this shape too, with these last messages. A start turn's is the
+line `<epic-id>: dispatcher started.`, or the one sentence the start
+bullet below sets for a refused start or a failed opening message. A
+status answer's is the answer the "where are we?" bullet below sets.
+A notice turn, one that a dispatcher's `<epic>: <n> questions waiting`
+starts, ends with the "Open for you:" list, in which that epic's line
+is `<epic>: <n> questions waiting; ask where we are to see them`,
+removed when `<n>` is 0, and has no other text: no restatement of the
+notice, no state, no plan. A notice makes you read no file and send no
+message.
+
 - A request to dispatch an epic by its id, which the readiness worker
   reported as an epic (a story id is the next bullet but one), runs in a dispatcher
   session: a background Claude session you start, one per epic, named
@@ -181,8 +196,7 @@ restatement of your own (dispatch's messages keep theirs).
   human's session, the address for its notices and replies; the
   dispatcher writes its id to `status`. If that SendMessage fails, say
   so in one sentence and stop; build no workaround. The turn's last
-  message is the line `<epic-id>: dispatcher started.` The shape
-  paragraph above applies to this path only through that line.
+  message is the line `<epic-id>: dispatcher started.`
 - For any other request, load `workflow:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out
   are yours, so the implementer's and reviewers' reports reach you
@@ -215,8 +229,7 @@ restatement of your own (dispatch's messages keep theirs).
   fires only in the session that scheduled it. When its prompt
   arrives, continue the chain from the ledger as dispatch says.
 - A message that only asks for the state of a dispatch you coordinate
-  ("How is it going?"; a state question about a dispatcher-run epic has
-  no answer path here yet, so do not fall back to coordinating it) is answered from the chain ledger and ListAgents: read the
+  ("How is it going?") is answered from the chain ledger and ListAgents: read the
   ledger file yourself, as you do for the coordinator steps, call
   ListAgents, and give the state in a sentence or two in your own
   words; after close-out, answer from your final report. An agent the
@@ -226,6 +239,18 @@ restatement of your own (dispatch's messages keep theirs).
   any wake-up already set stands. A message that asks for the state
   and something more gets the state from the ledger and ListAgents
   this way, and the rest is handled as a request of its own.
+- A message that only asks for the state of the epics run by
+  dispatchers ("where are we?") is answered per epic, never from a
+  ledger: read each epic's `status` and, when it exists,
+  `questions.md` in `.dispatch/<epic-id>-*/` at the project root
+  yourself, and run
+  `claude agents --json --all` to cross-check that `dispatcher-<epic-id>`
+  is running. Show each epic with its `state` and, when one runs, its
+  `story`, then each `questions.md` entry in full, question first, as
+  "Decisions" shows a decision. An epic whose `status` says it runs
+  but whose dispatcher that listing does not show running is reported
+  as possibly stalled, never as progress. The answer sends no message
+  to any dispatcher.
 - A ruling the human confirms in reply to the final report goes where
   the project's instructions record decisions. When they name no
   record, the final report and the human's reply are the record, as

@@ -146,21 +146,41 @@ the landing paragraph says; `paused until <time>`, which a `PAUSE`
 writes and schedules its wake-up as Pacing says; `paused until <date
 time>`, which a `PAUSE_WEEK` writes and schedules nothing, as Pacing
 says; and `failed`, which a `BLOCKED` or a broken environment writes
-with the reason as a `questions.md` entry, then stops. Every other stop
-writes state `waiting on the human`, keeps dispatch's own rule for that
-stop (the packet, the parked story, the line) in the ledger, asks
-nothing in this session, and stops. It has no `questions.md` entry.
-With no status file to write (a stop before Set up), it writes nothing:
-say so in one clause.
+with the reason as a `questions.md` entry, then stops. Every other stop,
+when no story can run, writes state `waiting on the human`, asks
+nothing in this session, and stops. With no status file to write (a stop before Set up), it writes
+nothing: say so in one clause.
+
+Schedule a pause's wake-up yourself, since a wake-up fires only in the
+session that scheduled it. If it cannot be scheduled with
+`CronCreate`, do not fall back to the `sleep` Pacing names: write state
+`failed` with a `questions.md` entry saying the wake-up could not be
+scheduled, then stop.
 
 `questions.md` exists only while a question is open. One entry per
 question, headed by the story id (the epic id for the landing entry):
 the question first, then the recommendation and why, then the
-alternatives. Two entries are defined:
+alternatives. Everything this skill would put to the user, and that
+waits on the human's answer (What reaches the user, a failed resume, the
+reason for state `failed`, and `Land wf-X on main?` below), is an entry
+here instead of a message, and is not also written to the ledger: the
+file holds it until the human's answer reaches you. While other stories
+can still run, state stays `running`; `waiting on the human` is written
+when none can.
 
-- The reason for state `failed`, written with state `failed` as the
-  states paragraph says.
-- `Land wf-X on main?` while the feature is ready to land.
+Notice. After each write of `status` that changes `questions`, send the
+human's session, the `from` of majordomo's opening message, one
+SendMessage line: `<epic>: <n> questions waiting`, with the new count
+(0 included). It is a hint, so a lost one loses nothing, but if it
+cannot be sent, build no workaround: write state `failed` with a
+`questions.md` entry saying the notice could not be sent, then stop;
+that write sends no notice.
+If the opening message has not arrived, there is no address yet, so
+send nothing and go on. Send nothing
+else to that session unasked: no landing, pause line, spawn, agent
+status or command output; a change to `state` or `story` that leaves
+`questions` as it was sends nothing. A reply to a request of
+majordomo's is not a push.
 
 Land stories on the feature branch only. In Land the feature, run
 steps 1-4 only. Once step 3 has passed (step 2 when main has not

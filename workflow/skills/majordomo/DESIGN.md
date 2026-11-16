@@ -644,6 +644,12 @@ follows from the bad one using only the brief rules' words, so the
 example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
+**A status question about an epic run by a dispatcher is answered per
+epic from its `status` and `questions.md`, never a ledger, cross-checked
+with `claude agents --json --all`; a notice from a dispatcher gets no turn
+text beyond the "Open for you:" list, so the human sees results and
+decisions, not the coordination.**
+
 **A status question about a dispatch the session coordinates is
 answered from its own record and ListAgents.** The
 session keeps the chain ledger, which already holds the state
@@ -1010,8 +1016,8 @@ see past a readiness worker the session waits on.
   evals that grade a coordinator-in-session dispatch
   (dispatch-pause-wakeup, dispatch-pause-week, dispatch-scope-question
   and similar) describe a dispatch that still holds for every request
-  but an epic start. The answer-from-status path is not yet in
-  majordomo.
+  but an epic start. The answer-from-status path and the notice turn (only the "Open for
+  you:" list) are likewise checked only by real use.
 - Commits' landing sign-off is scoped to a dispatch the coordinator
   runs; an epic run by a dispatcher lands on the human's answer to
   `Land wf-X on main?`.

@@ -759,7 +759,9 @@ defects that the close-out rules answer.
 ## Open questions
 
 - Untested: the dispatcher mode is checked only by real use, since the
-  sandbox blocks the `claude --bg` start.
+  sandbox blocks the `claude --bg` start. That includes whether the
+  dispatcher can send to the opening message's `from` (if not, `failed` with an
+  entry, the human is told by the status question) and whether a `--bg` session can schedule a wake-up.
 
 - A worktree that outlives a chain (a parked story's, or the feature's
   after an unlanded fix round) keeps its `.dispatch/`. A later
