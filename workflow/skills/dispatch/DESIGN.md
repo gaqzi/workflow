@@ -580,16 +580,27 @@ and writes `failed` with an entry if it cannot; a `PAUSE_WEEK` schedules
 nothing. Enumerating dispatch's tell-the-user sites would re-specify its
 stop rules (see Lessons).
 
-**The dispatcher never lands main.** It lands stories on the feature
-branch and stops after Land the feature step 4 with state `ready to
-land` and a `Land wf-X on main?` entry, whatever the dispatch request
-said: main is the human's call, so it never runs step 5 or later.
+**The dispatcher never lands main.** It stops after Land the feature
+step 4 with state `ready to land` and a `Land wf-X on main?` entry,
+whatever the dispatch request said: main is the human's call. The yes
+reaches it as a land request, which answers the entry and redoes steps
+1-4 on main's head (fix round included, nothing asked); a request sent
+again because main moved is not an answer, and one whose fix round
+escalated is replied to once the fix lands, with no second entry.
+Majordomo fast-forwards main, and "main landed" runs steps 7-9 and
+close-out.
+
+**Step 6 is skipped in a dispatcher session.** The suite ran on the
+rebased branch before majordomo moved main, so a second run on main buys
+nothing; other dispatches keep it.
 
 **Messages are acted on only from the human's session.** Any local
-session can send a message, so an Answer is acted on only when `from`
-is the recorded address of the human's session. A wrong sender gets a
-reply beginning "sender mismatch", so majordomo can tell it from a
-reply about the entry.
+session can send a message, so Answer, Land request and Main landed are
+acted on only when `from` is the recorded address of the human's
+session, and a premature "main landed" is checked against main's head
+and the head last reported ready to land before the ledgers are
+deleted. A wrong sender gets a reply beginning "sender mismatch", so
+majordomo can tell it from a reply about the entry.
 
 ### Alternatives considered
 
@@ -764,6 +775,10 @@ defects that the close-out rules answer.
 
 ## Open questions
 
+- Untested: that the dispatcher's cwd is the main checkout, which step 8's
+  worktree removal needs.
+- Untested: the landing round trip with majordomo (land request, reply,
+  "main landed", the close-out reply) is likewise checked only by real use.
 - Untested: the dispatcher mode is checked only by real use, since the
   sandbox blocks the `claude --bg` start. That includes whether the
   dispatcher can send to the opening message's `from` (if not, `failed` with an

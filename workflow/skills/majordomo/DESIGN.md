@@ -366,9 +366,12 @@ follow the project's instructions
 Claude Code's default holds and the session lands or pushes only when
 the user asks. Before a landing the session shows a worker's summary
 of the diff and either asks for the approval the project requires or
-says the branch is ready. A dispatch request signs off dispatch's
-landing steps (squash, rebase, the fast-forward merges) up front, so a
-chain runs unattended, unless it holds a merge back. A carte blanche
+says the branch is ready. A dispatch request for a dispatch the session coordinates signs off
+dispatch's landing steps (squash, rebase, the fast-forward merges) up
+front, so a chain runs unattended, unless it holds a merge back. For an
+epic run by a dispatcher a dispatch request does not: main moves only
+on the human's explicit yes, given while its `status` reads `ready to
+land`. A carte blanche
 or unattended grant lifts the cost and confirmation stops and gives
 the landing approval the project requires for its work, and where the
 project says nothing about landing it counts as the user asking to land
@@ -665,6 +668,34 @@ records the ruling and removes the entry, so the files stay one writer's.
 A story with several open entries has them numbered `<story-id> #<n>` (a second entry renames the plain one `#1`; a remaining entry keeps its number; all answered, the story starts plain)
 (the dispatcher alone writes the file), so an answer names one; a plain
 story id that several entries share is not a pick and is asked about.
+
+**An epic run by a dispatcher lands on the human's yes, sent as a land
+request, and majordomo fast-forwards main itself.** The yes (naming the
+epic or epics, bare only when the landing entry is the only entry open
+across all epics) is the only sign-off; a
+dispatch request does not give it up front, and the dispatcher has no
+instruction to fast-forward main. Majordomo sends "land requested, main is
+at <head>, redo steps 1-4" (not "wf-X: yes": the landing entry is carved
+out of the answer bullet), waits for "ready to land at <rebased head>",
+checks main did not move, checks the feature branch's head is the rebased
+head, fast-forwards that exact commit, and sends "main landed at <head>,
+close out". Only a reply from the dispatcher's session id counts, and a
+branch moved after the reply, or a ledger glob matching two directories,
+stops the landing before main moves: the yes covers the commit the
+dispatcher reviewed, not whatever the branch holds later. A restarted
+human session has a new address, which the dispatcher rejects with a
+"sender mismatch" reply; majordomo acts on it only from the dispatcher's
+session id, sends a `re-address` message (not Continue, which is for a
+stopped chain) and resends the message once, so a resent "main landed"
+reaches only a live dispatcher. A failed dispatcher is always sent
+Continue, never a bare "main landed", and nothing is resent. A yes before the redo still covers the landing, as a rebase
+does under Commits, so a main that moved asks no second yes. The suite ran
+on the rebased branch, so dispatch's step 6 is not run in a dispatcher
+session; any other dispatch keeps it. Landing reads the feature branch from the
+ledger; status questions never do. "Land both"
+lands one epic at a time, so the second rebases onto the first's head, and
+both stop while the first waits on the human (the human's ruling), and
+once it is answered landing continues in order, since the yes stands.
 
 **A status question about a dispatch the session coordinates is
 answered from its own record and ListAgents.** The
@@ -1036,8 +1067,9 @@ see past a readiness worker the session waits on.
   you:" list) are likewise checked only by real use.
   So is the answer path: that a SendMessage by session id reaches a
   `--bg` dispatcher, and that the dispatcher acts on the message.
-- Commits' landing sign-off is scoped to a dispatch the coordinator
-  runs; an epic run by a dispatcher lands on the human's answer to
-  `Land wf-X on main?`.
+- Untested: the land request round trip (the reply to it, the
+  fast-forward between the two messages, "land both" ordering, the
+  escalation path) is checked only by real use, as `claude --bg`
+  cannot start in the sandbox.
 - Whether the six-run and three-worker thresholds are the right
   numbers.

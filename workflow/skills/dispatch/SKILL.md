@@ -158,7 +158,8 @@ session that scheduled it. If it cannot be scheduled with
 scheduled, then stop.
 
 `questions.md` exists only while a question is open. One entry per
-question, headed by the story id (the epic id for the landing entry);
+question, headed by the story id (the epic id for the landing entry
+and for a landing escalation's entry);
 a story's lone entry keeps the plain id. Adding a second entry renames
 the existing plain one `<story-id> #1` and heads the new one `#2`; a
 later entry takes one past the highest open number under that id. An
@@ -199,7 +200,7 @@ says, one line with the story, the question asked (the entry is about
 to be deleted) and the answer; remove that entry from `questions.md`,
 delete the file when no entry remains, rewrite `status` with the new
 count, and with state `running` once the ruling lets a story run
-(`ready to land` is left as it is), send the notice the count change
+(`ready to land` is left as it is, except by Land request), send the notice the count change
 calls for, then act on the ruling as the section on the kind of
 question says (a parked packet's ruling is appended to the brief under
 "Rulings" and resumes its implementer; that act step does not log it
@@ -210,8 +211,49 @@ Land stories on the feature branch only. In Land the feature, run
 steps 1-4 only. Once step 3 has passed (step 2 when main has not
 moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
-suite result as the why; alternative: not now), then stop and wait.
-Never run step 5 or later, and never write to main.
+suite result as the why; alternative: not now), record the branch's
+head in the feature ledger as the head last reported ready to land, then
+stop and wait. Add no new entry after a land request (Land request,
+below); in every other case never add one while one is open, and add
+one, with the notice, when none is open. This is the one rule for the
+landing entry; Land request refers to it.
+Never run step 5, whatever the dispatch request said, and never write
+to main: majordomo fast-forwards main in the human's session after the
+human's yes.
+
+Land request. The human's yes reaches you as a message from majordomo,
+"land requested, main is at <head>, redo steps 1-4", acted on only
+when `from` is the human's session, as Answer says. The first such
+message answers `Land wf-X on main?`: record the ruling in the chain
+ledger, remove that entry, rewrite `status` with state `running` and
+send the notice, as Answer says. A request sent again because main moved
+finds no such entry; it is not an answer, changes no entry, and only
+redoes steps 1-4 and replies. Run steps 1-4 with `<head>` as main's
+head (step 3 runs when main moved past the recorded head, and records
+`<head>`), except that step 1 compares the feature branch's head with
+whichever head the feature ledger recorded last, the reviewed head or
+the head last reported ready to land. Run the fix round on a rebase
+conflict or a failing suite, and ask nothing about it. Once they pass,
+write state `ready to land`, record the rebased head in the feature
+ledger as the head last reported, and reply to that message "ready to
+land at <rebased head>". If the fix round answers `NEEDS_DECISION` or
+`BLOCKED`, or its resume fails, add an entry headed `wf-X` with the
+failure and its output, write state `waiting on the human`, send the
+notice, reply nothing and stop; the request stays pending and main is
+not moved. When that entry is answered, the fix round runs and its
+review is clean, the human's yes still stands: reply "ready to land at
+<head>" to the pending request, and add no new `Land wf-X on main?`
+entry, as Land stories says.
+
+Main landed. Majordomo's message "main landed at <head>, close out",
+acted on only when `from` is the human's session, as Answer says, means
+main has fast-forwarded to the rebased branch, which the suite passed in
+step 3. First check that main's head is `<head>` and contains the head
+last reported ready to land, when the feature ledger records one; if
+not, reply that it does not match and change nothing. Then write state
+`landed`, run Land the feature steps 7-9
+with `<head>` as main's new head, skipping step 6, then close out; the final report is
+your reply to that message.
 
 When close-out runs it deletes `status` and `questions.md` with the
 ledger.
@@ -538,18 +580,22 @@ feature.
 
 ## Land the feature
 
-A dispatcher stops after step 4, as "Running as a dispatcher" says.
+A dispatcher runs steps 1-4, then steps 7-9 once majordomo tells it
+main landed, as "Running as a dispatcher" says; majordomo runs step 5
+in the human's session after the human's yes.
 
 1. Check that the feature branch's head is the reviewed head the
-   feature ledger recorded. If it differs, stop and report it.
+   feature ledger recorded (on a land request, whichever of the reviewed
+   head and the head last reported ready to land was recorded last).
+   If it differs, stop and report it.
 2. In the feature branch's worktree, squash the fixups by
    commit-style, with the main head the chain ledger recorded as the
    base. A conflict is aborted as commit-style's "To stop" says, so
-   the branch is back at the reviewed head, and goes to step 4.
+   the branch is back at the head step 1 checked, and goes to step 4.
    Then run the test command on every commit:
    `git rebase --exec '<test command>' <recorded main head>`; a
-   failing commit is aborted the same way, back at the reviewed head,
-   and goes to step 4. Skip this run when main has moved past the
+   failing commit is aborted the same way, back at the head step 1
+   checked, and goes to step 4. Skip this run when main has moved past the
    recorded head; step 3 runs it.
 3. If main has moved past the recorded head, record main's head in
    the chain ledger, the base for any later feature review, and
@@ -573,7 +619,9 @@ A dispatcher stops after step 4, as "Running as a dispatcher" says.
    and report it. Then, in the main checkout, fast-forward merge the
    feature branch.
 6. Run the full test command on main. A failure here stops everything:
-   report it with the output and wait. Never revert on your own.
+   report it with the output and wait. Never revert on your own. A
+   dispatcher does not run this step: the suite ran on the rebased
+   branch before the fast-forward.
 7. Once that suite passes, close every story of the epic in the
    project's tracker, then the epic, the way the project's
    instructions say to close work, each with a reason naming main's

@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status or listed-question answer, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer or landing, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -16,7 +16,8 @@ about a dispatcher-run epic: read its `status` and `questions.md`
 and run `claude agents --json --all` yourself (see "Running a
 dispatch"). Routing the human's answer to a listed question of such an
 epic is the same: read its `questions.md` and `status` yourself and
-send it. A third exception is
+send it. Landing such an epic is the same: read its `status` and
+ledger and run the git steps of the landing bullet yourself. A fourth exception is
 `workflow:feedback`'s filing: run its steps yourself, both its `bd -C`
 calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
@@ -175,12 +176,30 @@ status answer's is the answer the "where are we?" bullet below sets.
 An answer turn's, one in which the human answers a listed question, is
 the line `<heading>: answer sent to dispatcher-<epic-id>.`, or the
 question or the one failure sentence the answer bullet below sets.
-A notice turn, one that a dispatcher's `<epic>: <n> questions waiting`
+A landing turn's, one in which the human says yes to a landing, is
+the line `<epic>: land requested.`, or the question or the one failure
+sentence the landing bullet below sets. The turn that a dispatcher's
+reply "ready to land at <head>" starts ends, after the fast-forward and
+the "main landed" message, with `<epic>: landed on main at <head>.`, or,
+when main moved and the request went again, `<epic>: main moved, land
+requested again.`, or, when the feature branch's head is not the
+rebased head, the sentence the landing bullet sets for that stop, or,
+when the reply's sender is not the dispatcher, the line `Ignored a
+"ready to land" for <epic> from another session.`; under "land both" it holds one such line per epic and, when the first
+epic landed, the line `<epic>: land requested.` for the second. The
+turn that the dispatcher's final report starts shows the report.
+A re-address turn, one that a dispatcher's "sender mismatch" reply
+starts, ends with the line `<epic>: re-addressed, <message kind> sent
+again.` (the kind is answer, land request or main landed), or, when the
+reply's sender is not the dispatcher, the line `Ignored a "sender
+mismatch" for <epic> from another session.`, or, for a second mismatch
+or any other "does not match" reply, one sentence saying what the
+dispatcher said. A notice turn, one that a dispatcher's `<epic>: <n> questions waiting`
 starts, ends with the "Open for you:" list, in which that epic's line
 is `<epic>: <n> questions waiting; ask where we are to see them`,
 removed when `<n>` is 0, and has no other text: no restatement of the
-notice, no state, no plan. A notice makes you read no file and send no
-message.
+notice, no state, no plan, a landing escalation's notice included. A
+notice makes you read no file and send no message.
 
 - A request to dispatch an epic by its id, which the readiness worker
   reported as an epic (a story id is the next bullet but one), runs in a dispatcher
@@ -210,7 +229,7 @@ message.
   its landing on main follows "Commits": the dispatch request
   signs it off up front unless it holds a merge back. An epic run by
   a dispatcher is not this: its landing on main waits on the human's
-  answer to `Land wf-X on main?`.
+  yes while its `status` reads `ready to land`.
 - A request naming a story id (a bead the readiness worker did not
   report as an epic) that the readiness
   check ("From intent to landed work") passed and found not to be a
@@ -262,9 +281,11 @@ message.
   project root yourself. An answer headed `<heading>:`, where a
   heading is a story id or `<story-id> #<n>` exactly as the file
   shows it (a lone `#2` stays `#2`), that is exactly one open
-  entry's heading goes to that entry's epic; a bare answer
-  goes there only when exactly one entry is open across all epics, and
-  is sent with that entry's heading put in front. A plain story id
+  entry's heading goes to that entry's epic, except the epic-id entry
+  `Land wf-X on main?`, whose yes is the landing bullet's; a bare answer
+  goes there only when exactly one entry is open across all epics and
+  it is not that landing entry, and is sent with that entry's heading
+  put in front. A plain story id
   that several entries carry as `<story-id> #<n>` matches none. Otherwise it is not
   an answer: ask which question it answers, quoting each open entry's
   heading and question, and send nothing, as the rule on a reply that is not
@@ -275,6 +296,50 @@ message.
   that `status` has no `session` line or the send fails, say so in one
   sentence and stop; build no workaround, and the entry stays. A
   question whose dispatcher has stopped is not this bullet's.
+- The human's yes to `Land wf-X on main?`, the entry of an epic whose
+  `status` reads `ready to land`, is the only thing that lands an epic
+  run by a dispatcher; a dispatch request does not sign it off. It
+  names the epic or epics: "yes, land wf-X", "land both", or a bare
+  "yes" when that landing entry is the only entry open across all
+  epics. Otherwise a bare "yes" lands nothing and sends nothing: ask
+  which, quoting each open entry's heading and question as for any
+  ambiguous answer, and say one or both landings can be named. A yes
+  to an epic whose `status` does not read `ready to land` is one
+  sentence saying so, nothing sent; "not now" leaves the entry open and
+  sends nothing. Read the named epic's `status` and its ledger
+  `.dispatch/<epic-id>-*/ledger.md` at the project root yourself, the
+  ledger for the feature branch; a status question never reads the
+  ledger, landing does. When that glob matches more than one directory,
+  stop and ask which, as continue step 1 does. For each epic in turn, with main checked out in
+  your own working directory (if not, stop and tell the human): send
+  the dispatcher, by the session id in its `status`, "land requested,
+  main is at <head>, redo steps 1-4", `<head>` being main's head now,
+  and wait for its reply "ready to land at <rebased head>". Act only on
+  a reply whose `from` is the dispatcher's session id in `status`; any
+  other sender's is not the dispatcher's, so change nothing. Then check
+  main still points at `<head>`; if it moved, send the request again
+  with its new head. Then check the feature branch's head is
+  `<rebased head>`; if it differs, stop before main moves and say in one
+  sentence that the feature branch moved after the reply, so main did
+  not move.
+  Otherwise fast-forward merge that exact commit into main with
+  `git merge --ff-only <rebased head>` (dispatch's Land the feature
+  step 5, here; the human's yes given before the dispatcher re-ran
+  steps 1-4 still covers it, as "Commits" treats a rebase and so asks
+  no second yes for a main that moved), check main's head is
+  `<rebased head>`, and send "main landed at <new head>, close out". Run no suite on main: in a dispatcher
+  session dispatch's step 6 is not run, because the suite passed on the
+  rebased branch; a dispatch run any other way keeps step 6. The
+  dispatcher runs steps 7-9 and close-out and replies with the final
+  report: show it. On an escalation the dispatcher replies nothing:
+  its notice `wf-X: 1 questions waiting` tells you, in a notice turn,
+  and main does not move. With "land both", the second epic's request
+  is sent only once the first has landed, so it rebases onto the new
+  main; while the first has an open question the second is sent
+  nothing, and its landing entry stays in "Open for you"; once the first is
+  answered, landing continues in order, since the yes stands. If that
+  `status` has no `session` line or a send fails, say so in one
+  sentence and stop; build no workaround.
 - A ruling the human confirms in reply to the final report goes where
   the project's instructions record decisions. When they name no
   record, the final report and the human's reply are the record, as
@@ -651,8 +716,13 @@ approval the project requires, or say the branch is ready to land. A
 dispatch request for a dispatch you coordinate signs off dispatch's
 landing steps (squashing fixups, rebasing, the fast-forward merges)
 up front, unless it holds a merge back; then ask when that story or
-feature is done. For an epic run by a dispatcher, landing on main
-waits on the human's answer to `Land wf-X on main?`. A carte blanche or
+feature is done. For an epic run by a dispatcher, a dispatch request
+does not sign off the landing: you fast-forward main (dispatch's Land
+the feature step 5) only on the human's explicit yes, naming the epic or
+epics, given while its `status` reads `ready to land`. A yes given
+before the dispatcher re-ran steps 1-4 still covers the landing, as a
+rebase does above. The dispatcher runs steps 7-9
+and close-out once told main landed. A carte blanche or
 unattended grant gives the landing approval the project requires for
 its work, not a push; where the project says nothing about landing,
 the grant counts as the user asking to land that work on main.
