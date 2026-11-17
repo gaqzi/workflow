@@ -594,13 +594,32 @@ close-out.
 rebased branch before majordomo moved main, so a second run on main buys
 nothing; other dispatches keep it.
 
+**After a reboot the ledger, not `status`, says where the chain
+stands.** "Continue wf-X from <ledger path>" is a new opening message,
+since the human's session may have restarted. The state is derived from
+the ledger and files, not reset to `running`; entries stay; a landed
+epic's fresh start is told in its prompt to close out only; an
+implementer that cannot be resumed becomes an entry, with no replacement
+(decision wf-yiz).
+
 **Messages are acted on only from the human's session.** Any local
 session can send a message, so Answer, Land request and Main landed are
 acted on only when `from` is the recorded address of the human's
 session, and a premature "main landed" is checked against main's head
 and the head last reported ready to land before the ledgers are
-deleted. A wrong sender gets a reply beginning "sender mismatch", so
-majordomo can tell it from a reply about the entry.
+deleted. Continue may change the address, because the human's session
+can restart, but only when it carries the dispatcher's own ledger path.
+That change of address cannot be authenticated: a local session that
+knows the path can take it over, which is accepted because the path is
+not secret from the user's other sessions and the alternative is no
+resume after a restart. A wrong sender gets a reply beginning "sender
+mismatch", which majordomo answers with a separate `re-address` message
+and one resend, so a restarted human session is re-addressed without the
+human. Continue is wrong for a live dispatcher: it means the chain
+stopped, so it re-derives state, resumes implementers and treats a
+pending land request as lost. Re-address only replaces the address and
+rewrites `status`. It carries the same unauthenticated trust Continue
+already accepts, with the same own-ledger-path check.
 
 ### Alternatives considered
 
@@ -781,7 +800,7 @@ defects that the close-out rules answer.
   "main landed", the close-out reply) is likewise checked only by real use.
 - Untested: the dispatcher mode is checked only by real use, since the
   sandbox blocks the `claude --bg` start. That includes whether the
-  dispatcher can send to the opening message's `from` (if not, `failed` with an
+  dispatcher can send to the recorded address of the human's session (if not, `failed` with an
   entry, the human is told by the status question) and whether a `--bg` session can schedule a wake-up.
 
 - A worktree that outlives a chain (a parked story's, or the feature's

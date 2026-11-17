@@ -697,6 +697,27 @@ lands one epic at a time, so the second rebases onto the first's head, and
 both stop while the first waits on the human (the human's ruling), and
 once it is answered landing continues in order, since the yes stands.
 
+**A stopped dispatcher is looked for only on a status question or a
+"continue", and "continue" is the one status-side act that reads the
+ledger.** A reboot stops `--bg` sessions; they show failed and restart
+from their saved conversation on a reply, never on their own, and there
+is no watchdog. A status question shows an epic whose dispatcher is
+listed failed as stopped, with its entries, and offers to resume; it
+sends nothing and reads no ledger. "Continue wf-X" finds the ledger by
+epic id (none: nothing to continue; several: ask), asks before resuming
+a closed epic, never resumes a `failed` state (it shows the entry), and
+never starts a dispatcher shown as running or sends it "continue"
+(any listed status but `failed` counts as running; it says the state,
+and for `landed` it sends close-out). A listed failed one is sent
+"continue wf-X from <ledger path>"; one not listed, or an epic with no
+`status`, is started as the start bullet says after one permission
+prompt, its opening message carrying that line (a landed epic's start
+prompt itself says to close out only, so it cannot run the chain first). The message is a new
+opening message, so the dispatcher's notices go to its sender, since the
+human's session may have restarted. The ledger wins over `status` on
+where to continue, with a `Note:` naming both stories. An implementer
+that cannot be resumed is the dispatcher's entry, not a replacement.
+
 **A status question about a dispatch the session coordinates is
 answered from its own record and ListAgents.** The
 session keeps the chain ledger, which already holds the state
@@ -1071,5 +1092,10 @@ see past a readiness worker the session waits on.
   fast-forward between the two messages, "land both" ordering, the
   escalation path) is checked only by real use, as `claude --bg`
   cannot start in the sandbox.
+- Untested: resuming a stopped chain (the failed listing after a
+  reboot, the continue message restarting the session, a fresh start on
+  the same ledger, the failed-resume entry) is checked only by real use,
+  as `claude --bg` cannot start in the sandbox and a reboot cannot be
+  staged.
 - Whether the six-run and three-worker thresholds are the right
   numbers.

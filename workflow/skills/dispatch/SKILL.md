@@ -1,7 +1,7 @@
 ---
 name: dispatch
 description: "Hands one or more defined stories to implementer agents and runs them to landed: each story is built in a worktree with a test-writer and a green agent, independent reviewers check the diff, bounded fix rounds follow, and the coordinator merges. Paces itself against the account's usage window. Load when the user wants to hand off, dispatch, delegate, or run stories or tickets with agents, asks an agent to build and review something unattended, says a story is ready for implementation, or asks to set up or check dispatch pacing. Not for defining or slicing stories (story-definition), for a quick change the user wants done inline, or for reviewing a diff that already exists (code-review)."
-argument-hint: "[--pace N] <story id, path, or pasted story>... [as dispatcher] | setup-pacing"
+argument-hint: "[--pace N] <story id, path, or pasted story>... [as dispatcher[, close out after main landed at <head>]] | setup-pacing"
 ---
 
 # Dispatch
@@ -107,10 +107,13 @@ discovered from it, and never holds the feature review.
 
 ## Running as a dispatcher
 
-This applies when the dispatch prompt ends with `as dispatcher`: the
+This applies when the dispatch prompt ends with `as dispatcher`, or
+with `as dispatcher, close out after main landed at <head>` (the
+close-out suffix): the
 session is the dispatcher, a fresh background session started by
 majordomo, one per epic, and the human is not in it. The trailing
-`as dispatcher` is a marker, not a story argument. Every other
+`as dispatcher`, with or without the close-out suffix, is a marker, not a
+story argument. Every other
 dispatch is unchanged.
 
 Two files go in `.dispatch/<feature-branch>/`, beside the ledger.
@@ -174,10 +177,12 @@ file holds it until the human's answer reaches you. While other stories
 can still run, state stays `running`; `waiting on the human` is written
 when none can.
 
-Notice. After each write of `status` that changes `questions`, send the
-human's session, the `from` of majordomo's opening message, one
-SendMessage line: `<epic>: <n> questions waiting`, with the new count
-(0 included). It is a hint, so a lost one loses nothing, but if it
+Notice. The recorded address of the human's session is the `from` of
+majordomo's opening message, of the latest Continue, or of the latest
+Re-address, whichever came last: every notice goes to it, and Answer,
+Land request and Main landed act only on messages from it. After each
+write of `status` that changes `questions`, send it one SendMessage
+line: `<epic>: <n> questions waiting`, with the new count (0 included). It is a hint, so a lost one loses nothing, but if it
 cannot be sent, build no workaround: write state `failed` with a
 `questions.md` entry saying the notice could not be sent, then stop;
 that write sends no notice.
@@ -191,9 +196,8 @@ majordomo's is not a push.
 Answer. The human's answer reaches you as a message from majordomo,
 `<heading>: <answer>`, the heading of one `questions.md` entry (the
 plain story id, or `<story-id> #<n>`). Act on it only when `from` is
-the recorded address of the human's session, the `from` of the opening
-message or of the latest Continue; to any other sender reply that it
-does not match and change nothing, as for a heading that is no
+the recorded address of the human's session, as Notice defines it; to
+any other sender reply that it does not match and change nothing, as for a heading that is no
 entry's. A reply for a wrong sender begins "sender mismatch", so that
 majordomo can tell it from a reply about the entry. In this order: write the ruling to the chain ledger as What reaches the user
 says, one line with the story, the question asked (the entry is about
@@ -213,10 +217,11 @@ moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
 suite result as the why; alternative: not now), record the branch's
 head in the feature ledger as the head last reported ready to land, then
-stop and wait. Add no new entry after a land request (Land request,
-below); in every other case never add one while one is open, and add
-one, with the notice, when none is open. This is the one rule for the
-landing entry; Land request refers to it.
+stop and wait. Add no new entry after a land request received since
+the last continue or start (Land request, below); in every other case
+never add one while one is open, and add one, with the notice, when none
+is open. This is the one rule for the landing entry; Continue and Land
+request refer to it.
 Never run step 5, whatever the dispatch request said, and never write
 to main: majordomo fast-forwards main in the human's session after the
 human's yes.
@@ -254,6 +259,57 @@ not, reply that it does not match and change nothing. Then write state
 `landed`, run Land the feature steps 7-9
 with `<head>` as main's new head, skipping step 6, then close out; the final report is
 your reply to that message.
+
+Continue. A message "continue wf-X from <ledger path>" from majordomo
+(or a start whose opening message carries that line) is a new opening
+message. Act on it only when `<ledger path>` is this dispatcher's own
+ledger path; for any other path reply that it does not match and change
+nothing. Its `from`, majordomo's session, which may have restarted since,
+becomes the recorded address of the human's session (Notice). It
+means a reboot or a crash stopped the chain. Continue it from the ledger at that path, which decides where the chain stands,
+whatever `status` says. Rewrite `status` whole as above with your
+session id and the first of these states that holds, not `running` by
+default:
+
+1. `landed`, when main already contains the head last reported ready to
+   land (the dispatcher died before "main landed"): add no entry, run
+   Main landed's steps 7-9 and close-out as Main landed says, with
+   main's head as `<head>`.
+2. `ready to land`, when the feature branch's head is the head last
+   reported ready to land. Land stories says whether `Land wf-X on
+   main?` is added again: a land request from before this continue
+   counts as lost, so the entry is added when none is open, and the
+   human answers it again.
+3. `waiting on the human`, when no story can run and entries are open.
+4. For any pause state, run Pacing again, which pauses and schedules
+   its own wake-up or lets the chain run.
+5. `running`, otherwise.
+
+Keep the entries in `questions.md`, and take up the stories the ledger
+does not record as landed. With every story landed and no state above,
+go on to Feature review and Land the feature as the ledger records
+them; the landing entry follows Land stories' rule. Resume each
+in-flight story's implementer as Build and Fix rounds say; its session
+may not have survived the stop, and a resume that fails by an error is a
+failed resume. When one fails, spawn no replacement, add an entry headed
+with that story id saying its implementer could not be resumed (a
+failed resume is an entry, as the `questions.md` paragraph says), send
+the notice, and let the other stories run.
+
+Close-out start. A prompt ending `as dispatcher, close out after main
+landed at <head>` is a start for a feature that has already landed:
+continue no story, run no feature review and no landing step; write
+state `landed`, and when majordomo's "main landed at <head>, close out"
+arrives, run Main landed.
+
+Re-address. A message "re-address wf-X from <ledger path>" from
+majordomo, sent to a live dispatcher whose human's session restarted:
+act on it only when `<ledger path>` is this dispatcher's own ledger
+path, as Continue does; otherwise reply that it does not match and
+change nothing. Its `from` becomes the recorded address of the
+human's session (Notice); it rewrites `status` whole (only `written`
+changes) and replies `re-addressed`. Nothing else changes: no state, entry, story,
+implementer or notice, and a pending land request stays pending.
 
 When close-out runs it deletes `status` and `questions.md` with the
 ledger.
