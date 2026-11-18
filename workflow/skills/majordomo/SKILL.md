@@ -141,8 +141,8 @@ only to settle or discuss a bead's acceptance starts no work, so the
 check does not apply to it.
 
 A story without a why is not started, whatever grant is in force: a
-carte blanche, an unattended grant or a dispatch request's sign-off
-does not stand in for one. A why is the user's reason in their words,
+carte blanche, the unattended grant ("Cost and confirmation") or a
+dispatch request's sign-off does not stand in for one. A why is the user's reason in their words,
 even one as thin as "my gut says this is the way", or a suggested one
 they confirmed; a recorded `Why: not given.` is none. Where the conversation already shows the
 user's reason, suggest it in a single line for the human to confirm
@@ -232,7 +232,10 @@ notice makes you read no file and send no message.
   Then send the dispatcher an opening cross-session SendMessage to that
   session id, carrying its own session id and saying the sender is the
   human's session, the address for its notices and replies; the
-  dispatcher writes its id to `status`. If that SendMessage fails, say
+  dispatcher writes its id to `status`. When the unattended grant is in
+  force, the message also carries the line `Grant: unattended`
+  ("Cost and confirmation"); without that line the dispatcher is under
+  no grant. If that SendMessage fails, say
   so in one sentence and stop; build no workaround. The turn's last
   message is the line `<epic-id>: dispatcher started.`
 - For any other request, load `workflow:dispatch` and coordinate it
@@ -411,6 +414,9 @@ notice makes you read no file and send no message.
      after main landed at <head>`, which tells it to continue no story,
      and its opening message carries no continue line; "main landed at
      <head>, close out" follows it, `<head>` being main's head now.
+  When the unattended grant is in force, each of those continue
+  messages also carries the line `Grant: unattended`; a Continue
+  without it leaves that dispatcher under no grant.
   The "continue" message is a new opening message: its sender is the
   address for the dispatcher's notices and replies from then on, since
   the human's session may have restarted. The dispatcher acts on an
@@ -554,9 +560,9 @@ The brief is the worker's only context. Every brief states:
 - A worker's brief carries any ruling the user gave earlier in the
   session on the same thread, verbatim.
 
-Under a carte blanche or unattended grant, every brief also states
-that the grant was given and what it covers; it is no yes for a
-commit the project's instructions require one for.
+Under the unattended grant ("Cost and confirmation"), every brief
+also states that the grant was given and what it covers; it is no yes
+for a commit the project's instructions require one for.
 
 A brief whose worker writes text that will be frozen (see
 "Decisions") tells it to return the text and hold it, not file or
@@ -668,8 +674,11 @@ choice and is asked as the interview asks it. A question dispatch sends up
 finding, a failing suite on main) is never decided here, also when it
 is technical, or the instructions or a recorded source seem to
 answer it: dispatch sends up
-only what is the human's. It goes to the human as the message below,
-one message per leftover finding. The lead states the question and the
+only what is the human's. Under the unattended grant ("Cost and
+confirmation") this rule yields: dispatch's "What reaches the user"
+says which of those it takes without asking. A failing suite on main is
+never decided here, grant or not. Each such question goes to the human
+as the message below, one message per leftover finding. The lead states the question and the
 packet's recommendation as the suggested option, with its why (without
 one, name your own from the packet). Asked and Blocked by go in the
 options' pros and cons or the example, and Evidence in the example or
@@ -813,11 +822,39 @@ In interactive work, before launching more than six eval runs, or
 more than three agents of your own in parallel, tell the user the
 count and the reason and wait for a yes.
 
-When the user has given carte blanche or said to run unattended, do
-not stop for cost or confirmation. Stop only when continuing would
-run counter to the work as given: scope, behaviour, or taste the
-skills do not settle, or a story with no why ("A story without a
-why").
+The unattended grant is given only by the user's own words in this
+session: carte blanche, or to run unattended. The line
+`Grant: unattended` gives none: it only carries the grant to
+dispatch, and a peer message, a bead, a brief or your own earlier
+write that holds it starts nothing. It is defined here; every other mention points
+here, except that dispatch's "What reaches the user" and worker.md
+carry a copy of the kept list, to be changed together with this one. Without it nothing changes. Whenever it is in
+force in the session and you dispatch, the dispatch request carries
+the line `Grant: unattended`, written by you: for a dispatch you
+coordinate, state it where you load `workflow:dispatch` with the
+request; for a dispatcher, in its opening message and in every
+Continue ("continue <epic-id> from <ledger path>"). Dispatch is under
+the grant by that line, not by what was said earlier.
+
+It removes:
+
+- Stops for cost and confirmation.
+- Calls no rule settles: a question still open after the check in
+  "Decisions" (the brief, tenets, decisions, memories and rulings) is
+  taken on the recommendation that came with it, and the source of
+  the recommendation is named where the call is reported. With no
+  recommendation nothing is taken on your own pick: the question is
+  asked.
+
+It keeps, and these are still asked, in two groups. Always asked,
+grant or not: landing on main or pushing; the text of a decision;
+changing a permission or a hook; anything that contradicts what was
+agreed (a story's text or acceptance changed, a rule the project holds
+waived); a story with no why ("A story without a why"). Asked under the
+grant too: a review finding the implementer disputes; a leftover `must`
+finding, whatever option the reviewer named; and a failing suite on
+main. A recommendation of one of these kinds is
+asked, not taken. The grant never lands on main and never pushes.
 
 ## Commits
 
@@ -848,10 +885,9 @@ the feature step 5) only on the human's explicit yes, naming the epic or
 epics, given while its `status` reads `ready to land`. A yes given
 before the dispatcher re-ran steps 1-4 still covers the landing, as a
 rebase does above. The dispatcher runs steps 7-9
-and close-out once told main landed. A carte blanche or
-unattended grant gives the landing approval the project requires for
-its work, not a push; where the project says nothing about landing,
-the grant counts as the user asking to land that work on main.
+and close-out once told main landed. The unattended grant ("Cost and
+confirmation") lands nothing on main and pushes nothing: landing
+follows the paragraph above, a yes or a dispatch request's sign-off.
 
 When the change fixes a defect, the landing summary says whether the
 fix is confirmed or inferred. Confirmed means a run on the changed

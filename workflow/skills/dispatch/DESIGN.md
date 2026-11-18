@@ -136,6 +136,38 @@ recommended option and why, then the alternatives with pros and cons,
 so the user reads the reason before the comparison; majordomo's
 "Decisions" holds the full form. Untested by eval.
 
+**The unattended grant reaches dispatch as one request line
+(wf-3srb).** Majordomo defines the grant once, and only the user's own
+words give it; a dispatch honours it only when its request states
+`Grant: unattended`, which a dispatcher takes from majordomo's opening
+message or a Continue, trusting that message's sender. The line is not kept
+in the ledger: a Continue without it leaves the chain under no grant,
+so a restarted human session that never gave the grant does not
+inherit one, and the line grants nothing by itself. Under the grant an
+escalation packet with a recommendation, no recorded rule settling it
+and an option none of the always-asked kinds is taken: the implementer
+resumes with it under Rulings, marked as taken under the grant on the
+named recommendation and not the user's, and such an entry settles no
+later question and is not copied into later briefs, so an agent's call
+does not spread as the user's. No `questions.md` entry is written. A
+packet with no recommendation is asked, never taken on the
+coordinator's pick. A leftover finding that is not a `must` takes the
+reviewer's named option when it is land and file or reject, else land
+and file; a named fix now is asked. A finding the implementer disputes
+is always asked, whatever the reviewer named, and so is a leftover
+`must` finding, whatever the reviewer named: when the session
+coordinates a dispatch its request has signed off the merges, so a
+`must` taken here would reach main unseen. The user ruled the disputed
+case so. A failing suite on main and an option of any kind the
+always-asked list keeps (landing, a decision's text, changing a
+permission or a hook, contradicting what was agreed, no why) are asked
+as without the grant; dispatch states that list itself because a
+dispatcher does not load majordomo. A packet taken under the grant is
+not parked. Every other kind in What reaches the user goes to the user
+as before. The user: "I feel I am answering too many questions right
+now, where the agent's suggestion is already aligned with me most of
+the time". Without the line nothing changes. Untested by eval.
+
 **The implementer's report ends with what it assumed, left unchecked or
 cut (wf-ejf).** `## Assumed, unchecked, cut` is the report file's last
 section; a missing section counts as `none`. The coordinator has an
@@ -601,7 +633,8 @@ nothing; other dispatches keep it.
 
 **After a reboot the ledger, not `status`, says where the chain
 stands.** "Continue wf-X from <ledger path>" is a new opening message,
-since the human's session may have restarted. The state is derived from
+since the human's session may have restarted; it carries its own
+`Grant: unattended` line or the chain is under no grant. The state is derived from
 the ledger and files, not reset to `running`; entries stay; a landed
 epic's fresh start is told in its prompt to close out only; an
 implementer that cannot be resumed becomes an entry, with no replacement

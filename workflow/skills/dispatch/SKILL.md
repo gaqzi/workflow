@@ -83,7 +83,8 @@ chain's end: report the stories landed on the branch and the epic's open
 stories, and leave the branch, its worktree, and the ledgers for the
 dispatch that continues the epic.
 
-When a story stops with `NEEDS_DECISION`, park it. Continue with the
+When a story stops with `NEEDS_DECISION`, park it, unless What reaches
+the user takes it under the grant. Continue with the
 stories that do not depend on it, and park the ones that do. When no
 runnable story is left, stop the chain and report every parked story
 with its packet, so the user answers them in one sitting. The stop is
@@ -142,7 +143,13 @@ directory, whole, replacing any `status` there: state `running`, and
 `session:` directly after `epic:` if majordomo's opening message with
 your session id has already arrived, otherwise no `session` line yet.
 Reply nothing to the opening message and continue the chain; when it
-arrives later, rewrite `status` with `session:`.
+arrives later, rewrite `status` with `session:`. When the opening
+message or a Continue carries the line `Grant: unattended`, the chain
+is under the grant (What reaches the user). The dispatcher trusts the sender of
+the opening message or the Continue; it cannot authenticate it. The
+line is not kept in the ledger: a Continue without it leaves
+the chain under no grant, whatever the ledger or an earlier message
+held. Without the line the chain is under no grant.
 
 This section specifies these states: `running`; `ready to land`, as
 the landing paragraph says; `paused until <time>`, which a `PAUSE`
@@ -265,7 +272,8 @@ Continue. A message "continue wf-X from <ledger path>" from majordomo
 message. Act on it only when `<ledger path>` is this dispatcher's own
 ledger path; for any other path reply that it does not match and change
 nothing. Its `from`, majordomo's session, which may have restarted since,
-becomes the recorded address of the human's session (Notice). It
+becomes the recorded address of the human's session (Notice). Its
+line `Grant: unattended`, if any, is the grant (Set up status above). It
 means a reboot or a crash stopped the chain. Continue it from the ledger at that path, which decides where the chain stands,
 whatever `status` says. Rewrite `status` whole as above with your
 session id and the first of these states that holds, not `running` by
@@ -445,7 +453,8 @@ Reviewers' reports carry no such section.
   concerns into the reviewer's prompt.
 - `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
   park the story (see Chains). For a single story, put the packet to
-  the user as written, recommendation first. Whenever the user rules on
+  the user as written, recommendation first. Under the grant, a packet
+  that What reaches the user takes is not parked or put up. Whenever the user rules on
   a packet, at once for a single story or at the chain stop for a
   parked one, append the ruling to the brief under "Rulings", write
   it to the chain ledger (see What reaches the user), and resume the
@@ -820,6 +829,41 @@ is recommended, then the alternatives with their pros and cons
 Every ruling the user gives on one of these, the closing report aside,
 goes to the chain ledger as one line: the story, what was asked, what
 they ruled, and why if they said. Close-out reads it from there.
+
+The unattended grant. A dispatch is under it when the request states
+the line `Grant: unattended` (a dispatcher: "Running as a dispatcher"
+says where it arrives); majordomo's "Cost and confirmation" defines
+what it removes and keeps. Without the line nothing above changes.
+Under it, a question of these kinds (an escalation packet, leftover
+findings) is taken without the user, in these ways; every other kind above is put to the user as without the
+grant, and a call so taken is recorded in the ledger as one line
+with the question, the option taken and its source; a dispatcher
+writes no `questions.md` entry for it:
+
+- An escalation packet that carries a recommendation, when no tenet,
+  decision, memory or ruling settles the question and the
+  recommended option is none of the kept kinds listed below: the
+  implementer resumes with that option under "Rulings" in its brief,
+  marked "taken under the grant on <who>'s recommendation, not the
+  user's". Such an entry settles no later question and is left out of
+  the Rulings a later brief copies.
+- A packet with no recommendation is asked. Nothing is taken on the
+  coordinator's own pick.
+- A leftover finding that is not a `must` takes land and file or
+  reject when the reviewer named it, else land and file. A named fix
+  now would run past the round-five stop, which waives a rule the
+  project holds, so it is asked.
+- Any of these whose option is of a kind the grant keeps is asked, as
+  without the grant: landing on main or pushing, the text of a
+  decision, changing a permission or a hook, anything that contradicts
+  what was agreed (a story's text or acceptance changed, a rule the
+  project holds waived), a story with no why, a finding the implementer
+  disputes whatever option its reviewer named (a dispatcher writes its
+  `questions.md` entry), or a leftover `must` finding whatever option
+  its reviewer named. Majordomo's "Cost and confirmation" defines the
+  list; it is stated here because a dispatcher does not load
+  majordomo.
+- A failing suite on main is asked, grant or not.
 
 Everything else is yours to decide and record in the ledger. A
 question to the user that you could have answered from the ledger, the

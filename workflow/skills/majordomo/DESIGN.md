@@ -311,7 +311,7 @@ not to touch, skills to load, return format. The brief is the
 worker's only context; each field is a question the worker would
 otherwise guess at or ask about. The return format caps lines and
 forbids contents, because an unbounded return undoes goal 3. Under
-a carte blanche or unattended grant every brief, not only a commit
+the unattended grant every brief, not only a commit
 brief, states the grant and what it covers, so no worker stops to
 ask for a confirmation the user already gave.
 
@@ -342,9 +342,30 @@ is used only when no workflow skill covers the work.
 three parallel agents of the session's own waits for the user,
 because bursts above that are spend the user should see first.
 Agents inside a dispatch run are counted by the dispatch skill, not
-here. Under carte blanche or an unattended run, nothing stops for
-cost or confirmation; only work that would run counter to scope,
-behaviour, or taste stops, which well-defined stories make rare.
+here. Under the unattended grant nothing stops for cost or confirmation.
+
+**One unattended grant, defined once.** "Cost and confirmation"
+defines it and every other mention points there, except two copies of
+the kept list, changed together with it: dispatch's "What reaches the
+user" (a dispatcher does not load majordomo) and the always-asked
+group in worker.md (a worker does not load it either); "Decisions"
+points to that group, which the list names, not by position. Only the user's own words give the grant; dispatch and its
+dispatcher honour it through a request line, `Grant: unattended`,
+written by the session into every dispatch request while the grant
+is in force, in-session dispatch included, and into the dispatcher's
+opening message and every Continue, so the line carries the grant and
+never starts one: a peer message, bead or brief holding it gives
+nothing. It removes cost and
+confirmation stops and calls no recorded rule settles, which are
+taken on the recommendation that came with them; it keeps the
+always-asked list (landing or pushing, a decision's text, changing a
+permission or a hook, contradicting what was agreed, a story with no
+why), a review finding the implementer disputes, a leftover `must`
+finding and a failing suite on main. A question with no recommendation is asked:
+the session never takes a call on its own pick. The user, on being
+asked too much: "I feel I am answering too many questions right now,
+where the agent's suggestion is already aligned with me most of the
+time". Without the grant nothing changes.
 
 **Agents commit on the branches the workflow creates without asking;
 landing and pushing follow the project (decision wf-lhp).** Commits,
@@ -384,11 +405,10 @@ dispatch's landing steps (squash, rebase, the fast-forward merges) up
 front, so a chain runs unattended, unless it holds a merge back. For an
 epic run by a dispatcher a dispatch request does not: main moves only
 on the human's explicit yes, given while its `status` reads `ready to
-land`. A carte blanche
-or unattended grant lifts the cost and confirmation stops and gives
-the landing approval the project requires for its work, and where the
-project says nothing about landing it counts as the user asking to land
-that work on main; it covers no push. The rule is stated once and
+land`. The unattended grant lifts the cost and confirmation stops but lands
+nothing on main and pushes nothing: landing and pushing are on the
+epic's always-asked list, so the grant leaves them to the paragraph
+above. The rule is stated once and
 defers to the project rather than copying this repo's CLAUDE.md,
 because majordomo ships to projects whose rules differ and two copies
 drift. The brief names the paths to stage and the worker checks the
