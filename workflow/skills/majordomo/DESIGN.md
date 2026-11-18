@@ -223,8 +223,9 @@ Investigation and one-off questions skip the flow. A worker on sonnet
 files the backlog, loading beads-workflow, because filing is well-specified execution. Where a project has no
 beads, the worker writes a list in the tracker or file the brief
 names, because the plugin runs in projects without `bd`. The user
-approves the stories from a list of one line each, title and
-acceptance gist, and sees a story's full text only on asking, so
+approves the stories from a list of one line each, title, acceptance
+gist and the draft's path in `tmp/stories/` (the bead id for a story
+filed without a draft), so the full text is one open away and
 approving a backlog does not mean reading every story (wf-1mu.5, from
 wf-6lh). Story drafts written during planning go to `tmp/stories/`
 in the project, not the session scratchpad, so the user opens them
@@ -542,6 +543,25 @@ options. On a branch the workflow created it is a branch commit
 done. Where the project's instructions require a yes for such commits
 it is asked as one ("Split abc123 into X and Y; commit?"). Forced by
 wf-07w (wf-0ah). Untested by eval.
+
+**An ask to approve a text shows the text or its diff (wf-z6wn.4).**
+When the user is asked to approve a text (a rule's wording, a
+decision, a file change asked for before it is committed or frozen,
+a story), the message shows new text where it will sit and a change
+to existing text as its diff; a summary or paraphrase is not enough.
+A landing ask shows a short diff (40 changed lines or fewer) in
+full, and describes a longer one with the command to read it; for
+an epic run by a dispatcher that is the range the `Land wf-X on
+main?` entry names (main's head last recorded in the chain ledger, the one
+from step 3 when main moved, else from when the feature branch was made,
+to the branch's head), so no status path reads a
+ledger. There are two exceptions to showing a text in full: the
+backlog approval of new stories, one line each with the draft's
+path, and a landing ask over 40 changed lines, as above. Forced
+by the user's repeated asks to see the full text before approving
+(one drew "where the fuck are the changes so I can review them" on a
+summarised file rewrite). Changes only the shape of an ask, not which
+texts are asked. Untested by eval.
 
 **Agent-written wording is shown to the user before it is frozen.**
 Text an agent wrote that becomes fixed (an allowlisted line, text

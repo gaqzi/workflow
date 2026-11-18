@@ -64,7 +64,9 @@ follow-up, as taken, with its why. The layout: a heading
 
 Return the conclusion first, then file:line pointers for what you
 read or changed, within the length the brief sets. Never paste file
-contents or long output; the session sends a scout if it needs more.
+contents or long output, unless the brief asks for a text or diff the
+user is to approve, in full; otherwise the session sends a scout if it
+needs more.
 
 End the return, and a hand-off, with the section
 `## Assumed, unchecked, cut`, outside the length the brief sets. One bullet per item, each starting with its

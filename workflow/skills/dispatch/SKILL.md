@@ -249,7 +249,11 @@ moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
 suite result as the why; alternative: not now; the entry names the path
 of `calls.md`, quotes each call no rule settled, heading, `Taken:` and
-`Why:`, and gives the count of the rest, or says there are none), record the branch's
+`Why:`, and gives the count of the rest, or says there are none; it
+names the diff to show, `<main head the chain ledger recorded last
+(step 3's head when main moved, else the one recorded when the feature
+branch was made)>..<the branch's head>`, both as commit hashes written
+when the entry is), record the branch's
 head in the feature ledger as the head last reported ready to land, then
 stop and wait. Add no new entry after a land request received since
 the last continue or start (Land request, below); in every other case

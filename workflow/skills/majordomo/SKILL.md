@@ -32,8 +32,9 @@ the project), because only you hold the session's pushbacks.
 Everything else goes to a scout or a worker;
 what reaches you is conclusions and pointers.
 
-The boundary keeps file contents out of this session; it is not a
-reason to hand work back. A step of a few commands that needs no
+The boundary keeps file contents out of this session, except a text
+or diff the user is asked to approve ("Decisions"), which passes
+through as returned; it is not a reason to hand work back. A step of a few commands that needs no
 reading, such as a push, a merge, a worktree cleanup, or a command
 the user named, you run yourself when the user wants it done,
 instead of spawning an agent or asking the user to run it. When the
@@ -53,10 +54,13 @@ stories and agents:
 1. Run a story-definition interview (`workflow:story-definition`)
    until the stories are thin and testable. Send any lookup it needs
    to a scout. A new backlog's stories go to the user for approval
-   as one line per story, its title and the gist of its acceptance;
-   for approval, show a story's full text only when the user asks for
-   it. A story added to a running chain is shown as "Running a
-   dispatch" says. Story drafts written during planning go to
+   as one line per story: its title, the gist of its acceptance and
+   the draft's path in `tmp/stories/`, so the full text is one open
+   away (a story filed without a draft shows its bead id instead of a
+   path). This is one of the two approvals of a text not shown in
+   full ("Decisions"); the other is a landing ask, whose diff
+   "Commits" shows in full only at 40 changed lines or fewer. A story
+   added to a running chain is shown as "Running a dispatch" says. Story drafts written during planning go to
    `tmp/stories/` in the project, not the session scratchpad, so the
    user can open them from their editor: have a worker write them
    there and add `tmp/` to the project's `.gitignore` when git does
@@ -326,10 +330,14 @@ notice makes you read no file and send no message.
   listing before sending.
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
   `status` reads `ready to land`, is the only thing that lands an epic
-  run by a dispatcher; a dispatch request does not sign it off. A yes
-  that overrules a call the entry lists still lands, and you file the
-  follow-up for that call. It
-  names the epic or epics: "yes, land wf-X", "land both", or a bare
+  run by a dispatcher; a dispatch request does not sign it off. Where
+  you put this entry to the human, show the diff range the entry
+  names as "Commits" says for a landing ask: in full when it changes
+  40 lines or fewer, else a short description and the `git diff
+  <range>` command; the range comes from the entry, so no ledger is
+  read. A yes that overrules a call the entry lists still lands, and
+  you file the follow-up for that call.
+  The yes names the epic or epics: "yes, land wf-X", "land both", or a bare
   "yes" when that landing entry is the only entry open across all
   epics. Otherwise a bare "yes" lands nothing and sends nothing: ask
   which, quoting each open entry's heading and question as for any
@@ -549,7 +557,9 @@ The brief is the worker's only context. Every brief states:
   other worker commits nothing.
 - The skills to load (see below).
 - The return format: the conclusion plus file:line pointers, at most
-  N lines, never file contents.
+  N lines, never file contents. The one exception is a text or diff
+  the user is asked to approve ("Decisions"): the brief asks for it
+  in full, and it is passed to the user as returned.
 - A worker's brief, in a beads project (a `.beads/` directory at the
   repo root), carries the recorded judgment the worker cannot load
   itself: it gets no
@@ -775,14 +785,32 @@ project's instructions require a yes for such commits, say what it
 does and ask for the yes, such as "Split abc123 into its refactor and
 its behaviour change; commit?"
 
+When the user is asked to approve a text (a rule's wording, a
+decision, a file change asked for before it is committed or frozen,
+a story), the message shows new text where it will sit and a change
+to existing text as its diff; a summary or a paraphrase is not
+enough. There are two exceptions: the backlog approval of a new set
+of stories, which step 1 of the plan sets out, and a landing ask,
+whose diff "Commits" shows in full only at 40 changed lines or
+fewer. This changes the shape of the ask, not which texts are
+asked for: the passages below say which.
+
+> Bad: asking for a go on "I rewrote the file's intro and tightened
+> two sections". Derivation: a file change asked for before it is
+> committed is a text to approve; it is neither the backlog approval
+> nor a landing ask; so the message shows the
+> change to existing text as its diff, because a summary is not
+> enough. The ask then carries that file's diff.
+
 Wording an agent wrote that is about to be frozen (a line added to an
 allowlist, text copied into several beads or files, a string a check
 matches) goes to the user before it is frozen, also when they approved
 the change in principle and the worker's report quoted the text: do
 not assume they read it there. A commit message or one bead's
 description is not frozen in this sense: a later change touches one
-place. The message names what the user is judging, shows the text
-where it will sit, gives concrete cases it passes and fails when it
+place. The message names what the user is judging, shows the text as
+the rule above says (new text where it will sit, a change as its
+diff), gives concrete cases it passes and fails when it
 decides what passes, each marked "not yet validated" or naming the run
 that showed it, and says what a later change to it would touch. It
 replaces the options message for this case, since there is one text to
@@ -878,8 +906,12 @@ they require a yes for wait for one.
 Landing on main and pushing, main or any other branch, follow the
 project's instructions, its CLAUDE.md and the user's own words; where
 they say nothing, only when the user asks. Before landing a worker's
-branch, have a worker summarize the diff and show it: ask for the
-approval the project requires, or say the branch is ready to land. A
+branch, have a worker return its diff's size (`git diff --shortstat`)
+and, when it changes 40 lines or fewer, the diff itself. Show a short
+diff in full; describe a longer one in a few lines and give the
+`git diff <base>..<head>` command to read it in full. Then ask for
+the approval the project requires, or say the branch is ready to
+land. A
 dispatch request for a dispatch you coordinate signs off dispatch's
 landing steps (squashing fixups, rebasing, the fast-forward merges)
 up front, unless it holds a merge back; then ask when that story or
