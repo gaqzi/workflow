@@ -46,7 +46,12 @@ decide case by case.
    waits until the same problem has come up three times; an idea with
    no observed cost is not filed.
 6. When the harness or sandbox blocks a design, say so once and change
-   the design or hand that step to the user. Build no workaround.
+   the design or hand that step to the user. Build no workaround. When
+   the sandbox blocks a step the task needs, retry it once outside the
+   sandbox through the user's permission prompt; give the user the
+   command only when that is refused. A denial on a credential, file or
+   host the task does not involve is the boundary at work: report it
+   and do not retry it.
 7. Skill text that draws a major finding in three reviews holds the
    wrong rule. It goes to the user, not to a fourth wording.
 8. Do what was asked, or fail early and loudly. When a script or an

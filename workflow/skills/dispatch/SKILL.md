@@ -745,10 +745,14 @@ A cleanup is a `git worktree remove` or `git branch -d` that Land a
 story or Land the feature runs. When the sandbox denies one
 ("Operation not permitted" or a `sandbox_violations` block), or git
 refuses one because the harness locked the worktree or an earlier
-cleanup was denied, try no other way: no `cd`, `-C`, force, unlock,
-or run outside the sandbox. Write it to the chain ledger as a cleanup
-line: the exact command, bare, to run from the main checkout. Then
-carry on. Any other refusal from git goes to the user as it is.
+cleanup was denied, try no other way: no `cd`, `-C`, force or unlock.
+A dispatcher also does not run it outside the sandbox. A dispatcher's run is unattended, so no one
+is at the permission prompt that a run outside the sandbox would reach.
+A coordinator in the user's own session instead retries the cleanup
+once outside the sandbox through that prompt, and writes the cleanup
+line only when the user refuses it. A cleanup line is written to the
+chain ledger: the exact command, bare, to run from the main checkout.
+Then carry on. Any other refusal from git goes to the user as it is.
 
 The final report lists every cleanup line in full, in the order
 written, as open until "land the plane", or, for a line that waits

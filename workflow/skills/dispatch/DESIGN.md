@@ -596,8 +596,13 @@ The constant is that decisions flow to the human.
 **Cleanup the sandbox denies waits for "land the plane".** The sandbox
 can deny removing a worktree or deleting a branch (it blocks deleting
 under `.git/worktrees`). The coordinator builds no workaround (tenet
-6): it writes the exact command, bare and run from the main checkout,
-to the chain ledger, and runs it on "land the plane" (decision
+6). A dispatcher's run is unattended, so it does not retry outside
+the sandbox itself: no one is at the permission prompt that retry
+would reach. A coordinator in the user's own session retries once
+outside the sandbox through that prompt and writes the line only when
+the user refuses (tenet 6, majordomo). Whenever the line is written,
+the coordinator writes the exact command, bare and run from the main
+checkout, to the chain ledger, and runs it on "land the plane" (decision
 wf-zs6). The human ruled that the phrase is the approval for that
 cleanup, a run outside the sandbox included, so no separate ask
 follows. A command git refuses only because an earlier one was denied
