@@ -188,10 +188,14 @@ narrow.
 
 A commit is one change a reviewer can read as a whole: the behaviour, its
 wiring and its tests land together. Structural changes go in their own
-commits, never mixed with behaviour. A structural change is a refactor:
-it leaves behaviour unchanged, so the tests assert the same behaviour and
-nothing a user sees changes. It may move code or introduce new classes and
-abstractions.
+commits, never mixed with behaviour. The exception is a refactor of code
+the same story wrote and has not landed: it is squashed into the behaviour
+commit, since no reviewer has seen the code it reshapes. A story aims for
+one commit, and ideally no more than two, one structural and one
+behavioural; needing more likely means the step is too large. A structural
+change is a refactor: it leaves behaviour unchanged, so the tests assert
+the same behaviour and nothing a user sees changes. It may move code or
+introduce new classes and abstractions.
 
 \## Rationale
 

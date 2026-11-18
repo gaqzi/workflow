@@ -11,12 +11,13 @@ Follow this style for every commit message you write. This is not optional — i
 
 A commit is one change a reviewer can read as a whole: the behavior,
 its wiring, and its tests land together, not as one commit per layer.
-Structural changes go in their own commits. A structural change is a
-refactor: it leaves behaviour unchanged, so the tests assert the same
-behaviour and nothing a user sees changes. It may move code or
-introduce new classes and abstractions. Kept apart, it reviews as a
-change that alters no behaviour. If the subject needs "and", it is two
-commits.
+Structural changes go in their own commits, except a refactor of
+code the same branch wrote and has not landed, which is squashed
+into the behaviour commit. A structural change is a refactor: it
+leaves behaviour unchanged, so the tests assert the same behaviour and
+nothing a user sees changes. It may move code or introduce new classes
+and abstractions. Kept apart, it reviews as a change that alters no
+behaviour. If the subject needs "and", it is two commits.
 
 ## Correcting an unpushed commit
 

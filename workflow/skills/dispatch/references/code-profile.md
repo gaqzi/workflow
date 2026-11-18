@@ -46,8 +46,9 @@ Entry point: <path or route the story drives>
 Existing patterns to follow: <path to a similar feature, test, factory>
 Conventions: <path to the project's instructions, if any>
 Test command: <the exact command; also lint or typecheck if required>
-Worktree: <the worktree for this brief, under .claude/worktrees/, and
-its branch, filled when the coordinator makes it; work and commit only
+Worktree: <the worktree for this brief, under .claude/worktrees/, its
+branch, and the feature branch it was cut from with the branch point
+commit, filled when the coordinator makes it; work and commit only
 there, by absolute path>
 Commits: commit to this worktree's branch freely, without asking,
 unless the project's instructions say otherwise. Each message gives

@@ -33,7 +33,8 @@ Look for:
   involved.
 - A pattern that exists in the codebase for this situation and was not
   followed.
-- Structural and behavioural change in the same commit.
+- Structural and behavioural change in the same commit, except a
+  refactor of code the same story wrote and had not landed.
 - A comment that repeats the code or narrates the change.
 - Exported what only tests use.
 

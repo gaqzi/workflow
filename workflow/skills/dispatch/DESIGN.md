@@ -430,9 +430,37 @@ mid-history is caught before main (user ruling). With nothing to
 replay, `git rebase --exec` rewrites no commit (see Sources); a
 failing commit goes back as a fix round like a conflict.
 
+**A story is one behaviour commit; later layers are fixups.** The
+implementer's first red-green pass makes the story's behaviour commit
+and each later layer's pass is a fixup to it, so the story's squash at
+landing leaves one behaviour commit plus any structural commit. A
+later layer of the same story is part of that change, not a "new
+change" in the sense of commit-style's correction rule, which is why
+its pass is a fixup though it adds tests and files; the ground is
+commit-style Scope. A story aims for one commit, and ideally no more
+than two, one structural and one behavioural. In the user's words: "if
+you need more than 2 (behavior/structure) then it's likely too large a
+step". A refactor of code that landed before the story is the structural
+commit, moved ahead of the behaviour commit by rebase from the story's
+branch point, which the brief's Worktree line names with its feature
+branch, so the squash never pulls a fixup above the refactor it uses
+and every commit passes the test command at landing. A later refactor
+of such code is a fixup to the structural commit, moved up next to it
+the same way. A refactor of the story's own unlanded code is a fixup to
+the behaviour commit: "for unlanded code just squash it, the intention
+is that it's as clean as possible for the human when they do see it".
+A conflicting or failing reorder is aborted and returned as
+DONE_WITH_CONCERNS. Structural commits of code that landed before the
+story stay apart. The user's ruling: "I don't want a commit per layer"
+(commit-style Scope, decision wf-njm, whose Decision and commit-style
+Scope carry the unlanded-refactor exception in the wording the user
+approved). Rebuilding from git after a compaction still works: fixups
+are real commits.
+
 **Fix rounds commit per commit-style; the coordinator squashes at
 landing.** A fix that corrects an earlier commit is a fixup to it; a fix
-that adds behaviour or proof is its own commit. Implementers never
+that adds behaviour or proof, after the story's layers are done, is its
+own commit. Implementers never
 squash; the coordinator loads commit-style and squashes after the last
 re-review, as part of landing, so reviewers see the fix diff and main
 gets one commit per change. A conflict at a story's squash stops per
@@ -772,7 +800,8 @@ The skill works if, on a real story in a real repo:
 5. After compaction mid-story, the coordinator resumes from the ledger
    without asking the user what happened.
 6. The merged branch's commits are each structural or behavioural,
-   never both, and follow commit-style.
+   never both, except a refactor of the story's own unlanded code, and
+   follow commit-style.
 
 Method: run the skill on two or three stories produced by
 story-definition in a small real repo, across the default models, then

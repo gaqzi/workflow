@@ -56,10 +56,10 @@ the script badly (the escalation packet proposes Python), or for a move
 to any other language or a new test dependency. Per layer:
 
 1. **Structural first.** If the layer needs existing code reorganised
-   before the behaviour can land, do that as its own commit with every
-   existing test passing unchanged. You may spawn the test-writer to
-   move or rename tests for this step. No behaviour change in a
-   structural commit.
+   before the behaviour can land, do that first, with every existing
+   test passing unchanged, and commit it as step 5 says. You may spawn
+   the test-writer to move or rename tests for this step. No behaviour
+   change in a structural commit.
 2. **Red.** Spawn `workflow:test-writer` with the brief path, the layer,
    and the scenarios or rules this layer covers. It returns the test
    files it wrote and the failing output. Confirm the tests fail for the
@@ -71,8 +71,31 @@ to any other language or a new test dependency. Per layer:
    violation: revert it, record it in the ledger, and resume the green
    agent with the revert noted. Twice is a stop: return
    `DONE_WITH_CONCERNS` with the evidence.
-5. **Commit.** One commit per red-green pass, structural and
-   behavioural never mixed. Follow commit-style. Before each commit,
+5. **Commit.** A story's behaviour, wiring and tests land as one
+   commit, never one per layer (commit-style Scope). Aim for one
+   commit, and ideally no more than two: one structural, one
+   behavioural. The first red-green pass makes the behaviour commit;
+   each later layer of the same story is part of that change, so its
+   pass is committed as `git commit --fixup=<sha>` of it, even though
+   it adds tests and files. A refactor of the story's own unlanded
+   code, such as extracting pure functions from what green wrote, is a
+   fixup to the behaviour commit: more commits add no clarity there.
+   Only a refactor of code that landed before the story is the
+   story's structural commit, ahead of the behaviour commit, never
+   mixed with behaviour. A later refactor of such code is a fixup to
+   that structural commit. When a later layer's step 1 needs one,
+   commit it (as the structural commit, or as its fixup when the
+   story has one), then move it up, ahead of the behaviour commit,
+   or right after the structural commit for a fixup, with
+   `GIT_SEQUENCE_EDITOR=<script that moves that line up> git rebase -i <base>`
+   and rerun the test command on each commit with `--exec`, so the
+   later fixups squash into a commit that already has the refactor.
+   `<base>` is the story's branch point: the commit the brief's
+   Worktree line names, not commit-style's base. If the reorder
+   conflicts or a commit fails the test command,
+   `git rebase --abort`, then return `DONE_WITH_CONCERNS` with the
+   evidence. Follow
+   commit-style. Before each commit,
    run the full test command and check that
    `git -C <worktree> rev-parse --abbrev-ref HEAD` prints the brief's
    branch; if it does not, stop with `BLOCKED`.

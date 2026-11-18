@@ -455,7 +455,9 @@ worktree under `.claude/worktrees/` in the repo.
    `git worktree add -b <story-slug> .claude/worktrees/<story-slug>
    <feature-branch>`. Record its branch and worktree in the
    story ledger, and fill the brief's Worktree line with its absolute
-   path and branch, and its Output paths under that path. Then, when
+   path, its branch, the feature branch, and the branch point (the
+   feature branch's head the worktree was cut from), and its Output
+   paths under that path. Then, when
    the project's instructions name a tracker and how to start work,
    claim the story that way and record the claim in the story
    ledger; when they name none, or the story
@@ -655,8 +657,9 @@ Selected findings are a fix round on the feature branch; no story or
 ticket is added. Write the fix round's brief at
 `.dispatch/<feature-branch>/feature/brief.md` from the brief template:
 the selected findings verbatim in place of the story, the epic context,
-the test command, the feature's worktree and branch `<feature-branch>`
-on the Worktree line, the Commits line, the Output paths in that
+the test command, the feature's worktree, its branch
+`<feature-branch>`, and main with the recorded head as the branch
+point on the Worktree line, the Commits line, the Output paths in that
 worktree's `.dispatch/`, and the escalation packet. Spawn one
 `workflow:implementer` without worktree isolation, with that brief
 path. Each correction is committed as `git
