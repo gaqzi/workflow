@@ -283,6 +283,14 @@ Non-goals:
   and that `bd list --label triage` lists them. Evidence: wf-7ad; a
   feedback bead was filed with no acceptance and a session spawned
   workers on such beads.
+- The PRIME block's Ending a session section says landing a branch on
+  main, committing on main, pushing and `bd dolt push` happen only when the human asks in the
+  session, and that a commit on a branch made for the work needs no ask
+  unless the project's instructions (its CLAUDE.md files and the user's
+  own words) say otherwise. Evidence: wf-z6wn.1; the user: "it's
+  allowed to commit to branches it create without question" and "the
+  question for comitting only applies to the main branch". A blanket
+  "never commit" contradicted majordomo and the repo's CLAUDE.md.
 - The PRIME block stays under 70 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the

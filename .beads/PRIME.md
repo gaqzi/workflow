@@ -63,6 +63,9 @@ it. A rule someone chose is a decision bead, even when it applies everywhere.
 1. File beads for anything left; close finished ones, update those in progress.
 2. Hand off: what changed, what was validated, bead status, the next goal.
 
-Never commit, push, or run `bd dolt push` unless the human asks in this
-session; report what changed and propose the commands.
+Land a branch on main, commit on main, push, and run `bd dolt push` only
+when the human asks in this session. A commit on a branch made for the work needs no ask, unless
+the project's instructions (its CLAUDE.md files and the user's own words)
+say otherwise. Report what changed and propose the commands that need an
+ask.
 <!-- /workflow:project-setup -->

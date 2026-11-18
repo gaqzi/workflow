@@ -176,6 +176,21 @@ def prime_section(text, heading):
             id="recording work names the triage listing",
         ),
         pytest.param(
+            "## Ending a session",
+            "Land a branch on main, commit on main, push, and run `bd dolt push` only when the human asks",
+            id="ending a session asks for landing on main, commits on main, push and bd dolt push",
+        ),
+        pytest.param(
+            "## Ending a session",
+            "A commit on a branch made for the work needs no ask",
+            id="ending a session lets a work branch commit without asking",
+        ),
+        pytest.param(
+            "## Ending a session",
+            "(its CLAUDE.md files and the user's own words)",
+            id="ending a session defers to the project's instructions",
+        ),
+        pytest.param(
             "## Memories",
             "even when it applies everywhere",
             id="memories says a chosen rule is a decision bead even when it applies everywhere",
