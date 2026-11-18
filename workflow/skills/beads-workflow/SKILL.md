@@ -13,6 +13,15 @@ Run through these checks based on what you're about to do:
 
 ### Creating a bead (`bd create`)
 
+Before filing a bead for something you hit during the work (a planned story, epic or decision is not this), ask: will this come back after this session?
+
+- No: fix it now when the fix is quick and inside the work's scope, otherwise name it in one line in the handoff or your return. File nothing. A one-off you did not fix is a No: name it in the handoff.
+- Yes, unfinished work of the bead you worked on, which a later session must do: file an ordinary bead.
+- Yes, a cost: file a feedback item (labels `feedback` and `triage`, holding what was seen and a suggested fix), without asking, when a text caused it and will cause it again, a test or tool failed with no change that explains it (even if a rerun passed), or the human corrected something a rule should settle.
+- An idea with no observed cost is not filed.
+
+Then run the checks below.
+
 1. **Relationship check**: Why does this bead exist?
    - Created as part of an epic → `--parent <epic-id>`
    - Exists because of work on another bead → `--deps caused-by:<id>`
@@ -106,8 +115,8 @@ Cut: theories raised and dropped in-session with nothing tested; recap of earlie
    - Did key learnings emerge that go beyond chronological comments? → Distill into `--append-notes`
 
 3. **Ripple check**: Did this work affect other beads?
-   - Did this work spawn follow-up tasks? → Create them with `--deps caused-by:<closing-bead-id>`
-   - Did you discover unrelated issues while working? → Create them with `--deps discovered-from:<closing-bead-id>`
+   - Did this work spawn follow-up tasks that will outlive the session? → Create them with `--deps caused-by:<closing-bead-id>`
+   - Did you discover unrelated issues that will come back after the session (the check at the top of Creating a bead; otherwise fix now or name in the handoff)? → Create them with `--deps discovered-from:<closing-bead-id>`
    - Did this change assumptions or scope on existing beads? → Update their description, design, or acceptance to reflect what you learned
    - Is this bead being replaced by a different approach? → `bd supersede <id> --with <new-id>`
    - Is it a duplicate? → `bd duplicate <id> --of <original-id>`

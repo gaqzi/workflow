@@ -177,8 +177,8 @@ def prime_section(text, heading):
         ),
         pytest.param(
             "## Ending a session",
-            "Land a branch on main, commit on main, push, and run `bd dolt push` only when the human asks",
-            id="ending a session asks for landing on main, commits on main, push and bd dolt push",
+            "Land a branch on the project's main branch, commit on it, push, and run `bd dolt push` only when the human asks",
+            id="ending a session asks for landing on the main branch, commits on it, push and bd dolt push",
         ),
         pytest.param(
             "## Ending a session",
@@ -189,6 +189,11 @@ def prime_section(text, heading):
             "## Ending a session",
             "(its CLAUDE.md files and the user's own words)",
             id="ending a session defers to the project's instructions",
+        ),
+        pytest.param(
+            "## Ending a session",
+            "File beads for what the bead you worked on left unfinished and for a cost that will come back (a flaky test, a rule that misled you); fix a quick in-scope one-off now or name it in the handoff.",
+            id="ending a session files the bead's unfinished work and a cost that will come back, fixes or hands off a one-off",
         ),
         pytest.param(
             "## Memories",

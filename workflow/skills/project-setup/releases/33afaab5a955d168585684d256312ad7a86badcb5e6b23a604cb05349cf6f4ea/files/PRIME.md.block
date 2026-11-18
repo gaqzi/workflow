@@ -59,11 +59,11 @@ it. A rule someone chose is a decision bead, even when it applies everywhere.
 
 ## Ending a session
 
-1. File beads for anything left; close finished ones, update those in progress.
+1. File beads for what the bead you worked on left unfinished and for a cost that will come back (a flaky test, a rule that misled you); fix a quick in-scope one-off now or name it in the handoff. Close finished ones, update those in progress.
 2. Hand off: what changed, what was validated, bead status, the next goal.
 
-Land a branch on main, commit on main, push, and run `bd dolt push` only
-when the human asks in this session. A commit on a branch made for the work needs no ask, unless
-the project's instructions (its CLAUDE.md files and the user's own words)
-say otherwise. Report what changed and propose the commands that need an
-ask.
+Land a branch on the project's main branch, commit on it, push, and run
+`bd dolt push` only when the human asks in this session. A commit on a
+branch made for the work needs no ask, unless the project's instructions
+(its CLAUDE.md files and the user's own words) say otherwise. Report what
+changed and propose the commands that need an ask.

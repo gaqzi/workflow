@@ -284,13 +284,23 @@ Non-goals:
   feedback bead was filed with no acceptance and a session spawned
   workers on such beads.
 - The PRIME block's Ending a session section says landing a branch on
-  main, committing on main, pushing and `bd dolt push` happen only when the human asks in the
-  session, and that a commit on a branch made for the work needs no ask
-  unless the project's instructions (its CLAUDE.md files and the user's
-  own words) say otherwise. Evidence: wf-z6wn.1; the user: "it's
+  the project's main branch, committing on it, pushing and
+  `bd dolt push` happen only when the human asks in the session, and
+  that a commit on a branch made for the work needs no ask unless the
+  project's instructions (its CLAUDE.md files and the user's own words)
+  say otherwise. Evidence: wf-z6wn.1; the user: "it's
   allowed to commit to branches it create without question" and "the
   question for comitting only applies to the main branch". A blanket
   "never commit" contradicted majordomo and the repo's CLAUDE.md.
+- The PRIME block's Ending a session section files beads for what the
+  bead worked on left unfinished and for a cost that will come back (a flaky test, a rule that
+  misled the agent), and fixes a quick in-scope one-off now or names it
+  in the handoff. The
+  release of wf-z6wn.1 carries this wording too: both changes sit on one
+  unlanded branch, so one release holds them. Evidence: wf-f8qc, which
+  supersedes wf-5n2; the user said "no need to file" and "why do we
+  need a bead to record this change" 19 times in a month. "File beads
+  for anything left" made agents file one-offs.
 - The PRIME block stays under 70 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the
