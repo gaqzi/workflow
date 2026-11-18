@@ -184,6 +184,31 @@ file holds it until the human's answer reaches you. While other stories
 can still run, state stays `running`; `waiting on the human` is written
 when none can.
 
+`calls.md` sits beside `questions.md` and holds every call you took
+without asking the human: a call a rule settled, with or without the
+grant, and a call taken under it (What reaches the user). A call a rule
+settled is a question that would otherwise go to the human (What
+reaches the user) and that a tenet, decision, memory or ruling
+answered. A memory settles only a question of fact (where something
+lives, how a tool behaves), never one that is the user's call (scope,
+behaviour, taste), and when a memory disagrees with a ruling the
+question is asked. Pacing, the ordinary choices of running the chain and a
+finding handled by the usual rounds are not calls. No recorded source
+settles a kind the grant keeps (the list in What reaches the user) or
+a failing suite on main: those are asked, grant or not. A ruling is
+only a user-ruling line What reaches the user names, or a brief's
+Rulings entry not marked as taken under the grant; a `call` line is
+never a ruling. You are the only
+writer; write each entry when the call is taken, and next to it one
+ledger line, `<time> call <story id>: <question> - taken: <option> |
+source: <the rule, or no rule>`, which "Raise the rulings" reads. An entry is headed
+`## <story id>: <question>`. A call no rule settled is written in full,
+three lines under the heading: `Taken: <the option>`,
+`Why: <the recommendation's why and who gave it>`, `Source: no rule`.
+A call a rule settled is one line under its heading,
+`Source: <the rule's file:line or bead id>`. It is no question: it is
+never counted in `questions`, sends no notice and is never answered.
+
 Notice. The recorded address of the human's session is the `from` of
 majordomo's opening message, of the latest Continue, or of the latest
 Re-address, whichever came last: every notice goes to it, and Answer,
@@ -222,7 +247,9 @@ Land stories on the feature branch only. In Land the feature, run
 steps 1-4 only. Once step 3 has passed (step 2 when main has not
 moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
-suite result as the why; alternative: not now), record the branch's
+suite result as the why; alternative: not now; the entry names the path
+of `calls.md`, quotes each call no rule settled, heading, `Taken:` and
+`Why:`, and gives the count of the rest, or says there are none), record the branch's
 head in the feature ledger as the head last reported ready to land, then
 stop and wait. Add no new entry after a land request received since
 the last continue or start (Land request, below); in every other case
@@ -319,8 +346,8 @@ human's session (Notice); it rewrites `status` whole (only `written`
 changes) and replies `re-addressed`. Nothing else changes: no state, entry, story,
 implementer or notice, and a pending land request stays pending.
 
-When close-out runs it deletes `status` and `questions.md` with the
-ledger.
+When close-out runs it deletes `status`, `questions.md` and `calls.md`
+with the ledger.
 
 ## Set up
 
@@ -768,7 +795,15 @@ belongs in: a story decision if it only shapes this story, a project
 decision if later work must honour it, or none. An agent's ruling also
 needs the user's agreement, so name the story's commit on main, or
 the feature branch it waits on; one they overrule becomes a follow-up,
-or reopens the story if it changed the code. The user's own rulings
+or reopens the story if it changed the code. The ledger's `call` lines
+are listed with the rulings. A call quoted in the dispatcher's
+`Land wf-X on main?` entry or in majordomo's landing summary, and a
+rule-settled call counted there with the path of `calls.md`, is covered
+by the landing yes: ask no separate agreement for it. Majordomo files
+the follow-up for one the user overruled with the yes; close-out's
+follow-up applies only to a call not shown at landing. Any call taken
+under the grant that was not shown needs the agreement as any agent's
+ruling does. The user's own rulings
 need no agreement, only the choice of record. The list goes in the
 final report, not in a question before it, so it must carry
 everything the record will need once the ledgers are gone. Write a
@@ -830,15 +865,20 @@ Every ruling the user gives on one of these, the closing report aside,
 goes to the chain ledger as one line: the story, what was asked, what
 they ruled, and why if they said. Close-out reads it from there.
 
+Calls without a dispatcher. A dispatch with no dispatcher writes
+every call it takes without the user, a rule-settled one included
+("Running as a dispatcher" defines both), into its ledger: the layout
+of `calls.md` and the same `call` line.
+
 The unattended grant. A dispatch is under it when the request states
 the line `Grant: unattended` (a dispatcher: "Running as a dispatcher"
-says where it arrives); majordomo's "Cost and confirmation" defines
-what it removes and keeps. Without the line nothing above changes.
-Under it, a question of these kinds (an escalation packet, leftover
-findings) is taken without the user, in these ways; every other kind above is put to the user as without the
-grant, and a call so taken is recorded in the ledger as one line
-with the question, the option taken and its source; a dispatcher
-writes no `questions.md` entry for it:
+says where it arrives); the line only carries the grant the user gave,
+and majordomo's "Cost and confirmation" defines what it removes and
+keeps. Without the line nothing above changes. A call taken under it
+is recorded as above, and a dispatcher writes no `questions.md` entry
+for it. Under it, an escalation packet or a leftover finding is
+treated in these ways, and every other kind above is put to the user as
+without the grant:
 
 - An escalation packet that carries a recommendation, when no tenet,
   decision, memory or ruling settles the question and the

@@ -326,7 +326,9 @@ notice makes you read no file and send no message.
   listing before sending.
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
   `status` reads `ready to land`, is the only thing that lands an epic
-  run by a dispatcher; a dispatch request does not sign it off. It
+  run by a dispatcher; a dispatch request does not sign it off. A yes
+  that overrules a call the entry lists still lands, and you file the
+  follow-up for that call. It
   names the epic or epics: "yes, land wf-X", "land both", or a bare
   "yes" when that landing entry is the only entry open across all
   epics. Otherwise a bare "yes" lands nothing and sends nothing: ask
@@ -398,7 +400,8 @@ notice makes you read no file and send no message.
      running on <story>"; `paused until <time>`, "<epic> is paused
      until <time>"; `waiting on the human`, "<epic> waits on the
      human", quoting each `questions.md` entry in full; `ready to
-     land`, "<epic> waits for a yes", quoting `Land <epic> on main?`;
+     land`, "<epic> waits for a yes", quoting `Land <epic> on main?` in
+     full;
      send nothing in those four. `landed`: send it "main landed at
      <head>, close out", `<head>` being main's head now.
      A dispatcher shown as failed is sent, by the session id in
@@ -841,8 +844,9 @@ It removes:
 - Stops for cost and confirmation.
 - Calls no rule settles: a question still open after the check in
   "Decisions" (the brief, tenets, decisions, memories and rulings) is
-  taken on the recommendation that came with it, and the source of
-  the recommendation is named where the call is reported. With no
+  taken on the recommendation that came with it, and listed: the
+  source of the recommendation is named where the call is reported,
+  and "Calls taken" below shows it before landing. With no
   recommendation nothing is taken on your own pick: the question is
   asked.
 
@@ -888,6 +892,26 @@ rebase does above. The dispatcher runs steps 7-9
 and close-out once told main landed. The unattended grant ("Cost and
 confirmation") lands nothing on main and pushes nothing: landing
 follows the paragraph above, a yes or a dispatch request's sign-off.
+
+Calls taken. A call a rule settled (a question that would otherwise go
+to the human, answered by a tenet, decision, memory or ruling; not
+pacing or ordinary choices), with or without the grant, and a call
+taken under the grant on a recommendation, is written in one layout: a
+heading `## <story id>: <question>`, then for a call no rule settled
+`Taken:`, `Why:` and `Source: no rule`, and for a call a rule settled
+one line, `Source: <the rule's file:line or bead id>`. A dispatcher
+writes them to `calls.md` and its `Land wf-X on main?` entry carries
+the path, the calls no rule settled quoted, and the count of the rest;
+show that entry in full with the landing question. For any other
+landing there is one record: hand each call you take on a worker's question
+back to that worker, with your why, in the brief or follow-up that
+answers it; its return lists it in that layout, and you write no
+separate copy. A coordinated dispatch's calls are in its ledger. The landing
+summary quotes each call no rule settled from those returns and that
+ledger and gives the count of the rest. The landing yes covers the calls
+shown, and still lands when the human overrules one with it: you file
+the follow-up. A call never shown at landing keeps the need for the
+human's agreement at close-out.
 
 When the change fixes a defect, the landing summary says whether the
 fix is confirmed or inferred. Confirmed means a run on the changed

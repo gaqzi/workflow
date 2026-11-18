@@ -367,6 +367,19 @@ asked too much: "I feel I am answering too many questions right now,
 where the agent's suggestion is already aligned with me most of the
 time". Without the grant nothing changes.
 
+**Calls taken are shown before landing (wf-3srb).** One layout, in
+`calls.md`, a worker's return and a coordinated dispatch's ledger: the
+full three lines for a call no rule settled, one `Source:` line for a
+rule-settled one, with or without the grant. A worker stops and asks as
+before; majordomo hands each call it takes back to the worker, with
+its why, in the brief or follow-up that answers the question, the
+worker's return lists it with the rule-settled calls, and majordomo keeps no separate copy, so a call is quoted once. The landing
+message or summary quotes the former and counts the latter; the yes
+covers only calls so shown, and majordomo files a follow-up for one the
+user overrules with it. The user: "my fear
+overall is that I just accept what the agents say without ever
+looking". Untested by eval.
+
 **Agents commit on the branches the workflow creates without asking;
 landing and pushing follow the project (decision wf-lhp).** Commits,
 and the rebase onto a moved main (wf-2st), on dispatch's story and

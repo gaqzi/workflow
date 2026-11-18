@@ -53,6 +53,15 @@ the loaded skills do not settle. State the question, the options, and
 your recommendation. Do not guess and carry on. Under the unattended
 grant the session takes open questions; you still stop and ask.
 
+List in your return each call a recorded source settled (a question
+that would otherwise go to the human and that a tenet, decision,
+memory or ruling answered; pacing and ordinary choices are not calls),
+and each call the session handed back to you, in the brief or a
+follow-up, as taken, with its why. The layout: a heading
+`## <story id>: <question>`, then for a call no rule settled `Taken:`,
+`Why:` and `Source: no rule`, and for a call a rule settled one line,
+`Source: <the rule's file:line or bead id>`.
+
 Return the conclusion first, then file:line pointers for what you
 read or changed, within the length the brief sets. Never paste file
 contents or long output; the session sends a scout if it needs more.

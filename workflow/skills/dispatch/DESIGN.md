@@ -168,6 +168,36 @@ as before. The user: "I feel I am answering too many questions right
 now, where the agent's suggestion is already aligned with me most of
 the time". Without the line nothing changes. Untested by eval.
 
+**Every call taken without the user is listed where the landing
+question is (wf-3srb).** A dispatcher writes each call it took, rule
+settled or taken under the grant, to `calls.md` beside `questions.md`:
+in full (`Taken:`, `Why:`, `Source: no rule`) when no rule settled it,
+one `Source:` line when one did. A dispatch with no dispatcher writes
+every call, rule-settled ones included, into its ledger in the same
+layout and with the same `call` line, grant or not, so majordomo's
+landing summary has them to quote and count. A rule-settled call is a
+question that would otherwise reach the human and a recorded source
+answered, never one of the always-asked kinds or a failing suite on
+main; a memory settles only a question of fact, never scope, behaviour
+or taste, and a memory that disagrees with a ruling is asked, since any
+agent writes memories (the user: "agreed, between majordomo and
+dispatcher and memory only settle facts"); and a ruling is only a user-ruling line or a brief's Rulings
+entry not marked as taken under the grant, never a `call` line, because
+a dispatcher loads neither majordomo nor worker.md where those
+safeguards otherwise live; pacing and ordinary running are not calls. The `Land wf-X on
+main?` entry names the path, quotes the calls no rule settled and
+counts the rest, so the user sees what was decided for them before the
+yes. The yes covers only a call so quoted, including one quoted in
+majordomo's landing summary and the rule-settled calls counted there:
+"Raise the rulings" asks no separate agreement for it, and still asks
+for any other. Majordomo files a follow-up for a call the user
+overrules with the yes, and the yes still lands; close-out's follow-up
+is for calls not shown. Each entry has a ledger line beside it,
+`<time> call <story id>: <question> - taken: <option> | source: <rule>`,
+because "Raise the rulings" reads the ledger, not `calls.md`. The user:
+"my fear overall is that I just accept what the agents say without
+ever looking". Untested by eval.
+
 **The implementer's report ends with what it assumed, left unchecked or
 cut (wf-ejf).** `## Assumed, unchecked, cut` is the report file's last
 section; a missing section counts as `none`. The coordinator has an
