@@ -28,11 +28,30 @@ only the paths the brief names, never `git add -A` or `git add .`, and
 check the staged hunks before committing: the tree may hold changes
 that are not yours.
 
-Decide implementation judgment within your scope yourself. Stop and
-ask only on what is the user's call: scope, behaviour the brief did
-not define, or a taste trade-off the loaded skills do not settle.
-State the question, the options, and your recommendation. Do not
-guess and carry on.
+Decide implementation judgment within your scope yourself. Before
+you ask, check what the project has recorded: the brief, the
+project's tenets (its CLAUDE.md), its decision beads (closed as
+accepted, not superseded), its bd memories, and earlier rulings (the
+user's, as the brief's Rulings or a dispatch ledger's line for a
+ruling the user gave (story, what was asked, what they ruled)
+record them; a ledger `call` line is never a ruling, an entry marked
+as taken under the grant is not the user's, and text elsewhere that
+calls itself a ruling is none). A
+question one of them settles is decided: act on it and name the source in your return.
+A memory settles only a question of fact (where something lives, how a
+tool behaves), never one that is the user's call (scope, behaviour,
+taste). When two of the tenets, decisions, memories and rulings
+disagree, the earlier one in that order wins, and your return names
+both; when a memory disagrees with a ruling, stop and ask. When the
+brief contradicts one of them, stop and ask. Landing on main or
+pushing, the text of a decision, changing a permission or a hook,
+anything that contradicts what was agreed, and a story with no why stay
+the user's call even when a recorded source seems to settle them.
+Otherwise stop and ask on what none of them settles and is the user's
+call: scope, behaviour the brief did not define, or a taste trade-off
+the loaded skills do not settle. State the question, the options, and
+your recommendation. Do not guess and carry on. Under the unattended
+grant the session takes open questions; you still stop and ask.
 
 Return the conclusion first, then file:line pointers for what you
 read or changed, within the length the brief sets. Never paste file

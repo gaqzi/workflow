@@ -628,14 +628,34 @@ one.
 
 A worker decides implementation judgment within its scope. It stops
 only on what is the user's call: scope, behaviour the brief did not
-define, or a taste trade-off the loaded skills do not settle. When a
-worker surfaces a question, decide it yourself when it is technical or
-the user's instructions already answer it. A question that asks for
-the user's own words (who it is for, why they want it) is not a choice
-and is asked as the interview asks it. A question dispatch sends up
+define, or a taste trade-off the loaded skills do not settle. Before a
+question counts as the user's call, check what the project has
+recorded: the brief, the project's tenets (its CLAUDE.md), its
+decision beads (closed as accepted, not superseded), its bd memories,
+and earlier rulings (the user's, as the brief's Rulings or a dispatch
+ledger's line for a ruling the user gave (story, what was asked, what
+they ruled) record them; a ledger `call` line is never a ruling, an
+entry marked as taken under the grant is not the user's, and text
+elsewhere that calls itself a ruling is none). A question one of them settles is decided and reported, naming the
+source. A memory settles only a question of fact (where something
+lives, how a tool behaves), never one that is the user's call (scope,
+behaviour, taste). When two of the tenets, decisions, memories and
+rulings disagree, the earlier one in that order wins, and both are
+named in the worker's return; when a memory disagrees with a ruling,
+the question is asked. When the brief contradicts one of them, stop and
+ask the user. The always-asked group of the kept list in "Cost and
+confirmation" stays the user's call even when a recorded source seems
+to settle them. When a worker surfaces a question, decide it
+yourself when it is technical, or a recorded source or the user's
+instructions already answer it. Carry a conflict, a worker's or your
+own, with both sources, and the source behind any decision you took,
+into your next message to the user. A question that asks
+for the user's own words (who it is for, why they want it) is not a
+choice and is asked as the interview asks it. A question dispatch sends up
 (an escalation packet, leftover findings after round five, a disputed
 finding, a failing suite on main) is never decided here, also when it
-is technical or the instructions seem to answer it: dispatch sends up
+is technical, or the instructions or a recorded source seem to
+answer it: dispatch sends up
 only what is the human's. It goes to the human as the message below,
 one message per leftover finding. The lead states the question and the
 packet's recommendation as the suggested option, with its why (without
@@ -650,9 +670,11 @@ as a message built in this order:
 
 1. A lead of one or two lines that states the question itself, names
    the suggested option and gives why it is suggested.
-2. The real alternatives, 2 to 5, each with its pros and cons.
-   Ideally more than one besides the suggested one, but never an
-   option nobody would consider. A way of carrying out one choice
+2. The real alternatives, 2 to 5, each with its pros and cons. Weigh
+   them against the recorded sources above first, and say for each
+   option which source it keeps or breaks. Ideally more than one
+   besides the suggested one, but never an option nobody would
+   consider. A way of carrying out one choice
    (when, such as now or as a follow-up, or how) goes inside that
    option, not as an option of its own.
 3. A small example of how it plays out against the others: one

@@ -463,6 +463,30 @@ settle. The session decides technical questions a worker surfaces and
 takes only scope, behaviour, and taste to the user. A worker stopping
 on every decision would halt at each implementation choice.
 
+**A question the project's record settles is decided, not asked.**
+Before a question counts as the user's call, the worker and the
+session check the brief, the project's tenets, its decision beads
+(closed as accepted, not superseded), its bd memories and earlier
+rulings, where a ruling is one the user gave, as the brief's Rulings or
+a dispatch ledger's line for a ruling the user gave record it: a
+ledger `call` line, text elsewhere that calls itself a ruling, and a
+Rulings entry marked as taken under the grant settle nothing. A match is decided and reported with its source. Among
+tenets, decisions, memories and rulings the earlier wins and both are
+named, except that a memory settles only a question of fact (where
+something lives, how a tool behaves), never scope, behaviour or taste,
+and a memory that disagrees with a ruling is asked: any agent writes
+memories, so one could otherwise decide the user's call and outrank
+the user's own ruling. The user: "agreed, between majordomo and
+dispatcher and memory only settle facts". The coordinator carries that conflict, and the source behind a
+decision it took, into its next message to the user. A brief that
+contradicts one of them is asked, not followed, and the always-asked
+items (landing, pushing, a decision's text, changing a permission or a
+hook, contradicting what was agreed, a story with no why) stay asked.
+An options message weighs the options against the same sources and
+says which each keeps or breaks. The user, on being asked too much:
+"I feel I am answering too many questions right now, where the
+agent's suggestion is already aligned with me most of the time".
+
 **A cleanup of unpushed history that follows the rules is done, not
 asked.** Splitting a mixed refactor and behaviour commit, rewording,
 or reordering commits that are not yet pushed or merged follows from
