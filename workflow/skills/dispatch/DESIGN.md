@@ -332,7 +332,12 @@ waits as a parked one does. The brief tells the implementer to
 claim, close or update nothing in the tracker, and carries the story's
 constraints and the project decisions for its areas, so the
 implementer has no reason to read the tracker or follow the project's
-start-work step a second time. In the wf-cqu and wf-49j dispatches
+start-work step a second time. In a beads
+project the brief also carries a Memories line, `bd memories
+<keyword>` with the coordinator's keyword for the story's subject,
+because an implementer gets no bd memories and could not otherwise
+run the check that a question the project's record settles is not
+asked; a project without beads gets no such line. In the wf-cqu and wf-49j dispatches
 briefs told implementers not to claim, the coordinator never claimed,
 and stories went from open to closed.
 

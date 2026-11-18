@@ -315,6 +315,19 @@ a carte blanche or unattended grant every brief, not only a commit
 brief, states the grant and what it covers, so no worker stops to
 ask for a confirmation the user already gave.
 
+**In a beads project the brief carries the recorded judgment.** A
+worker gets no PRIME.md, no bd memories and no docs/decisions.md, so
+without the brief it cannot run the check "A question the project's
+record settles is decided, not asked" requires. The brief says to run
+`script/context --area <area>` per area when the project has it, else
+the coordinator copies the closed decisions' full text per area, adds
+`bd memories <keyword>` with the coordinator's keyword, and quotes
+verbatim any ruling the user gave earlier on the thread. Dispatch's
+brief template has the same memories line beside "Decisions already
+made". The user: "I feel I am answering too many questions right now,
+where the agent's suggestion is already aligned with me most of the
+time".
+
 **Name the workflow skills in the brief, by prefix.** The workflow
 plugin's skills encode the user's preferences and take priority; a
 worker that skips them produces work the user rejects. They are found

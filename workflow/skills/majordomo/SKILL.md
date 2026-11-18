@@ -541,6 +541,18 @@ The brief is the worker's only context. Every brief states:
 - The skills to load (see below).
 - The return format: the conclusion plus file:line pointers, at most
   N lines, never file contents.
+- A worker's brief, in a beads project (a `.beads/` directory at the
+  repo root), carries the recorded judgment the worker cannot load
+  itself: it gets no
+  PRIME.md, no bd memories and no docs/decisions.md. It says to
+  run `script/context --area <area>` for each area the work touches
+  when the project has `script/context`; otherwise you copy, in full,
+  the text of each decision that
+  `bd list --type decision --label area:<area> --status closed` lists
+  for those areas. It also says to run `bd memories <keyword>`, with
+  the keyword for the work's subject written in by you.
+- A worker's brief carries any ruling the user gave earlier in the
+  session on the same thread, verbatim.
 
 Under a carte blanche or unattended grant, every brief also states
 that the grant was given and what it covers; it is no yes for a

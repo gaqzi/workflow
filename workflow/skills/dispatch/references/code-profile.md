@@ -61,6 +61,10 @@ say about starting work. This brief carries what you need from it.
 <from the story's notes and the epic, and each project decision
 recorded for the story's areas, in full, from where the project keeps
 them; the implementer honours these>
+In a beads project (a `.beads/` directory at the repo root), a
+Memories line: run `bd memories <keyword>`, with the keyword for the
+story's subject written in by the coordinator, for project facts that
+bear on asking the user.
 
 ## Rulings
 <appended by the coordinator as the human decides things>
