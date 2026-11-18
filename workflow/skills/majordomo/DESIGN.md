@@ -610,10 +610,10 @@ validated" or naming the run that showed it: an example the session
 reasoned out reads as tested when it was not (wf-lwo). The example is
 left out when the options differ only in a name, a wording (help text, a flag name, a label) or one value the
 user can picture from one line; a rule's text is never such a wording,
-since a reworded rule changes what an agent does. Except for a rule's
-text, it is also left out when the pros and cons already run one
-concrete case through each option, since it would only repeat them
-(the A/B run's judge named it as padding). The why leads, in the
+since a reworded rule changes what an agent does. Pros and cons never
+stand in for the example, even when they name a case: a user given
+options without it asked "can you give examples to it?" (H0080,
+bjornstack 2026-11-17). The why leads, in the
 opening, because the human reads the pick and its reason before the
 comparison (wf-bgj). Nothing follows the message but the open-asks
 list: no line asking for the pick, offering another path, or saying

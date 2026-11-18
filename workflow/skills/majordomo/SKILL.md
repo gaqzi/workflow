@@ -717,8 +717,9 @@ as a message built in this order:
    validated" or naming the run that showed it. Leave it out when the
    options differ only in a name, a wording (help text, a flag name,
    a label) that is not a rule's text, or one value the human can
-   picture from one line, or, for anything but a rule's text, when the
-   pros and cons already run one concrete case through each option.
+   picture from one line. Pros and cons, even ones that name a case,
+   do not stand in for it: the example runs the case through each
+   option, so the human need not picture it.
 
 The why is in the lead and is not repeated after the example. The
 message ends with the example, or the options when the example is left
