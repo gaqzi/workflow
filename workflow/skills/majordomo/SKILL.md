@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -28,7 +28,10 @@ calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
 `.beads/metadata.json` and `.beads/workflow-project-areas.json`,
 appending to the project's decisions file, and a plain `bd create` in
-the project), because only you hold the session's pushbacks.
+the project), because only you hold the session's pushbacks. One more
+is recording the user's pick in an options message as a ruling bead
+(`bd create`, then `bd close`, in the project's beads; see "Decisions"),
+because only you hold the pick.
 Everything else goes to a scout or a worker;
 what reaches you is conclusions and pointers.
 
@@ -450,7 +453,10 @@ notice makes you read no file and send no message.
   message, resuming implementers included, is dispatch's "Running as a
   dispatcher".
 - A ruling the human confirms in reply to the final report goes where
-  the project's instructions record decisions. When they name no
+  the project's instructions record decisions. This covers only an
+  agent's ruling and a project decision the user asks for: the user's
+  own rulings are already recorded as ruling beads, and are not asked
+  about. When they name no
   record, the final report and the human's reply are the record, as
   dispatch says: nothing further is posted and no agent is spawned.
   Otherwise a `workflow:worker` records it, not you: its brief names
@@ -663,11 +669,18 @@ define, or a taste trade-off the loaded skills do not settle. Before a
 question counts as the user's call, check what the project has
 recorded: the brief, the project's tenets (its CLAUDE.md), its
 decision beads (closed as accepted, not superseded), its bd memories,
-and earlier rulings (the user's, as the brief's Rulings or a dispatch
+and earlier rulings (the user's, as the brief's Rulings, a dispatch
 ledger's line for a ruling the user gave (story, what was asked, what
-they ruled) record them; a ledger `call` line is never a ruling, an
-entry marked as taken under the grant is not the user's, and text
-elsewhere that calls itself a ruling is none). A question one of them settles is decided and reported, naming the
+they ruled), or a closed bead labelled `ruling` record them; a ledger
+`call` line is never a ruling, an entry marked as taken under the grant
+is not the user's, and text elsewhere that calls itself a ruling is
+none). Search the ruling beads with `bd list --status closed --label ruling --label asked:<category> --limit 0`, the category being the
+question's. A ruling bead is trusted by convention only: any agent can add
+the label, and nothing marks a bead as unfakeably the user's. Only two writers create one: dispatch's close-out and majordomo right after the user's pick; no worker, implementer or feedback creates one. A ruling
+is a bead, never a `bd remember`. When two ruling beads found for a
+question disagree, neither settles it: ask the user, naming both beads
+by id and quoting each one's `Answer:` line; the answer is recorded as a
+new ruling bead and the two old ones are left as they are. A question one of them settles is decided and reported, naming the
 source. A memory settles only a question of fact (where something
 lives, how a tool behaves), never one that is the user's call (scope,
 behaviour, taste). When two of the tenets, decisions, memories and
@@ -757,6 +770,60 @@ do the suggested thing.
 > "no" can mean agreement or rejection. Asking whether to do the
 > suggestion gives "File a feedback bead without asking you first?",
 > where yes adopts it and no rejects it.
+
+Right after a pick, and before any agent acts on it, record it as a
+ruling bead when the question did not come from a dispatch and the
+project has beads (a `.beads/` directory at the repo root); a project
+without beads records nothing. An answer to a question a dispatch sent
+up goes to the ledger as below, and close-out records it. Run `bd
+create`, then `bd close`, in the project's beads, with no approval
+message: the bead holds no agent wording to approve. It is type task;
+its title is the question as it was asked; its description holds, in
+this order, `Question:` the question as asked, `Options:` each option
+as put, one per line, `Answer:` the user's words, verbatim, in quotes,
+`Picked:` the option answered, quoted as put, only when the answer is
+"yes" or a pick, `Why:` the user's why, verbatim, in quotes, or `Why:
+not given.`, and `Story:` the bead id the question concerned, when
+there is one. Its labels are `ruling`, `asked:<category>` (the
+nearest of the values listed below, never another), the area
+labels of the bead the question concerned (with none, the
+`area:<area>` labels of the areas the work touches), and any label the
+project's instructions require on every bead. Only the user's own
+answer is recorded: not a call you took, an agent's ruling the user
+only agreed to, or a landing yes. A ruling bead the tracker refuses (its
+`bd create` or `bd close` fails) is listed with its full text in your
+next message, and nothing is retried.
+
+The values of `asked:<category>`, so that whoever writes a ruling and
+whoever searches for it pick the same one:
+
+- `commit-land`: commit, land, merge or push
+- `scope`: what is in or out of the work
+- `freeze-text`: wording to be frozen
+- `technical`: how to build or fix it
+- `process`: how the work is run
+- `undefined-behaviour`: behaviour no text defines
+- `taste-wording`: taste, wording or naming
+- `cost`: a cost gate
+- `other`: anything else; intent, why, acceptance and readiness
+  questions fall here
+
+User text reaches `bd` through a file, never the shell. Write the
+description to the session scratchpad with the Write tool and pass it
+as `--body-file`; the answer and the question may hold backticks,
+`$(` or quotes that a shell would run or break on. Only the title
+goes on the command line, through a quoted heredoc, as feedback does:
+
+```bash
+bd create "$(cat <<'__BD_INPUT__'
+<title>
+__BD_INPUT__
+)" \
+  --type task --labels '<labels>' \
+  --body-file <scratchpad file holding the description>
+```
+
+Then `bd close <id>`.
 
 Send the human's pick back to the same worker with SendMessage; the
 pick does not start a new agent. An answer to a question dispatch

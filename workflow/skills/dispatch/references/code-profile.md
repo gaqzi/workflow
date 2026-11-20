@@ -66,6 +66,17 @@ In a beads project (a `.beads/` directory at the repo root), a
 Memories line: run `bd memories <keyword>`, with the keyword for the
 story's subject written in by the coordinator, for project facts that
 bear on asking the user.
+In a beads project, also a Rulings line: run
+`bd list --status closed --label ruling --label asked:<category> --limit 0`, with the category written in by the coordinator
+for the question the implementer may meet, for the user's earlier
+rulings on a like question (another question takes the nearest value
+of: commit-land (commit, land, merge or push), scope (what is in or
+out of the work), freeze-text (wording to be frozen), technical (how
+to build or fix it), process (how the work is run),
+undefined-behaviour (behaviour no text defines), taste-wording (taste,
+wording or naming), cost (a cost gate), other (anything else; intent,
+why, acceptance and readiness)); a ruling bead is trusted by convention
+only, and two that disagree settle nothing (the implementer asks).
 
 ## Rulings
 <appended by the coordinator as the human decides things>

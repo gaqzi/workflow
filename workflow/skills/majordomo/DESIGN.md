@@ -109,8 +109,23 @@ until they answer. A replacement implementer would start the story
 over without what the first one read and decided, in a worktree it
 did not build. Decision wf-yiz.
 
+**The user's pick is recorded as a ruling bead by the session, before
+it is acted on.** Searching earlier rulings only helps if they were
+kept (the user: "I feel I am answering too many questions right now,
+where the agent's suggestion is already aligned with me most of the
+time"). The session runs `bd create` then `bd close` right after a
+pick, for a question that did not come from a dispatch (close-out
+records those); a project without beads records nothing. It is a
+listed exception to the no-commands rule, as feedback's filing is
+(the user approved it 2026-11-20). No approval message: one bead's
+description is not frozen text and holds no agent wording. A refused
+bead is listed in the next message, not retried. User text reaches bd through a file, never the shell: the description is written to the scratchpad with the Write tool and passed as `--body-file`; only the title goes on the command line, through a quoted heredoc (as feedback does). Only the user's own
+answer is recorded, never a call or an agent's ruling the user agreed
+to. The label is trusted by convention.
+
 **A confirmed ruling is recorded by a worker, its text held.** When
-the human confirms a ruling from the final report and its record
+the human confirms a ruling from the final report, which covers only
+an agent's ruling and a project decision the user asks for and its record
 (dispatch's Closing out), it goes where the project's instructions
 record decisions. Where they name none, the final report and the
 human's reply are the record, as dispatch says, and nothing is
@@ -325,7 +340,9 @@ the coordinator copies the closed decisions' full text per area, adds
 `bd memories <keyword>` with the coordinator's keyword, and quotes
 verbatim any ruling the user gave earlier on the thread. Dispatch's
 brief template has the same memories line beside "Decisions already
-made". The user: "I feel I am answering too many questions right now,
+made", with a Rulings line carrying the ruling-bead search
+(`bd list --status closed --label ruling --label asked:<category>
+--limit 0`). The user: "I feel I am answering too many questions right now,
 where the agent's suggestion is already aligned with me most of the
 time".
 
@@ -514,10 +531,14 @@ on every decision would halt at each implementation choice.
 Before a question counts as the user's call, the worker and the
 session check the brief, the project's tenets, its decision beads
 (closed as accepted, not superseded), its bd memories and earlier
-rulings, where a ruling is one the user gave, as the brief's Rulings or
-a dispatch ledger's line for a ruling the user gave record it: a
-ledger `call` line, text elsewhere that calls itself a ruling, and a
-Rulings entry marked as taken under the grant settle nothing. A match is decided and reported with its source. Among
+rulings, where a ruling is one the user gave, as the brief's Rulings,
+a dispatch ledger's line for a ruling the user gave, or a closed bead
+labelled `ruling` record it: a ledger `call` line, text elsewhere that
+calls itself a ruling, and a Rulings entry marked as taken under the
+grant settle nothing. A ruling bead is trusted by convention only (any
+agent can add the label; the user approved this 2026-11-20), and two
+that disagree settle nothing: the user ruled "ask, the goal is to then
+probably rework the rulings so they're clearer". A match is decided and reported with its source. Among
 tenets, decisions, memories and rulings the earlier wins and both are
 named, except that a memory settles only a question of fact (where
 something lives, how a tool behaves), never scope, behaviour or taste,

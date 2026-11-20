@@ -181,8 +181,9 @@ answered, never one of the always-asked kinds or a failing suite on
 main; a memory settles only a question of fact, never scope, behaviour
 or taste, and a memory that disagrees with a ruling is asked, since any
 agent writes memories (the user: "agreed, between majordomo and
-dispatcher and memory only settle facts"); and a ruling is only a user-ruling line or a brief's Rulings
-entry not marked as taken under the grant, never a `call` line, because
+dispatcher and memory only settle facts"); and a ruling is only a user-ruling line, a brief's Rulings
+entry not marked as taken under the grant, or a closed bead labelled
+`ruling`, never a `call` line, because
 a dispatcher loads neither majordomo nor worker.md where those
 safeguards otherwise live; pacing and ordinary running are not calls. The `Land wf-X on
 main?` entry names the path, quotes the calls no rule settled and
@@ -192,7 +193,11 @@ majordomo's landing summary and the rule-settled calls counted there:
 "Raise the rulings" asks no separate agreement for it, and still asks
 for any other. Majordomo files a follow-up for a call the user
 overrules with the yes, and the yes still lands; close-out's follow-up
-is for calls not shown. Each entry has a ledger line beside it,
+is for calls not shown. A ruling bead is trusted by convention only
+(any agent can add the label; the user approved this 2026-11-20), is
+never a `bd remember` (decision wf-n0xk), and two that disagree settle
+nothing: the user ruled "ask, the goal is to then probably rework the
+rulings so they're clearer", and the answer is a new ruling bead. Each entry has a ledger line beside it,
 `<time> call <story id>: <question> - taken: <option> | source: <rule>`,
 because "Raise the rulings" reads the ledger, not `calls.md`. The user:
 "my fear overall is that I just accept what the agents say without
@@ -399,7 +404,10 @@ project the brief also carries a Memories line, `bd memories
 <keyword>` with the coordinator's keyword for the story's subject,
 because an implementer gets no bd memories and could not otherwise
 run the check that a question the project's record settles is not
-asked; a project without beads gets no such line. In the wf-cqu and wf-49j dispatches
+asked; a project without beads gets no such line. A Rulings line
+beside it carries the search for the user's ruling beads
+(`--label asked:<category>`, the category written in by the
+coordinator), for the same reason. In the wf-cqu and wf-49j dispatches
 briefs told implementers not to claim, the coordinator never claimed,
 and stories went from open to closed.
 
@@ -552,14 +560,23 @@ errors line in the outside-in loop. The user asked for the angle. The
 lens is written from general boundary reasoning.
 
 **Rulings are raised at close-out, not recorded as they happen.**
-During the work only the ledger is written. At close-out every
-decision an agent made (arbiter rulings, triage, dropped approaches)
-and every ruling the user gave during the work (on a packet, on
-leftover findings, on a disputed finding) are listed in the final
-report, each with a suggested record: story decision, project
-decision, or none. Agent rulings also ask for agreement; the user's
-own only ask which record. Nothing reaches the project's record before
-the user's reply confirms the ruling and its record. The user's
+During the work only the ledger is written, one line per ruling with
+its category and the options put. At close-out every decision an
+agent made (arbiter rulings, triage, dropped approaches) and every
+ruling the user gave during the work (on a packet, on leftover
+findings, on a disputed finding) are listed in the final report. An
+agent's ruling gets a suggested record (story decision, project
+decision, or none) and asks for agreement; nothing reaches the
+project's record before the user's reply confirms it. The user's own
+ruling needs neither: in a project with beads it is recorded then as
+a closed bead labelled `ruling` and `asked:<category>`, the report
+lists its id and proposes no record (the user: "I feel I am answering
+too many questions right now, where the agent's suggestion is already
+aligned with me most of the time"). Never recorded this way: a call
+an agent took, an entry taken under the grant, a landing yes, an
+agent's ruling the user only agreed to (user approved 2026-11-20). A
+bead the tracker refuses is listed in full and not retried (tenet 4,
+following the refused-close pattern). User text reaches bd through a file, never the shell: the description is written to the scratchpad with the Write tool and passed as `--body-file`; only the title goes on the command line, through a quoted heredoc (as feedback does). The user's
 rulings are written to the chain ledger when made, because the brief
 that also holds them dies with `.dispatch/`; a chain stop for parked
 packets is therefore not a chain end, and the ledgers wait for the
@@ -617,9 +634,12 @@ coordinator, in a dispatch not run as a dispatcher, is the session
 the human talks to, never a subagent (decision wf-jdc), so the
 wake-up it schedules fires where it is needed.
 
-**The skill knows nothing about beads.** Where rulings and findings
-land is the project's decision, found in the project's instructions.
-The constant is that decisions flow to the human.
+**The skill knows almost nothing about beads.** Where an agent's
+rulings and findings land is the project's decision, found in the
+project's instructions. The one fixed use is the user's own rulings,
+recorded as ruling beads in a project with `.beads/`, so a later
+question can be searched against them. The constant is that decisions
+flow to the human.
 
 **Cleanup the sandbox denies waits for "land the plane".** The sandbox
 can deny removing a worktree or deleting a branch (it blocks deleting
@@ -735,7 +755,8 @@ already accepts, with the same own-ledger-path check.
   cannot schedule a resume; memory would make the coordinator carry a
   number across compaction.
 - Recording rulings in the tracker as they happen. Rejected after the
-  first real run: the entries were noise.
+  first real run: the entries were noise. Only the user's own rulings
+  are recorded, and at close-out.
 
 ### Sources
 

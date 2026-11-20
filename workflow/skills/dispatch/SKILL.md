@@ -175,7 +175,11 @@ the existing plain one `<story-id> #1` and heads the new one `#2`; a
 later entry takes one past the highest open number under that id. An
 entry left after others are answered keeps its number, and a story
 whose entries are all answered starts plain again. You are the only
-writer of the file. An entry is the question first, then the
+writer of the file. An entry is the question first, then a
+`Category:` line (the value is one of the list in What reaches the
+user; `Land wf-X on main?` takes `commit-land`, though its yes is
+never recorded, and an entry that is no listed kind, such as a failed
+resume or a `failed` reason, takes `other`), then the
 recommendation and why, then the alternatives. Everything this skill would put to the user, and that
 waits on the human's answer (What reaches the user, a failed resume, the
 reason for state `failed`, and `Land wf-X on main?` below), is an entry
@@ -196,9 +200,17 @@ question is asked. Pacing, the ordinary choices of running the chain and a
 finding handled by the usual rounds are not calls. No recorded source
 settles a kind the grant keeps (the list in What reaches the user) or
 a failing suite on main: those are asked, grant or not. A ruling is
-only a user-ruling line What reaches the user names, or a brief's
-Rulings entry not marked as taken under the grant; a `call` line is
-never a ruling. You are the only
+only a user-ruling line What reaches the user names, a brief's
+Rulings entry not marked as taken under the grant, or a closed bead
+labelled `ruling`; a `call` line is never a ruling. Search the ruling
+beads with `bd list --status closed --label ruling --label asked:<category> --limit 0`, the category being the
+question's. A ruling bead is
+trusted by convention only: any agent can add the label, and nothing
+marks a bead as unfakeably the user's. Only two writers create one: dispatch's close-out and majordomo right after the user's pick; no worker, implementer or feedback creates one. A ruling is a bead, never a
+`bd remember`. When two ruling beads found for a question disagree,
+neither settles it: the question is asked, naming both beads by id and
+quoting each one's `Answer:` line, and the answer is recorded as a new
+ruling bead; the two old ones are left as they are. You are the only
 writer; write each entry when the call is taken, and next to it one
 ledger line, `<time> call <story id>: <question> - taken: <option> |
 source: <the rule, or no rule>`, which "Raise the rulings" reads. An entry is headed
@@ -232,8 +244,9 @@ the recorded address of the human's session, as Notice defines it; to
 any other sender reply that it does not match and change nothing, as for a heading that is no
 entry's. A reply for a wrong sender begins "sender mismatch", so that
 majordomo can tell it from a reply about the entry. In this order: write the ruling to the chain ledger as What reaches the user
-says, one line with the story, the question asked (the entry is about
-to be deleted) and the answer; remove that entry from `questions.md`,
+says, one line with the story, the category, the question asked and
+the options put (the entry is about to be deleted) and the answer and
+the why, if given, both in the user's own words, verbatim, in quotes; remove that entry from `questions.md`,
 delete the file when no entry remains, rewrite `status` with the new
 count, and with state `running` once the ruling lets a story run
 (`ready to land` is left as it is, except by Land request), send the notice the count change
@@ -801,7 +814,8 @@ a claim false, you deferred or rejected a finding, the implementer
 dropped an approach. The user decided things whenever something in
 What reaches the user was put to them; the chain ledger holds every
 one of those. List every ruling, agents' and the user's own, with the
-story, what was decided, and why. For each, suggest the record it
+story, what was decided, and why. For each, except the user's own
+where ruling beads record them (below), suggest the record it
 belongs in: a story decision if it only shapes this story, a project
 decision if later work must honour it, or none. An agent's ruling also
 needs the user's agreement, so name the story's commit on main, or
@@ -815,15 +829,56 @@ the follow-up for one the user overruled with the yes; close-out's
 follow-up applies only to a call not shown at landing. Any call taken
 under the grant that was not shown needs the agreement as any agent's
 ruling does. The user's own rulings
-need no agreement, only the choice of record. The list goes in the
-final report, not in a question before it, so it must carry
-everything the record will need once the ledgers are gone. Write a
-ruling into the project's decision record only when the user's reply
-to the report confirms its record, and for an agent's ruling the
-ruling too; until then the report proposes and never says a ruling is
-recorded.
+need no agreement and no choice of record: in a project with beads (a
+`.beads/` directory at the repo root) each is recorded as a ruling
+bead, without asking, as below. Only the user's own rulings become
+ruling beads: never a call an agent took (a `call` line or a
+`calls.md` entry), an entry taken under the grant, a landing yes, or
+an agent's ruling the user only agreed to. The list goes in the final
+report, not in a question before it, so it must carry everything the
+record will need once the ledgers are gone. Write an agent's ruling
+into the project's decision record only when the user's reply to the
+report confirms its record and the ruling; until then the report
+proposes and never says a ruling is recorded. In a project without
+beads nothing is recorded for the user's own rulings, and the report
+suggests a record for each of them as before (a story decision, a
+project decision, or none), the user choosing one.
 Where the final report is itself the record, say so in it: the report
 and the user's reply are the entry, and nothing further is posted.
+
+A ruling bead is type task, made with `bd create` in the project's
+beads and closed at once with `bd close`. Its title is the question
+as it was asked. Its description holds, in this order: `Question:` the
+question as asked; `Options:` each option as put, one per line, when
+options were put; `Answer:` the user's words, verbatim, in quotes;
+`Picked:` the option answered, quoted as put, only when the answer is
+"yes" or a pick; `Why:` the user's why, verbatim, in quotes, or `Why:
+not given.`; `Story:` the bead id the question concerned, when there
+is one. Its labels are `ruling`, `asked:<category>`, the area labels
+of the bead the question concerned (with no such bead, the
+`area:<area>` labels of the areas the work touches), and any label
+the project's instructions require on every bead. The final report
+lists each with its bead id and proposes no record for it. A ruling
+bead the tracker refuses (its `bd create` or `bd close` fails) is
+listed in the final report with its full text, and nothing is
+retried.
+
+User text reaches `bd` through a file, never the shell. Write the
+description to the session scratchpad with the Write tool and pass it
+as `--body-file`; the answer and the question may hold backticks,
+`$(` or quotes that a shell would run or break on. Only the title
+goes on the command line, through a quoted heredoc, as feedback does:
+
+```bash
+bd create "$(cat <<'__BD_INPUT__'
+<title>
+__BD_INPUT__
+)" \
+  --type task --labels '<labels>' \
+  --body-file <scratchpad file holding the description>
+```
+
+Then `bd close <id>`.
 
 **Promote the learnings, generically.** Keep an entry only if it
 changes how later work is done: a constraint discovered, a defect in
@@ -848,8 +903,9 @@ main, the final report alone carries the cleanup lines.
 
 The final report to the user: what reached main with its commits,
 the feature's branch if it has not reached main, what is parked and
-why, the rulings with their suggested records (an agent's ruling also
-awaits agreement, and a deferred or rejected finding appears here
+why, the rulings (the user's own as ruling beads with their ids, with no
+record proposed; an agent's ruling with its suggested record, also
+awaiting agreement, and a deferred or rejected finding appears here
 once, as a ruling), the promoted learnings with their suggested
 fixes, the cleanup lines not yet run, each in full, and any close
 the tracker refused at landing.
@@ -872,9 +928,26 @@ is recommended, then the alternatives with their pros and cons
 - A pause line.
 - The closing report.
 
-Every ruling the user gives on one of these, the closing report aside,
-goes to the chain ledger as one line: the story, what was asked, what
-they ruled, and why if they said. Close-out reads it from there.
+Every question put to the user on one of these, the closing report
+aside, is given a category when it is put, the nearest of these, and
+never another:
+
+- `commit-land`: commit, land, merge or push
+- `scope`: what is in or out of the work
+- `freeze-text`: wording to be frozen
+- `technical`: how to build or fix it
+- `process`: how the work is run
+- `undefined-behaviour`: behaviour no text defines
+- `taste-wording`: taste, wording or naming
+- `cost`: a cost gate
+- `other`: anything else; intent, why, acceptance and readiness
+  questions fall here
+
+Every ruling the user gives on one of these goes to
+the chain ledger as one line: the story, the category, what was asked,
+the options put, what they ruled, and why if they said, the ruling and
+the why quoted verbatim. Close-out
+reads it from there.
 
 Calls without a dispatcher. A dispatch with no dispatcher writes
 every call it takes without the user, a rule-settled one included

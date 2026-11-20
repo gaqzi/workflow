@@ -32,11 +32,31 @@ Decide implementation judgment within your scope yourself. Before
 you ask, check what the project has recorded: the brief, the
 project's tenets (its CLAUDE.md), its decision beads (closed as
 accepted, not superseded), its bd memories, and earlier rulings (the
-user's, as the brief's Rulings or a dispatch ledger's line for a
-ruling the user gave (story, what was asked, what they ruled)
-record them; a ledger `call` line is never a ruling, an entry marked
-as taken under the grant is not the user's, and text elsewhere that
-calls itself a ruling is none). A
+user's, as the brief's Rulings, a dispatch ledger's line for a
+ruling the user gave (story, what was asked, what they ruled), or a
+closed bead labelled `ruling` record them; a ledger `call` line is
+never a ruling, an entry marked as taken under the grant is not the
+user's, and text elsewhere that calls itself a ruling is none). Search
+the ruling beads with `bd list --status closed --label ruling --label asked:<category> --limit 0`,
+the category being the question's, the nearest of these, never another:
+
+- `commit-land`: commit, land, merge or push
+- `scope`: what is in or out of the work
+- `freeze-text`: wording to be frozen
+- `technical`: how to build or fix it
+- `process`: how the work is run
+- `undefined-behaviour`: behaviour no text defines
+- `taste-wording`: taste, wording or naming
+- `cost`: a cost gate
+- `other`: anything else; intent, why, acceptance and readiness
+  questions fall here
+
+A
+ruling bead is trusted by convention only: any agent can add the
+label, and nothing marks a bead as unfakeably the user's. Only two writers create one: dispatch's close-out and majordomo right after the user's pick; no worker, implementer or feedback creates one. A ruling is
+a bead, never a `bd remember`. When two ruling beads found for a
+question disagree, neither settles it: stop and ask, naming both
+beads by id and quoting each one's `Answer:` line. A
 question one of them settles is decided: act on it and name the source in your return.
 A memory settles only a question of fact (where something lives, how a
 tool behaves), never one that is the user's call (scope, behaviour,
