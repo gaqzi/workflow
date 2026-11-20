@@ -149,16 +149,25 @@ head, and the failure reported. A pushed or released commit is never
 rewritten; a correction to it is a normal commit.
 
 commit-style owns the mechanics and works without dispatch. dispatch owns
-who and when: implementers only create fixups; the coordinator squashes at
-landing, after the last re-review and before the rebase onto main, and
-runs the test command on every commit with `git rebase --exec`; a
-conflict or a failing commit there goes back to the implementer as a fix
-round.
+who and when. During a story's passes and fix rounds the implementer only
+creates fixups. Once the story's last re-review is clean, the coordinator
+tells the implementer to land, and the implementer squashes in its own
+worktree and runs the test command on every commit with
+`git rebase --exec` onto the feature branch; the coordinator only
+fast-forwards the feature branch. A conflict or a failing commit there is
+aborted and becomes a fix round for that implementer. For the feature, the
+coordinator squashes in the feature's worktree at landing, after the last
+re-review and before the rebase onto main, and runs the test command on
+every commit with `git rebase --exec`; a conflict or a failing commit
+there goes to the feature's fix-round implementer.
 
 \## Rationale
 
 Each landed commit reads as one reviewable change and stays bisectable;
-reviewers still see the fix diff before the squash. Putting the mechanics
+reviewers still see the fix diff before the squash. The story's implementer
+squashes because a coordinator in its own worktree cannot run git in the
+story's (wf-r03q); one squash at landing, not one per round, keeps its work
+small. Putting the mechanics
 in commit-style reaches every agent that commits, not only dispatched
 ones.
 
@@ -174,6 +183,11 @@ decided by the user 2026-11-14).
 
 Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its fixup part. The scope part is wf-njm.
 Per-commit tests at landing and the blame target decided by the user, 2026-11-14.
+Amended 2026-11-20 for wf-r03q.2: the story's
+squash moves to its implementer. The user: "t70: I honestly don't care,
+whatever creates less work for implementer and as long as tests keep
+passing"; the option was the coordinating session's call on those two
+criteria, not the user's pick.
 
 ### wf-njm: One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits
 
@@ -430,15 +444,19 @@ wf-mid.2 ran the feature-wide quality and security review after the stories had 
 
 \## Decision
 
-A dispatch runs one feature: the stories of one epic, or a single story with no epic. Stories from several features are separate dispatches. An epic may span several dispatches, which share one feature branch, named `&lt;epic-id>-&lt;short-summary-slug>`, and one ledger. Main takes the feature only after its quality and security review, which runs once the epic has no open story left.
+A dispatch runs one feature: the stories of one epic, or a single story with no epic. Stories from several features are separate dispatches. An epic may span several dispatches, which share one feature branch, named `&lt;epic-id>-&lt;short-summary-slug>`, and one ledger. A dispatcher's feature branch carries the prefix Claude Code adds to a worktree it makes, `worktree-&lt;epic-id>-&lt;short-summary-slug>`; it is not renamed. Main takes the feature only after its quality and security review, which runs once the epic has no open story left.
 
 \## Rationale
 
-Review fixes become fixups to the story commits on the feature branch, not new stories, and main only takes reviewed features. The human only dispatches one feature at a time (ruling 2026-11-02).
+Review fixes become fixups to the story commits on the feature branch, not new stories, and main only takes reviewed features. The human only dispatches one feature at a time (ruling 2026-11-02). The prefix is kept because a rename exits 128 in the sandbox though it takes effect (wf-r03q spike2-part1 step 7), and the user chose to "try the work first and see what we think".
 
 \## Alternatives Considered
 
 Review after the stories reach main (fixes need new stories or rewriting main); chains that mix features (cross-feature dependencies need rebasing the feature branch and a resume procedure, which drew a major finding in three reviews).
+
+#### How it was decided
+
+Amended 2026-11-20 for wf-r03q.4. The user: "t72: sure".
 
 ### wf-6r7: Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop
 
