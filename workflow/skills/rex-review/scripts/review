@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Review a long text in a terminal tab beside the session that asked.
+
+usage: review open <file> --thread <text>
+
+Opens a tab that shows <file> read-only above a notes window headed by
+"# <text>". When the human saves the notes and quits, they reach the asking
+pane as a bracketed paste followed by Enter; when they quit without saving,
+or the tab is closed by hand, the asking pane gets "review: aborted, no
+notes" under the same header. `open` never waits for the review.
+
+Internal, run by the tab and by review.vim: `review edit <item-dir>` and
+`review end <item-dir> saved|discarded`.
+
+Every message printed starts with "review: ". Only RexTerminal names rex.
+Python 3.9, standard library only.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+USAGE = "usage: review open <file> --thread <text>"
+REVIEW_LABEL = "review: open"
+REVIEW_PREFIX = "review: "
+PASTE_START = "\x1b[200~"
+PASTE_END = "\x1b[201~"
+ABORT_LINE = "review: aborted, no notes"
+
+
+class TerminalError(Exception):
+    pass
+
+
+class StateError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Refusal:
+    message: str
+    code: int
+
+
+@dataclass(frozen=True)
+class Tab:
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class RunResult:
+    code: int
+    stdout: str
+    stderr: str
+
+
+def thread_is_valid(thread):
+    if not thread:
+        return False
+    return not any(bad in thread for bad in ("\n", "\r", "\x1b"))
+
+
+def environment_refusal(env):
+    for name in ("REX_SESSION", "REX_BLOCK"):
+        if not env.get(name):
+            return Refusal(f"review: not inside Rex ({name} is unset)", 1)
+    return None
+
+
+def file_refusal(path_as_given, problem):
+    if problem == "missing":
+        return Refusal(f"review: no such file: {path_as_given}", 2)
+    return Refusal(f"review: cannot read {path_as_given}", 2)
+
+
+def usage_refusal():
+    return Refusal(USAGE, 2)
+
+
+def open_header(thread):
+    return f"# {thread}"
+
+
+def notes_message(notes_text, thread):
+    lines = notes_text.split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        return open_header(thread)
+    return "\n".join(lines)
+
+
+def abort_message(thread):
+    return f"{open_header(thread)}\n{ABORT_LINE}"
+
+
+def paste_payload(message):
+    return PASTE_START + message + PASTE_END
+
+
+def session_key(session):
+    return re.sub(r"[^A-Za-z0-9._-]", "_", session)
+
+
+def state_root(env):
+    base = env.get("XDG_STATE_HOME") or str(Path(env.get("HOME", "")) / ".local/state")
+    return Path(base) / "rex-review"
+
+
+def is_review_label(label):
+    return label.startswith(REVIEW_PREFIX)
+
+
+def needs_abort_notice(state, abort_sent, tab_found):
+    return state == "open" and not abort_sent and not tab_found
+
+
+def parse_window_list(stdout):
+    try:
+        data = json.loads(stdout)
+    except ValueError as err:
+        raise TerminalError(f"cannot read the window list: {err}") from err
+    if isinstance(data, dict) and "windows" in data:
+        data = data["windows"]
+    if not isinstance(data, list):
+        raise TerminalError(f"unknown window list shape: {stdout!r}")
+    tabs = []
+    for window in data:
+        if not (
+            isinstance(window, dict)
+            and isinstance(window.get("window_id"), str)
+            and isinstance(window.get("label"), str)
+        ):
+            raise TerminalError(f"unknown window shape: {window!r}")
+        tabs.append(Tab(window["window_id"], window["label"]))
+    return tabs
+
+
+def parse_new_window(stdout):
+    try:
+        data = json.loads(stdout)
+    except ValueError as err:
+        raise TerminalError(f"cannot read the new window: {err}") from err
+    if not isinstance(data, dict) or not isinstance(data.get("window_id"), str):
+        raise TerminalError(f"no window_id in: {stdout!r}")
+    return data["window_id"]
+
+
+def run_command(argv, stdin=None):
+    try:
+        done = subprocess.run(
+            argv, input=stdin, capture_output=True, text=True, check=False
+        )
+    except OSError as err:
+        raise TerminalError(f"cannot run {argv[0]}: {err}") from err
+    return RunResult(done.returncode, done.stdout, done.stderr)
+
+
+class RexTerminal:
+    """The terminal port, in Rex. The JSON shapes are unverified against real rex."""
+
+    def __init__(self, run=run_command):
+        self._run = run
+
+    def open_review_tab(self, session, label, argv):
+        result = self._checked(
+            ["rex", "window", "new", "-s", session, label, "--focus=false", "--json"]
+            + ["--"]
+            + list(argv)
+        )
+        return parse_new_window(result.stdout)
+
+    def find_review_tab(self, session):
+        result = self._checked(["rex", "window", "ls", "-s", session, "--json"])
+        for tab in parse_window_list(result.stdout):
+            if is_review_label(tab.label):
+                return tab
+        return None
+
+    def send_notes_to_asker(self, session, block, text):
+        self._checked(["rex", "send", "-s", session, "-b", block], paste_payload(text))
+        self._checked(["rex", "send-key", "-s", session, "-b", block, "enter"])
+
+    def _checked(self, argv, stdin=None):
+        result = self._run(argv, stdin)
+        if result.code != 0:
+            detail = result.stderr.strip() or f"exit {result.code}"
+            raise TerminalError(f"{' '.join(argv[:3])} failed: {detail}")
+        return result
+
+
+def read_item(directory):
+    path = directory / "item.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise StateError(f"cannot read {path}: {err}") from err
+
+
+def write_item(directory, item):
+    path = directory / "item.json"
+    temporary = directory / "item.json.tmp"
+    try:
+        temporary.write_text(json.dumps(item), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError as err:
+        raise StateError(f"cannot write {path}: {err}") from err
+
+
+def queue_items(queue):
+    if not queue.exists():
+        return []
+    return [(d, read_item(d)) for d in sorted(queue.iterdir()) if d.is_dir()]
+
+
+def send_abort_notice(terminal, directory, item):
+    """Send first, record after: a failed send leaves the notice to be retried."""
+    if not item["abort_sent"]:
+        terminal.send_notes_to_asker(
+            item["session"], item["block"], abort_message(item["thread"])
+        )
+    write_item(directory, {**item, "state": "aborted", "abort_sent": True})
+
+
+def end_item(terminal, directory, outcome):
+    item = read_item(directory)
+    if item["state"] != "open":
+        return
+    if outcome == "saved":
+        notes = directory / "notes.md"
+        try:
+            text = notes.read_text(encoding="utf-8")
+        except OSError as err:
+            raise StateError(f"cannot read {notes}: {err}") from err
+        terminal.send_notes_to_asker(
+            item["session"], item["block"], notes_message(text, item["thread"])
+        )
+        write_item(directory, {**item, "state": "submitted"})
+    else:
+        send_abort_notice(terminal, directory, item)
+
+
+def parse_open_args(args):
+    """(file, thread) from the arguments after `open`, or None when they are malformed."""
+    file, thread, rest = None, None, list(args)
+    while rest:
+        word = rest.pop(0)
+        if word == "--thread":
+            if not rest or thread is not None:
+                return None
+            thread = rest.pop(0)
+        elif word.startswith("--") or file is not None:
+            return None
+        else:
+            file = word
+    if file is None:
+        return None
+    return file, thread
+
+
+def file_problem(path):
+    if not os.path.exists(path):
+        return "missing"
+    try:
+        with open(path, "rb") as handle:
+            handle.read(1)
+    except OSError:
+        return "unreadable"
+    return None
+
+
+def refuse(refusal, err):
+    print(refusal.message, file=err)
+    return refusal.code
+
+
+def open_refusal(args, env):
+    refusal = environment_refusal(env)
+    if refusal:
+        return refusal, None
+    parsed = parse_open_args(args)
+    if parsed is None:
+        return usage_refusal(), None
+    file, thread = parsed
+    problem = file_problem(file)
+    if problem:
+        return file_refusal(file, problem), None
+    if not thread_is_valid(thread):
+        return usage_refusal(), None
+    return None, (file, thread)
+
+
+def settle_earlier_reviews(terminal, queue, session):
+    """Send the abort notice of each open review whose tab is gone.
+
+    Returns True when a review tab is there, whether or not an item is open.
+    """
+    tab = terminal.find_review_tab(session)
+    for directory, item in queue_items(queue):
+        if item["state"] != "open":
+            continue
+        if needs_abort_notice(item["state"], item["abort_sent"], tab is not None):
+            send_abort_notice(terminal, directory, item)
+        elif tab is None:
+            write_item(directory, {**item, "state": "aborted"})
+    return tab is not None
+
+
+def open_review(args, env, terminal, helper_path, out, err):
+    refusal, parsed = open_refusal(args, env)
+    if refusal:
+        return refuse(refusal, err)
+    file, thread = parsed
+    session, block = env["REX_SESSION"], env["REX_BLOCK"]
+    queue = state_root(env) / session_key(session)
+    if settle_earlier_reviews(terminal, queue, session):
+        return refuse(Refusal("review: a review is already open", 1), err)
+    directory = queue / uuid.uuid4().hex[:12]
+    directory.mkdir(parents=True)
+    write_item(
+        directory,
+        {
+            "id": directory.name,
+            "file": os.path.abspath(file),
+            "thread": thread,
+            "session": session,
+            "block": block,
+            "state": "open",
+            "abort_sent": False,
+        },
+    )
+    try:
+        terminal.open_review_tab(
+            session, REVIEW_LABEL, [helper_path, "edit", str(directory)]
+        )
+    except TerminalError as error:
+        shutil.rmtree(directory)
+        print(f"review: cannot open the review tab: {error}", file=err)
+        return 1
+    print(f"review: opened {thread}", file=out)
+    return 0
+
+
+def edit_review(directory, terminal, helper_path, err):
+    item = read_item(directory)
+    os.environ.update(
+        {
+            "REVIEW_HELPER": helper_path,
+            "REVIEW_ITEM": str(directory),
+            "REVIEW_FILE": item["file"],
+            "REVIEW_NOTES": str(directory / "notes.md"),
+            "REVIEW_THREAD": item["thread"],
+        }
+    )
+    vim_script = str(Path(__file__).resolve().parent / "review.vim")
+    try:
+        os.execvp("vim", ["vim", "-S", vim_script, "--", item["file"]])
+    except OSError as error:
+        print(f"review: cannot run vim: {error}", file=err)
+        end_item(terminal, directory, "discarded")
+        return 1
+    return 0
+
+
+def main(argv, env, terminal, helper_path, out, err):
+    command = argv[0] if argv else None
+    try:
+        if command == "open":
+            return open_review(argv[1:], env, terminal, helper_path, out, err)
+        if command == "edit" and len(argv) == 2:
+            return edit_review(Path(argv[1]), terminal, helper_path, err)
+        if command == "end" and len(argv) == 3 and argv[2] in ("saved", "discarded"):
+            end_item(terminal, Path(argv[1]), argv[2])
+            return 0
+    except (TerminalError, StateError) as error:
+        print(f"review: {error}", file=err)
+        return 1
+    return refuse(usage_refusal(), err)
+
+
+if __name__ == "__main__":
+    sys.exit(
+        main(
+            sys.argv[1:],
+            dict(os.environ),
+            RexTerminal(),
+            os.path.abspath(__file__),
+            sys.stdout,
+            sys.stderr,
+        )
+    )

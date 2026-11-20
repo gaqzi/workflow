@@ -1,0 +1,152 @@
+"""Sociable tests of RexTerminal with an injected runner.
+
+RexTerminal(run): run(argv, stdin=None) -> RunResult(code, stdout, stderr).
+The runner is scripted: it hands out the results a test lists, in order, and
+fails the test when asked for more. The rex JSON shapes are UNVERIFIED against
+real rex; the real-rex contract run is a later step.
+
+The argv and stdin the adapter sends are read back from the runner. Reason:
+they are the adapter's whole effect on the outside, and no return value
+carries them. stdin is text (str); None when nothing is piped.
+"""
+
+import pytest
+
+
+class ScriptedRunner:
+    def __init__(self, *results):
+        self.results = list(results)
+        self.calls = []
+
+    def __call__(self, argv, stdin=None):
+        self.calls.append((list(argv), stdin))
+        if not self.results:
+            raise AssertionError(f"unscripted rex call: {argv}")
+        return self.results.pop(0)
+
+
+WINDOWS = (
+    '[{"window_id": "w1", "label": "review"},'
+    ' {"window_id": "w2", "label": "review:x"},'
+    ' {"window_id": "w3", "label": "review: open"},'
+    ' {"window_id": "w4", "label": "review: other"}]'
+)
+
+
+def test_open_review_tab_runs_window_new_without_focus_and_returns_the_id(helper):
+    runner = ScriptedRunner(
+        helper.RunResult(code=0, stdout='{"window_id": "w5"}', stderr="")
+    )
+
+    tab_id = helper.RexTerminal(runner).open_review_tab(
+        "S1", "review: open", ["/p/review", "edit", "/d/i1"]
+    )
+
+    assert (tab_id, runner.calls) == (
+        "w5",
+        [
+            (
+                [
+                    "rex",
+                    "window",
+                    "new",
+                    "-s",
+                    "S1",
+                    "review: open",
+                    "--focus=false",
+                    "--json",
+                    "--",
+                    "/p/review",
+                    "edit",
+                    "/d/i1",
+                ],
+                None,
+            )
+        ],
+    )
+
+
+def test_open_review_tab_fails_when_rex_exits_non_zero(helper):
+    runner = ScriptedRunner(helper.RunResult(code=1, stdout="", stderr="boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).open_review_tab("S1", "review: open", ["x"])
+
+
+def test_open_review_tab_fails_when_rex_prints_no_window_id(helper):
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout="created", stderr=""))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).open_review_tab("S1", "review: open", ["x"])
+
+
+def test_find_review_tab_lists_the_sessions_windows_as_json(helper):
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout="[]", stderr=""))
+
+    helper.RexTerminal(runner).find_review_tab("S1")
+
+    assert runner.calls == [(["rex", "window", "ls", "-s", "S1", "--json"], None)]
+
+
+def test_find_review_tab_takes_the_first_label_starting_with_review_colon_space(helper):
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout=WINDOWS, stderr=""))
+
+    tab = helper.RexTerminal(runner).find_review_tab("S1")
+
+    assert (tab.id, tab.label) == ("w3", "review: open")
+
+
+def test_find_review_tab_finds_none_when_no_label_matches(helper):
+    stdout = (
+        '[{"window_id": "w1", "label": "review"}, {"window_id": "w2", "label": "sh"}]'
+    )
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout=stdout, stderr=""))
+
+    assert helper.RexTerminal(runner).find_review_tab("S1") is None
+
+
+def test_find_review_tab_fails_when_rex_exits_non_zero(helper):
+    runner = ScriptedRunner(helper.RunResult(code=2, stdout="", stderr="boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).find_review_tab("S1")
+
+
+def test_find_review_tab_fails_on_output_it_does_not_know(helper):
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout="no windows", stderr=""))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).find_review_tab("S1")
+
+
+def test_send_notes_pastes_with_markers_then_presses_enter(helper):
+    runner = ScriptedRunner(
+        helper.RunResult(code=0, stdout="", stderr=""),
+        helper.RunResult(code=0, stdout="", stderr=""),
+    )
+
+    helper.RexTerminal(runner).send_notes_to_asker("S1", "B1", "# T\nT1: cut")
+
+    assert runner.calls == [
+        (["rex", "send", "-s", "S1", "-b", "B1"], "\x1b[200~# T\nT1: cut\x1b[201~"),
+        (["rex", "send-key", "-s", "S1", "-b", "B1", "enter"], None),
+    ]
+
+
+def test_send_notes_presses_no_enter_when_the_paste_fails(helper):
+    runner = ScriptedRunner(helper.RunResult(code=1, stdout="", stderr="boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).send_notes_to_asker("S1", "B1", "# T")
+
+    assert [argv[1] for argv, _ in runner.calls] == ["send"]
+
+
+def test_send_notes_fails_when_enter_fails(helper):
+    runner = ScriptedRunner(
+        helper.RunResult(code=0, stdout="", stderr=""),
+        helper.RunResult(code=1, stdout="", stderr="boom"),
+    )
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).send_notes_to_asker("S1", "B1", "# T")

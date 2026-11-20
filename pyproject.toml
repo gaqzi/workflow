@@ -37,12 +37,14 @@ markers = [
     "slow: over 50 ms alone; deselected in quick mode, selected by script/test --full",
     "real_claude: needs the real claude tool; run by the human or coordinator once per feature",
     "project_setup: every test under tests/project_setup/; script/test --include=project_setup also runs its slow ones in quick mode",
+    "rex_review: every test under tests/rex_review/; script/test --include=rex_review also runs its slow ones in quick mode",
+    "needs_rex: needs the real rex tool; never run by script/test, runs only with REX_REVIEW_REAL_REX=1",
 ]
 
 [tool.ruff]
 target-version = "py39"
 include = ["*.py"]
-extend-include = ["script/bump", "script/session-cost", "script/weekly-review", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan"]
+extend-include = ["script/bump", "script/session-cost", "script/weekly-review", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan", "workflow/skills/rex-review/scripts/review"]
 extend-exclude = [".claude", "tools/weekly-review/study", "workflow/skills/*/evals/files"]
 
 [tool.ruff.lint]

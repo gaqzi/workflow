@@ -1,0 +1,74 @@
+" The review window: the file above, read-only; a notes window below.
+" Run by `review edit` through `vim -S`, with REVIEW_HELPER, REVIEW_ITEM,
+" REVIEW_FILE, REVIEW_NOTES and REVIEW_THREAD set. Works in vim and nvim.
+" When vim ends, the helper is told what the quit typed decided: saved or discarded.
+
+let s:save_cpo = &cpo
+set cpo&vim
+
+setlocal readonly nomodifiable
+
+execute 'botright 10split ' . fnameescape($REVIEW_NOTES)
+call setline(1, ['# ' . $REVIEW_THREAD, ''])
+setlocal winfixheight
+call cursor(2, 1)
+let s:notes_buffer = bufnr('%')
+let s:outcome = 'discarded'
+
+function! s:Write() abort
+  call writefile(getbufline(s:notes_buffer, 1, '$'), $REVIEW_NOTES)
+  call setbufvar(s:notes_buffer, '&modified', 0)
+  let s:outcome = 'saved'
+  quitall!
+endfunction
+
+function! s:Quit(bang) abort
+  if !a:bang && getbufvar(s:notes_buffer, '&modified')
+    echohl ErrorMsg
+    echomsg 'E37: No write since last change (add ! to override)'
+    echohl None
+    return
+  endif
+  let s:outcome = (!a:bang && filereadable($REVIEW_NOTES)) ? 'saved' : 'discarded'
+  quitall!
+endfunction
+
+command! ReviewWrite call s:Write()
+command! -bang ReviewQuit call s:Quit(<bang>0)
+
+" a quit typed in either window ends the whole review
+function! s:CommandEnter() abort
+  if getcmdtype() !=# ':'
+    return "\<CR>"
+  endif
+  let l:line = getcmdline()
+  if l:line =~# '^\s*\%(q\%[uit]\|qa\%[ll]\|quita\%[ll]\)\s*$'
+    return "\<C-u>ReviewQuit\<CR>"
+  elseif l:line =~# '^\s*\%(q\%[uit]\|qa\%[ll]\|quita\%[ll]\)!\s*$'
+    return "\<C-u>ReviewQuit!\<CR>"
+  elseif l:line =~# '^\s*\%(wq\|x\%[it]\|exi\%[t]\|wqa\%[ll]\|xa\%[ll]\)!\=\s*$'
+    return "\<C-u>ReviewWrite\<CR>"
+  endif
+  return "\<CR>"
+endfunction
+
+cnoremap <expr> <CR> <SID>CommandEnter()
+nnoremap <silent> ZZ :ReviewWrite<CR>
+nnoremap <silent> ZQ :ReviewQuit!<CR>
+
+function! s:End() abort
+  let l:output = system(shellescape($REVIEW_HELPER) . ' end '
+        \ . shellescape($REVIEW_ITEM) . ' ' . s:outcome)
+  if v:shell_error
+    echo l:output
+    call input('The notes were not sent. Press Enter to close. ')
+  endif
+endfunction
+
+augroup review
+  autocmd!
+  autocmd VimLeavePre * call s:End()
+augroup END
+
+let &cpo = s:save_cpo
+unlet s:save_cpo

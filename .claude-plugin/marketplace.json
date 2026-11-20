@@ -8,7 +8,7 @@
     {
       "name": "workflow",
       "source": "./workflow",
-      "description": "Personal workflow skills: writing review, test design, story definition, dispatch, the majordomo, feedback, project setup, commit style, and the beads workflow.",
+      "description": "Personal workflow skills: writing review, test design, story definition, dispatch, the majordomo, feedback, project setup, commit style, rex review, and the beads workflow.",
       "version": "1.28.0",
       "author": {
         "name": "gaqzi"
