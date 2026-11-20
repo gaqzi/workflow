@@ -125,8 +125,13 @@ listed exception to the no-commands rule, as feedback's filing is
 (the user approved it 2026-11-20). No approval message: one bead's
 description is not frozen text and holds no agent wording. A refused
 bead is listed in the next message, not retried. User text reaches bd through a file, never the shell: the description is written to the scratchpad with the Write tool and passed as `--body-file`; only the title goes on the command line, through a quoted heredoc (as feedback does). Only the user's own
-answer is recorded, never a call or an agent's ruling the user agreed
-to. The label is trusted by convention.
+answer is recorded, a pick of the suggested option included, since
+that is the case the user wanted searchable; never a call, a landing
+yes with or without an amendment (feedback's capture files the
+amendment), or an agent's ruling the user agreed to in reply to a
+final report. The search before an options message is a listed
+exception too, since the session decides from it whether to ask. The
+label is trusted by convention.
 
 **A confirmed ruling is recorded by a worker, its text held.** When
 the human confirms a ruling from the final report, which covers only

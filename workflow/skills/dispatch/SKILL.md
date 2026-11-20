@@ -854,8 +854,8 @@ need no agreement and no choice of record: in a project with beads (a
 `.beads/` directory at the repo root) each is recorded as a ruling
 bead, without asking, as below. Only the user's own rulings become
 ruling beads: never a call an agent took (a `call` line or a
-`calls.md` entry), an entry taken under the grant, a landing yes, or
-an agent's ruling the user only agreed to. The list goes in the final
+`calls.md` entry), an entry taken under the grant, a landing yes with
+or without an amendment, or an agent's ruling the user only agreed to. The list goes in the final
 report, not in a question before it, so it must carry everything the
 record will need once the ledgers are gone. Write an agent's ruling
 into the project's decision record only when the user's reply to the

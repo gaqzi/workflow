@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume (with `claude respawn` of its stopped dispatcher), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume (with `claude respawn` of its stopped dispatcher), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -33,7 +33,10 @@ appending to the project's decisions file, and a plain `bd create` in
 the project), because only you hold the session's pushbacks. One more
 is recording the user's pick in an options message as a ruling bead
 (`bd create`, then `bd close`, in the project's beads; see "Decisions"),
-because only you hold the pick.
+because only you hold the pick. So is searching the ruling beads
+before an options message, with
+`bd list --status closed --label ruling --label asked:<category> --limit 0`
+("Decisions"), because whether you ask at all depends on it.
 Everything else goes to a scout or a worker;
 what reaches you is conclusions and pointers.
 
@@ -822,8 +825,9 @@ nearest of the values listed below, never another), the area
 labels of the bead the question concerned (with none, the
 `area:<area>` labels of the areas the work touches), and any label the
 project's instructions require on every bead. Only the user's own
-answer is recorded: not a call you took, an agent's ruling the user
-only agreed to, or a landing yes. A ruling bead the tracker refuses (its
+answer is recorded, a pick of the option you suggested included: not a
+call you took, a landing yes with or without an amendment, or an
+agent's ruling the user agreed to in reply to a final report. A ruling bead the tracker refuses (its
 `bd create` or `bd close` fails) is listed with its full text in your
 next message, and nothing is retried.
 

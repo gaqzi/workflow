@@ -538,6 +538,8 @@ bd writes owner, created_by and each comment's author itself, not from the text 
 
 Such a call goes through a wrapper, as feedback's scripts/target-bd does. The wrapper cds to the target, ignoring CDPATH, and exits non-zero naming the directory if it cannot. It clears EMAIL and every variable starting with GIT_, BEADS_ or BD_, then execs bd. Skills call only the wrapper. Whoever authors or changes such a skill checks the bd fields it would write against this list.
 
+Exception (the user, 2026-11-20, wf-knhl): workflow:feedback's review reads other repos with `bd -C`; it writes nothing.
+
 \## Rationale
 
 An agent that has to remember to unset variables on every call will eventually forget, and the leak is silent. A wrapper means the skill text needs these details only when it is written.
@@ -549,6 +551,7 @@ A story-definition rule to list every self-recorded field (wf-gul, not taken); p
 #### How it was decided
 
 Decided by the user, 2026-11-03, in place of a story-definition rule (wf-gul): the wrapper keeps the details out of skill text except when a skill is authored.
+Amended 2026-11-20 with the feedback review's read-only bd -C exception, approved by the user ("c: ok"), for wf-2cn9.
 
 ### wf-dkf: Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary
 

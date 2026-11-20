@@ -575,7 +575,8 @@ a closed bead labelled `ruling` and `asked:<category>`, the report
 lists its id and proposes no record (the user: "I feel I am answering
 too many questions right now, where the agent's suggestion is already
 aligned with me most of the time"). Never recorded this way: a call
-an agent took, an entry taken under the grant, a landing yes, an
+an agent took, an entry taken under the grant, a landing yes with or
+without an amendment (feedback's capture files the amendment), an
 agent's ruling the user only agreed to (user approved 2026-11-20). A
 bead the tracker refuses is listed in full and not retried (tenet 4,
 following the refused-close pattern). User text reaches bd through a file, never the shell: the description is written to the scratchpad with the Write tool and passed as `--body-file`; only the title goes on the command line, through a quoted heredoc (as feedback does). The user's
