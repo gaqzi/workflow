@@ -25,6 +25,7 @@ OTHER_BLOCK = "Q"
 OTHER_SESSION = "T"
 SESSION = "S"
 REVIEW_ARGV = ["sleep", "300"]
+EXITING_ARGV = ["true"]
 
 
 class FakeWorld:
@@ -44,6 +45,11 @@ class FakeWorld:
 
     def received(self, block):
         return self.fake.received(SESSION, block)
+
+    def open_review_tab_whose_command_exits(self, label):
+        """The fake closes the tab at once, as Rex does when the command exits."""
+        tab_id = self.fake.open_review_tab(SESSION, label, REVIEW_ARGV)
+        self.fake.close_tab(SESSION, tab_id)
 
     def close(self):
         pass
@@ -120,6 +126,15 @@ class RexWorld:
         while time.monotonic() < deadline and not path.read_bytes():
             time.sleep(0.05)
         return path.read_bytes().decode()
+
+    def open_review_tab_whose_command_exits(self, label):
+        """UNRUN. Opens a review tab running `true`, and waits for Rex to close it."""
+        self.terminal.open_review_tab(self.session, label, EXITING_ARGV)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if self.terminal.find_review_tab(self.session) is None:
+                return
+            time.sleep(0.1)
 
     def close(self):
         subprocess.run(["rex", "kill", self.session, self.other_session], check=False)

@@ -90,6 +90,14 @@ def test_a_review_tab_of_another_session_is_not_found(world):
     assert got is None
 
 
+def test_a_review_tab_whose_command_has_exited_is_no_longer_found(world):
+    world.open_review_tab_whose_command_exits(REVIEW_LABEL)
+
+    got = found(world.terminal.find_review_tab(world.session))
+
+    assert got is None
+
+
 def test_notes_reach_the_named_block_as_a_paste_then_enter_and_no_other_block(world):
     world.terminal.send_notes_to_asker(world.session, world.asker, "# T\nT1: cut")
 
