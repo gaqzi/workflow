@@ -58,8 +58,8 @@ decisions file, a plain `bd create` in the project). Only the session
 holds the pushbacks, so no worker brief is shorter than doing it.
 Answering a status question about a dispatcher-run epic, routing the
 human's answer to one of its listed questions, landing one and resuming
-one read `status`, `questions.md` and, for landing and resume, the
-ledger the same way; answering, landing and resuming also run
+one run the skill's `script/dispatch-status` and, for landing and
+resume, read the ledger at the path it prints, the same way; answering, landing and resuming also run
 `claude respawn` to restore a stopped dispatcher.
 Everything else goes to a scout or a worker.
 
@@ -782,8 +782,7 @@ example teaches those rules and nothing else. The derivation walks
 the brief fields in order.
 
 **A status question about an epic run by a dispatcher is answered per
-epic from its `status` and `questions.md`, never a ledger, cross-checked
-with `claude agents --json --all`; a notice from a dispatcher gets no turn
+epic from `script/dispatch-status`, never a ledger; a notice from a dispatcher gets no turn
 text beyond the "Open for you:" list, so the human sees results and
 decisions, not the coordination.**
 
@@ -833,7 +832,30 @@ stopped session, with no `pid`, and its state label was wrong both ways
 in real use: two dispatchers the one-hour idle rule had stopped showed
 `blocked`, and a live, working one showed `failed` (wf-poqt). The `pid`
 is written by the harness and appears only while the process lives;
-no entry at all also means stopped.
+no entry at all, or a `status` with no `session` line, also means
+stopped. `script/dispatch-status` is the one place this is decided (its
+`dispatcher:` field); the skill text points at the field and never reads
+the listing itself.
+
+**Majordomo reads every dispatch's state through
+`script/dispatch-status`, run by the skill dir's absolute path.** It
+lists one line per epic (with its `story`), `show <epic>` gives the
+`state` and `session`, the branch, worktree and ledger path and the
+epic's `questions.md` (no `story`: the skill takes it from the list
+line), and
+`questions` gives every open entry under its epic. It finds a ledger at
+the project root (`.dispatch/<name>/`) or in a worktree
+(`.claude/worktrees/<name>/.dispatch/<name>/`), since a dispatcher in
+its feature worktree cannot write the project root, so a status answer
+is true wherever a dispatch keeps its files. It reads only; the rules on
+what to do with an answer (send by session id, stop on a failed send,
+restore a stopped dispatcher first) stay in the skill text. Any
+non-zero exit is one sentence with the script's message and ends the
+turn, never a hand read in its place; only `show`'s `no dispatch for
+<epic>` in continue step 1 means nothing to continue. The script
+refuses every command while any epic has two ledgers, so the refusal
+can name another epic. The ledger is still read as a file, at the
+path `show` prints.
 
 **Majordomo restores a stopped dispatcher itself, on the human's answer,
 landing yes or "continue", then sends.** The user: "the point of this

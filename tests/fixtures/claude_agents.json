@@ -1,0 +1,56 @@
+[
+  {
+    "id": "aaaa0001",
+    "cwd": "/work/project-one",
+    "kind": "background",
+    "startedAt": 1780000000001,
+    "sessionId": "aaaa0001-0000-4000-8000-000000000001",
+    "name": "agent-one",
+    "state": "failed"
+  },
+  {
+    "id": "aaaa0002",
+    "cwd": "/work/project-two",
+    "kind": "background",
+    "startedAt": 1780000000002,
+    "sessionId": "aaaa0002-0000-4000-8000-000000000002",
+    "name": "agent-two",
+    "state": "done"
+  },
+  {
+    "id": "aaaa0003",
+    "cwd": "/work/project-two",
+    "kind": "background",
+    "startedAt": 1780000000003,
+    "sessionId": "aaaa0003-0000-4000-8000-000000000003",
+    "name": "agent-three",
+    "state": "done"
+  },
+  {
+    "id": "aaaa0004",
+    "cwd": "/work/project-three",
+    "kind": "background",
+    "startedAt": 1780000000004,
+    "sessionId": "aaaa0004-0000-4000-8000-000000000004",
+    "name": "agent-four",
+    "state": "stopped"
+  },
+  {
+    "id": "aaaa0005",
+    "cwd": "/work/project-three",
+    "kind": "background",
+    "startedAt": 1780000000005,
+    "sessionId": "aaaa0005-0000-4000-8000-000000000005",
+    "name": "agent-five",
+    "state": "done"
+  },
+  {
+    "id": "aaaa0006",
+    "cwd": "/work/project-two",
+    "kind": "background",
+    "startedAt": 1780000000006,
+    "sessionId": "aaaa0006-0000-4000-8000-000000000006",
+    "name": "agent-six",
+    "state": "failed"
+  }
+]

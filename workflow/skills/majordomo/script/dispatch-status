@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Reads every dispatch's state and open questions; writes nothing.
+
+Usage: dispatch-status [show <epic> | questions]
+
+Finds the main checkout from the current directory (any worktree works), then
+reads each dispatch's status file and questions.md wherever the ledger sits:
+.dispatch/<name>/ at the project root, or
+.claude/worktrees/<name>/.dispatch/<name>/ in a worktree.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def parse_status(text):
+    fields = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition(": ")
+        if sep:
+            fields[key] = value
+    return fields
+
+
+def state_word(state):
+    return state.replace(" ", "-")
+
+
+def is_alive(session, agents):
+    if not session:
+        return False
+    return any(
+        session in (agent.get("id"), agent.get("sessionId")) and agent.get("pid")
+        for agent in agents
+    )
+
+
+def count_questions(text):
+    return sum(1 for line in text.splitlines() if line.startswith("## "))
+
+
+def split_questions(text):
+    entries = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+    return ["\n".join(entry).rstrip() for entry in entries]
+
+
+def epic_of(entry):
+    if entry["status"] is None:
+        return entry["dir"]
+    return entry["status"].get("epic", entry["dir"])
+
+
+def list_line(entry, agents):
+    status = entry["status"]
+    if status is None:
+        return f"{entry['dir']} no-status"
+    parts = [epic_of(entry), state_word(status.get("state", "unknown"))]
+    if "story" in status:
+        parts.append(status["story"])
+    parts.append(f"questions:{count_questions(entry['questions'] or '')}")
+    alive = is_alive(status.get("session"), agents)
+    parts.append(f"dispatcher:{'alive' if alive else 'stopped'}")
+    return " ".join(parts)
+
+
+def sort_dispatches(entries):
+    return sorted(entries, key=epic_of)
+
+
+def find_dispatches(epic, entries):
+    return [
+        entry
+        for entry in entries
+        if (entry["status"] is not None and entry["status"].get("epic") == epic)
+        or (entry["status"] is None and entry["dir"].startswith(epic + "-"))
+    ]
+
+
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+SAFE_BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+SAFE_SESSION = re.compile(r"[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def unsafe_ids(entries, branches=None):
+    branches = branches or {}
+    messages = []
+    for entry in entries:
+        ledger = entry["ledger"]
+        if not SAFE_NAME.fullmatch(entry["dir"]):
+            messages.append(f"{ledger}: unsafe directory name {entry['dir']!r}")
+        status = entry["status"]
+        if status is None:
+            continue
+        if "epic" in status and not SAFE_NAME.fullmatch(status["epic"]):
+            messages.append(f"{ledger}: unsafe epic {status['epic']!r}")
+        if "session" in status and not SAFE_SESSION.fullmatch(status["session"]):
+            messages.append(f"{ledger}: unsafe session {status['session']!r}")
+        branch = branches.get(entry["worktree"]) if entry["worktree"] else None
+        if branch is not None and not SAFE_BRANCH.fullmatch(branch):
+            messages.append(f"{ledger}: unsafe branch {branch!r}")
+    return messages
+
+
+def duplicates_for(entries):
+    known_epics = {epic_of(entry) for entry in entries if entry["status"] is not None}
+    ledgers = {}
+    for entry in entries:
+        if entry["status"] is None:
+            epic = next(
+                (known for known in sorted(known_epics) if entry["dir"].startswith(known + "-")),
+                entry["dir"],
+            )
+        else:
+            epic = epic_of(entry)
+        ledgers.setdefault(epic, []).append(entry["ledger"])
+    messages = []
+    for epic in sorted(ledgers):
+        paths = sorted(ledgers[epic])
+        if len(paths) > 1:
+            count = "two" if len(paths) == 2 else str(len(paths))
+            messages.append(f"epic {epic} has {count} ledgers: " + " and ".join(paths))
+    return messages
+
+
+def ambiguity_message(epic, found):
+    if len(found) > 1:
+        paths = sorted(entry["ledger"] for entry in found)
+        return f"epic {epic} has two ledgers: " + " and ".join(paths)
+    return None
+
+
+def parse_worktrees(porcelain):
+    branches = {}
+    path = None
+    for line in porcelain.splitlines():
+        if line.startswith("worktree "):
+            path = line[len("worktree ") :]
+        elif line.startswith("branch ") and path is not None:
+            branches[path] = line[len("branch ") :].removeprefix("refs/heads/")
+    return branches
+
+
+def show_lines(entry, branches):
+    status = entry["status"]
+    worktree = entry["worktree"]
+    return [
+        f"state: {status['state'] if status else 'no-status'}",
+        f"session: {(status or {}).get('session', 'none')}",
+        f"branch: {branches.get(worktree, 'unknown') if worktree else 'unknown'}",
+        f"worktree: {worktree or 'unknown'}",
+        f"ledger: {entry['ledger']}/ledger.md",
+    ]
+
+
+def show_text(entry, branches):
+    return "\n".join(show_lines(entry, branches)) + "\n" + (entry["questions"] or "")
+
+
+def questions_text(entries):
+    sections = []
+    for entry in entries:
+        found = split_questions(entry["questions"] or "")
+        if found:
+            sections.append(f"# {epic_of(entry)}\n" + "\n\n".join(found))
+    return "\n\n".join(sections)
+
+
+def run(command, cwd=None):
+    return subprocess.run(command, capture_output=True, text=True, cwd=cwd)
+
+
+def main_checkout():
+    result = run(["git", "rev-parse", "--git-common-dir"])
+    if result.returncode != 0:
+        fail(f"not in a git repository: {result.stderr.strip()}")
+    common = (Path.cwd() / result.stdout.strip()).resolve()
+    return common.parent
+
+
+def read_optional(path):
+    return path.read_text() if path.is_file() else None
+
+
+def read_dispatch(ledger_dir, worktree):
+    status_text = read_optional(ledger_dir / "status")
+    return {
+        "dir": ledger_dir.name,
+        "status": parse_status(status_text) if status_text is not None else None,
+        "questions": read_optional(ledger_dir / "questions.md"),
+        "ledger": str(ledger_dir),
+        "worktree": worktree,
+    }
+
+
+def discover(root):
+    found = []
+    for ledger in sorted((root / ".dispatch").glob("*/ledger.md")):
+        found.append(read_dispatch(ledger.parent, None))
+    for ledger in sorted((root / ".claude/worktrees").glob("*/.dispatch/*/ledger.md")):
+        worktree = ledger.parent.parent.parent
+        if ledger.parent.name == worktree.name:
+            found.append(read_dispatch(ledger.parent, str(worktree)))
+    return found
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def list_agents():
+    result = run(["claude", "agents", "--json", "--all"])
+    if result.returncode != 0:
+        fail(result.stderr.strip())
+    return json.loads(result.stdout)
+
+
+def main(argv):
+    root = main_checkout()
+    entries = discover(root)
+    porcelain = run(["git", "worktree", "list", "--porcelain"], cwd=root)
+    if porcelain.returncode != 0:
+        fail(porcelain.stderr.strip())
+    branches = parse_worktrees(porcelain.stdout)
+    unsafe = unsafe_ids(entries, branches)
+    if unsafe:
+        fail("\n".join(unsafe))
+    duplicates = duplicates_for(entries)
+    if duplicates:
+        fail("\n".join(duplicates))
+    if not argv:
+        agents = list_agents()
+        for entry in sort_dispatches(entries):
+            print(list_line(entry, agents))
+    elif argv[0] == "show" and len(argv) == 2:
+        found = find_dispatches(argv[1], entries)
+        if not found:
+            fail(f"no dispatch for {argv[1]}")
+        ambiguity = ambiguity_message(argv[1], found)
+        if ambiguity:
+            fail(ambiguity)
+        print(show_text(found[0], branches), end="")
+    elif argv == ["questions"]:
+        text = questions_text(sort_dispatches(entries))
+        if text:
+            print(text)
+    else:
+        fail("usage: dispatch-status [show <epic> | questions]")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

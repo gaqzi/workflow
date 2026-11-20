@@ -12,16 +12,17 @@ instructions to its coordinator as written: read its reference
 files, and when you run a dispatch or land an isolated worker's
 commit, do those coordinator steps yourself, with the files and
 commands they need (below). Another is answering a status question
-about a dispatcher-run epic: read its `status` and `questions.md`
-and run `claude agents --json --all` yourself (see "Running a
+about a dispatcher-run epic: run `<this skill's dir>/script/dispatch-status`
+yourself, by the skill dir's absolute path (see "Running a
 dispatch"). Routing the human's answer to a listed question of such an
-epic is the same: read its `questions.md` and `status` yourself, run
-`claude agents --json --all` to check its dispatcher, and send it. Landing such an epic is the same: read its `status` and
-ledger, run `claude agents --json --all`, and run the git steps of
+epic is the same: run `dispatch-status questions` and `dispatch-status`
+to check its dispatcher, and send it. Landing such an epic is the same: run
+`dispatch-status show <epic-id>` and `dispatch-status`, read the
+ledger at the path `show` prints, and run the git steps of
 the landing bullet yourself. So is
-resuming one the human says to continue: read its `status`,
-`questions.md` and ledger (finding the ledger by `.dispatch/<epic-id>-*/`),
-and run `bd show`, `claude agents --json --all` and `git rev-parse main`,
+resuming one the human says to continue: run `dispatch-status show
+<epic-id>` and `dispatch-status`, read the ledger at the path `show`
+prints, and run `bd show` and `git rev-parse main`,
 yourself. In the answer, landing and continue cases, never for a
 status question, run `claude respawn <session-id>` yourself to
 restore a stopped dispatcher (the restore bullet in "Running a dispatch"). Another exception is
@@ -301,19 +302,28 @@ notice makes you read no file and send no message.
   this way, and the rest is handled as a request of its own.
 - A message that only asks for the state of the epics run by
   dispatchers ("where are we?") is answered per epic, never from a
-  ledger: read each epic's `status` and, when it exists,
-  `questions.md` in `.dispatch/<epic-id>-*/` at the project root
-  yourself, and run
-  `claude agents --json --all` to cross-check that the dispatcher of
-  the session id in its `status` is alive. Show each epic with its
+  ledger: run `dispatch-status` (one line per epic) and
+  `dispatch-status questions` (each epic's `questions.md` entries)
+  yourself. `dispatch-status`, here and everywhere in this skill, is
+  `<this skill's dir>/script/dispatch-status`, run by that absolute
+  path. Show each epic with its
   `state` and, when one runs, its `story`, then each `questions.md` entry in full, question first, as
-  "Decisions" shows a decision. One rule reads the listing here and
-  in the answer, landing and continue bullets: a dispatcher is alive
-  when the listing's entry for its session id has a `pid`, and has
-  stopped when that entry has no `pid` or there is no entry; the
-  entry's state label decides nothing, since it is wrong both ways (a
-  live dispatcher can show `failed`, a stopped one `blocked`). An epic
-  whose `status` has no `session` line counts as stopped. A
+  "Decisions" shows a decision. Here and in the answer, landing and
+  continue bullets, a dispatcher is alive or stopped as its line's
+  `dispatcher:` field says; the script alone decides it. Wherever this
+  skill names a field of an epic's `status` (`state`, its `session`
+  id), take it from `dispatch-status show <epic-id>`, which prints
+  `session: none` for a `status` with no `session` line and `state:
+  no-status` for no `status`, and the epic's `questions.md` after it.
+  `show` prints no `story`: take it from the epic's line in
+  `dispatch-status` with no argument. A line `<dir> no-status` is a
+  dispatch with no `status`, named by its directory, with no
+  `questions:` or `dispatcher:` field: show it as having no
+  dispatcher, with "say continue <epic-id>", the epic id being
+  the directory name minus its slug, confirmed with `bd show` (epic ids
+  contain hyphens, so never split the name on one, and `show` is given
+  the epic id, never the directory name); when `bd` cannot confirm it,
+  ask the human. A
   dispatcher can stop while it waits, after about an hour unattended,
   or at a reboot. Show an epic whose dispatcher has stopped as
   stopped, on its `story` when one runs, with its entries as above,
@@ -323,9 +333,17 @@ notice makes you read no file and send no message.
   the human asks for status, answers, says yes to a landing or says
   to continue, never when this skill loads. The status answer sends
   no message to any dispatcher, restores none, and reads no ledger.
+- When any `dispatch-status` call exits non-zero (the listing fails,
+  an epic has two ledgers, a usage error, `no dispatch for <epic-id>`),
+  tell the human in one sentence with the script's message and stop
+  the turn. Never read a `status`, a `questions.md` or the listing by
+  hand instead. The script refuses every command while any epic has two
+  ledgers, so that refusal may name another epic than the one asked
+  about. The one exception is `no dispatch for <epic-id>` from `show`
+  in continue step 1.
 - Restoring a stopped dispatcher comes before any message the
-  answer, landing or continue bullet sends it, whenever the listing
-  (checked before sending) shows it stopped. Run
+  answer, landing or continue bullet sends it, whenever `dispatch-status`
+  (run before sending) shows it `dispatcher:stopped`. Run
   `claude respawn <session-id>`, with the session id in its `status`.
   The sandbox may block it, as it blocks `claude --bg`: then it costs
   the human one permission prompt, which is recorded, not worked
@@ -346,9 +364,9 @@ notice makes you read no file and send no message.
   line, since the human named the stop, and its fallback start is
   step 6 itself, with nothing sent after it but what step 6 sends.
 - The human's answer to a question listed from an epic run by a
-  dispatcher reaches that dispatcher, never a ledger. Read each such
-  epic's `questions.md` and `status` in `.dispatch/<epic-id>-*/` at the
-  project root yourself. An answer headed `<heading>:`, where a
+  dispatcher reaches that dispatcher, never a ledger. Run
+  `dispatch-status questions` for the open entries, and `dispatch-status
+  show <epic-id>` for the epic's session id, yourself. An answer headed `<heading>:`, where a
   heading is a story id or `<story-id> #<n>` exactly as the file
   shows it (a lone `#2` stays `#2`), that is exactly one open
   entry's heading goes to that entry's epic, except the epic-id entry
@@ -365,9 +383,9 @@ notice makes you read no file and send no message.
   file: the dispatcher records the ruling and removes the entry. If
   that `status` has no `session` line or the send fails, say so in one
   sentence and stop; build no workaround, and the entry stays. Check the
-  listing before sending: a dispatcher it shows stopped (the status
-  bullet's rule) is restored first, as the restore bullet says, and
-  then sent the answer.
+  epic's `dispatcher:` field in `dispatch-status` before sending: a dispatcher it shows stopped is restored first, as the restore bullet says, and
+  then sent the answer. A `<dir> no-status` line has no dispatcher and
+  `show` prints `session: none` for it, so it gets that one sentence.
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
   `status` reads `ready to land`, is the only thing that lands an epic
   run by a dispatcher; a dispatch request does not sign it off. Where
@@ -382,16 +400,17 @@ notice makes you read no file and send no message.
   epics. Otherwise a bare "yes" lands nothing and sends nothing: ask
   which, quoting each open entry's heading and question as for any
   ambiguous answer, and say one or both landings can be named. A yes
-  to an epic whose `status` does not read `ready to land` is one
-  sentence saying so, nothing sent; one whose dispatcher the listing
-  (`claude agents --json --all`, checked before sending each epic's
-  request) shows stopped, by the status bullet's rule, is restored
+  to an epic whose `status` does not read `ready to land`, a `<dir>
+  no-status` line among them, is one sentence saying so, nothing sent; one whose line in `dispatch-status`
+  (run before sending each epic's request) reads `dispatcher:stopped`
+  is restored
   first, as the restore bullet says, and then sent the land request;
-  "not now" leaves the entry open and sends nothing. Read the named epic's `status` and its ledger
-  `.dispatch/<epic-id>-*/ledger.md` at the project root yourself, the
+  "not now" leaves the entry open and sends nothing. Run
+  `dispatch-status show <epic-id>` and read the ledger at the path it
+  prints yourself, the
   ledger for the feature branch; a status question never reads the
-  ledger, landing does. When that glob matches more than one directory,
-  stop and ask which, as continue step 1 does. For each epic in turn, with main checked out in
+  ledger, landing does. When `show` exits non-zero, stop as the
+  non-zero exit bullet above says. For each epic in turn, with main checked out in
   your own working directory (if not, stop and tell the human): send
   the dispatcher, by the session id in its `status`, "land requested,
   main is at <head>, redo steps 1-4", `<head>` being main's head now,
@@ -427,18 +446,20 @@ notice makes you read no file and send no message.
   restore's fallback start only finds its path by step 1). In
   this order, each step stopping the bullet when it says so and
   sending and starting nothing:
-  1. Find `.dispatch/<epic-id>-*/ledger.md` at the project root. None:
-     say there is nothing to continue for that epic. Several: list
-     each path and ask which to continue. One: that is the ledger.
+  1. Run `dispatch-status show <epic-id>`. `no dispatch for
+     <epic-id>`: say there is nothing to continue for that epic. Any
+     other non-zero exit stops as the non-zero exit bullet says.
+     Otherwise its `ledger:` line is the ledger.
   2. Run `bd show <epic-id>`. A closed epic: say it looks finished and
      ask whether to resume it, naming the reply "resume <epic-id>";
      only that reply goes on, at step 3 without asking again, and a
      bare yes is not taken for it.
-  3. Read that directory's `status`, if it exists, and `questions.md`,
-     if it exists, and the ledger for the first story it does not
-     record as landed, and run `claude agents --json --all`. Read the
-     listing by the status bullet's rule. On a turn that sends
-     "continue" or starts a dispatcher, when the story in `status` is
+  3. Take `state`, `session` and the `questions.md` entries from step
+     1's output, read the ledger for the first story it does not
+     record as landed, and run `dispatch-status` for the epic's
+     `dispatcher:` field and `story` (a `<dir> no-status` line has
+     neither). On a turn that sends
+     "continue" or starts a dispatcher, when that line's story is
      one the ledger records as landed or does not have in the chain,
      add the line `Note: status says <story>, the ledger says <story>;
      continuing from the ledger.` The ledger decides where the chain
@@ -454,11 +475,12 @@ notice makes you read no file and send no message.
      full;
      send nothing in those four. `landed`: send it "main landed at
      <head>, close out", `<head>` being main's head now.
-     A stopped dispatcher, with or without an entry in the listing,
+     A dispatcher `dispatch-status` shows stopped
      is restored as the restore bullet says and then sent, by the
      session id in `status`, "continue <epic-id> from <ledger path>",
      whatever its `state`: in `landed` its continue checks main and
-     closes out itself. Its entries stay.
+     closes out itself. Its entries stay. A `<dir> no-status` line has
+     no dispatcher: go to step 6.
   6. When there is no `status` or it has no `session` line, or `claude respawn` exits
      non-zero or its prompt is refused, a new dispatcher is started as the first bullet says, the
      start prompt unchanged and after the same one permission prompt,

@@ -1,0 +1,351 @@
+"""Black-box checks of majordomo's dispatch-status script.
+
+Slow: each test runs the script as a subprocess against a real tmp git repo
+with a real linked worktree, with a fake `claude` first on PATH. The fake
+replays a listing built from tests/fixtures/claude_agents.json, a recording of
+the real `claude agents --json --all`, or exits non-zero with a message.
+
+The fixture has no `pid` on any entry, so the shape of pid (an int, absent
+when the agent is stopped) is taken from the story and checked against the
+real tool by tests/test_claude_agents_contract.py. The listing factory adds
+pid where a test says so.
+
+Where the cases went: alive/stopped, the pid-not-label rule, a session that
+matches either id field, hyphenated states, a status with no session and a
+dispatch with no status file are rules of pure functions, pinned in
+tests/test_dispatch_status.py. This file keeps the wiring: the first
+scenario (the one black-box row), the same answer from any checkout, show,
+questions, the refusals and the failing listing.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.slow
+
+SCRIPT = (
+    Path(__file__).resolve().parent.parent
+    / "workflow/skills/majordomo/script/dispatch-status"
+)
+RECORDING = Path(__file__).resolve().parent / "fixtures/claude_agents.json"
+
+GIT_IDENTITY = {
+    "GIT_AUTHOR_NAME": "Quinn",
+    "GIT_AUTHOR_EMAIL": "quinn@example.test",
+    "GIT_COMMITTER_NAME": "Quinn",
+    "GIT_COMMITTER_EMAIL": "quinn@example.test",
+}
+
+
+def agents_listing(*overrides):
+    """A listing from the recorded entries, one override dict per entry.
+
+    Each override sets id, sessionId, state and pid; a pid of None leaves the
+    key out, as the real tool does for a stopped agent.
+    """
+    recorded = json.loads(RECORDING.read_text())
+    listing = []
+    for entry, override in zip(recorded, overrides):
+        merged = {**entry, **override}
+        if merged.get("pid", 0) is None:
+            del merged["pid"]
+        listing.append(merged)
+    return listing
+
+
+def default_listing():
+    return agents_listing(
+        {"id": "aaaa0001", "sessionId": "aaaa0001", "state": "running", "pid": 4242},
+        {"id": "bbbb0002", "sessionId": "bbbb0002", "state": "waiting", "pid": None},
+    )
+
+
+def status_file(epic, session, state, story=None):
+    lines = [f"epic: {epic}", f"session: {session}", f"state: {state}"]
+    if story:
+        lines.append(f"story: {story}")
+    lines += ["questions: 0", "written: 2026-11-20T10:00"]
+    return "\n".join(lines) + "\n"
+
+
+def write_ledger(ledger_dir, status=None, questions=None):
+    ledger_dir.mkdir(parents=True)
+    (ledger_dir / "ledger.md").write_text("# ledger\n")
+    if status is not None:
+        (ledger_dir / "status").write_text(status)
+    if questions is not None:
+        (ledger_dir / "questions.md").write_text(questions)
+
+
+B_QUESTIONS = "## B.1: Which date format?\nISO or local?\n"
+A_QUESTIONS = "## A.2: Keep the old flag?\nIt is still read by the cron job.\n"
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        env={**os.environ, **GIT_IDENTITY},
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    git(root, "commit", "-q", "--allow-empty", "-m", "first")
+    worktree = root / ".claude/worktrees/B-beta"
+    git(root, "worktree", "add", "-q", "-b", "worktree-B-beta", str(worktree))
+    write_ledger(
+        root / ".dispatch/A-alpha",
+        status_file("A", "aaaa0001", "running", "A.2"),
+    )
+    write_ledger(
+        worktree / ".dispatch/B-beta",
+        status_file("B", "bbbb0002", "waiting on the human"),
+        B_QUESTIONS,
+    )
+    return root
+
+
+def dispatch_status(tmp_path, cwd, args=(), listing=None, claude_error=None):
+    """Run the script with a fake claude first on PATH; combined output."""
+    code, stdout, stderr = run_script(tmp_path, cwd, args, listing, claude_error)
+    return code, stdout + stderr
+
+
+def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None):
+    """Run the script with a fake claude first on PATH; code, stdout, stderr."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    recorded = tmp_path / "listing.json"
+    recorded.write_text(json.dumps(default_listing() if listing is None else listing))
+    fake = bin_dir / "claude"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"error = {claude_error!r}\n"
+        "if error:\n"
+        "    sys.stderr.write(error + '\\n')\n"
+        "    sys.exit(1)\n"
+        f"sys.stdout.write(open({str(recorded)!r}).read())\n"
+    )
+    fake.chmod(0o755)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        cwd=cwd,
+        env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode, result.stdout, result.stderr
+
+
+FIRST_SCENARIO = (
+    "A running A.2 questions:0 dispatcher:alive\n"
+    "B waiting-on-the-human questions:1 dispatcher:stopped\n"
+)
+
+
+def test_the_list_shows_every_dispatch_wherever_its_files_are(tmp_path, repo):
+    assert dispatch_status(tmp_path, repo) == (0, FIRST_SCENARIO)
+
+
+def test_the_list_gives_the_same_answer_from_a_worktree(tmp_path, repo):
+    worktree = repo / ".claude/worktrees/B-beta"
+
+    assert dispatch_status(tmp_path, worktree) == (0, FIRST_SCENARIO)
+
+
+def test_show_gives_one_epic_in_full_with_its_questions(tmp_path, repo):
+    worktree = repo / ".claude/worktrees/B-beta"
+
+    assert dispatch_status(tmp_path, repo, ["show", "B"]) == (
+        0,
+        (
+            "state: waiting on the human\n"
+            "session: bbbb0002\n"
+            "branch: worktree-B-beta\n"
+            f"worktree: {worktree.resolve()}\n"
+            f"ledger: {worktree.resolve()}/.dispatch/B-beta/ledger.md\n"
+            "## B.1: Which date format?\n"
+            "ISO or local?\n"
+        ),
+    )
+
+
+def test_questions_lists_open_questions_under_their_epic(tmp_path, repo):
+    (repo / ".dispatch/A-alpha/questions.md").write_text(A_QUESTIONS)
+
+    assert dispatch_status(tmp_path, repo, ["questions"]) == (
+        0,
+        (
+            "# A\n"
+            "## A.2: Keep the old flag?\n"
+            "It is still read by the cron job.\n"
+            "\n"
+            "# B\n"
+            "## B.1: Which date format?\n"
+            "ISO or local?\n"
+        ),
+    )
+
+
+@pytest.mark.parametrize("args", [[], ["show", "B"]], ids=["list", "show B"])
+def test_an_epic_with_two_ledgers_is_refused_naming_both(tmp_path, repo, args):
+    write_ledger(
+        repo / ".dispatch/B-old",
+        status_file("B", "bbbb0002", "waiting on the human"),
+    )
+    worktree = repo / ".claude/worktrees/B-beta"
+
+    code, output = dispatch_status(tmp_path, repo, args)
+
+    assert (code != 0, str(repo / ".dispatch/B-old") in output) == (True, True)
+    assert str(worktree.resolve() / ".dispatch/B-beta") in output
+
+
+def test_show_of_an_epic_with_no_dispatch_is_refused(tmp_path, repo):
+    assert dispatch_status(tmp_path, repo, ["show", "D"]) == (1, "no dispatch for D\n")
+
+
+def test_a_listing_that_fails_stops_the_command_before_any_epic_line(tmp_path, repo):
+    assert dispatch_status(tmp_path, repo, claude_error="unable to list agents") == (
+        1,
+        "unable to list agents\n",
+    )
+
+
+def test_show_of_an_epic_with_a_status_ledger_and_a_no_status_ledger_is_refused(
+    tmp_path, repo
+):
+    write_ledger(
+        repo / ".dispatch/wf-aaa-one", status_file("wf-aaa", "aaaa0001", "running")
+    )
+    write_ledger(repo / ".dispatch/wf-aaa-old")
+
+    code, output = dispatch_status(tmp_path, repo, ["show", "wf-aaa"])
+
+    assert (
+        code != 0,
+        str(repo / ".dispatch/wf-aaa-one") in output,
+        str(repo / ".dispatch/wf-aaa-old") in output,
+    ) == (True, True, True)
+
+
+def test_unrelated_no_status_directories_with_hyphenated_ids_list_separately(
+    tmp_path, repo
+):
+    write_ledger(repo / ".dispatch/wf-aaa-one")
+    write_ledger(repo / ".dispatch/wf-bbb-two")
+
+    assert dispatch_status(tmp_path, repo) == (
+        0,
+        FIRST_SCENARIO + "wf-aaa-one no-status\nwf-bbb-two no-status\n",
+    )
+
+
+def refuse_session(repo):
+    (repo / ".dispatch/A-alpha/status").write_text(
+        status_file("A", "x; touch /tmp/p", "running", "A.2")
+    )
+    return "session", repo / ".dispatch/A-alpha"
+
+
+def refuse_epic(repo):
+    (repo / ".dispatch/A-alpha/status").write_text(
+        status_file("A$(id)", "aaaa0001", "running", "A.2")
+    )
+    return "epic", repo / ".dispatch/A-alpha"
+
+
+def refuse_directory(repo):
+    write_ledger(repo / ".dispatch/wf-x$(id)-y")
+    return "directory name", repo / ".dispatch/wf-x$(id)-y"
+
+
+def refuse_branch(repo):
+    worktree = repo / ".claude/worktrees/B-beta"
+    git(worktree, "branch", "-m", "worktree-B-beta", "x$(id)")
+    return "branch", worktree / ".dispatch/B-beta"
+
+
+@pytest.mark.parametrize(
+    "unsafe, args",
+    [
+        pytest.param(refuse_session, [], id="a session with shell text in the list"),
+        pytest.param(
+            refuse_epic, [], id="an epic with command substitution in the list"
+        ),
+        pytest.param(
+            refuse_directory,
+            [],
+            id="a directory name with command substitution in the list",
+        ),
+        pytest.param(refuse_session, ["show", "A"], id="an unsafe session in show"),
+        pytest.param(
+            refuse_session, ["questions"], id="an unsafe session in questions"
+        ),
+        pytest.param(
+            refuse_branch,
+            ["show", "B"],
+            id="a worktree branch with command substitution in show",
+        ),
+    ],
+)
+def test_an_unsafe_id_is_refused_naming_the_field_and_ledger_with_nothing_printed(
+    tmp_path, repo, unsafe, args
+):
+    field, ledger = unsafe(repo)
+
+    code, stdout, stderr = run_script(tmp_path, repo, args)
+
+    assert (code != 0, stdout, f"unsafe {field}" in stderr, str(ledger) in stderr) == (
+        True,
+        "",
+        True,
+        True,
+    )
+
+
+def fake_git_whose_worktree_list_fails(tmp_path, message):
+    """A git first on PATH that is the real git except for `worktree list`."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    fake = bin_dir / "git"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import os, sys\n"
+        "if sys.argv[1:3] == ['worktree', 'list']:\n"
+        f"    sys.stderr.write({message!r} + '\\n')\n"
+        "    sys.exit(1)\n"
+        f"os.execv({shutil.which('git')!r}, ['git', *sys.argv[1:]])\n"
+    )
+    fake.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    "args", [[], ["show", "B"], ["questions"]], ids=["list", "show", "questions"]
+)
+def test_a_failing_worktree_listing_stops_the_command_with_gits_message(
+    tmp_path, repo, args
+):
+    fake_git_whose_worktree_list_fails(tmp_path, "fatal: worktree list broke")
+
+    code, stdout, stderr = run_script(tmp_path, repo, args)
+
+    assert (code != 0, stdout, "fatal: worktree list broke" in stderr) == (
+        True,
+        "",
+        True,
+    )
