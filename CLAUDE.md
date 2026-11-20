@@ -3,7 +3,7 @@
 Agents commit on their own branches without asking. Landing on main
 needs the user's approval in the same conversation: show the diff or
 describe it, ask, and merge only after a yes. Each approval covers one
-landing.
+landing, unless the user asks otherwise.
 
 ## BRANCHES
 
