@@ -152,13 +152,15 @@ commit-style owns the mechanics and works without dispatch. dispatch owns
 who and when. During a story's passes and fix rounds the implementer only
 creates fixups. Once the story's last re-review is clean, the coordinator
 tells the implementer to land, and the implementer squashes in its own
-worktree and runs the test command on every commit with
-`git rebase --exec` onto the feature branch; the coordinator only
+worktree, then rebases onto the feature branch with the test command run
+on every commit by dispatch's `rebase-and-exec-per-commit` script, which
+wraps `git rebase --exec` and aborts on a failure; the coordinator only
 fast-forwards the feature branch. A conflict or a failing commit there is
 aborted and becomes a fix round for that implementer. For the feature, the
 coordinator squashes in the feature's worktree at landing, after the last
 re-review and before the rebase onto main, and runs the test command on
-every commit with `git rebase --exec`; a conflict or a failing commit
+every commit with `rebase-and-exec-per-commit`, again when it rebases onto
+a moved main; a conflict or a failing commit
 there goes to the feature's fix-round implementer.
 
 \## Rationale
@@ -188,6 +190,23 @@ squash moves to its implementer. The user: "t70: I honestly don't care,
 whatever creates less work for implementer and as long as tests keep
 passing"; the option was the coordinating session's call on those two
 criteria, not the user's pick.
+Amended 2026-11-20 for wf-r03q.7: per-commit tests run through dispatch's
+`rebase-and-exec-per-commit` script, because the harness refuses `git rebase --exec` from a
+worktree-isolated agent and from a session pinned by EnterWorktree (probes
+2026-11-20). The script runs git where the harness's isolation guard cannot see
+it; the user accepted that for this script only, which overrides tenet 6 for it.
+Landing on main stays a plain fast-forward with no tests. The user, T93: "during
+rebase, we need to figure out how to make sure they run properly". T99: "I don't
+actually mind if it's done as --exec under the hood, because it might be the most
+practical way. I think it's a pragmatic thing to give us what we want, while also
+removing a lot of extra steps for all other steps of the implementation. I have
+had this in the past amongst my own scripts, but they all also depended on running
+during rebase, so it all seems fine. ... I'm good with A". On landing: "when I want
+to land stuff, I want to land, nothing else". T100: "R, then we probably
+should name it `rebase-and-run-per-commit &lt;cmd>` or something along those lines,
+so it's explciit what it does". T102: "R, `rebase-and-exec-per-commit` maybe
+that's even clearer that it's a wrapper? let's make our own, it's lean and mean
+for what we need to work around".
 
 ### wf-njm: One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits
 
