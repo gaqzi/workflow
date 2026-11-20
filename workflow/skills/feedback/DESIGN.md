@@ -14,12 +14,12 @@ when the user's message says "land the plane" (decision wf-zs6), in
 any session; `/feedback` is the exception for a session that closes
 no other way. A point no text covers, or covers only partly, is filed
 in the project it came up in, labeled `feedback:uncovered`, with the text that
-covered it and a guess at the tier its rule would belong to. Distilling,
+covered it and a guess at the tier its rule would belong to. The feedback review,
 on the user's request, groups those beads across one or several
 projects and puts each preference that came up three times to the user
 as a candidate rule. The user wants to find the preferences no tenet
 or skill expresses yet, and something that knows how to read them
-back when distilling.
+back when reviewing.
 
 Goals, in priority order:
 
@@ -27,12 +27,12 @@ Goals, in priority order:
 2. Each item lands against the skill it concerns, with the user's
    words verbatim, so the later pass has the raw example.
 3. A preference no text covers is recorded where it can be collected,
-   and a distill pass can tell when it has recurred.
+   and the review can tell when it has recurred.
 4. Capture costs the user nothing at the close of a session.
 
 Non-goals:
 
-- Writing or applying a rule. Distilling proposes candidates and
+- Writing or applying a rule. The review proposes candidates and
   writes nothing; the rule is the user's to make.
 - Moving an item between repos. The user moves a `feedback:uncovered` bead to
   the skills repo or an engineering skill's repo by hand when
@@ -229,7 +229,7 @@ Non-goals:
   this repo, every workflow skill), plus `asked:<category>` (absent
   for none), filed with plain `bd` in the
   project directory, with no match check: a repeat is a new
-  bead, which is what distilling counts. Its description carries
+  bead, which is what the review counts. Its description carries
   `Covers: none` or `partly <text>` and `Tier guess: how-to-build |
   engineering | project` (process shipped with the workflow plugin;
   how code is shaped in any project; what one project is about, kept
@@ -249,14 +249,27 @@ Non-goals:
   Uncovered beads are verbatim, as project items are.
   The tier definitions name no engineering skill by name: the
   generic-feedback eval treats such a name as identifying.
-- Distilling runs only on the user's request and only reads. It reads
-  the repos the user names, else the session's project, each with `bd
-  -C <repo>` (open `feedback:uncovered` beads, then each bead's comments),
-  reading once each set of repos whose `.beads/metadata.json`
+- The feedback review runs only on the user's request (review the
+  feedback, distill feedback, triage feedback) and only reads. It
+  reads every open bead labelled `feedback` and `triage`: in the target
+  through `target-bd`, and in each repo the user names, else the
+  session's project, each with `bd -C <repo>` (then each bead's
+  comments), reading once each set of repos whose `.beads/metadata.json`
   `project_id` is equal, since on the shared Dolt server each project
-  is its own database and a worktree shares its repo's. A named repo
+  is its own database and a worktree shares its repo's; a repo whose
+  `project_id` equals the target's is read once, through `target-bd`.
+  The `bd -C` is an exception to wf-0hx, ruled by the user on
+  2026-11-20 for the feedback review's reads across repos only: "keep
+  the bd -C for these reads, the review across repos is a special case
+  so I'm okay with this exception for now and good to keep it focused
+  on this one use-case and not general." No other call in SKILL.md
+  uses it. A named repo
   without its own `.beads`, or a failed call, stops the run with what
   failed and shows no groups: a count missing a repo would undercount.
+  Each bead is one kind (uncovered, project item, skill item) and is
+  grouped only within its kind, uncovered and project items together;
+  a candidate shows its category counts, blocks without a `Category:`
+  line as unrecorded.
   Beads are grouped by preference with Filing's grouping test over
   titles and Rule guesses; a group's count is its Situation blocks.
   A group of three or more (tenet 5's threshold) is put to the user
@@ -470,7 +483,7 @@ and real use:
   not a decisions-file entry. In the skills repo itself it becomes a
   bead there. (beads-no-convention covers a project with `.beads` and
   no convention.)
-- Distilling over two repos, one a worktree of the other, reads one
+- The review over two repos, one a worktree of the other, reads one
   database; with three Situations of one preference it shows one
   candidate with its tier and writes nothing. A named repo
   without `.beads` stops it before any read.

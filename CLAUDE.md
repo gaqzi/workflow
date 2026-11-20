@@ -200,8 +200,10 @@ Labels this project uses beyond the workflow's own (`feedback`,
   whose point no text covers, or covers only partly, filed in the
   project it came up in with its `Covers:` and `Tier guess:` lines. It
   stays until the human moves it to the repo its rule belongs in or
-  turns it into a rule. `bd list --label feedback:uncovered` lists what
-  the distill pass reads; `bd list --label-pattern 'feedback:*'` lists
+  turns it into a rule. `bd list --label feedback:uncovered` lists the
+  uncovered items, which the feedback review (workflow:feedback,
+  "Reviewing feedback") reads with every other open bead labelled
+  feedback and triage; `bd list --label-pattern 'feedback:*'` lists
   every label the feedback process owns.
 - `review:below-bar` (owned by dispatch's review triage, and by any
   review that defers a finding under tenet 9): the one unclosed
