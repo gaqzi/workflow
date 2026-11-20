@@ -41,6 +41,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-0n9 | Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code | dispatch, repo |
 | wf-f8qc | A cost hit in the work is filed only when it will come back after the session; a one-off is fixed now or passed in the handoff | beads-workflow, feedback, project-setup |
 | wf-n0xk | A memory settles only a question of fact; a call that is the user's is never settled by a memory | dispatch, majordomo |
+| wf-mfkq | A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it | dispatch, majordomo |
 
 ## Accepted
 
@@ -789,6 +790,30 @@ The user, 2026-11-20: "agreed, between majordomo and dispatcher and memory only 
 #### How it was decided
 
 Raised by the security review of epic wf-3srb's feature diff as a question on wf-3srb.1; the user answered on 2026-11-20 and approved this text the same day. The last Decision bullet (filed only for an observed fact) was proposed by the coordinating session and approved by the user with the rest. The skill text for the first four bullets landed on main in 232b714.
+
+### wf-mfkq: A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it
+
+Areas: dispatch, majordomo
+
+\## Context
+The user asked that text they approve is always shown, not summarized (wf-z6wn.4). Applied to landing asks, that put a whole epic's diff in front of them. The user, 2026-11-20: "if the diff is big I am better off checking outside. I don't want to be overwhelmed by diff text most of the time, only when it's short".
+
+\## Decision
+\- A landing ask shows the diff in full when it changes 40 lines or fewer.
+\- A longer diff is described in a few lines, with its size and the `git diff &lt;base>..&lt;head>` command.
+\- Text the user is asked to approve (a rule's wording, a decision) is still shown in full, whatever its length.
+\- 40 is a starting number, not a measured one. Change it when use shows it is wrong.
+
+\## Rationale
+The user, on the number: "40 is a wild stab in the dark as a number so it's not hugely important that it's 40 it's just to give it something concrete". A number keeps two agents from judging the same diff differently.
+
+\## Alternatives Considered
+\- Always show the diff. The user is overwhelmed and skips it.
+\- "Show it when it is short", no number. Agents differ on the same diff.
+
+#### How it was decided
+
+Raised as a question on wf-z6wn.4 during the wf-z6wn dispatch; the user answered and approved this text on 2026-11-20. The skill text landed on main in 66effe0 (majordomo "Commits", the dispatcher landing bullet, majordomo DESIGN.md).
 
 ## To decide
 
