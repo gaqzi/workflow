@@ -373,6 +373,20 @@ versus permanent failures unnamed, a mechanism named but not specified
 ("fake the clock" against a Redis TTL), a story contradicting the epic,
 parallel stories editing one function, test mechanics in scenarios.
 
+**Each story is checked against the decisions and tenets of the areas
+it touches, and names the inputs of any judgment it hands an agent.**
+The areas are the bead's `area:` labels plus the areas whose dirs hold
+a file the story names; the check covers recorded decisions and the
+tenets in the project's CLAUDE.md, not neighbouring skill texts (the
+user's ruling). A clash is removed, or the story names the decision or
+tenet and which wins; a story that would win is the user's open
+decision. Evidence (wf-3qvf): in wf-3srb a disputed finding's settling
+under the unattended grant, and a bd memory outranking the human's
+ruling, reached the human only after review; in wf-z6wn three more
+questions came from a story's rule clashing with a neighbouring text. The
+user's aim: dispatch should not return with questions that were, or
+should have been, settled during definition.
+
 **The core is the short path; the long path loads on demand.**
 SKILL.md holds what every run needs: Before starting, Goal, the story
 shape, scenarios, the handoff checklist, and filing. Verification,

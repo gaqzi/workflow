@@ -242,6 +242,15 @@ session starts the worker at once and does not load dispatch first
 beads the session called wf-q6b, wf-429 and wf-0hw ready and spawned
 workers though none had acceptance; the worker route had no check, since
 dispatch's check (dispatch SKILL.md) is reached only by code stories.
+The readiness worker also runs story-definition's checklist item on
+decisions and tenets over the bead, reading its files as on main, and
+a mechanism that clashes with a decision or tenet the bead does not
+name makes it not ready (wf-3qvf), because the user does not want
+dispatch to come back with questions that were, or should have been,
+settled already; in wf-3srb and wf-z6wn such clashes reached the human
+only after review. The worker points at the item rather than restating
+it, so the rule lives in one place; dispatch's own pre-dispatch check
+adds no decision check (the user: "it'd be wasteful").
 `triage` marks a bead not yet through definition (it is not put on one
 that has been); feedback and project-setup apply it to new items.
 Investigation and one-off questions skip the flow. A worker on sonnet

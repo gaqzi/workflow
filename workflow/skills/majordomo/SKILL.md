@@ -131,14 +131,19 @@ bead the work will build (each bead of an epic or chain, and each
 story added to it), start a read-only `workflow:worker` to check it.
 You judge nothing about the bead's contents yourself. Its brief: read
 the bead's labels, description, acceptance, epic and the files it
-names; edit
+names, as they are on main now; load `workflow:story-definition` and
+run its Handoff checklist item on decisions and tenets over the bead;
+edit
 nothing; report whether the bead is ready, whether it is a
 standalone skill-text story by the rules above, and its type (epic or
-not). For a bead that is not
+not). A named mechanism that clashes with a decision or tenet the
+bead does not name (by id or tenet number, with which wins) makes it
+not ready; the report names the mechanism, the decision id or tenet
+number, and that decision's or tenet's sentence it clashes with. For a bead that is not
 ready it names what is missing (the `triage` label, the missing why,
-the missing acceptance, or the open behaviour, named), loads
-`workflow:story-definition`, and returns in the same report its
-suggested questions and acceptance for the human.
+the missing acceptance, the open behaviour, or the clash, named), and
+returns in the same report its suggested questions and acceptance
+for the human.
 
 A bead that is not ready is not started. Relay what is missing and the
 worker's suggestions, and offer a story-definition interview on it,
