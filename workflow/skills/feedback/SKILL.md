@@ -43,11 +43,16 @@ writes it to run the same review.
   (see "Whose item it is"), and the user accepted that suggestion in
   words that pick or name it ("Go with B", "Yes, call it that"). It is
   always an uncovered item, with `Covers: none`.
+- An approval the user changed or added to: you asked a question and
+  the user said yes with a change or an addition ("Yes, but tag the
+  commit with the bead id"). It is filed like a pushback, sorted by
+  "Whose item it is", with the user's words as `User said:` and the
+  reason they gave, if any, in `Why:`.
 
 An improvement idea of your own, with no observed cost, is not an item
-and is not filed. Any other agreement files nothing: an approval of
-what a text covers, or a go-ahead that names no suggestion ("Looks
-right, continue"). A session with no items files nothing.
+and is not filed. A plain approval files nothing, whether of what a
+text covers or of a go-ahead that names no suggestion ("Looks right,
+continue"). A session with no items files nothing.
 
 The skill an item concerns is the workflow skill whose rule or text
 the pushback is about, not merely one that was loaded: when several
@@ -140,6 +145,32 @@ the skill asks for a skill's item. The user's reply to a shown item is
 handled where it arrives, starts no new capture run and prints no counts
 line.
 
+## The question's category
+
+Every Situation block has a `Category:` line directly after `Step:`.
+It names the kind of question you asked that the user's words
+answered, as one of these values:
+
+- `commit-land`: commit, land, merge or push
+- `scope`: what is in or out of the work
+- `freeze-text`: wording to be frozen
+- `technical`: how to build or fix it
+- `process`: how the work is run
+- `undefined-behaviour`: behaviour no text defines
+- `taste-wording`: taste, wording or naming
+- `cost`: a cost gate
+- `other`: anything else; intent, why, acceptance and readiness
+  questions fall here
+- `none`: the pushback answered no question, or the item (a defect
+  observed in a run) has no question behind it
+
+Pick the nearest value; never invent another.
+
+A new bead gets the label `asked:<category>` of its first Situation
+block, placed after any `area:` label. `none` gets no `asked:` label.
+A Situation block added as a comment to an open bead changes none of
+its labels.
+
 ## Recording an uncovered item
 
 An uncovered item goes to the project's beads when the project has a
@@ -157,7 +188,8 @@ project directory, the description through a scratchpad file). Label
 it `feedback`, `feedback:uncovered` and `triage`, plus `area:<skill-name>` when
 its `Skill:` line names a skill that is an exact key under `areas` in
 the project's `.beads/workflow-project-areas.json` and matches
-`^[a-z0-9-]+$`, and nothing else; never guess another area. There is no
+`^[a-z0-9-]+$`, plus `asked:<category>` unless it is `none` (see "The
+question's category"), and nothing else; never guess another area. There is no
 match check against open beads: a repeat in a later session is a new
 bead, and "Distilling" counts it. The description holds these lines,
 in this order, with one Situation block per item:
@@ -170,6 +202,7 @@ Covers: <none, or partly <the text that covers part of it>>
 Tier guess: <how-to-build | engineering | project>
 Situation:
   Step: <the phase, section or checklist item it arose in>
+  Category: <commit-land | scope | freeze-text | technical | process | undefined-behaviour | taste-wording | cost | other | none>
   Proposed: <what was proposed or done, quoting a named item as worded>
   User said: "<the user's words, verbatim>"
 ```
@@ -186,9 +219,11 @@ bd create "$(cat <<'__BD_INPUT__'
 <title>
 __BD_INPUT__
 )" \
-  --type task --labels '<feedback,feedback:uncovered,triage, or feedback,feedback:uncovered,triage,area:<skill-name>>' \
+  --type task --labels '<labels>' \
   --body-file <scratchpad file holding the description>
 ```
+
+`<labels>` is the comma-joined labels listed above, in this order: `feedback`, `feedback:uncovered`, `triage`, then `area:<skill-name>` when it applies, then `asked:<category>` unless it is `none`.
 
 This create is a call to the project's beads, not to the target, even
 when the project is the target, so "When a call fails" does not
@@ -246,7 +281,8 @@ target's database. Label it `feedback`, plus `area:<area>` with the
 area the user named when the project has
 `.beads/workflow-project-areas.json` and the area is an exact key
 under `areas` in that file and matches `^[a-z0-9-]+$`; any other area
-is not used. Add `triage` always: the bead is a new item with no
+is not used. Add `asked:<category>` unless it is `none` (see "The
+question's category"), after the area label when there is one. Add `triage` always: the bead is a new item with no
 acceptance the user has settled, and `triage` says so. No other label.
 Never label a project item `area:<skill-name>`: the project's areas are its own, and the
 skill's name goes in the description only. The title is the rule, as
@@ -260,6 +296,7 @@ Project-specific: yes
 Covers: <the project's text that covers the point>
 Situation:
   Step: <the phase, section or checklist item it arose in>
+  Category: <commit-land | scope | freeze-text | technical | process | undefined-behaviour | taste-wording | cost | other | none>
   Proposed: <what the skill proposed or did, quoting a named item as worded>
   User said: "<the user's words, verbatim>"
 ```
@@ -272,9 +309,11 @@ bd create "$(cat <<'__BD_INPUT__'
 <title>
 __BD_INPUT__
 )" \
-  --type task --labels '<feedback,triage, or feedback,area:<area>,triage>' \
+  --type task --labels '<labels>' \
   --body-file <scratchpad file holding the description>
 ```
+
+`<labels>` is the comma-joined labels listed above, in this order: `feedback`, `area:<area>` when it applies, `asked:<category>` unless it is `none`, `triage`.
 
 ## Where it goes
 
@@ -382,7 +421,8 @@ file as well, written with the Write tool to the session scratchpad:
 ```
 
 File one open task bead per concept without a match, labeled `feedback` and
-`area:<skill-name>` and `triage` (a new item has no acceptance the user
+`area:<skill-name>` and `asked:<category>` unless it is `none` (see
+"The question's category") and `triage` (a new item has no acceptance the user
 has settled), plus `source:external` when the session's project is not
 the target (see "Feedback that leaves the project"), with no other
 label. A comment added to an open bead changes none of its labels.
@@ -401,6 +441,7 @@ Why: <the reasons the user gave, and the edge cases the situations show>
 Covers: <skill-name>: <the section that covers the point>
 Situation:
   Step: <the phase, section or checklist item it arose in>
+  Category: <commit-land | scope | freeze-text | technical | process | undefined-behaviour | taste-wording | cost | other | none>
   Proposed: <what the skill proposed or did, quoting a named item as worded>
   User said: "<the user's words, verbatim>"
 ```
@@ -417,9 +458,11 @@ the title, which you wrote, goes on the command line:
 <title>
 __BD_INPUT__
 )" \
-  --type task --labels '<feedback,area:<skill-name>,triage, or feedback,area:<skill-name>,triage,source:external>' \
+  --type task --labels '<labels>' \
   --body-file <scratchpad file holding the description>
 ```
+
+`<labels>` is the comma-joined labels listed above, in this order: `feedback`, `area:<skill-name>`, `asked:<category>` unless it is `none`, `triage`, then `source:external` when it applies.
 
 ## Ending the run
 

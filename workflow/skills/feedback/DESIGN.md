@@ -72,9 +72,25 @@ Non-goals:
   agent's that no text covers (the user's words pick or name it) is
   also an item, always uncovered with `Covers: none`: the user chose
   it over scoring every response, as a cheaper way to surface the
-  preferences no tenet states. Any other agreement (an approval of
-  what a text covers, a go-ahead naming no suggestion) files nothing,
-  so an ordinary "continue" does not flood the project.
+  preferences no tenet states. An approval the user changed or added
+  to ("yes, but tag the commit") is also an item, filed like a
+  pushback: an amendment is the user correcting something a rule
+  should settle (decision wf-f8qc), and the repeats show which rule
+  is missing. A plain approval (of what a text covers, or a go-ahead
+  naming no suggestion) files nothing, so an ordinary "continue" does
+  not flood the project. Costs an agent hits stay with
+  beads-workflow's create check; feedback files only what the user
+  said.
+- Every Situation block holds a `Category:` line, the kind of question
+  the user answered (commit-land, scope, freeze-text, technical,
+  process, undefined-behaviour, taste-wording, cost, other, or none
+  for a pushback that answered no question or an item with no
+  question behind it, such as an observed defect). Each value has a
+  short gloss in SKILL.md, from the epic's table, so two agents file
+  one question under one value. A new bead is labeled
+  `asked:<category>` of its first Situation, after `area:`; none gets
+  no label; a comment changes no label. This lets a later review count
+  which gate the user keeps amending.
 - The skill an item concerns is the workflow skill whose rule or
   text the pushback is about, not merely one loaded at the time
   (a dispatch session usually has several), named without the plugin prefix. That name is
@@ -102,7 +118,8 @@ Non-goals:
   are. A call the sandbox refuses is not a failed call: it is rerun
   that way and not counted as failed.
 - Item bead: one open task per concept, labels `feedback`,
-  `area:<skill-name>` and `triage`, plus `source:external` when filed
+  `area:<skill-name>`, `asked:<category>` (absent for none) and
+  `triage`, plus `source:external` when filed
   from another project (below), no other label, never `--type
   decision`. `triage` marks a bead that has not been through definition
   and has no acceptance the human settled (wf-7ad): a feedback item is
@@ -209,7 +226,8 @@ Non-goals:
   question. It is one open task per concept (Filing's grouping test),
   labeled `feedback`, `feedback:uncovered` and `triage`, plus `area:<skill-name>`
   only when that name is an exact key of the project's areas file (in
-  this repo, every workflow skill), filed with plain `bd` in the
+  this repo, every workflow skill), plus `asked:<category>` (absent
+  for none), filed with plain `bd` in the
   project directory, with no match check: a repeat is a new
   bead, which is what distilling counts. Its description carries
   `Covers: none` or `partly <text>` and `Tier guess: how-to-build |
@@ -278,10 +296,12 @@ Non-goals:
   with plain `bd` in the project directory (the project's own
   database, not run from the target's directory and not through the
   wrapper), labeled `feedback` plus, only
-  with the areas file, `area:<the area the user named>`, plus `triage`,
-  and no other label. The area is used only when it is an exact key of the areas
+  with the areas file, `area:<the area the user named>`, plus
+  `asked:<category>` (absent for none), plus `triage`, and no other
+  label. The area is used only when it is an exact key of the areas
   file and matches `^[a-z0-9-]+$` (it reaches the command line); else
-  the bead gets `feedback` and `triage` only. Never `area:<skill-name>`: the
+  the bead gets `feedback`, `asked:<category>` (absent for none) and
+  `triage` only. Never `area:<skill-name>`: the
   project's context script warns on an area its areas file does not
   list, so the skill name goes in the description only. The description is the item bead's with
   `Project-specific: yes` after `Why:`.
@@ -432,7 +452,8 @@ and real use:
 - A pushback becomes a bead: after story-definition proposed a
   scaffolding story one in the Skeleton phase and the user rejected
   it, `/feedback` leaves one open task labeled `feedback`,
-  `area:story-definition` and `triage` and nothing else, with `Skill:` and a
+  `area:story-definition`, `asked:<category>` (absent for none) and
+  `triage` and nothing else, with `Skill:` and a
   Situation holding Step, Proposed and the user's words verbatim.
 - The counts line: a run with a pushback reports it filed and counts
   it among the open beads; a run without one reports 0 filed and the
@@ -472,10 +493,10 @@ and real use:
 
 ## Lessons
 
-None.
-
 ## Open questions
 
+- The evals and grader do not yet allow `asked:<category>`, and need
+  updating before the next whole-skill run.
 - An `feedback:uncovered` bead whose `Skill:` is not an area key of the project
   carries no `area:` label, because capture asks no question and
   guessing an area breaks tenet 8. This repo's CLAUDE.md wants an area
