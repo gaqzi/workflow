@@ -50,6 +50,10 @@ Worktree: <the worktree for this brief, under .claude/worktrees/, its
 branch, and the feature branch it was cut from with the branch point
 commit, filled when the coordinator makes it; work and commit only
 there, by absolute path>
+Per-commit test: <dispatch skill dir>/script/rebase-and-exec-per-commit,
+written by the coordinator as an absolute path; run it as
+`<path> <onto> '<test command>'` to test every commit of the branch
+on <onto>.
 Commits: commit to this worktree's branch freely, without asking,
 unless the project's instructions say otherwise. Each message gives
 the story's why from the Story above, in the user's words. Merging

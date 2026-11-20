@@ -293,13 +293,14 @@ branch, given to one implementer spawned with a fix-round brief in
 story, the feature's worktree and branch `<feature-branch>`); its
 `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, later rounds
 resume it, and a failed resume follows wf-yiz. Each correction is `git
-commit --fixup=<story sha>`; a fix that adds behaviour or proof no
-commit had is its own commit. The fix diff is re-reviewed under the Fix
-rounds limits. The feature review's triage, rounds and leftovers go in
+commit --fixup=<story sha>`, squashed in at once; a fix that adds
+behaviour or proof no commit had is its own commit. The fix diff, the
+tree diff from the head recorded before the round, is re-reviewed under
+the Fix rounds limits. The feature review's triage, rounds and leftovers go in
 the feature ledger; story findings stay in the story ledger. No story or
 ticket is added; a fix worth tracking gets a comment on its story's
 ticket. The stories' own implementers are not resumed for it: one agent
-in one worktree owns the round. After a clean review the fixups are
+in one worktree owns the round. After a clean review any fixup left is
 autosquashed on the feature branch (decision wf-irj), main takes it by
 fast-forward, the full suite runs on main, and the branch and worktree
 are removed. Review fixes then never become stories of their own, and
@@ -428,8 +429,14 @@ off up front. Landing a story is squash its fixups, rebase onto the
 feature branch with the test command run on every commit
 (`git rebase --exec`), fast-forward it there, then remove the story's
 worktree. Landing a feature is check the reviewed head, squash, run
-the test command on every commit the same way, rebase onto main if it
-moved (again with the test command on every commit) and run the full
+the test command on every commit the same way (feature landing runs
+`<dispatch skill dir>/script/rebase-and-exec-per-commit`, our own wrapper that runs git where
+the harness guard cannot see it, decision wf-irj; it aborts on a failing
+commit or a conflict, refuses input it cannot act on with exit 2, and
+exits 4 when git exits 0 without running the command on every commit,
+as git 2.53 does in the sandbox when it cannot create its rebase
+state; counting the "passed" lines against the commits catches it),
+rebase onto main if it moved (again with the test command on every commit) and run the full
 suite, fast-forward merge, full suite on main, then remove the
 feature's worktree. A failing suite on main is a stop, not an
 automatic revert. The per-commit run keeps every commit green, so git
@@ -438,44 +445,64 @@ mid-history is caught before main (user ruling). With nothing to
 replay, `git rebase --exec` rewrites no commit (see Sources); a
 failing commit goes back as a fix round like a conflict.
 
-**A story is one behaviour commit; later layers are fixups.** The
-implementer's first red-green pass makes the story's behaviour commit
-and each later layer's pass is a fixup to it, so the story's squash at
-landing leaves one behaviour commit plus any structural commit. A
-later layer of the same story is part of that change, not a "new
-change" in the sense of commit-style's correction rule, which is why
-its pass is a fixup though it adds tests and files; the ground is
-commit-style Scope. A story aims for one commit, and ideally no more
-than two, one structural and one behavioural. In the user's words: "if
-you need more than 2 (behavior/structure) then it's likely too large a
-step". A refactor of code that landed before the story is the structural
-commit, moved ahead of the behaviour commit by rebase from the story's
-branch point, which the brief's Worktree line names with its feature
-branch, so the squash never pulls a fixup above the refactor it uses
-and every commit passes the test command at landing. A later refactor
-of such code is a fixup to the structural commit, moved up next to it
-the same way. A refactor of the story's own unlanded code is a fixup to
-the behaviour commit: "for unlanded code just squash it, the intention
-is that it's as clean as possible for the human when they do see it".
-A conflicting or failing reorder is aborted and returned as
-DONE_WITH_CONCERNS. Structural commits of code that landed before the
-story stay apart. The user's ruling: "I don't want a commit per layer"
-(commit-style Scope, decision wf-njm, whose Decision and commit-style
-Scope carry the unlanded-refactor exception in the wording the user
-approved). Rebuilding from git after a compaction still works: fixups
-are real commits.
+**A story is one behaviour commit; later layers are fixups, squashed at
+once.** The implementer's first red-green pass makes the story's
+behaviour commit and each later layer's pass is a fixup to it, squashed
+in as soon as it is made, so the story leaves one behaviour commit plus
+any structural commit. A later layer of the same story is part of that
+change, not a "new change" in the sense of commit-style's correction
+rule, which is why its pass is a fixup though it adds tests and files;
+the ground is commit-style Scope. A story aims for one commit: at most one structural and one
+behavioural; past that, only the three listed cases, and otherwise
+`DONE_WITH_CONCERNS` naming no listed case. In the
+user's words: "if you need more than 2 (behavior/structure) then it's
+likely too large a step"; what to do past two is wf-r03q.6's. A
+refactor of code that landed before the story is the structural commit.
+There is no fixed order between it and the behaviour commit. The user
+(T101): "I don't care if the behavioral or structural commit comes
+first, I just care about them being different." And, as the rule for
+the implementer: "I don't mind encouraging to look for the structural
+change first and then look for the business change, but I don't care
+which goes first." So the implementer looks for a structural change
+before the behaviour change and makes it first when it sees one, and
+never reorders: a reorder needs `git rebase -i` with a program as
+sequence editor, which the harness refuses from a worktree-isolated
+agent. A later refactor of such code is a fixup to the structural
+commit. A refactor of the story's own unlanded code is a fixup to the
+behaviour commit: "for unlanded code just squash it, the intention is
+that it's as clean as possible for the human when they do see it". The
+user's ruling: "I don't want a commit per layer" (commit-style Scope,
+decision wf-njm, whose Decision and commit-style Scope carry the
+unlanded-refactor exception in the wording the user approved).
+Rebuilding from git after a compaction still works: the ledger holds the
+head recorded before each squash.
 
-**Fix rounds commit per commit-style; the coordinator squashes at
-landing.** A fix that corrects an earlier commit is a fixup to it; a fix
-that adds behaviour or proof, after the story's layers are done, is its
-own commit. Implementers never
-squash; the coordinator loads commit-style and squashes after the last
-re-review, as part of landing, so reviewers see the fix diff and main
-gets one commit per change. A conflict at a story's squash stops per
-commit-style, then goes back to the implementer as a fix round, because
-the coordinator does not fix code; one at the feature's squash goes to
-the feature's implementer the same way; an implementer squashes only
-when landing hands it a squash conflict. The mechanics are
+**Fixups are squashed as soon as they are made.** The user: "a fixup
+always moves to the targeted commit and then is amended into that
+commit ... it should fold it into the commit that the change came
+from", and when a behaviour concern needs both the behaviour and the
+structural commit changed, "that's where it's best if the commit is
+squashed as soon as it is created so it can be fixed knowing what needs
+to happen and with fewer other things in the way". Confirmed as "yes,
+squash immediately, I never understood why there was a push to only
+squash after landing". So an implementer squashes each fixup into the
+commit it changes by commit-style's "Squashing the fixups" right away,
+in a build pass and in a fix round alike, with the Worktree line's
+branch point as the base (commit-style's merge-base with main would
+replay the whole feature branch), and when that breaks an earlier
+commit it fixes both places then. Commits keep their order, so the fix
+goes inside the earlier commit's own code and the later commit is
+adjusted to still apply. The implementer runs
+`rebase-and-exec-per-commit` after each squash, since a break in an
+earlier commit shows only there. No commit is moved at landing.
+Reviewers of a fix round get the tree diff from the head the
+coordinator recorded before the round, since the squash leaves that
+head out of the history and a log range would not show the fix. The
+per-commit test at landing (`rebase-and-exec-per-commit`) stays as the
+check that every commit passes. A fix that adds behaviour or proof no commit had, after
+the story's layers are done, is its own commit. A conflict at landing
+stops per commit-style and goes back to the implementer as a fix round,
+because the coordinator does not fix code. The mechanics are
 commit-style's; dispatch says only who and when. Decision wf-irj.
 
 **A story's fix round is checked against the decisions and tenets

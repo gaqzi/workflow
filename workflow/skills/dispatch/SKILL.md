@@ -488,8 +488,10 @@ worktree under `.claude/worktrees/` in the repo.
    <feature-branch>`. Record its branch and worktree in the
    story ledger, and fill the brief's Worktree line with its absolute
    path, its branch, the feature branch, and the branch point (the
-   feature branch's head the worktree was cut from), and its Output
-   paths under that path. Then, when
+   feature branch's head the worktree was cut from), its Output
+   paths under that path, and the Per-commit test line with the
+   absolute path of
+   `<this skill's dir>/script/rebase-and-exec-per-commit`. Then, when
    the project's instructions name a tracker and how to start work,
    claim the story that way and record the claim in the story
    ledger; when they name none, or the story
@@ -599,9 +601,12 @@ is the user's.
 
 Resume the same implementer with the selected findings, verbatim, and
 the instruction to fix them as further red-green passes, committed per
-commit-style. The implementer never squashes; you do, at landing,
-unless a fix round hands it a squash conflict from landing (see Land
-a story and Land the feature).
+commit-style; the implementer squashes each fixup into the commit it
+changes as soon as it is made, so a fix round leaves no fixup for
+landing to squash. Record the head before the round. The squash
+leaves that head out of the new history, so a log range no longer
+shows the fix: the fix diff is the tree diff
+`git diff <recorded head> <new head>`.
 Re-review only the fix diff, resuming the reviewers whose findings were
 selected.
 
@@ -722,12 +727,16 @@ ticket is added. Write the fix round's brief at
 the selected findings verbatim in place of the story, the epic context,
 the test command, the feature's worktree, its branch
 `<feature-branch>`, and main with the recorded head as the branch
-point on the Worktree line, the Commits line, the Output paths in that
+point on the Worktree line, the Per-commit test line, the Commits
+line, the Output paths in that
 worktree's `.dispatch/`, and the escalation packet. Spawn one
 `workflow:implementer` without worktree isolation, with that brief
 path. Each correction is committed as `git
-commit --fixup=<sha>` of the story commit it corrects; a fix that adds
-behaviour or proof no commit had is its own commit, per commit-style.
+commit --fixup=<sha>` of the story commit it corrects and squashed into
+it as soon as it is made, as in Fix rounds; a fix that adds behaviour
+or proof no commit had is its own commit, per commit-style. Record the
+feature branch's head before each round; the fix diff is the tree diff
+`git diff <recorded head> <new head>`.
 Its `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, and the
 feature waits. Later rounds resume that same implementer and those
 reviewers, or fresh ones past the size Fix rounds sets, and a failed
@@ -755,23 +764,31 @@ in the human's session after the human's yes.
    base. A conflict is aborted as commit-style's "To stop" says, so
    the branch is back at the head step 1 checked, and goes to step 4.
    Then run the test command on every commit:
-   `git rebase --exec '<test command>' <recorded main head>`; a
-   failing commit is aborted the same way, back at the head step 1
-   checked, and goes to step 4. Skip this run when main has moved past the
-   recorded head; step 3 runs it.
+   `<this skill's dir>/script/rebase-and-exec-per-commit <recorded main head> '<test command>'`;
+   exit 1 (a failing commit) and exit 3 (a conflict, or a rebase that
+   stopped otherwise) are aborted by the script, which leaves the
+   branch at the squashed head, and go to step 4. Exit 2 is input it
+   cannot act on, and exit 4 a rebase that ran the command on no
+   commit or not on every one (git's error, often a sandbox refusing a
+   write, is on stderr): stop and report its stderr, no fix round. Skip this run when main has
+   moved past the recorded head; step 3 runs it.
 3. If main has moved past the recorded head, record main's head in
    the chain ledger, the base for any later feature review, and
    rebase the feature branch onto it in its worktree with the test
    command run on every commit:
-   `git rebase --exec '<test command>' <main head>`; a conflict or a
-   failing commit is aborted with `git rebase --abort`, which leaves
-   the branch at the squashed head. Then run the full test command in
-   the feature's worktree.
+   `<this skill's dir>/script/rebase-and-exec-per-commit <main head> '<test command>'`;
+   exit 1 and exit 3 are aborted by the script, which leaves the
+   branch at the squashed head, and go to step 4; exit 2 and exit 4
+   stop as in step 2. Then run the full test command in the feature's worktree.
 4. On a squash or rebase conflict or a failing suite, hand the branch
    to the feature's fix-round implementer, resumed, or spawned with a
    fix round brief as in Feature review if none ran, to squash the
    fixups with the chain ledger's main head as the base, rebase onto
-   that head, or fix the failure, committing per commit-style. Ask
+   that head, or fix the failure, committing per commit-style. Before
+   you resume or spawn it, rewrite the fix-round brief's Worktree line
+   to name the chain ledger's current main head as the branch point
+   (the brief on disk may name an older head), and give that head in
+   the resume message. Ask
    the user nothing about the conflict or failure itself. Its
    `NEEDS_DECISION` or `BLOCKED`, or a failed resume, goes to the user
    as in Feature review, and the feature waits. When it is done, run

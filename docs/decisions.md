@@ -141,35 +141,22 @@ and autosquash conflicted when fixups touched other commits' files
 Any correction to a commit not yet pushed or released, from review or
 otherwise, is a git commit --fixup to the commit that introduced the lines it
 changes (git blame &lt;base>..HEAD names it), touching only its files. A fix that adds behaviour or proof no commit had
-is a new commit, not a fixup. Fixups are autosquashed before the commits
-leave the branch (a push, a merge, a release), from a clean tree, with a
+is a new commit, not a fixup. Fixups are autosquashed as soon as they are made, and in any case before the commits leave the branch (a push, a merge, a release), from a clean tree, with a
 check that the tree is identical before and after. A conflict is resolved
 inside the rebase, or the rebase is aborted, the branch reset to its old
 head, and the failure reported. A pushed or released commit is never
 rewritten; a correction to it is a normal commit.
 
 commit-style owns the mechanics and works without dispatch. dispatch owns
-who and when. During a story's passes and fix rounds the implementer only
-creates fixups. Once the story's last re-review is clean, the coordinator
-tells the implementer to land, and the implementer squashes in its own
-worktree, then rebases onto the feature branch with the test command run
-on every commit by dispatch's `rebase-and-exec-per-commit` script, which
+who and when. During a story's passes and fix rounds the implementer squashes each fixup into the commit it changes as soon as it is made, with the story's branch point as the base, runs the test command on every commit with `rebase-and-exec-per-commit` after each squash, and fixes both places then when that breaks an earlier commit. Once the story's last re-review is clean, the coordinator tells the implementer to land, and the implementer rebases onto the feature branch with the test command run on every commit by dispatch's `rebase-and-exec-per-commit` script, which
 wraps `git rebase --exec` and aborts on a failure; the coordinator only
 fast-forwards the feature branch. A conflict or a failing commit there is
-aborted and becomes a fix round for that implementer. For the feature, the
-coordinator squashes in the feature's worktree at landing, after the last
-re-review and before the rebase onto main, and runs the test command on
-every commit with `rebase-and-exec-per-commit`, again when it rebases onto
-a moved main; a conflict or a failing commit
-there goes to the feature's fix-round implementer.
+aborted and becomes a fix round for that implementer. For the feature, the fix-round implementer squashes each fixup as it makes it, with the feature's branch point (the recorded main head) as the base; at landing the coordinator squashes any fixup left (normally none), runs the test command on every commit with `rebase-and-exec-per-commit`, again when it rebases onto a moved main, and a conflict or a failing commit there goes to the feature's fix-round implementer.
 
 \## Rationale
 
 Each landed commit reads as one reviewable change and stays bisectable;
-reviewers still see the fix diff before the squash. The story's implementer
-squashes because a coordinator in its own worktree cannot run git in the
-story's (wf-r03q); one squash at landing, not one per round, keeps its work
-small. Putting the mechanics
+reviewers still see the fix diff, the tree diff `git diff &lt;head recorded before the round> &lt;new head>`. The implementer squashes because a coordinator in its own worktree cannot run git in the story's (wf-r03q), and squashing at once lets the next fix be made knowing what the history holds, with fewer other things in the way. Putting the mechanics
 in commit-style reaches every agent that commits, not only dispatched
 ones.
 
@@ -207,6 +194,7 @@ should name it `rebase-and-run-per-commit &lt;cmd>` or something along those lin
 so it's explciit what it does". T102: "R, `rebase-and-exec-per-commit` maybe
 that's even clearer that it's a wrapper? let's make our own, it's lean and mean
 for what we need to work around".
+Amended 2026-11-20 for wf-r03q.7: squash immediately. The user: "yes, squash immediately, I never understood why there was a push to only squash after landing, I always assumed squashing immediately was better".
 
 ### wf-njm: One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits
 

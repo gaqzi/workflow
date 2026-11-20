@@ -77,33 +77,53 @@ to any other language or a new test dependency. Per layer:
    behavioural. The first red-green pass makes the behaviour commit;
    each later layer of the same story is part of that change, so its
    pass is committed as `git commit --fixup=<sha>` of it, even though
-   it adds tests and files. A refactor of the story's own unlanded
+   it adds tests and files, and squashed into it at once as below. A
+   refactor of the story's own unlanded
    code, such as extracting pure functions from what green wrote, is a
    fixup to the behaviour commit: more commits add no clarity there.
    Only a refactor of code that landed before the story is the
-   story's structural commit, ahead of the behaviour commit, never
-   mixed with behaviour. A later refactor of such code is a fixup to
-   that structural commit. When a later layer's step 1 needs one,
-   commit it (as the structural commit, or as its fixup when the
-   story has one), then move it up, ahead of the behaviour commit,
-   or right after the structural commit for a fixup, with
-   `GIT_SEQUENCE_EDITOR=<script that moves that line up> git rebase -i <base>`
-   and rerun the test command on each commit with `--exec`, so the
-   later fixups squash into a commit that already has the refactor.
-   `<base>` is the story's branch point: the commit the brief's
-   Worktree line names, not commit-style's base. If the reorder
-   conflicts or a commit fails the test command,
-   `git rebase --abort`, then return `DONE_WITH_CONCERNS` with the
-   evidence. Follow
-   commit-style. Before each commit,
+   story's structural commit, never mixed with behaviour. No order is
+   fixed between the structural and the behaviour commit, but before a
+   behaviour change, look for a structural change that would make it
+   clearer, and make that change first when you see one. A later
+   refactor of such code is a fixup to that structural commit.
+   Follow commit-style. Before each commit,
    run the full test command and check that
    `git -C <worktree> rev-parse --abbrev-ref HEAD` prints the brief's
    branch; if it does not, stop with `BLOCKED`.
    A correction to an earlier commit, in a fix round or otherwise, is
-   a fixup to it per commit-style. You never squash; the coordinator
-   does at landing, unless a fix round's brief hands you a squash
-   conflict from landing: then squash the fixups by commit-style and
-   resolve the conflict.
+   a fixup to the commit it changes per commit-style, and you squash
+   it into that commit as soon as you have made it, by commit-style's
+   "Squashing the fixups", so the next change is made knowing what the
+   history holds. The squash's base is `<onto>` as Inputs says, not the
+   merge-base commit-style's step 2 takes. Record the head in the
+   ledger before each squash: a later reset to it has a target. When a
+   squashed fixup breaks an earlier commit (a behaviour fix that needs
+   a structural change made after it, say), fix both places then, each
+   by a fixup to its own commit, squashed at once. Commits keep their
+   order, so an earlier commit cannot use a later one: make the fix
+   work inside the earlier commit's own code, then adjust the later
+   commit so it still applies on top and its tests still pass. You do
+   not reorder commits.
+
+   After each squash, and after any rebase onto another commit, run
+   the test command on every commit with the brief's Per-commit test
+   line: `<that path> <onto> '<test command>'`, never
+   `git rebase --exec`. `<onto>` is the branch point the brief's
+   Worktree line names; a feature fix round's brief names the chain
+   ledger's current main head there, and a head the resume message
+   gives overrides the line.
+   Exit 1 means the command failed on the commit stderr names: fix it
+   with a fixup to that commit, squash it at once, and run again. Exit
+   3 means a conflict replaying onto `<onto>`, or a stop of another
+   kind; the script has aborted it, so no rebase is in progress: redo
+   the rebase onto `<onto>` yourself and resolve the conflict there (a
+   conflict inside commit-style's squash is resolved as its "Squashing
+   the fixups" says). Both leave the branch at the head it had before
+   the run. Exit 2 means input it cannot act on (stderr says why),
+   and exit 4 that git ran the command on no commit or not on every
+   one (git's error is on stderr, often a sandbox refusing a write):
+   stop with `BLOCKED` and its stderr, not a fix.
 
 Record every pass in the ledger as it happens, not at the end.
 
