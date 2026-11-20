@@ -39,6 +39,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-5n2 | A cost an agent or the human hit in the work, which could change, is filed as a feedback item | feedback, project-setup |
 | wf-hvf | A test fake of an external tool models only behaviour a contract test has checked against the real tool | repo, session-cost |
 | wf-0n9 | Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code | dispatch, repo |
+| wf-f8qc | A cost hit in the work is filed only when it will come back after the session; a one-off is fixed now or passed in the handoff | beads-workflow, feedback, project-setup |
+| wf-n0xk | A memory settles only a question of fact; a call that is the user's is never settled by a memory | dispatch, majordomo |
 
 ## Accepted
 
@@ -683,32 +685,6 @@ One large file in script/ with tests under tests/.
 
 Accepted by the human in session 2026-11-04 during wf-1ld's architecture pass.
 
-### wf-5n2: A cost an agent or the human hit in the work, which could change, is filed as a feedback item
-
-Areas: feedback, project-setup
-
-\## Context
-
-The PRIME block's decision test (project-setup PRIME.md.block) gives four outcomes: decision bead, memory, design field, handoff. None takes a correction the human made that no one has agreed is a rule, or a rough edge an agent hit outside its scope, such as a flaky test or a missing script. The feedback skill counted decision beads as "no place stated", so project items were asked about rather than recorded, and agents had nowhere to put what they noticed.
-
-\## Decision
-
-Something that cost the agent or the human during the work and could be changed (a correction the human made, a flaky test with what it failed with, an out-of-scope rough edge) is a feedback item: a bead labelled `feedback` and `triage`, holding what was seen and a suggested fix when there is one. An agent files it without asking; it is reviewed later. Only what was hit is filed: an idea with no observed cost is not. The PRIME block's test states this, and the feedback skill points to it.
-
-\## Rationale
-
-Agents telling the human what would improve the work is how it gets better, and they need a sink for it. A feedback item lands in a pile reviewed later, so filing it unasked is safe; a decision shapes design and work at once, so it still waits for the human's yes, as the PRIME block holds ("Only the human makes decisions"). Requiring an observed cost follows tenet 5 and keeps the pile to evidence.
-
-\## Alternatives Considered
-
-\- Ask the human for each item: slows the session close, which the feedback skill avoids for skill items.
-\- Corrections only: agent-found rough edges stay in chat and are lost.
-\- File ideas too: the pile grows with suggestions nobody paid for.
-
-#### How it was decided
-
-Accepted by the human in session 2026-11-04 while defining wf-d5c; wording trialled in two sonnet runs (labels named vs skill pointer), labels named chosen.
-
 ### wf-hvf: A test fake of an external tool models only behaviour a contract test has checked against the real tool
 
 Areas: repo, session-cost
@@ -758,6 +734,57 @@ Trunk-based development, with stories straight to main: expected later, once the
 #### How it was decided
 
 Decided by the user, 2026-11-14, in session.
+
+### wf-f8qc: A cost hit in the work is filed only when it will come back after the session; a one-off is fixed now or passed in the handoff
+
+Areas: beads-workflow, feedback, project-setup
+
+\## Context
+Decision wf-5n2 files every cost an agent or the human hit that could change as a feedback item (labels feedback, triage). The PRIME block's session end also says "File beads for anything left". In the month to 2026-11-18 the human corrected an agent for filing a small or one-off thing 19 times ("no need to file", "why do we need a bead to record this change"), 11 of them with majordomo loaded. That is the most repeated scope correction. 36 feedback beads wait in triage with no defined review. The PRIME block's own test already sends what matters only to this session to the handoff.
+
+\## Decision
+Before filing a bead, memory or doc for something hit during the work, ask whether it will come back after this session.
+\- It will not: fix it now when the fix is quick and inside the work's scope; otherwise name it in one line in the handoff or the agent's return. Nothing is filed.
+\- It will: a text caused it (a workflow skill's rule, the project's instructions) and will cause it again, a test or tool fails with no change that explains it, even when a rerun passes, or the human corrected something a rule should settle. File it as a feedback item, as before: a bead labelled feedback and triage, holding what was seen and a suggested fix, without asking.
+\- An idea with no observed cost is not filed.
+The feedback skill still captures the human's corrections as it says. beads-workflow's create checklist and the PRIME block's session end state this test.
+
+\## Rationale
+Filing is for what a later session needs. A one-off that gets filed costs a bead nobody acts on and a later review, and the human has said so 19 times. The test is whether it comes back, not how big it is: a flaky test is small but returns, and a typo fixed now does not. The handoff already holds what matters only to this session, so no new place is needed. This keeps tenet 5 (nothing filed without an observed cost) and adds its converse.
+
+\## Alternatives Considered
+\- Keep wf-5n2: the corrections continue, and the triage pile grows faster than any review.
+\- File only the human's corrections: a flaky test or a skill defect the agent hit is lost when the session ends.
+\- Test by size: a small cost that keeps coming back, such as a flaky test, would be lost, and size gives no line an agent applies the same way twice.
+
+#### How it was decided
+
+Approved by the human on 2026-11-18 after a month's transcript review showed 19 corrections.
+
+### wf-n0xk: A memory settles only a question of fact; a call that is the user's is never settled by a memory
+
+Areas: dispatch, majordomo
+
+\## Context
+Agents settle questions from recorded judgment before asking the user (wf-3srb.1). Any agent can write a memory with `bd remember`. The first order of sources let a memory decide scope, behaviour or taste, and outrank a ruling the user gave. Memories have also been filed early, before a fact had cost anything.
+
+\## Decision
+\- A memory settles only a question of fact: where something lives, how a tool behaves, a gotcha.
+\- A memory never settles scope, behaviour or taste. Those come from tenets, decisions and the user's rulings.
+\- When a memory and a ruling disagree, the agent asks.
+\- This holds in majordomo, in dispatch and for any worker that reads memories.
+\- A memory is filed only for a fact that was observed, with the evidence in its Why. A preference or a guess is not a memory.
+
+\## Rationale
+The user, 2026-11-20: "agreed, between majordomo and dispatcher and memory only settle facts". A rule someone chose is already a decision bead in this repo, so a memory deciding a call is off its type.
+
+\## Alternatives Considered
+\- Memories settle any question and outrank rulings. Fewest questions; an agent's note can override the user.
+\- Count a memory only when its Why quotes the user. Every such memory would need the user's words.
+
+#### How it was decided
+
+Raised by the security review of epic wf-3srb's feature diff as a question on wf-3srb.1; the user answered on 2026-11-20 and approved this text the same day. The last Decision bullet (filed only for an observed fact) was proposed by the coordinating session and approved by the user with the rest. The skill text for the first four bullets landed on main in 232b714.
 
 ## To decide
 
@@ -828,3 +855,31 @@ Stacking fix commits on top; amending in place (reviewers lose the fix diff).
 #### How it was decided
 
 Decided by the user as a repo-wide tenet, 2026-11-02.
+
+### wf-5n2: A cost an agent or the human hit in the work, which could change, is filed as a feedback item
+
+Areas: feedback, project-setup  
+Closed: accepted  
+Superseded by: wf-f8qc
+
+\## Context
+
+The PRIME block's decision test (project-setup PRIME.md.block) gives four outcomes: decision bead, memory, design field, handoff. None takes a correction the human made that no one has agreed is a rule, or a rough edge an agent hit outside its scope, such as a flaky test or a missing script. The feedback skill counted decision beads as "no place stated", so project items were asked about rather than recorded, and agents had nowhere to put what they noticed.
+
+\## Decision
+
+Something that cost the agent or the human during the work and could be changed (a correction the human made, a flaky test with what it failed with, an out-of-scope rough edge) is a feedback item: a bead labelled `feedback` and `triage`, holding what was seen and a suggested fix when there is one. An agent files it without asking; it is reviewed later. Only what was hit is filed: an idea with no observed cost is not. The PRIME block's test states this, and the feedback skill points to it.
+
+\## Rationale
+
+Agents telling the human what would improve the work is how it gets better, and they need a sink for it. A feedback item lands in a pile reviewed later, so filing it unasked is safe; a decision shapes design and work at once, so it still waits for the human's yes, as the PRIME block holds ("Only the human makes decisions"). Requiring an observed cost follows tenet 5 and keeps the pile to evidence.
+
+\## Alternatives Considered
+
+\- Ask the human for each item: slows the session close, which the feedback skill avoids for skill items.
+\- Corrections only: agent-found rough edges stay in chat and are lost.
+\- File ideas too: the pile grows with suggestions nobody paid for.
+
+#### How it was decided
+
+Accepted by the human in session 2026-11-04 while defining wf-d5c; wording trialled in two sonnet runs (labels named vs skill pointer), labels named chosen.
