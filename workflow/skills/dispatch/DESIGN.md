@@ -481,7 +481,9 @@ commit-style's; dispatch says only who and when. Decision wf-irj.
 **A failed resume is stated once, in Fix rounds.** The coordinator
 spawns no replacement, tells the user which story or the feature's
 fix round could not be resumed, and that story or the feature waits
-(decision wf-yiz). Feature review refers to it.
+(decision wf-yiz). Feature review refers to it. Its one exception, an
+implementer lost when a dispatcher's session stopped, is stated in
+Running as a dispatcher and pointed to from Fix rounds.
 
 **An agent past 200,000 tokens is replaced at the round boundary, not
 resumed.** Before a fix round or a re-review, the coordinator reads the
@@ -721,7 +723,26 @@ since the human's session may have restarted; it carries its own
 the ledger and files, not reset to `running`; entries stay; a landed
 epic's fresh start is told in its prompt to close out only; an
 implementer that cannot be resumed becomes an entry, with no replacement
-(decision wf-yiz).
+(decision wf-yiz), except a lost one, as the next paragraph says.
+
+**A dispatcher's implementer lost on a restart is replaced on a fix
+brief.** A dispatcher's subagents do not survive its session: after a
+restart the resume fails with "No transcript found", and in the wf-z6wn
+run that cost the human two questions whose only answer was a fresh
+implementer. So in a dispatcher session, one resume is tried; an error
+containing "No transcript found" with a clean worktree (`git status
+--porcelain` empty) and a story-ledger line for the step in flight
+spawns a fresh implementer on `fix-brief.md` as Fix rounds writes it,
+with one chain-ledger line and no entry. The clean worktree and the
+ledger line mean the agent was lost between steps, not cut off mid-step,
+so the fresh one starts from a complete record, as at a round boundary
+(wf-dkf). Any other error, an unclean worktree, and every failed resume
+in the human's own session still wait for the human. The dispatcher
+cannot see a respawn, so in a dispatcher session the error itself is
+taken as the sign of a restart. It holds on
+Continue and on Answer's resume of a parked packet's implementer, since
+majordomo's `claude respawn` restarts the session without a Continue.
+Decision wf-yiz.
 
 **Messages are acted on only from the human's session.** Any local
 session can send a message, so Answer, Land request and Main landed are
@@ -838,6 +859,11 @@ defects that the close-out rules answer.
 
 ## Lessons
 
+- Untested, checked by review only: replacing an implementer lost on a
+  dispatcher's restart (wf-poqt). No single prompt reproduces a stopped
+  dispatcher session, so no eval run was made. Whether `claude respawn`
+  keeps the dispatcher's subagents resumable is untested; the rule
+  holds either way, as it acts only on the error.
 - Untested, checked by review only: continuing an epic's branch and
   ledger in a later dispatch, and holding the feature review until
   the epic has no open story, the rebase onto a moved main at

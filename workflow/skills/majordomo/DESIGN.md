@@ -59,7 +59,8 @@ holds the pushbacks, so no worker brief is shorter than doing it.
 Answering a status question about a dispatcher-run epic, routing the
 human's answer to one of its listed questions, landing one and resuming
 one read `status`, `questions.md` and, for landing and resume, the
-ledger the same way.
+ledger the same way; answering, landing and resuming also run
+`claude respawn` to restore a stopped dispatcher.
 Everything else goes to a scout or a worker.
 
 **A request to dispatch an epic runs in a dispatcher session.** For
@@ -107,7 +108,11 @@ story waits for their answer while independent stories keep running,
 as a story added mid-chain does, and the chain is not closed out
 until they answer. A replacement implementer would start the story
 over without what the first one read and decided, in a worktree it
-did not build. Decision wf-yiz.
+did not build. The one exception is dispatch's, for a dispatcher
+session: an implementer lost with its stopped session ("No transcript
+found") is replaced on a fix brief when its worktree is clean and its
+story ledger has a line for the step in flight, since the fresh one
+then starts from a complete record. Decision wf-yiz.
 
 **The user's pick is recorded as a ruling bead by the session, before
 it is acted on.** Searching earlier rulings only helps if they were
@@ -798,8 +803,8 @@ human session has a new address, which the dispatcher rejects with a
 "sender mismatch" reply; majordomo acts on it only from the dispatcher's
 session id, sends a `re-address` message (not Continue, which is for a
 stopped chain) and resends the message once, so a resent "main landed"
-reaches only a live dispatcher. A failed dispatcher is always sent
-Continue, never a bare "main landed", and nothing is resent. A yes before the redo still covers the landing, as a rebase
+reaches only a live dispatcher. A stopped dispatcher is restored before
+any message, so a resent message only ever reaches a live one. A yes before the redo still covers the landing, as a rebase
 does under Commits, so a main that moved asks no second yes. The suite ran
 on the rebased branch, so dispatch's step 6 is not run in a dispatcher
 session; any other dispatch keeps it. Landing reads the feature branch from the
@@ -808,26 +813,49 @@ lands one epic at a time, so the second rebases onto the first's head, and
 both stop while the first waits on the human (the human's ruling), and
 once it is answered landing continues in order, since the yes stands.
 
-**A stopped dispatcher is looked for only on a status question or a
-"continue", and "continue" is the one status-side act that reads the
-ledger.** A reboot stops `--bg` sessions; they show failed and restart
-from their saved conversation on a reply, never on their own, and there
-is no watchdog. A status question shows an epic whose dispatcher is
-listed failed as stopped, with its entries, and offers to resume; it
-sends nothing and reads no ledger. "Continue wf-X" finds the ledger by
+**A dispatcher is alive while its listing entry has a `pid`; the state
+label decides nothing.** `claude agents --json --all` keeps listing a
+stopped session, with no `pid`, and its state label was wrong both ways
+in real use: two dispatchers the one-hour idle rule had stopped showed
+`blocked`, and a live, working one showed `failed` (wf-poqt). The `pid`
+is written by the harness and appears only while the process lives;
+no entry at all also means stopped.
+
+**Majordomo restores a stopped dispatcher itself, on the human's answer,
+landing yes or "continue", then sends.** The user: "the point of this
+setup is that I don't go in and tweak it". A background session that
+waits unattended for about an hour is stopped by the supervisor, and a
+dispatcher waiting on a question is exactly that, so a stop is normal,
+not rare; a reboot stops them too. No setting prevents it, and keeping
+one alive with a scheduled wake-up spends tokens on every wake. The
+restore is `claude respawn <session-id>`: it keeps the session id, the
+name and the conversation, so the message goes at once to the same
+address. Only if it exits non-zero or its prompt is refused does a new
+dispatcher start from the ledger, as "continue" step 6 does; a refused
+start is one sentence and nothing is sent. The human learns of a
+restore on the turn's one `Note:` line. A status question restores
+nothing: it shows the epic as stopped, says an answer or a landing yes
+restores it, and offers "continue" only when nothing is open to
+answer.
+
+**A stopped dispatcher is looked for only when the human asks for
+status, answers, says yes to a landing or says to continue, and
+"continue" is the one status-side act that reads the ledger besides
+landing.** There is no watchdog. "Continue wf-X" finds the ledger by
 epic id (none: nothing to continue; several: ask), asks before resuming
 a closed epic, never resumes a `failed` state (it shows the entry), and
-never starts a dispatcher shown as running or sends it "continue"
-(any listed status but `failed` counts as running; it says the state,
-and for `landed` it sends close-out). A listed failed one is sent
-"continue wf-X from <ledger path>"; one not listed, or an epic with no
-`status`, is started as the start bullet says after one permission
-prompt, its opening message carrying that line (a landed epic's start
-prompt itself says to close out only, so it cannot run the chain first). The message is a new
+never starts a live dispatcher or sends it "continue" (it says the
+state, and for `landed` it sends close-out). A stopped one is restored
+and sent "continue wf-X from <ledger path>"; an epic with no `status`
+or `session` line, or one whose respawn failed, gets a new dispatcher
+as the start bullet says after one permission prompt, its opening
+message carrying that line (a landed epic's start prompt itself says to
+close out only, so it cannot run the chain first). The message is a new
 opening message, so the dispatcher's notices go to its sender, since the
 human's session may have restarted. The ledger wins over `status` on
-where to continue, with a `Note:` naming both stories. An implementer
-that cannot be resumed is the dispatcher's entry, not a replacement.
+where to continue, with a `Note:` naming both stories. What happens to
+an implementer that cannot be resumed is the dispatcher's (wf-yiz and
+its exception).
 
 **A status question about a dispatch the session coordinates is
 answered from its own record and ListAgents.** The
@@ -910,7 +938,16 @@ sentence names no target and no individual agent. (wf-b6o)
 
 ### Sources
 
-- None outside the user's own working practice.
+- The user's own working practice.
+- Claude Code docs (agent-view, sessions, cross-session-messaging): a
+  background session waiting unattended for about an hour is stopped;
+  in `claude agents --json`, `pid` and `status` appear only while the
+  process lives; `--all` lists sessions still working or blocked after
+  their process exited; a stopped session cannot receive SendMessage.
+- Probed on CLI 2.1.328: `claude respawn <session-id>` restarted a
+  stopped dispatcher with the same session id, name and conversation,
+  reachable by SendMessage within seconds; it was run outside the
+  sandbox, so whether the sandbox blocks it is untested.
 
 ## Acceptance (how we judge it)
 
@@ -1046,6 +1083,10 @@ see past a readiness worker the session waits on.
   session, not about who runs a push. The session runs such steps
   itself and retries once outside the sandbox before handing over.
 
+- Do not read a dispatcher's liveness from the listing's state label:
+  it was wrong both ways (wf-poqt). The restore is reviewed only, since
+  no single prompt reproduces a stopped dispatcher; what is untested is
+  under Open questions.
 - Do not run a dispatch through a runner worker: it is forced to hand
   back while its children run and its resume by id fails in the
   sandbox, and its reports reach the session anyway (wf-jdc; evidence
@@ -1203,10 +1244,11 @@ see past a readiness worker the session waits on.
   fast-forward between the two messages, "land both" ordering, the
   escalation path) is checked only by real use, as `claude --bg`
   cannot start in the sandbox.
-- Untested: resuming a stopped chain (the failed listing after a
-  reboot, the continue message restarting the session, a fresh start on
-  the same ledger, the failed-resume entry) is checked only by real use,
-  as `claude --bg` cannot start in the sandbox and a reboot cannot be
-  staged.
+- Untested: resuming a stopped chain (the listing without a `pid`, the
+  respawn before an answer, a landing yes or a continue, the fallback
+  start on the same ledger, the failed-resume entry) is checked only by
+  real use, as `claude --bg` cannot start in the sandbox and a stop
+  cannot be staged. Whether the sandbox blocks `claude respawn` is
+  untested.
 - Whether the six-run and three-worker thresholds are the right
   numbers.

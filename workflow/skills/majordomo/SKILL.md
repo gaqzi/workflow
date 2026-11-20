@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume, landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume (with `claude respawn` of its stopped dispatcher), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -22,7 +22,9 @@ the landing bullet yourself. So is
 resuming one the human says to continue: read its `status`,
 `questions.md` and ledger (finding the ledger by `.dispatch/<epic-id>-*/`),
 and run `bd show`, `claude agents --json --all` and `git rev-parse main`,
-yourself. Another exception is
+yourself. In the answer, landing and continue cases, never for a
+status question, run `claude respawn <session-id>` yourself to
+restore a stopped dispatcher (the restore bullet in "Running a dispatch"). Another exception is
 `workflow:feedback`'s filing: run its steps yourself, both its `bd -C`
 calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
@@ -187,15 +189,17 @@ bullet below sets for a refused start or a failed opening message. A
 status answer's is the answer the "where are we?" bullet below sets.
 An answer turn's, one in which the human answers a listed question, is
 the line `<heading>: answer sent to dispatcher-<epic-id>.`, or the
-question, the stopped-dispatcher sentence or the one failure sentence
-the answer bullet below sets.
+question, the could-not-be-restored sentence or the one failure sentence
+the answer and restore bullets below set, with at most the `Note:` line
+the restore bullet sets.
 A landing turn's, one in which the human says yes to a landing, is
 the line `<epic>: land requested.`, or the question or the one failure
-sentence the landing bullet below sets.
+sentence the landing and restore bullets below set, with at most the
+`Note:` line the restore bullet sets.
 A resume turn's, one in which the human says to continue an epic, is
 the line `<epic-id>: continue sent to dispatcher-<epic-id>.` (also for a
-failed dispatcher in `landed`, which closes out itself), the line
-`<epic-id>: close-out sent to dispatcher-<epic-id>.` when a running
+stopped dispatcher in `landed`, which closes out itself), the line
+`<epic-id>: close-out sent to dispatcher-<epic-id>.` when a live
 dispatcher is in `landed`, `<epic-id>: dispatcher started.` when it started a new one
 (`<epic-id>: dispatcher started for close-out.` for a landed epic), or the
 sentence, list or question the resume bullet below sets, with at most
@@ -292,21 +296,47 @@ notice makes you read no file and send no message.
   ledger: read each epic's `status` and, when it exists,
   `questions.md` in `.dispatch/<epic-id>-*/` at the project root
   yourself, and run
-  `claude agents --json --all` to cross-check that the entry for the
-  session id in its `status` is running. Show each epic with its
+  `claude agents --json --all` to cross-check that the dispatcher of
+  the session id in its `status` is alive. Show each epic with its
   `state` and, when one runs, its `story`, then each `questions.md` entry in full, question first, as
   "Decisions" shows a decision. One rule reads the listing here and
-  in the continue bullet: an entry shown as `failed` is stopped, any
-  other listed status counts as running, and no entry for the session
-  id is none listed. An epic whose `state` is not `failed` and whose
-  dispatcher is shown as `failed` has stopped, as after a reboot: show
-  it as stopped, on its `story` when one runs, with its entries as
-  above, and offer to resume it ("say continue <epic-id>"). An epic
-  whose `status` says it runs but whose dispatcher is none listed is
-  reported as possibly stalled, never as progress. Look for a stopped dispatcher only when
-  the human asks for status or says to continue, never when this skill
-  loads. The answer sends no message to any dispatcher and reads no
-  ledger.
+  in the answer, landing and continue bullets: a dispatcher is alive
+  when the listing's entry for its session id has a `pid`, and has
+  stopped when that entry has no `pid` or there is no entry; the
+  entry's state label decides nothing, since it is wrong both ways (a
+  live dispatcher can show `failed`, a stopped one `blocked`). An epic
+  whose `status` has no `session` line counts as stopped. A
+  dispatcher can stop while it waits, after about an hour unattended,
+  or at a reboot. Show an epic whose dispatcher has stopped as
+  stopped, on its `story` when one runs, with its entries as above,
+  and say that answering one of its entries, or a yes to its landing,
+  restores it. When it has no `questions.md`, so nothing to answer,
+  offer to resume it instead ("say continue <epic-id>"). Look for a stopped dispatcher only when
+  the human asks for status, answers, says yes to a landing or says
+  to continue, never when this skill loads. The status answer sends
+  no message to any dispatcher, restores none, and reads no ledger.
+- Restoring a stopped dispatcher comes before any message the
+  answer, landing or continue bullet sends it, whenever the listing
+  (checked before sending) shows it stopped. Run
+  `claude respawn <session-id>`, with the session id in its `status`.
+  The sandbox may block it, as it blocks `claude --bg`: then it costs
+  the human one permission prompt, which is recorded, not worked
+  around. When it exits 0, the dispatcher is back with its
+  conversation under the same session id: send the message to it at
+  once, and end the turn's last message with the line
+  `Note: dispatcher-<epic-id> had stopped; restored with its conversation.`
+  If that send fails, say so in one sentence and stop, with no second
+  fallback. When `claude respawn` exits non-zero or its prompt is
+  refused, start a new dispatcher as the continue bullet's step 6 does,
+  its opening message carrying "continue <epic-id> from <ledger
+  path>" (the continue bullet's step 1 finds the ledger), then send the
+  message to the new session id, and end the last message with the
+  line `Note: dispatcher-<epic-id> had stopped; a new one continues from the ledger.`
+  If that start is refused or fails, the last message is one sentence
+  saying dispatcher-<epic-id> could not be restored; nothing is sent
+  and every entry stays. A "continue" turn ends without the `Note:`
+  line, since the human named the stop, and its fallback start is
+  step 6 itself, with nothing sent after it but what step 6 sends.
 - The human's answer to a question listed from an epic run by a
   dispatcher reaches that dispatcher, never a ledger. Read each such
   epic's `questions.md` and `status` in `.dispatch/<epic-id>-*/` at the
@@ -326,11 +356,10 @@ notice makes you read no file and send no message.
   words after the heading. Send no other dispatcher anything, and change no
   file: the dispatcher records the ruling and removes the entry. If
   that `status` has no `session` line or the send fails, say so in one
-  sentence and stop; build no workaround, and the entry stays. An
-  answer to an entry of an epic whose dispatcher the listing shows as
-  `failed` is one sentence saying its dispatcher has stopped and to
-  resume it first ("continue <epic-id>"); nothing is sent. Check the
-  listing before sending.
+  sentence and stop; build no workaround, and the entry stays. Check the
+  listing before sending: a dispatcher it shows stopped (the status
+  bullet's rule) is restored first, as the restore bullet says, and
+  then sent the answer.
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
   `status` reads `ready to land`, is the only thing that lands an epic
   run by a dispatcher; a dispatch request does not sign it off. Where
@@ -347,9 +376,10 @@ notice makes you read no file and send no message.
   ambiguous answer, and say one or both landings can be named. A yes
   to an epic whose `status` does not read `ready to land` is one
   sentence saying so, nothing sent; one whose dispatcher the listing
-  (`claude agents --json --all`, checked before sending) shows as `failed`
-  is the same one sentence as for an answer, resume it first, nothing
-  sent; "not now" leaves the entry open and sends nothing. Read the named epic's `status` and its ledger
+  (`claude agents --json --all`, checked before sending each epic's
+  request) shows stopped, by the status bullet's rule, is restored
+  first, as the restore bullet says, and then sent the land request;
+  "not now" leaves the entry open and sends nothing. Read the named epic's `status` and its ledger
   `.dispatch/<epic-id>-*/ledger.md` at the project root yourself, the
   ledger for the feature branch; a status question never reads the
   ledger, landing does. When that glob matches more than one directory,
@@ -385,7 +415,8 @@ notice makes you read no file and send no message.
   sentence and stop; build no workaround.
 - "continue <epic-id>" (or "resume"), from the human, brings back an
   epic run by a dispatcher that stopped, as after a reboot; it is the
-  only time this session reads the ledger for one besides landing. In
+  only time this session reads the ledger for one besides landing (a
+  restore's fallback start only finds its path by step 1). In
   this order, each step stopping the bullet when it says so and
   sending and starting nothing:
   1. Find `.dispatch/<epic-id>-*/ledger.md` at the project root. None:
@@ -406,7 +437,7 @@ notice makes you read no file and send no message.
      continues.
   4. `state` `failed`: show each `questions.md` entry, the reason, in
      full as "Decisions" shows a decision; start and send nothing.
-  5. A dispatcher shown as running is not started again and is
+  5. A live dispatcher is not started again and is
      sent no "continue". By `state`: `running`, say "<epic> is
      running on <story>"; `paused until <time>`, "<epic> is paused
      until <time>"; `waiting on the human`, "<epic> waits on the
@@ -415,12 +446,13 @@ notice makes you read no file and send no message.
      full;
      send nothing in those four. `landed`: send it "main landed at
      <head>, close out", `<head>` being main's head now.
-     A dispatcher shown as failed is sent, by the session id in
-     `status`, "continue <epic-id> from <ledger path>", whatever its
-     `state`: in `landed` its continue checks main and closes out
-     itself. The message restarts it from its saved conversation, and
-     its entries stay.
-  6. A dispatcher not listed is started as the first bullet says, the
+     A stopped dispatcher, with or without an entry in the listing,
+     is restored as the restore bullet says and then sent, by the
+     session id in `status`, "continue <epic-id> from <ledger path>",
+     whatever its `state`: in `landed` its continue checks main and
+     closes out itself. Its entries stay.
+  6. When there is no `status` or it has no `session` line, or `claude respawn` exits
+     non-zero or its prompt is refused, a new dispatcher is started as the first bullet says, the
      start prompt unchanged and after the same one permission prompt,
      and its opening message carries the line "continue <epic-id> from
      <ledger path>". When `state` is `landed`, the start prompt is
@@ -442,12 +474,13 @@ notice makes you read no file and send no message.
   Then send the live dispatcher, which needs no restart, `re-address
   <epic-id> from <ledger path>` (step 1 finds the ledger), wait for its
   reply `re-addressed`, and send the original message once more; a
-  resent "main landed" is safe, since only a live dispatcher gets it. A
-  failed dispatcher is sent continue by step 5 and nothing is resent.
+  resent "main landed" is safe, since only a live dispatcher gets it; a restored dispatcher is
+  live. A dispatcher restored by step 5 gets "continue", itself a new
+  opening message, so nothing is resent to it.
   A second "sender mismatch", or any other reply saying the message
   "does not match" (no such heading, say), is not retried: say it to the
   human in one sentence. `re-address` is not "continue": step 5's rule
-  that a running dispatcher is sent no "continue" stands. Send the dispatcher nothing
+  that a live dispatcher is sent no "continue" stands. Send the dispatcher nothing
   else, and change no file. A send or a start that fails is told in
   one sentence; build no workaround. What the dispatcher does with the
   message, resuming implementers included, is dispatch's "Running as a

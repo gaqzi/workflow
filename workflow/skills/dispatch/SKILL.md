@@ -252,8 +252,9 @@ count, and with state `running` once the ruling lets a story run
 (`ready to land` is left as it is, except by Land request), send the notice the count change
 calls for, then act on the ruling as the section on the kind of
 question says (a parked packet's ruling is appended to the brief under
-"Rulings" and resumes its implementer; that act step does not log it
-to the ledger again). If the heading is no entry's, or a plain story id heads
+"Rulings" and resumes its implementer, and a resume that fails is
+handled as Continue says, Lost implementer included; that act step
+does not log it to the ledger again). If the heading is no entry's, or a plain story id heads
 several, change nothing and reply that it does not match one entry. Every other entry stays.
 
 Land stories on the feature branch only. In Land the feature, run
@@ -318,7 +319,8 @@ ledger path; for any other path reply that it does not match and change
 nothing. Its `from`, majordomo's session, which may have restarted since,
 becomes the recorded address of the human's session (Notice). Its
 line `Grant: unattended`, if any, is the grant (Set up status above). It
-means a reboot or a crash stopped the chain. Continue it from the ledger at that path, which decides where the chain stands,
+means a reboot, a crash or the idle stop of a waiting session stopped
+the chain. Continue it from the ledger at that path, which decides where the chain stands,
 whatever `status` says. Rewrite `status` whole as above with your
 session id and the first of these states that holds, not `running` by
 default:
@@ -341,12 +343,29 @@ Keep the entries in `questions.md`, and take up the stories the ledger
 does not record as landed. With every story landed and no state above,
 go on to Feature review and Land the feature as the ledger records
 them; the landing entry follows Land stories' rule. Resume each
-in-flight story's implementer as Build and Fix rounds say; its session
+in-flight story's implementer once, as Build and Fix rounds say; its session
 may not have survived the stop, and a resume that fails by an error is a
 failed resume. When one fails, spawn no replacement, add an entry headed
 with that story id saying its implementer could not be resumed (a
 failed resume is an entry, as the `questions.md` paragraph says), send
 the notice, and let the other stories run.
+
+Lost implementer. The one exception to that rule (decision wf-yiz)
+holds in a dispatcher session only. There, a resume that fails with
+an error containing "No transcript found" means the implementer was
+lost when this session stopped and was restarted, by a Continue or by
+the `claude respawn` majordomo runs before sending an answer, a land
+request or a Continue; you may not see the respawn. Run `git status
+--porcelain` in the story's worktree and read its story ledger. When
+the worktree holds no uncommitted changes and the story ledger has a
+line for the step in flight, write `fix-brief.md` beside the story
+ledger as Fix rounds' fresh-implementer bullet does (with the selected
+findings of the round in flight in place of the story; with no round
+in flight, the story stays as `brief.md` has it), spawn a fresh
+`workflow:implementer` with that path, add no `questions.md` entry,
+and write one chain-ledger line, `<time> <story id>: implementer
+replaced after a restart`. Otherwise, and for any other error, it is a
+failed resume as above.
 
 Close-out start. A prompt ending `as dispatcher, close out after main
 landed at <head>` is a start for a feature that has already landed:
@@ -590,7 +609,9 @@ one, and at round four it starts on the raised model.
 If a resume fails, by an error or by a second hand-back in a row with
 no status line (see Build), spawn no replacement: tell the user which
 story, or the feature's fix round, could not be resumed, and that
-story or the feature waits for their answer (decision wf-yiz).
+story or the feature waits for their answer (decision wf-yiz). Its one
+exception, a dispatcher's implementer lost on a restart, is Running as
+a dispatcher's Lost implementer.
 
 When the user's pushback is about an implementer's or a reviewer's
 work ("it keeps lumping commits together"), at any stage and Build
