@@ -92,6 +92,15 @@
         "workflow/skills/feedback/"
       ]
     },
+    "rex-review": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/rex-review/"
+      ]
+    },
     "repo": {
       "loads": [],
       "rules": [],
