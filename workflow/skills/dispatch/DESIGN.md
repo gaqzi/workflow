@@ -478,6 +478,23 @@ the feature's implementer the same way; an implementer squashes only
 when landing hands it a squash conflict. The mechanics are
 commit-style's; dispatch says only who and when. Decision wf-irj.
 
+**A story's fix round is checked against the decisions and tenets
+before it starts.** The coordinator runs `script/context --area` for
+the story's areas and checks each selected finding and each call it
+took since the last round against the printed decisions and the
+CLAUDE.md tenets. One that would change or waive either goes to the
+user as a `technical` question with a `Missed by:` line, and that
+story's round waits; under the grant it is asked, as something that
+contradicts what was agreed, so the grant's kept list needs no new
+entry. Everything else stays decided and told, because the user wants
+fewer questions while building. Evidence: in the wf-z6wn dispatch a
+coordinator's ruling needed approved text changed, and the clash
+surfaced a round late. `Missed by:` names the step that let the clash
+through, so the setup can be improved (user ruling). Before
+dispatching gets no such check: "it'd be wasteful" (user ruling). The
+feature's fix round is not checked; the story text does not ask for
+it.
+
 **A failed resume is stated once, in Fix rounds.** The coordinator
 spawns no replacement, tells the user which story or the feature's
 fix round could not be resumed, and that story or the feature waits

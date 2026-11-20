@@ -568,6 +568,35 @@ findings fixes the easy nine.
 
 ## Fix rounds
 
+Before a story's round (not the feature's) is put in a `fix-brief.md`
+or sent to its resumed implementer, check it against what was agreed. The areas the story touches
+are each `area:` label on its bead, plus each area whose dirs in
+`.beads/workflow-project-areas.json` hold a file the story names;
+without that file, the labels alone. Run `script/context --area
+<area>` for each, and check each selected finding's requested change,
+and each call taken for the story since the last round, against the
+decisions printed and the tenets in the project's CLAUDE.md. With no
+areas, no recorded decisions for them, or a story that is no bead, check
+the tenets alone; with neither, skip the check and say so in one line
+in the story ledger.
+
+A finding or call that would change or waive a decision or tenet is
+not sent to the implementer, and a call already acted on is not acted
+on further. Put it to the user as What reaches the
+user says, category `technical`: your recommendation first; the
+decision id or tenet number and its sentence that clashes, quoted; the
+finding or call, verbatim; the options (a) keep the decision or tenet,
+and reject the finding or take another option, (b) change it; and a
+line `Missed by: <drafting | readiness | neither, new since the
+check>`, the step that should have caught the clash (the story's
+drafting, the readiness check before dispatch), with one sentence
+saying why. That story's whole round waits for the answer; other
+stories keep running. A dispatcher writes it to `questions.md`. Under
+the grant it is asked, never taken: it contradicts what was agreed.
+You edit no decision bead and no CLAUDE.md. On (a), the round runs
+without it; on (b), with it, and the change to the decision or tenet
+is the user's.
+
 Resume the same implementer with the selected findings, verbatim, and
 the instruction to fix them as further red-green passes, committed per
 commit-style. The implementer never squashes; you do, at landing,
@@ -940,6 +969,8 @@ is recommended, then the alternatives with their pros and cons
 
 - An escalation packet from the arbiter or the implementer.
 - Leftover findings after round five, or a disputed finding.
+- A selected finding or a call that contradicts a decision or tenet
+  (see Fix rounds).
 - A failing suite on main after merge.
 - An uncommitted change in the main checkout under a starting story's
   directories, and the one line, with no recommendation, for any
