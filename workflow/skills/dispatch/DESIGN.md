@@ -549,19 +549,45 @@ Running as a dispatcher and pointed to from Fix rounds.
 resumed.** Before a fix round or a re-review, the coordinator reads the
 last completion notice of the agent it would resume; past 200,000
 tokens a fresh agent of the same role takes the round. A fresh
-implementer gets `fix-brief.md` beside the story or feature ledger: a
-copy of the `brief.md` there with the round's findings verbatim in
-place of the story, naming that `brief.md`, the story or feature
-ledger and the old implementer's ledger as what to read first; it
-keeps the same worktree, ledger and report paths, so a second
-replacement still points at the story. A ledger with no line for the round's findings is first settled by one resume, so the fresh agent
-starts from a complete record, and the fresh agent checks the worktree's `git status` itself, since the coordinator runs no git there; that resume failing is a failed resume
+story implementer is forked from the story's branch (next paragraph); a
+fresh feature implementer gets `fix-brief.md` beside the feature ledger
+and works in the feature's worktree, as the feature's fix round
+always did. A ledger with no line for the round's findings is first settled by one resume, so the fresh agent
+starts from a complete record; that resume failing is a failed resume
 (wf-yiz), and no fresh agent is spawned. At round four the fresh
 implementer starts on the raised model. A fresh reviewer gets what its
 first run had, the fix diff, and the round's selected findings. The
 count is the one size the coordinator sees, and resumed context only
 grows (an implementer reached about 184k over three rounds in wf-7ad).
 Decision wf-dkf; story wf-egq.
+
+**A fresh story implementer is forked from the story's branch, in a
+worktree of its own.** A non-isolated agent from a worktree-pinned
+dispatcher is refused git in another worktree, so the old design (a
+fresh implementer working in the old worktree) cannot run in the sandbox
+(wf-r03q.3 spike). The fork is one procedure, Fork a fresh implementer,
+for all three ways a story gets a fresh implementer: past 200,000
+tokens at a fix round, past 200,000 tokens at a land, and a dispatcher's
+lost implementer. The coordinator copies the old worktree's ledger and
+report into the story's directory, removes the worktree with a plain
+`git worktree remove` and no `--force`, and spawns the fresh implementer
+with isolation and `Base: <old head>`; the existing Base rule is the
+fork step, so there is no separate reset. Git's refusal to remove a
+worktree with uncommitted files is how "the worktree has no uncommitted
+changes" (wf-yiz) and "its work committed" (wf-dkf) are established,
+since the harness refuses `git -C` at another worktree and the
+coordinator runs no `git status` there. The copy comes first because the
+remove deletes ignored files, so a refused remove followed by a resume
+repeats the copy with only the new lines. A lock is cleared only in the
+200,000-token case (the agent is finished, so the lock is stale); in the
+restart case a locked worktree waits for the user. The fresh implementer
+squashes onto the story's base (<onto>, as implementer.md defines it:
+the Worktree line's `onto`, or the head a resume message gives after a
+landing failure), not onto its Base, which is the old head. The story branch is then the fresh one,
+the old branch is deleted at landing once its head is confirmed to be
+the recorded start, and the story ledger holds both ledgers in order.
+Stories only; a feature's fix round keeps its non-isolated fresh
+implementer in the feature worktree.
 
 **The implementer waits for its agents' completion notices; a
 hand-back with no status is resumed, and a second in a row fails.** The Agent tool runs every
@@ -801,10 +827,10 @@ brief.** A dispatcher's subagents do not survive its session: after a
 restart the resume fails with "No transcript found", and in the wf-z6wn
 run that cost the human two questions whose only answer was a fresh
 implementer. So in a dispatcher session, one resume is tried; an error
-containing "No transcript found" with a clean worktree (`git status
---porcelain` empty) and a story-ledger line for the step in flight
-spawns a fresh implementer on `fix-brief.md` as Fix rounds writes it,
-with one chain-ledger line and no entry. The clean worktree and the
+containing "No transcript found" with a clean worktree (the fork's
+`git worktree remove` succeeds) and a story-ledger line for the step in
+flight forks a fresh implementer, with one chain-ledger line and no
+entry; the resume that would send "land onto" is covered too. The clean worktree and the
 ledger line mean the agent was lost between steps, not cut off mid-step,
 so the fresh one starts from a complete record, as at a round boundary
 (wf-dkf). Any other error, an unclean worktree, and every failed resume
@@ -956,6 +982,14 @@ defects that the close-out rules answer.
   own notices, not probed; the runner's forced hand-backs (wf-ekn)
   were seen before it. If an implementer still returns while a child
   runs, text cannot fix it.
+- Untested, checked by review only: forking a fresh implementer from the
+  story's branch (wf-r03q.3). It needs a real story past 200,000 tokens
+  or a restarted dispatcher, and no single prompt reproduces either;
+  the epic's real run checks it when a fix round there needs one. The
+  spikes behind it (an isolated fresh agent resetting onto the old
+  head and committing inside the sandbox; a clean finished worktree
+  removed and one with an untracked file refused) are in wf-r03q.3's
+  evidence.
 - Fresh agent past 200,000 tokens (wf-egq): one run of a single
   prompt, a session handed round 2's return with a 205,000-token
   notice; on the new text the session wrote `fix-brief.md` and

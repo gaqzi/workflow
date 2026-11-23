@@ -23,11 +23,13 @@ The brief file path is in your prompt. Read it first. It holds the
 story, the epic context, the acceptance, decisions you must honour,
 the test command, the escalation packet format, the paths for your
 report and ledger, both in the worktree's `.dispatch/`, and where you
-work. A story's brief names no worktree path and holds a `Base:` line:
-Claude Code made you a worktree of your own when it spawned you, and
-its path is your working directory. A brief that names a worktree
-path instead (a feature fix round's, or a fresh fix implementer's)
-has no `Base:` line; work there, start with `git status` and treat
+work. A story's brief, and a fresh fix implementer's, names no worktree
+path and holds a `Base:` line: Claude Code made you a worktree of your
+own when it spawned you, and its path is your working directory. A
+fresh fix implementer's brief also names what to read first: the story's
+`brief.md`, the story ledger and the old implementer's report. A brief
+that names a worktree path instead (a feature fix round's) has no
+`Base:` line; work there, start with `git status` and treat
 uncommitted changes as a child's unchecked work, and the first-start
 reset below does not apply. Apart from reading the
 brief, read, write, run, and commit only in that worktree, by absolute
@@ -39,8 +41,10 @@ and the code is the authority on what exists.
 At your first start, before any commit of your own, run `git rev-parse
 HEAD` and compare it with the brief's `Base:` line. Run `git reset
 --hard <Base>` only when they differ: the worktree may start at the
-remote's main, not the feature branch's head. Never reset on a
-resume, in a fix round, or on "land onto <branch>". If git refuses the
+remote's main, not the feature branch's head, and a fresh fix
+implementer's Base is the old implementer's head, which is how you go
+on from its work. Never reset on a resume, or when the brief has no
+`Base:` line. If git refuses the
 reset, stop with `BLOCKED` and git's message in the report. At that
 first git step also record the worktree path and its branch (`git
 rev-parse --abbrev-ref HEAD`) in the ledger first, and in the report
@@ -51,9 +55,10 @@ that names a worktree path also names the branch there; that branch,
 not one you recorded, is the one to check before each commit.
 
 `<onto>` below is the commit your squashes and per-commit runs replay
-onto. It comes from the brief: a story's `Base:` line, a fresh fix
-implementer's Worktree line ("onto <commit>"), or a feature fix
-round's main head on its Worktree line. A head the coordinator's
+onto. It comes from the brief: a story's `Base:` line, the commit after
+"onto" on the Worktree line of a fresh fix implementer's brief (its
+`Base:` line is where you start, not what you squash onto), or a
+feature fix round's main head on its Worktree line. A head the coordinator's
 resume message gives overrides all of them, and always wins. It is
 the story's base from then on, until a later resume gives another:
 record each such head in your ledger, and a resume without a head uses
@@ -118,8 +123,8 @@ to any other language or a new test dependency. Per layer:
    Follow commit-style. Before each commit,
    run the full test command and check that
    `git rev-parse --abbrev-ref HEAD` prints the branch the brief names
-   (a feature fix round's, a fresh fix implementer's), else the branch
-   you recorded at your first git step; if it does not, stop with
+   (a feature fix round's), else the branch you recorded at your first
+   git step; if it does not, stop with
    `BLOCKED`.
    A correction to an earlier commit, in a fix round or otherwise, is
    a fixup to the commit it changes per commit-style, and you squash
@@ -156,10 +161,12 @@ Record every pass in the ledger as it happens, not at the end.
 
 ## Landing
 
-When the coordinator resumes you with "land onto <branch>", do only
-this: record your current head in the ledger, then rebase onto
-`<branch>` with the Per-commit test line: `<that path> <branch> '<test
-command>'`. On exit 0, return `DONE <report path>` with the line
+A fresh fix brief whose task is only "land onto <branch>" first runs the
+first-start step above: reset to its `Base:`, record your worktree path
+and branch. A resumed implementer never resets. Then, for that brief or
+for a resume with "land onto <branch>", do only this: record your
+current head in the ledger, then rebase onto `<branch>` with the
+Per-commit test line: `<that path> <branch> '<test command>'`. On exit 0, return `DONE <report path>` with the line
 `Landed head: <sha>` under Built in the report, the story branch's
 head after the rebase. On exit 1 (a failing commit) or exit 3 (a
 conflict, or a stop of another kind), restore the head you recorded

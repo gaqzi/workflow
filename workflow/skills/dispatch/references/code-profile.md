@@ -51,17 +51,21 @@ Test command: <the exact command; also lint or typecheck if required>
 Worktree: <a story: the feature branch it builds on, and that you
 work and commit only in your own worktree, which Claude Code made
 when it spawned you; no path before the spawn. A fresh fix
-implementer: `<path>, branch <b>, onto <H>`, H being the story's Base
-commit. A feature fix round:
+implementer, forked from the story's branch (dispatch SKILL.md, Fork a
+fresh implementer): the same, and `onto <H>`, H being the story's base,
+the Base commit or the newer base the story ledger records after a
+landing failure. A feature fix round:
 the feature's worktree under .claude/worktrees/, its branch and the
 branch point commit; work and commit only there, by absolute path>
-Base: <a story only: the feature branch's head, as a commit hash. Your
-first git step moves your worktree onto it when HEAD differs>
+Base: <a story: the feature branch's head, as a commit hash. A fresh
+fix implementer: the old implementer's head S1. Your first git step
+moves your worktree onto it when HEAD differs>
 Per-commit test: <dispatch skill dir>/script/rebase-and-exec-per-commit,
 written by the coordinator as an absolute path; run it as
 `<path> <onto> '<test command>'` to test every commit of the branch
-on <onto>: the Base line's commit, the branch point, or the branch you
-are told to land onto.
+on <onto>: a story's Base line commit, the commit after `onto` on a
+fresh fix implementer's Worktree line, the branch point, or the branch
+you are told to land onto.
 Commits: commit to this worktree's branch freely, without asking,
 unless the project's instructions say otherwise. Each message gives
 the story's why from the Story above, in the user's words. Merging
@@ -96,7 +100,8 @@ only, and two that disagree settle nothing (the implementer asks).
 Pacing: <threshold 0-100, only when it differs from the dispatch default>
 
 ## Output
-Report: <a story: the literal text `<your worktree>/.dispatch/report.md`,
+Report: <a story or a fresh fix implementer: the literal text
+`<your worktree>/.dispatch/report.md`,
 which you replace with your own worktree's path, recorded at your first
 git step; a feature fix round: the Worktree
 line's path>/.dispatch/report.md
@@ -233,9 +238,14 @@ one. With any other tracker, the ledger record is the only one.
 
 An implementer writes its report and ledger in its worktree's
 `.dispatch/`, never here; the coordinator reads them there with the
-Read tool. Before that worktree is removed, the coordinator appends the implementer's ledger to the story ledger, or
-the feature ledger for a fix round, after its own lines, copies the
-report beside it, and records the append there in one line.
+Read tool. Before that worktree is removed, the coordinator appends the
+implementer's ledger to the story ledger, or the feature ledger for a
+feature fix round, after its own lines, copies the report beside it,
+and records the append there in one line, `appended the implementer
+ledger of agent-<agentId>`. A story with a fresh implementer holds two
+ledgers, appended in order: the old implementer's when its worktree is
+removed at the fork, with its report as `report-<agentId>.md`, then the
+new one's at landing.
 
 Append-only, one dated line per event. The coordinator reads it back
 after compaction instead of asking the user what happened, and reads

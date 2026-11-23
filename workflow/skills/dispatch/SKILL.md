@@ -355,21 +355,15 @@ holds in a dispatcher session only. There, a resume that fails with
 an error containing "No transcript found" means the implementer was
 lost when this session stopped and was restarted, by a Continue or by
 the `claude respawn` majordomo runs before sending an answer, a land
-request or a Continue; you may not see the respawn. Read the story
-ledger and the implementer's ledger in its worktree with the Read tool;
-you run no git there. When the story ledger has a line for the step in
-flight, write `fix-brief.md` beside the story
-ledger as Fix rounds' fresh-implementer bullet does (with the selected
-findings of the round in flight in place of the story; with no round
-in flight, the story stays as `brief.md` has it), with the story's
-worktree path and branch on its Worktree line, with the Base commit as
-`<path>, branch <b>, onto <H>` in place of the Base line, so the fresh
-implementer works there and checks that worktree's `git status`
-itself, spawn a fresh
-`workflow:implementer` with that path, add no `questions.md` entry,
-and write one chain-ledger line, `<time> <story id>: implementer
-replaced after a restart`. Otherwise, and for any other error, it is a
-failed resume as above.
+request or a Continue; you may not see the respawn. That includes the
+resume that would send "land onto <feature branch>". When the story
+ledger has a line for the step in flight, run Fork a fresh implementer
+in its restart case: its `git worktree remove` without `--force` is how
+git says the story's worktree has no uncommitted changes, and you run
+no git status there. When the fork reaches its spawn, add no
+`questions.md` entry and write one chain-ledger line, `<time> <story
+id>: implementer replaced after a restart`. Otherwise, and for any
+other error, it is a failed resume as above.
 
 Close-out start. A prompt ending `as dispatcher, close out after main
 landed at <head>` is a start for a feature that has already landed:
@@ -511,8 +505,8 @@ ledger there with the Read tool.
    Act on the answer, then go on to step 4.
 4. Spawn `workflow:implementer` with worktree isolation (the Agent
    tool's `isolation: "worktree"`) and the brief path. The Agent result
-   names its worktree path and branch: record both, and H, in the story
-   ledger. That is the authority; the implementer's own record of them
+   names its worktree path, branch and agent id: record all three, and
+   H, in the story ledger. That is the authority; the implementer's own record of them
    is a cross-check, and where the two differ the Agent result wins.
    Every prompt you send it later names that worktree path, and
    it names it to its test-writer, green and arbiter. It works and
@@ -642,24 +636,24 @@ is not resumed for the next round; a fresh one of the same role takes
 it (decision wf-dkf). "Same implementer" above then means the fresh
 one, and at round four it starts on the raised model.
 
-- Implementer: read its ledger in its worktree with the Read tool;
-  you run no git there. If the ledger has no line for the round's
-  findings, first resume it once to commit its work and record the
-  round; if that resume fails, it is a failed
-  resume (below) and no fresh implementer is spawned. Then write
-  `fix-brief.md` beside the story ledger (for the feature, beside the
-  feature ledger) as a copy of the `brief.md` there, with the round's
-  selected findings verbatim in place of its story or findings, and a
-  line naming that `brief.md`, the story or feature ledger and the
-  brief's Ledger file as what to read first. Its Ledger and Report
-  paths stay, so the fresh implementer appends to the old one's
-  ledger. Its Worktree line names the story's worktree path and branch
-  and keeps the Base commit as `<path>, branch <b>, onto <H>`, since
-  this fresh implementer is not isolated (wf-r03q.3 isolates it; it
-  takes `<onto>` from there), and says to start with `git status`
-  there and treat uncommitted changes as unchecked work. Its Base line
-  is dropped. Spawn `workflow:implementer` without
-  worktree isolation, with that path.
+- Story's implementer: fork a fresh one from the story's branch, as
+  Fork a fresh implementer below says.
+- Feature's implementer: read its ledger in its worktree with the Read
+  tool; you run no `git status` there, the fresh
+  implementer starts with it. If the ledger has no line for the
+  round's findings, first resume it once to commit its work and
+  record the round; if that resume fails, it is a failed resume
+  (below) and no fresh implementer is spawned. Then write
+  `fix-brief.md` beside the feature ledger as a copy of the
+  `brief.md` there, with the round's selected findings verbatim in
+  place of its findings, and a line naming that `brief.md`, the
+  feature ledger and the brief's Ledger file as what to read first.
+  Its Ledger and Report paths stay, so the fresh implementer appends
+  to the old one's ledger. Its Worktree line names the feature's
+  worktree path, branch and branch point as the brief has it, and
+  says to start with `git status` there and treat uncommitted changes
+  as unchecked work. Spawn `workflow:implementer` without worktree
+  isolation, with that path.
 - Reviewer: spawn a fresh one of the same lens with what its first
   run had, the fix diff in place of the diff, and the findings
   selected for the round.
@@ -695,14 +689,103 @@ reject, with your recommendation. Say nothing about the agent's care, effort or 
 A finding the implementer disputes is an escalation, not a debate. Put
 it to the user with both texts.
 
+## Fork a fresh implementer
+
+This is the one way a story gets a fresh implementer: a fix round past
+200,000 tokens (Fix rounds), a land the old implementer cannot take
+(Land a story, the same 200,000 tokens), and, in a dispatcher, an
+implementer lost on a restart (Running as a dispatcher). The old
+implementer's worktree is W1, its branch B1, and its agent id
+`<agentId>`, the one the story ledger records at its spawn (else the
+id in W1's `agent-<agentId>` path). S1 is B1's head, `git rev-parse
+<B1>`, read after the remove in step 3 has succeeded and before step 4,
+so any repeat of steps 2 and 3 reads it again. The fresh one works in a worktree of its own, made by
+Claude Code, and goes on from S1 by the brief's Base line; its branch B2
+becomes the story's branch. Run each `git` command below as a plain
+command from your own checkout, never inside W1 or with `-C`. The
+restart case is the one in Running as a dispatcher's Lost implementer;
+the other two are the 200,000-token case.
+
+1. Read the ledgers with the Read tool. In the 200,000-token case, W1's
+   `.dispatch/ledger.md` must have a line for the round's findings (for
+   a land, for the work last done); with none, resume the old
+   implementer to commit its work and record it, and a resume that
+   fails is a failed resume. The old implementer is resumed once in
+   all, across this step and step 3. In the restart case the story ledger must
+   have a line for the step in flight; with none, it is a failed
+   resume. Either happens before any copy or remove.
+2. Append W1's `.dispatch/ledger.md` to the story ledger after your
+   own lines, then one line, `<time> appended the implementer ledger of
+   agent-<agentId>`, with the old implementer's agent id. Copy W1's
+   `.dispatch/report.md` beside the story ledger as
+   `report-<agentId>.md`. Use the Read and Write tools: the remove
+   deletes ignored files. A repeat of this step appends only the lines
+   after the last one already copied, writes no second marker line, and
+   replaces the report copy.
+3. Run `git worktree remove <W1>`, without `--force`. Git decides
+   whether W1 holds uncommitted changes; run no `git status` there.
+   - Exit 0: go on.
+   - Exit 128 with "is not a working tree": passed.
+   - The directory deleted but `.git/worktrees/<name>` denied: passed;
+     write the cleanup line `git worktree prune` (Cleanup the sandbox
+     denies) and go on. B1's delete at landing does not wait for it:
+     `git update-ref -d` deletes B1 whether or not a worktree still
+     holds it, and the prune line stays open for "land the plane".
+   - "cannot remove a locked working tree": in the 200,000-token case
+     run `git worktree unlock <W1>` and the remove again; an unlock
+     printing "is not locked" counts as passed, and an unlock that
+     fails any other way is a failed resume. In the restart case run no
+     unlock: it is a failed resume.
+   - "contains modified or untracked files": in the 200,000-token case
+     resume the old implementer, to commit its work and record the
+     round, unless step 1 already resumed it, then repeat steps 2 and 3;
+     a refusal after that resume, or with no resume left, is a failed
+     resume. In the restart case it is a failed resume, and W1
+     and its files stay.
+   - Any other refusal, a sandbox denial included: a failed resume,
+     with no retry outside the sandbox, in the user's own session too
+     (a fork has no cleanup line to wait on, since the fresh
+     implementer needs W1 gone).
+4. Write `fix-brief.md` beside the story ledger as a copy of the
+   `brief.md` there, with these changes:
+   - the round's selected findings verbatim in place of its story or
+     findings; for a land, in the restart case too, only the line `land
+     onto <feature branch>`; otherwise in the restart case the findings
+     of the round in flight, or with no round in flight the story as
+     `brief.md` has it;
+   - the Base line `Base: <S1>`, as the commit hash;
+   - the Worktree line naming the feature branch, the instruction to
+     work in the implementer's own worktree (no path: none exists
+     before the spawn), and `onto <H>`, H being the story's base, the
+     Base commit or, after a landing failure, the newer base the story
+     ledger records last;
+   - the Output lines as in Build step 3, the implementer's own paths;
+   - a line naming `brief.md`, the story ledger, as copied, and
+     `report-<agentId>.md` as what to read first.
+
+   Spawn `workflow:implementer` with worktree isolation and that path.
+   Record its worktree path, branch (B2) and agent id from the Agent
+   result in the story ledger, with S1 as where it starts, and every prompt to it
+   names that path. B2 is the story's branch from now on, the round's
+   recorded head is S1, and the reviewer gets `git diff <S1> <B2's
+   head>`. B1 is deleted when the story lands (Land a story).
+
+A failed resume here is as Fix rounds says (decision wf-yiz): spawn no
+fresh implementer, tell the user or write the `questions.md` entry
+headed with the story id, and the story waits.
+
 ## Land a story
 
 When a story's review is clean:
 
 1. Resume the story's implementer with "land onto <feature branch>".
-   It rebases the story onto the feature branch with the test command
-   run on every commit, and returns `DONE` with a `Landed head: <sha>`
-   line in the report, the story branch's head after the rebase. You
+   One whose last completion notice counted more than 200,000 tokens is
+   not resumed: fork a fresh one (Fork a fresh implementer) whose fix
+   brief's task is only that line, and what follows is the same, with the
+   fresh implementer as the story's. The implementer rebases the story
+   onto the feature branch with the test command run on every commit,
+   and returns `DONE` with a `Landed head: <sha>` line in the report,
+   the story branch's head after the rebase. You
    do not squash or rebase: the implementer squashed each fixup when
    it made it. `DONE_WITH_CONCERNS` at landing means it landed: go on
    and carry the concerns to the ledger. If it returns `LAND_FAILED
@@ -729,23 +812,36 @@ When a story's review is clean:
    story's worktree, with the Read tool and append it to the story
    ledger after your own lines, and copy its `.dispatch/report.md`
    beside it, so close-out and the feature review still read them;
-   then write one line saying so to the story ledger. Skip this when
-   that line is already there. Then clean up, each as its own plain
+   then write the line `<time> appended the implementer ledger of
+   agent-<agentId>` to the story ledger, with this implementer's agent
+   id. Skip this when that line for this agent is already there: a
+   forked story's ledger holds the old implementer's line from the
+   fork, and this one's follows it. Then clean up, each as its own plain
    command: `git worktree remove <story worktree>` from the coordinator's
    own checkout, then `git branch -d <story branch>` in the feature
-   branch's worktree, where it is merged. These outcomes are not
+   branch's worktree, where it is merged. A forked story's old branch
+   B1 goes next: run `git update-ref -d refs/heads/<B1> <S1>` in the
+   feature branch's worktree, with S1 the head the story ledger records
+   for the fork. Git deletes B1 only while it still points at S1, so a
+   B1 that holds other work stays. When git refuses because B1 is not
+   at S1, leave B1 and name it in the final report. A sandbox denial
+   is a cleanup line instead (Cleanup the sandbox denies). These
+   outcomes are not
    denials and raise nothing:
    - `git worktree remove` printing "cannot remove a locked working
      tree": run `git worktree unlock <story worktree>`, then the remove
      again. An unlock printing "is not locked" counts as passed. An
      unlock that fails any other way is a cleanup line, and the remove
      and the branch delete after it are not run and are cleanup lines
-     too.
+     too. A forked story's `git update-ref -d` of B1 is independent of
+     that worktree and is still run.
    - `git worktree remove` exiting 128 with "is not a working tree", or
-     `git branch -d` saying "not found": passed.
-   - `git branch -d` printing "could not lock config file .git/config"
-     with `git branch --list <story branch>` printing nothing: passed,
-     no cleanup line.
+     `git branch -d` saying "not found": passed. So is `git update-ref
+     -d` of a B1 that is already gone, which exits 1 with "cannot lock
+     ref 'refs/heads/<B1>': unable to resolve reference".
+   - `git branch -d` printing "could not lock config file
+     .git/config" with `git branch --list <that branch>` printing
+     nothing: passed, no cleanup line.
    - A remove that deleted the directory but was denied on
      `.git/worktrees/<name>` leaves one cleanup line, `git worktree
      prune`.
@@ -879,9 +975,14 @@ default.
 
 ## Cleanup the sandbox denies
 
-A cleanup is a `git worktree remove`, `git branch -d`, `git worktree
-unlock` or `git worktree prune` that Land a story or Land the feature
-runs. When the sandbox denies one
+A cleanup is a `git worktree remove`, `git branch -d`, `git branch -D`,
+`git worktree unlock` or `git worktree prune` that Land a story or Land
+the feature runs. The remove and the unlock of a fork (Fork a fresh
+implementer) are no cleanups: a refusal or denial there, in a
+dispatcher or in the user's own session, is a failed resume, with no
+retry outside the sandbox, since the fresh implementer needs W1 gone.
+That is deliberate (the fork's step 3 names the one denial that is
+passed, with a prune line). When the sandbox denies one
 ("Operation not permitted" or a `sandbox_violations` block), or git
 refuses one because the harness locked the worktree or an earlier
 cleanup was denied, try no other way: no `cd`, `-C`, force or unlock.
