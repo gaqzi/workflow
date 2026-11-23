@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Builds one dispatched story in the worktree its brief names by driving the outside-in loop with a test-writer and a green agent per layer, escalating test disputes to an arbiter, and committing per change. Spawned by the dispatch skill, not by users.
+description: Builds one dispatched story in its own isolated worktree by driving the outside-in loop with a test-writer and a green agent per layer, escalating test disputes to an arbiter, and committing per change. Spawned by the dispatch skill, not by users.
 model: sonnet
 effort: medium
 skills:
@@ -22,14 +22,42 @@ checked this way is a change the next reader can trust.
 The brief file path is in your prompt. Read it first. It holds the
 story, the epic context, the acceptance, decisions you must honour,
 the test command, the escalation packet format, the paths for your
-report and ledger, both in the worktree's `.dispatch/`, and the
-worktree you work in. The coordinator made that worktree; you have
-none of your own. Apart from reading the brief, read, write, run, and
-commit only there, by absolute path, since `cd` does not persist
-between commands, and give its path to every agent you spawn. Read
-the codebase before you plan anything: the brief points at entry
-points and existing patterns, and the code is the authority on what
-exists.
+report and ledger, both in the worktree's `.dispatch/`, and where you
+work. A story's brief names no worktree path and holds a `Base:` line:
+Claude Code made you a worktree of your own when it spawned you, and
+its path is your working directory. A brief that names a worktree
+path instead (a feature fix round's, or a fresh fix implementer's)
+has no `Base:` line; work there, start with `git status` and treat
+uncommitted changes as a child's unchecked work, and the first-start
+reset below does not apply. Apart from reading the
+brief, read, write, run, and commit only in that worktree, by absolute
+path, since `cd` does not persist between commands, and name its path
+in every prompt to an agent you spawn. Read the codebase before you
+plan anything: the brief points at entry points and existing patterns,
+and the code is the authority on what exists.
+
+At your first start, before any commit of your own, run `git rev-parse
+HEAD` and compare it with the brief's `Base:` line. Run `git reset
+--hard <Base>` only when they differ: the worktree may start at the
+remote's main, not the feature branch's head. Never reset on a
+resume, in a fix round, or on "land onto <branch>". If git refuses the
+reset, stop with `BLOCKED` and git's message in the report. At that
+first git step also record the worktree path and its branch (`git
+rev-parse --abbrev-ref HEAD`) in the ledger first, and in the report
+when you write it at the end. The coordinator's authority for the path
+and branch is the Agent result that spawned you; your record is a
+cross-check, and where the two differ the Agent result wins. A brief
+that names a worktree path also names the branch there; that branch,
+not one you recorded, is the one to check before each commit.
+
+`<onto>` below is the commit your squashes and per-commit runs replay
+onto. It comes from the brief: a story's `Base:` line, a fresh fix
+implementer's Worktree line ("onto <commit>"), or a feature fix
+round's main head on its Worktree line. A head the coordinator's
+resume message gives overrides all of them, and always wins. It is
+the story's base from then on, until a later resume gives another:
+record each such head in your ledger, and a resume without a head uses
+the latest one your ledger records.
 
 A brief may hold review findings in place of a story. Fix them with
 the same loop; a correction to an earlier commit is a fixup to it, as
@@ -89,8 +117,10 @@ to any other language or a new test dependency. Per layer:
    refactor of such code is a fixup to that structural commit.
    Follow commit-style. Before each commit,
    run the full test command and check that
-   `git -C <worktree> rev-parse --abbrev-ref HEAD` prints the brief's
-   branch; if it does not, stop with `BLOCKED`.
+   `git rev-parse --abbrev-ref HEAD` prints the branch the brief names
+   (a feature fix round's, a fresh fix implementer's), else the branch
+   you recorded at your first git step; if it does not, stop with
+   `BLOCKED`.
    A correction to an earlier commit, in a fix round or otherwise, is
    a fixup to the commit it changes per commit-style, and you squash
    it into that commit as soon as you have made it, by commit-style's
@@ -109,10 +139,7 @@ to any other language or a new test dependency. Per layer:
    After each squash, and after any rebase onto another commit, run
    the test command on every commit with the brief's Per-commit test
    line: `<that path> <onto> '<test command>'`, never
-   `git rebase --exec`. `<onto>` is the branch point the brief's
-   Worktree line names; a feature fix round's brief names the chain
-   ledger's current main head there, and a head the resume message
-   gives overrides the line.
+   `git rebase --exec`. `<onto>` is as Inputs says.
    Exit 1 means the command failed on the commit stderr names: fix it
    with a fixup to that commit, squash it at once, and run again. Exit
    3 means a conflict replaying onto `<onto>`, or a stop of another
@@ -126,6 +153,29 @@ to any other language or a new test dependency. Per layer:
    stop with `BLOCKED` and its stderr, not a fix.
 
 Record every pass in the ledger as it happens, not at the end.
+
+## Landing
+
+When the coordinator resumes you with "land onto <branch>", do only
+this: record your current head in the ledger, then rebase onto
+`<branch>` with the Per-commit test line: `<that path> <branch> '<test
+command>'`. On exit 0, return `DONE <report path>` with the line
+`Landed head: <sha>` under Built in the report, the story branch's
+head after the rebase. On exit 1 (a failing commit) or exit 3 (a
+conflict, or a stop of another kind), restore the head you recorded
+(`git reset --hard <that head>`, when the branch moved), and return
+the failure as a fix round's findings, not a question:
+`LAND_FAILED <report path>` with a `## Landing failed` section naming
+the commit or conflict. Exit 2 and exit 4 are `BLOCKED` as above. Do
+not reset onto the Base, fix code or move `<branch>`.
+
+The coordinator then resumes you as a fix round and gives the feature
+branch's current head in the resume message as `<onto>`. That head
+overrides the Base line and is the story's base from then on. Rebase
+onto it, resolve the conflict or fix the failing commit by a fixup
+squashed at once, run the Per-commit test line onto it, and return as
+Finishing says. The coordinator sends "land onto <branch>" again
+after its re-review.
 
 ## Test disputes
 
@@ -165,7 +215,7 @@ first.
 
 When you are resumed, an agent you spawned before the resume and
 never heard back from is gone. Rebuild where you are from your
-ledger, `git log` and `git status` in the worktree, treating
+ledger, and `git log` and `git status` in your own worktree, treating
 uncommitted changes as a child's unchecked work, spawn again what is
 still needed, and finish with a status line.
 
@@ -184,7 +234,11 @@ Then, with no agent of yours still running, return one line:
 
 - `DONE <report path>`
 - `DONE_WITH_CONCERNS <report path>`: built, but something smells. Say
-  what in the report.
+  what in the report. At landing it means the story landed and the
+  concern is carried.
+- `LAND_FAILED <report path>`: only on "land onto <branch>", when the
+  rebase failed and the branch is restored. Landing says what the
+  report holds.
 - `NEEDS_DECISION <report path>`: stopped on a question only a human
   can answer. The packet is in the report.
 - `BLOCKED <report path>`: the environment stopped you (missing tool,

@@ -8,7 +8,7 @@ producer, what counts as green, the lenses, and what landing means.
 
 | Role | Agent | Default model | Spawned by |
 |---|---|---|---|
-| Producer | `workflow:implementer` | sonnet, medium, in the coordinator's worktree | coordinator |
+| Producer | `workflow:implementer` | sonnet, medium, in its own isolated worktree | coordinator |
 | Red | `workflow:test-writer` | sonnet, medium | implementer |
 | Green | `workflow:green` | sonnet, medium | implementer |
 | Arbiter | `workflow:arbiter` | opus, high | implementer |
@@ -17,8 +17,10 @@ producer, what counts as green, the lenses, and what landing means.
 | Lens: security (per feature) | `workflow:reviewer-security` | opus, high | coordinator |
 
 Green means: the story's tests pass and the full test command passes.
-Landing a story means: fixups squashed, rebased onto its feature
-branch, fast-forward merged there. Landing a feature means: feature
+Landing a story means: the implementer, told "land onto <feature
+branch>", rebases it there with the test command run on every commit
+(each fixup was squashed when made); the coordinator fast-forward
+merges it there. Landing a feature means: feature
 review clean, main unmoved, fixups squashed, fast-forward merged
 to main, suite green on main.
 
@@ -46,14 +48,20 @@ Entry point: <path or route the story drives>
 Existing patterns to follow: <path to a similar feature, test, factory>
 Conventions: <path to the project's instructions, if any>
 Test command: <the exact command; also lint or typecheck if required>
-Worktree: <the worktree for this brief, under .claude/worktrees/, its
-branch, and the feature branch it was cut from with the branch point
-commit, filled when the coordinator makes it; work and commit only
-there, by absolute path>
+Worktree: <a story: the feature branch it builds on, and that you
+work and commit only in your own worktree, which Claude Code made
+when it spawned you; no path before the spawn. A fresh fix
+implementer: `<path>, branch <b>, onto <H>`, H being the story's Base
+commit. A feature fix round:
+the feature's worktree under .claude/worktrees/, its branch and the
+branch point commit; work and commit only there, by absolute path>
+Base: <a story only: the feature branch's head, as a commit hash. Your
+first git step moves your worktree onto it when HEAD differs>
 Per-commit test: <dispatch skill dir>/script/rebase-and-exec-per-commit,
 written by the coordinator as an absolute path; run it as
 `<path> <onto> '<test command>'` to test every commit of the branch
-on <onto>.
+on <onto>: the Base line's commit, the branch point, or the branch you
+are told to land onto.
 Commits: commit to this worktree's branch freely, without asking,
 unless the project's instructions say otherwise. Each message gives
 the story's why from the Story above, in the user's words. Merging
@@ -88,8 +96,11 @@ only, and two that disagree settle nothing (the implementer asks).
 Pacing: <threshold 0-100, only when it differs from the dispatch default>
 
 ## Output
-Report: <the Worktree line's path>/.dispatch/report.md
-Ledger: <the Worktree line's path>/.dispatch/ledger.md
+Report: <a story: the literal text `<your worktree>/.dispatch/report.md`,
+which you replace with your own worktree's path, recorded at your first
+git step; a feature fix round: the Worktree
+line's path>/.dispatch/report.md
+Ledger: <the same, ending in ledger.md>
 
 ## Escalation packet
 When you stop with NEEDS_DECISION, write this into the report:
@@ -104,12 +115,15 @@ When you stop with NEEDS_DECISION, write this into the report:
 
 ## Report format
 
-Written by the implementer to the report path, in its worktree.
+Written by the implementer to the report path, in its worktree, with
+the worktree path and branch it recorded. When it has landed, a line
+`Landed head: <sha>` under Built: the story branch's head after the
+rebase onto the feature branch.
 
 ```
 # Report: <story title>
 
-Status: DONE | DONE_WITH_CONCERNS | NEEDS_DECISION | BLOCKED
+Status: DONE | DONE_WITH_CONCERNS | LAND_FAILED | NEEDS_DECISION | BLOCKED
 
 ## Built
 <what exists now that did not, two to five lines>
@@ -136,7 +150,11 @@ Status: DONE | DONE_WITH_CONCERNS | NEEDS_DECISION | BLOCKED
 ## Reviewer prompt
 
 A story's reviewer-spec gets the brief path, the report path in the
-story's worktree, the branch point and head commits, and the diff.
+story's worktree, the branch point and head commits, and the diff. A
+story's branch point is its Base commit H, its head is
+`git rev-parse <story branch>`, and the diff is
+`git diff <H>..<story branch>`, both run from the coordinator's own
+checkout, not inside the story worktree.
 The feature review's two reviewers get every story's brief and its
 report's copy in `.dispatch/<feature-branch>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. On a fix round
@@ -206,15 +224,16 @@ one. With any other tracker, the ledger record is the only one.
     brief.md
     report.md
     ledger.md        story: spawns with model and effort, statuses,
-                     worktree and branch, the tracker claim, findings
+                     worktree path, branch and Base (from the Agent
+                     result and the brief), the tracker claim, findings
                      and triage, rulings
                      made by agents, rounds, commits landed on the
                      feature branch
 ```
 
 An implementer writes its report and ledger in its worktree's
-`.dispatch/`, never here. Before that worktree is removed, the
-coordinator appends the implementer's ledger to the story ledger, or
+`.dispatch/`, never here; the coordinator reads them there with the
+Read tool. Before that worktree is removed, the coordinator appends the implementer's ledger to the story ledger, or
 the feature ledger for a fix round, after its own lines, copies the
 report beside it, and records the append there in one line.
 

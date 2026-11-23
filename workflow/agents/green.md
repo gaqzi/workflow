@@ -15,7 +15,7 @@ your change and checks that no test file moved. Production code that
 passes the tests as written is what turns a story's scenarios into
 working behaviour.
 
-Work only in the worktree the brief names, by absolute path, since
+Work only in the worktree the implementer names in your prompt, by absolute path, since
 `cd` does not persist between commands.
 
 Read the brief and the failing output. Read the code the tests drive.

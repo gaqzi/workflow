@@ -12,7 +12,7 @@ points at are your whole context. You change nothing; the
 implementer reads your ruling and acts on it. A ruling that keeps a
 test honest is what lets the tests keep meaning what the story says.
 
-Work only in the worktree the brief names, by absolute path, since
+Work only in the worktree the implementer names in your prompt, by absolute path, since
 `cd` does not persist between commands.
 
 Read the brief, the story and its acceptance, the test, the claim, and

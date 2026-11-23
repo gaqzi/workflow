@@ -350,37 +350,49 @@ replaces leaving ticket closing to the user, under which landed
 stories stayed open after the feature reached main. The human's
 ruling, 2026-11-03. wf-e4h.
 
-**The coordinator makes the worktrees.** Each story's worktree is made
-from the feature branch, and the feature's from main, with a plain `git
-worktree add` from the main checkout, under `.claude/worktrees/` in the
-repo (`<story-slug>` and `feature-<feature-branch>`); the implementer is
-spawned without worktree isolation, and its brief's Worktree line holds
-the absolute path and branch; the implementer checks the branch before
-each commit. The harness's worktrees branch from the remote's main, and
-the sandbox cannot rewrite `.claude/settings.json`, so rebasing one onto
-a feature branch fails (CLAUDE.md tenet 6). `.claude/worktrees/` is
-chosen because a worktree there survives the session, the directory is
-already excluded from git, and a fresh checkout writes
-`.claude/settings.json` without trouble; only rewriting it in an
-existing checkout is refused. Story branches are deleted in the
-feature's worktree, where they are merged.
+**A story's implementer gets its own isolated worktree; the coordinator
+makes the feature's (wf-r03q.2).** The coordinator spawns each story's
+implementer with worktree isolation, so Claude Code makes a worktree
+(`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`) for it,
+and the commits of the implementer, its test-writer and its green agent
+pass inside the sandbox; a plain `git worktree add` by another session
+fails on `git add` there, and a story worktree made that way cost a
+retry outside the sandbox for each commit. The brief has no worktree
+path before the spawn: its Worktree line says to work in the
+implementer's own worktree, its Base line names the feature branch's
+head, and the Agent result's path and branch go in the story ledger
+with the Base. The harness's worktrees start at the remote's main
+unless the setting `worktree.baseRef` is `head`, so the implementer's
+first git step compares HEAD with Base and runs `git reset --hard`
+only when they differ; a refused reset is `BLOCKED` with git's message.
+The coordinator runs no git inside a story worktree (no `cd`, no `git
+-C`, which the harness refuses from an isolated session); it reads the
+report and ledger there with the Read tool and cleans up with plain
+`git worktree remove` and `git branch -d` that name the worktree or
+branch (Land a story). The feature's worktree stays the coordinator's,
+made from main with `git worktree add` under `.claude/worktrees/`
+(`feature-<feature-branch>`), until wf-r03q.4 changes it. Evidence:
+spike notes in tmp/judgement-review-2026-11/ (spike-worktree-flow.md,
+spike2-part1.md), inferred from them, not run from a dispatcher.
 
 **A denied permission-list widening goes up, never around
-(wf-0hw).** The auto-mode classifier judges an agent's own
+(wf-0hw; wf-r03q.2).** The auto-mode classifier judges an agent's own
 transcript, so a ruling quoted in a brief does not clear the edit for
 the agent; and a denial is usually right, so no agent retries or
 routes around it. The implementer returns `BLOCKED` with the exact
-change. A widening the brief or the user's rulings already allow, the
-coordinator applies, through the user's permission prompt if its own
-edit is denied; any other goes to the user as a packet first, and
-once allowed is applied the same way. Either way the implementer then
-commits it and the story is reviewed and landed through the normal
-flow. Evidence: wf-07w.1's ALLOWED_TOOLS edit was denied twice with
-the ruling in the brief and went through at once from the session;
-the user ruled the rest.
+change. The coordinator applies none: it edits no file in a story
+worktree, which its implementer owns. A widening goes to the user with the exact change,
+allowed by the brief or the user's rulings or not, and the user
+applies it (a `questions.md` entry in a dispatcher, a message in the
+user's own session); the story waits as a parked one does. Once the
+user says it is applied, the implementer is resumed to commit it and
+the story is reviewed and landed through the normal flow. Evidence:
+wf-07w.1's ALLOWED_TOOLS edit was denied twice with the ruling in the
+brief and went through at once from the session; the user ruled the
+rest.
 
 **The user's uncommitted changes are raised before a story starts
-(wf-1mu.2).** Before each story's worktree is made, the coordinator
+(wf-1mu.2).** Before each story's implementer is spawned, the coordinator
 lists the main checkout's uncommitted changes. One under the story's
 directories (its areas' directories where the project maps them, else
 those of its brief's Entry point and Existing patterns paths) goes to
@@ -390,9 +402,9 @@ coordinator never commits, stashes or discards them: they are the
 user's work. An overlap found only at review or landing costs a
 rebase: in wf-jd3 uncommitted eval edits overlapped a bulk reformat.
 
-**The coordinator claims a story when its worktree exists, and holds
-all tracker state (wf-qxy).** Right after making the story's worktree,
-the coordinator claims the story the way the project's instructions say
+**The coordinator claims a story when its brief is ready, and holds
+all tracker state (wf-qxy).** Right before spawning the story's
+implementer, the coordinator claims the story the way the project's instructions say
 to start work and records the claim in the story ledger, so the tracker
 shows what is in progress; a project that names no tracker or start
 step gets no claim. A refused claim goes to the user and the story
@@ -425,10 +437,14 @@ rule. Such a project's implementer stops before each commit and
 dispatch has no relay for it; that waits until real use shows the
 case (tenet 5). Merging stays the coordinator's, and landing on main
 follows the project's instructions, which a dispatch request can sign
-off up front. Landing a story is squash its fixups, rebase onto the
-feature branch with the test command run on every commit
-(`git rebase --exec`), fast-forward it there, then remove the story's
-worktree. Landing a feature is check the reviewed head, squash, run
+off up front. Landing a story is the implementer, told "land onto <feature
+branch>", rebasing onto it with the test command run on every commit
+(`rebase-and-exec-per-commit`; it has already squashed each fixup),
+then the coordinator fast-forwarding it there and removing the story's
+worktree and branch. A conflict or failing commit at that rebase
+leaves the branch at its head before it and goes back as a fix round's
+findings; the feature branch does not move, and the user is asked
+nothing. Landing a feature is check the reviewed head, squash, run
 the test command on every commit the same way (feature landing runs
 `<dispatch skill dir>/script/rebase-and-exec-per-commit`, our own wrapper that runs git where
 the harness guard cannot see it, decision wf-irj; it aborts on a failing
@@ -487,8 +503,8 @@ to happen and with fewer other things in the way". Confirmed as "yes,
 squash immediately, I never understood why there was a push to only
 squash after landing". So an implementer squashes each fixup into the
 commit it changes by commit-style's "Squashing the fixups" right away,
-in a build pass and in a fix round alike, with the Worktree line's
-branch point as the base (commit-style's merge-base with main would
+in a build pass and in a fix round alike, with the story's base
+(<onto>, as implementer.md defines it) as the base (commit-style's merge-base with main would
 replay the whole feature branch), and when that breaks an earlier
 commit it fixes both places then. Commits keep their order, so the fix
 goes inside the earlier commit's own code and the later commit is
@@ -538,9 +554,8 @@ copy of the `brief.md` there with the round's findings verbatim in
 place of the story, naming that `brief.md`, the story or feature
 ledger and the old implementer's ledger as what to read first; it
 keeps the same worktree, ledger and report paths, so a second
-replacement still points at the story. Uncommitted changes or a
-ledger with no line for the round's findings are first settled by one resume, so the fresh agent
-starts from a complete record; that resume failing is a failed resume
+replacement still points at the story. A ledger with no line for the round's findings is first settled by one resume, so the fresh agent
+starts from a complete record, and the fresh agent checks the worktree's `git status` itself, since the coordinator runs no git there; that resume failing is a failed resume
 (wf-yiz), and no fresh agent is spawned. At round four the fresh
 implementer starts on the raised model. A fresh reviewer gets what its
 first run had, the fix diff, and the round's selected findings. The
@@ -691,7 +706,18 @@ flow to the human.
 **Cleanup the sandbox denies waits for "land the plane".** The sandbox
 can deny removing a worktree or deleting a branch (it blocks deleting
 under `.git/worktrees`). The coordinator builds no workaround (tenet
-6). A dispatcher's run is unattended, so it does not retry outside
+6), with one exception: a story worktree that git reports locked (an
+agent worktree may stay locked while its agent can still be resumed)
+is unlocked, only after `git worktree remove` refused with "cannot
+remove a locked working tree", and removed again. Outcomes that are
+not denials: an unlock printing "is not locked", a remove exiting 128
+with "is not a working tree", a `git branch -d` saying "not found" (all
+passed), and a `git branch -d` printing "could not lock config file
+.git/config" while `git branch --list` prints nothing (the branch is
+gone). A remove that deleted the directory but was denied on
+`.git/worktrees/<name>` leaves `git worktree prune` as the one cleanup
+line; an unlock that fails any other way is a cleanup line, with the
+remove and branch delete after it. A dispatcher's run is unattended, so it does not retry outside
 the sandbox itself: no one is at the permission prompt that retry
 would reach. A coordinator in the user's own session retries once
 outside the sandbox through that prompt and writes the line only when
@@ -915,10 +941,9 @@ defects that the close-out rules answer.
   landing, and a squash conflict at landing going to the implementer
   (wf-2st; it needs a real squash conflict mid-chain, past what an
   eval can resume).
-- Feature-branch landing is untested, checked by review only: the
-  coordinator's worktrees, a story's ff onto the feature branch, the
-  feature review's fixup rounds, the autosquash and the landing on
-  main all run git past what the eval harness allows (its git list
+- Feature-branch landing is untested, checked by review only: a
+  story's ff onto the feature branch, the feature review's fix
+  rounds, the per-commit test and the landing on main all run git past what the eval harness allows (its git list
   pins `-C` to the work dir; majordomo DESIGN.md records it). Only
   the non-last story's review is an eval, majordomo's
   review-non-last-story (no quality or security reviewer is spawned).
@@ -952,6 +977,13 @@ defects that the close-out rules answer.
   story's worktree is made, and the brief's line that the implementer
   claims nothing (wf-qxy). The missing claim showed only across a
   dispatch (wf-cqu, wf-49j), so no single prompt reproduces it.
+- Inferred from spikes, untested from a dispatcher that used
+  EnterWorktree (wf-r03q.2): the story implementer's isolated worktree,
+  its reset onto Base, the fast-forward of its branch into the feature
+  worktree, the remove, unlock and `git branch -d` cleanup, and the
+  config-lock output that still deletes the branch. A worktree of an
+  agent still resumable was listed locked once; whether the unlock
+  works from a dispatcher is not known.
 - Untested, checked by review only: handing denied worktree and
   branch cleanup to "land the plane". The denial needs the real
   sandbox and real git, which no single eval prompt reproduces.
@@ -959,8 +991,8 @@ defects that the close-out rules answer.
   widening up (wf-0hw). The denial needs the real permission
   classifier, which no single eval prompt reproduces.
 - Untested, checked by review only: the implementer's report and
-  ledger in its worktree's `.dispatch/`, and the coordinator's copy
-  into the main checkout before the worktree goes (wf-6op). The
+  ledger in its worktree's `.dispatch/`, and the coordinator's read
+  of them there before the worktree goes (wf-6op). The
   refusal needs the real harness over a multi-turn dispatch, so no
   single prompt reproduces it; the next real dispatch confirms it.
   That `git worktree remove` deletes the excluded `.dispatch/`

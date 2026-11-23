@@ -355,13 +355,17 @@ holds in a dispatcher session only. There, a resume that fails with
 an error containing "No transcript found" means the implementer was
 lost when this session stopped and was restarted, by a Continue or by
 the `claude respawn` majordomo runs before sending an answer, a land
-request or a Continue; you may not see the respawn. Run `git status
---porcelain` in the story's worktree and read its story ledger. When
-the worktree holds no uncommitted changes and the story ledger has a
-line for the step in flight, write `fix-brief.md` beside the story
+request or a Continue; you may not see the respawn. Read the story
+ledger and the implementer's ledger in its worktree with the Read tool;
+you run no git there. When the story ledger has a line for the step in
+flight, write `fix-brief.md` beside the story
 ledger as Fix rounds' fresh-implementer bullet does (with the selected
 findings of the round in flight in place of the story; with no round
-in flight, the story stays as `brief.md` has it), spawn a fresh
+in flight, the story stays as `brief.md` has it), with the story's
+worktree path and branch on its Worktree line, with the Base commit as
+`<path>, branch <b>, onto <H>` in place of the Base line, so the fresh
+implementer works there and checks that worktree's `git status`
+itself, spawn a fresh
 `workflow:implementer` with that path, add no `questions.md` entry,
 and write one chain-ledger line, `<time> <story id>: implementer
 replaced after a restart`. Otherwise, and for any other error, it is a
@@ -462,10 +466,15 @@ because of usage; the threshold is their answer.
 
 ## Build
 
-You make the worktrees; the harness's own worktrees branch from the
-remote's main, not from a feature branch. Run each `git` command below
-from the main checkout as a plain command, without `-C`, and put every
-worktree under `.claude/worktrees/` in the repo.
+You make the feature's worktree; a story's implementer gets its own,
+made by Claude Code when you spawn it with worktree isolation. The
+harness's worktrees branch from the remote's main, not from a feature
+branch, so the implementer moves its worktree onto the Base commit
+your brief names. Run each `git` command below from the coordinator's
+own checkout as a plain command, without `-C`, and put the feature's worktree under
+`.claude/worktrees/` in the repo. You run no git command inside a story
+worktree: no `cd` into it and no `git -C` at it. You read its report and
+ledger there with the Read tool.
 
 1. If the chain has no feature branch yet, create it from main in its
    own worktree: `git worktree add -b <feature-branch>
@@ -483,14 +492,13 @@ worktree under `.claude/worktrees/` in the repo.
    the stories that do not depend on the waiting story keep running. Any other change is reported to the
    user in one line, with no recommendation, and the story starts. You
    commit, stash or discard none of them.
-3. Create the story's worktree from the feature branch:
-   `git worktree add -b <story-slug> .claude/worktrees/<story-slug>
-   <feature-branch>`. Record its branch and worktree in the
-   story ledger, and fill the brief's Worktree line with its absolute
-   path, its branch, the feature branch, and the branch point (the
-   feature branch's head the worktree was cut from), its Output
-   paths under that path, and the Per-commit test line with the
-   absolute path of
+3. Fill the brief's Base line with the feature branch's head, `Base:
+   <sha>` (call it H), its Worktree line with the feature branch name
+   and the instruction to work in the implementer's own worktree (no
+   path: none exists before the spawn), its Output lines with the
+   literal text `<your worktree>/.dispatch/report.md` and `ledger.md`
+   (the implementer substitutes its own path), and the Per-commit test line with
+   the absolute path of
    `<this skill's dir>/script/rebase-and-exec-per-commit`. Then, when
    the project's instructions name a tracker and how to start work,
    claim the story that way and record the claim in the story
@@ -501,8 +509,14 @@ worktree under `.claude/worktrees/` in the repo.
    parked story does (see Chains), but is not asked again at the
    chain stop; the stories that do not depend on it keep running.
    Act on the answer, then go on to step 4.
-4. Spawn `workflow:implementer` without worktree isolation, with the
-   brief path. It works and commits only in the brief's worktree.
+4. Spawn `workflow:implementer` with worktree isolation (the Agent
+   tool's `isolation: "worktree"`) and the brief path. The Agent result
+   names its worktree path and branch: record both, and H, in the story
+   ledger. That is the authority; the implementer's own record of them
+   is a cross-check, and where the two differ the Agent result wins.
+   Every prompt you send it later names that worktree path, and
+   it names it to its test-writer, green and arbiter. It works and
+   commits only there.
 
 It returns one line: a status and a report path. Read the report, not
 the transcript. The report ends with `## Assumed, unchecked, cut`; a
@@ -527,22 +541,21 @@ Reviewers' reports carry no such section.
   it to the chain ledger (see What reaches the user), and resume the
   same implementer with it.
 - `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
-  tell the user what it is. Do not re-spawn hoping it goes away. A
-  denied permission-list widening is yours to fix only when the brief
-  or the user's rulings already allow it: apply it in the story's
-  worktree, putting it to the user's permission prompt if your own
-  edit is denied, then resume the implementer to commit it and go
-  on; if the user refuses the prompt, tell them the story waits, as a
-  parked story does (see Chains). One they do not allow, treat as a
-  `NEEDS_DECISION` packet (park it in a chain, put it to the user
-  with your recommendation first): what was denied, the exact change,
-  why. Nobody applies it until the user rules; once their ruling
-  allows it, record it as above and apply it as an allowed widening,
-  not by resuming the implementer to try it.
+  tell the user what it is, and the story waits for them as a parked
+  story does (see Chains). Do not re-spawn hoping it goes away. A
+  denied permission-list widening, whether the brief or the user's
+  rulings allow it or not, goes to the user with what was denied, the
+  exact change and why; the user applies it. A dispatcher writes it to
+  `questions.md` under the story id, in the user's own session it is a
+  message. The story waits as a parked story does. You edit no file in
+  the story's worktree. Once the user says it is applied, resume the
+  implementer to commit it. A `git reset --hard` onto the Base that
+  git refused comes back as `BLOCKED` with git's message: it waits for
+  the user the same way.
 - No status line, such as a hand-back saying it waits on its own
   agents: it has not finished. Resume it, telling it to rebuild its
-  state from its ledger, `git log` and the worktree, and to finish
-  with a status line. A second hand-back in a row with no status line
+  state from its ledger and from `git log` and `git status` in its own
+  worktree, and to finish with a status line. A second hand-back in a row with no status line
   means the resume has failed (see Fix rounds). This holds for every
   implementer hand-back, fix rounds included.
 
@@ -552,7 +565,11 @@ having done either, treat the story as not reviewed.
 
 ## Review
 
-Compute the diff from the branch point to the branch head. Spawn
+Compute the diff from the branch point to the branch head; for a
+story the branch point is its base: its Base commit H, or after a
+landing failure the new base the story ledger records (see Land a
+story), and `git diff <base>..<story branch>` run from your own checkout is fine,
+since it does not run inside the story worktree. Spawn
 `workflow:reviewer-spec` with the brief path, the report path in the
 story's worktree, and the diff. It returns findings with severity or
 `NO_FINDINGS`. A story is never reviewed for quality or security on
@@ -603,10 +620,12 @@ Resume the same implementer with the selected findings, verbatim, and
 the instruction to fix them as further red-green passes, committed per
 commit-style; the implementer squashes each fixup into the commit it
 changes as soon as it is made, so a fix round leaves no fixup for
-landing to squash. Record the head before the round. The squash
+landing to squash. Record the head before the round (`git rev-parse <story branch>` from
+your own checkout; for the feature, in its worktree). The squash
 leaves that head out of the new history, so a log range no longer
 shows the fix: the fix diff is the tree diff
-`git diff <recorded head> <new head>`.
+`git diff <recorded head> <new head>`, run the same way, never inside
+a story worktree.
 Re-review only the fix diff, resuming the reviewers whose findings were
 selected.
 
@@ -623,10 +642,10 @@ is not resumed for the next round; a fresh one of the same role takes
 it (decision wf-dkf). "Same implementer" above then means the fresh
 one, and at round four it starts on the raised model.
 
-- Implementer: run `git status --porcelain` in the worktree and read
-  its ledger. If the worktree holds uncommitted changes or the ledger
-  has no line for the round's findings, first resume it once to commit
-  its work and record the round; if that resume fails, it is a failed
+- Implementer: read its ledger in its worktree with the Read tool;
+  you run no git there. If the ledger has no line for the round's
+  findings, first resume it once to commit its work and record the
+  round; if that resume fails, it is a failed
   resume (below) and no fresh implementer is spawned. Then write
   `fix-brief.md` beside the story ledger (for the feature, beside the
   feature ledger) as a copy of the `brief.md` there, with the round's
@@ -634,8 +653,13 @@ one, and at round four it starts on the raised model.
   line naming that `brief.md`, the story or feature ledger and the
   brief's Ledger file as what to read first. Its Ledger and Report
   paths stay, so the fresh implementer appends to the old one's
-  ledger. Spawn `workflow:implementer` without worktree isolation,
-  with that path.
+  ledger. Its Worktree line names the story's worktree path and branch
+  and keeps the Base commit as `<path>, branch <b>, onto <H>`, since
+  this fresh implementer is not isolated (wf-r03q.3 isolates it; it
+  takes `<onto>` from there), and says to start with `git status`
+  there and treat uncommitted changes as unchecked work. Its Base line
+  is dropped. Spawn `workflow:implementer` without
+  worktree isolation, with that path.
 - Reviewer: spawn a fresh one of the same lens with what its first
   run had, the fix diff in place of the diff, and the findings
   selected for the round.
@@ -675,27 +699,58 @@ it to the user with both texts.
 
 When a story's review is clean:
 
-1. In the story's worktree, load `workflow:commit-style` and squash
-   the fixups by its "Correcting an unpushed commit" section, with the
-   base taken against the feature branch before the rebase. A conflict
-   there stops as its "To stop" says, then goes back to the
-   implementer as a fix round; you do not fix code.
-   Then rebase it onto the feature branch with the test command run on
-   every commit: `git rebase --exec '<test command>' <feature branch>`.
-   A failing commit is aborted as "To stop" says, which leaves the
-   branch at its head before the squash, and goes back to the
-   implementer as a fix round.
+1. Resume the story's implementer with "land onto <feature branch>".
+   It rebases the story onto the feature branch with the test command
+   run on every commit, and returns `DONE` with a `Landed head: <sha>`
+   line in the report, the story branch's head after the rebase. You
+   do not squash or rebase: the implementer squashed each fixup when
+   it made it. `DONE_WITH_CONCERNS` at landing means it landed: go on
+   and carry the concerns to the ledger. If it returns `LAND_FAILED
+   <report path>` with a `## Landing failed` section (a conflict or a
+   failing commit, the branch restored to its head before the rebase),
+   the feature branch has not moved and the user is asked nothing.
+   Record the feature branch's current head in the story ledger as the
+   story's new base. Resume the implementer as a fix round, as Fix
+   rounds say, with the section as the findings and the new base given
+   in the resume message as `<onto>` (the way Land the feature step 4
+   gives the main head); it rebases onto that head, fixes, squashes at
+   once and runs the per-commit test onto it. The story now sits on the
+   new base, so a fix diff against the old head no longer shows the
+   story: re-review the whole story diff over the new base,
+   `git diff <new base>..<story branch>`, by resuming the spec
+   reviewer on it, then send "land onto <feature branch>" again. Every
+   later round of that story gives the new base as `<onto>` in the
+   resume message, and the review diff uses it as its branch point. A
+   second landing failure records the feature branch's head again as the
+   newer base.
 2. In the feature branch's worktree, fast-forward merge the story's
-   branch. Main does not move.
-3. Append the implementer's ledger, `.dispatch/ledger.md` in the
-   story's worktree, to the story ledger after your own lines, and
-   copy its `.dispatch/report.md` beside it, so close-out and the
-   feature review still read them; then write one line saying so to
-   the story ledger. Skip this when that line is already there. Then
-   remove the story's worktree with `git worktree remove`, run from
-   the main checkout without `-C`. Delete its branch with
-   `git branch -d` in the feature branch's worktree, where it is
-   merged; a denial is handled as Cleanup the sandbox denies says.
+   branch: `git merge --ff-only <story branch>`. Main does not move.
+3. Read the implementer's ledger, `.dispatch/ledger.md` in the
+   story's worktree, with the Read tool and append it to the story
+   ledger after your own lines, and copy its `.dispatch/report.md`
+   beside it, so close-out and the feature review still read them;
+   then write one line saying so to the story ledger. Skip this when
+   that line is already there. Then clean up, each as its own plain
+   command: `git worktree remove <story worktree>` from the coordinator's
+   own checkout, then `git branch -d <story branch>` in the feature
+   branch's worktree, where it is merged. These outcomes are not
+   denials and raise nothing:
+   - `git worktree remove` printing "cannot remove a locked working
+     tree": run `git worktree unlock <story worktree>`, then the remove
+     again. An unlock printing "is not locked" counts as passed. An
+     unlock that fails any other way is a cleanup line, and the remove
+     and the branch delete after it are not run and are cleanup lines
+     too.
+   - `git worktree remove` exiting 128 with "is not a working tree", or
+     `git branch -d` saying "not found": passed.
+   - `git branch -d` printing "could not lock config file .git/config"
+     with `git branch --list <story branch>` printing nothing: passed,
+     no cleanup line.
+   - A remove that deleted the directory but was denied on
+     `.git/worktrees/<name>` leaves one cleanup line, `git worktree
+     prune`.
+
+   Any other denial is handled as Cleanup the sandbox denies says.
    Record in the story ledger the commits it landed on the feature
    branch.
 4. If a runnable story of the chain remains, start it. Else, if every
@@ -824,17 +879,24 @@ default.
 
 ## Cleanup the sandbox denies
 
-A cleanup is a `git worktree remove` or `git branch -d` that Land a
-story or Land the feature runs. When the sandbox denies one
+A cleanup is a `git worktree remove`, `git branch -d`, `git worktree
+unlock` or `git worktree prune` that Land a story or Land the feature
+runs. When the sandbox denies one
 ("Operation not permitted" or a `sandbox_violations` block), or git
 refuses one because the harness locked the worktree or an earlier
 cleanup was denied, try no other way: no `cd`, `-C`, force or unlock.
-A dispatcher also does not run it outside the sandbox. A dispatcher's run is unattended, so no one
+The one exception is the unlock of a story worktree that git reports
+locked, run only after its `git worktree remove` refused with "cannot
+remove a locked working tree", as Land a story step 3 says.
+A dispatcher also does not run it outside the sandbox, the unlock and
+the prune included. A dispatcher's run is unattended, so no one
 is at the permission prompt that a run outside the sandbox would reach.
-A coordinator in the user's own session instead retries the cleanup
-once outside the sandbox through that prompt, and writes the cleanup
+A coordinator in the user's own session instead retries the cleanup,
+an unlock or prune as the others, once outside the sandbox through
+that prompt, and writes the cleanup
 line only when the user refuses it. A cleanup line is written to the
-chain ledger: the exact command, bare, to run from the main checkout.
+chain ledger: the exact command, bare (an unlock or prune too), to run
+from the main checkout.
 Then carry on. Any other refusal from git goes to the user as it is.
 
 The final report lists every cleanup line in full, in the order

@@ -15,7 +15,7 @@ context. The implementer commits your tests, and the green agent and
 the implementer read them. Tests written before the code are what
 let the story's behaviour be proven rather than assumed.
 
-Work only in the worktree the brief names, by absolute path, since
+Work only in the worktree the implementer names in your prompt, by absolute path, since
 `cd` does not persist between commands.
 
 Read the brief and the layer you were given. Read the existing tests
