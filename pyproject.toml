@@ -18,6 +18,7 @@ dev = [
 testpaths = [
     "tests",
     "tools/session-cost/tests",
+    "tools/weekly-review/tests",
     "workflow/skills/majordomo/evals/test_drive.py",
     "workflow/skills/majordomo/evals/test_grade.py",
     "workflow/skills/majordomo/evals/files/fixture-service/test_app.py",
@@ -26,6 +27,8 @@ pythonpath = [
     "tests",
     "tools/session-cost/tests",
     "tools/session-cost",
+    "tools/weekly-review/tests",
+    "tools/weekly-review",
     "workflow/skills/majordomo/evals",
     "workflow/skills/majordomo/evals/files/fixture-service",
 ]
@@ -39,8 +42,8 @@ markers = [
 [tool.ruff]
 target-version = "py39"
 include = ["*.py"]
-extend-include = ["script/bump", "script/session-cost", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan"]
-extend-exclude = [".claude", "workflow/skills/*/evals/files"]
+extend-include = ["script/bump", "script/session-cost", "script/weekly-review", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan"]
+extend-exclude = [".claude", "tools/weekly-review/study", "workflow/skills/*/evals/files"]
 
 [tool.ruff.lint]
 extend-select = ["I"]
