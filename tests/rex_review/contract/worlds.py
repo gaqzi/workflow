@@ -29,6 +29,7 @@ OTHER_BLOCK = "Q"
 OTHER_SESSION = "T"
 SESSION = "S"
 UNKNOWN_BLOCK = "no-such-block"
+UNKNOWN_TAB = "no-such-tab"
 REVIEW_ARGV = ["sleep", "300"]
 EXITING_ARGV = ["true"]
 
@@ -39,6 +40,7 @@ class FakeWorld:
     asker = ASKER
     other_block = OTHER_BLOCK
     unknown_block = UNKNOWN_BLOCK
+    unknown_tab = UNKNOWN_TAB
 
     def __init__(self, tmp_path):
         self.fake = FakeTerminal(tmp_path / "fake.json")
@@ -88,6 +90,7 @@ class RexWorld:
 
     other_session = None
     unknown_block = UNKNOWN_BLOCK
+    unknown_tab = UNKNOWN_TAB
 
     def __init__(self, tmp_path):
         self._tmp = tmp_path

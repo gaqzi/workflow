@@ -29,6 +29,11 @@ Names the helper must export (the design these tests pin):
   queue_unreadable_refusal(queue_path) -> Refusal
   vim_environment(item, directory, helper_path) -> dict   the five REVIEW_* variables
   vim_argv(item, vim_script) -> list
+  item_is_valid(item) -> bool                     needs a str "project" among the str keys
+  project_name(common_dir, cwd) -> str            base name of the main checkout, the parent of git's common dir
+  tab_label(project, count) -> str                "review: <project> (<count>)"
+  label_project(items, fallback) -> str           the project of the "open" item, else the fallback
+  not_in_git_refusal() -> Refusal
 Both parsers raise TerminalError on anything that is not the shape they know.
 
 The refusal texts are literals from the brief's table. Each row is one case.
@@ -567,3 +572,121 @@ def test_vim_argv_loads_the_review_script_and_opens_the_items_file(helper):
         "--",
         "/work/plan.md",
     ]
+
+
+def project_item(**overrides):
+    return {
+        "file": "/work/plan.md",
+        "thread": THREAD,
+        "session": "S1",
+        "block": "B1",
+        "project": "skills--private",
+        "state": "open",
+        "abort_sent": False,
+        "seq": 1,
+        **overrides,
+    }
+
+
+def test_an_item_with_every_field_is_valid(helper):
+    assert helper.item_is_valid(project_item()) is True
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        pytest.param(
+            {k: v for k, v in project_item().items() if k != "project"},
+            id="an_item_without_a_project_is_invalid",
+        ),
+        pytest.param(
+            project_item(project=7), id="a_project_that_is_not_text_is_invalid"
+        ),
+    ],
+)
+def test_an_item_with_a_bad_project_is_invalid(helper, item):
+    assert helper.item_is_valid(item) is False
+
+
+@pytest.mark.parametrize(
+    "common_dir, cwd, want",
+    [
+        pytest.param(
+            ".git",
+            "/w/skills--private",
+            "skills--private",
+            id="a_relative_git_dir_is_resolved_against_the_cwd",
+        ),
+        pytest.param(
+            "/w/skills--private/.git",
+            "/elsewhere",
+            "skills--private",
+            id="an_absolute_git_dir_ignores_the_cwd",
+        ),
+        pytest.param(
+            "/w/skills--private/.git",
+            "/w/skills--private/.claude/worktrees/x",
+            "skills--private",
+            id="a_worktree_is_named_after_the_main_checkout",
+        ),
+    ],
+)
+def test_project_name_is_the_main_checkouts_base_name(helper, common_dir, cwd, want):
+    assert helper.project_name(common_dir, cwd) == want
+
+
+@pytest.mark.parametrize(
+    "project, count, want",
+    [
+        pytest.param(
+            "skills--private",
+            1,
+            "review: skills--private (1)",
+            id="the_label_names_the_project_and_the_count",
+        ),
+        pytest.param(
+            "proj", 12, "review: proj (12)", id="a_count_of_two_digits_is_written_whole"
+        ),
+    ],
+)
+def test_tab_label_is_review_project_and_count(helper, project, count, want):
+    assert helper.tab_label(project, count) == want
+
+
+def test_a_tab_label_is_a_review_label(helper):
+    assert helper.is_review_label(helper.tab_label("skills--private", 1)) is True
+
+
+@pytest.mark.parametrize(
+    "items, want",
+    [
+        pytest.param(
+            [project_item(project="alpha", state="open")],
+            "alpha",
+            id="the_open_items_project_names_the_label",
+        ),
+        pytest.param(
+            [
+                project_item(project="beta", state="queued", seq=2),
+                project_item(project="alpha", state="open", seq=1),
+            ],
+            "alpha",
+            id="a_waiting_item_does_not_name_the_label",
+        ),
+        pytest.param(
+            [project_item(project="beta", state="queued", seq=2)],
+            "fallback",
+            id="without_an_open_item_the_fallback_names_the_label",
+        ),
+        pytest.param([], "fallback", id="without_items_the_fallback_names_the_label"),
+    ],
+)
+def test_label_project_is_the_open_items_project_else_the_fallback(helper, items, want):
+    assert helper.label_project(items, "fallback") == want
+
+
+def test_not_in_git_refusal_names_git_with_exit_two(helper):
+    assert shape(helper.not_in_git_refusal()) == (
+        "review: not in a git repository",
+        2,
+    )

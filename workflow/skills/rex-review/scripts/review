@@ -26,6 +26,13 @@ quit ends as saved or discarded; abandoned is vim gone without a quit typed
 discarded; for abandoned no tab is left to show it, so the next command
 reports it on stderr.
 
+The tab is labeled "review: <project> (<n>)": the project is the base name of
+the main checkout (the parent of git's common dir) of the open review's
+working directory, n the reviews open or waiting. The label is renewed when a
+request queues behind the tab and when the tab moves to the next review; a
+failure to label is a warning, never an error. `open` outside a git repository
+is refused.
+
 Every message printed starts with "review: ". Only RexTerminal names rex.
 Python 3.9, standard library only.
 """
@@ -45,7 +52,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 USAGE = "usage: review open <file> --thread <text>"
-REVIEW_LABEL = "review: open"
 REVIEW_PREFIX = "review: "
 PASTE_START = "\x1b[200~"
 PASTE_END = "\x1b[201~"
@@ -167,6 +173,27 @@ def waiting(items):
     return sorted((i for i in items if i["state"] == "queued"), key=lambda i: i["seq"])
 
 
+def project_name(common_dir, cwd):
+    """The base name of the main checkout: the parent of git's common dir."""
+    return Path(os.path.normpath(os.path.join(cwd, common_dir))).parent.name
+
+
+def tab_label(project, count):
+    return f"{REVIEW_PREFIX}{project} ({count})"
+
+
+def label_project(items, fallback):
+    """The project of the open item, else the fallback."""
+    for item in items:
+        if item["state"] == "open":
+            return item["project"]
+    return fallback
+
+
+def not_in_git_refusal():
+    return Refusal("review: not in a git repository", 2)
+
+
 def queue_count(items):
     return sum(1 for i in items if i["state"] in ("open", "queued"))
 
@@ -282,6 +309,9 @@ class RexTerminal:
                 return tab
         return None
 
+    def label_tab(self, session, tab_id, label):
+        self._checked(["rex", "window", "rename", "-s", session, tab_id, label])
+
     def place_tab_after_asker(self, session, block, tab_id):
         inspected = self._checked(
             ["rex", "block", "inspect", "-s", session, block, "--json"]
@@ -307,7 +337,8 @@ def item_is_valid(item):
     return (
         isinstance(item, dict)
         and all(
-            isinstance(item.get(k), str) for k in ("file", "thread", "session", "block")
+            isinstance(item.get(k), str)
+            for k in ("file", "thread", "project", "session", "block")
         )
         and item.get("state") in STATES
         and isinstance(item.get("abort_sent"), bool)
@@ -460,7 +491,23 @@ def refuse(refusal, err):
     return refusal.code
 
 
-def open_refusal(args, env):
+def git_project():
+    """The main checkout's base name for the working directory, None outside git."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if done.returncode != 0 or not done.stdout.strip():
+        return None
+    return project_name(done.stdout.strip(), os.getcwd())
+
+
+def open_refusal(args, env, project):
     refusal = environment_refusal(env)
     if refusal:
         return refusal, None
@@ -473,13 +520,17 @@ def open_refusal(args, env):
         return file_refusal(file, problem), None
     if not thread_is_valid(thread):
         return usage_refusal(), None
-    return None, (file, thread)
+    name = project()
+    if name is None:
+        return not_in_git_refusal(), None
+    return None, (file, thread, name)
 
 
 def settle_earlier_reviews(terminal, queue, session, err):
     """Send the abort notice of each open review whose tab is gone.
 
-    Returns True when a review tab is there, whether or not an item is open.
+    Returns the review tab, or None when there is none, whether or not an item
+    is open.
     """
     tab = terminal.find_review_tab(session)
     for directory, item in queue_items(queue):
@@ -490,7 +541,20 @@ def settle_earlier_reviews(terminal, queue, session, err):
             and tab is None
         ):
             settle_item(terminal, directory, item, err)
-    return tab is not None
+    return tab
+
+
+def label_review_tab(terminal, queue, session, tab_id, fallback, err):
+    """Name the tab for the project of the open review and the queue length.
+
+    A failure is a warning on err, never an error.
+    """
+    items = [i for _, i in queue_items(queue)]
+    label = tab_label(label_project(items, fallback), queue_count(items))
+    try:
+        terminal.label_tab(session, tab_id, label)
+    except TerminalError as error:
+        print(f"review: could not label the review tab: {error}", file=err)
 
 
 def first_waiting(entries):
@@ -512,9 +576,11 @@ def promote(queue, terminal, session, block, helper_path, err):
     if directory is None:
         return None
     item = read_item(directory)
+    items = [i for _, i in queue_items(queue)]
+    label = tab_label(label_project(items, item["project"]), queue_count(items))
     try:
         tab_id = terminal.open_review_tab(
-            session, REVIEW_LABEL, [helper_path, "edit", str(directory)]
+            session, label, [helper_path, "edit", str(directory)]
         )
     except TerminalError:
         write_item(directory, {**item, "state": "queued"})
@@ -531,11 +597,11 @@ def closing_marker(queue):
     return queue.parent / f"{queue.name}.closing"
 
 
-def open_review(args, env, terminal, helper_path, out, err):
-    refusal, parsed = open_refusal(args, env)
+def open_review(args, env, terminal, helper_path, out, err, project):
+    refusal, parsed = open_refusal(args, env, project)
     if refusal:
         return refuse(refusal, err)
-    file, thread = parsed
+    file, thread, project_of_asker = parsed
     session, block = env["REX_SESSION"], env["REX_BLOCK"]
     queue = state_root(env) / session_key(session)
     with locked(queue):
@@ -543,7 +609,7 @@ def open_review(args, env, terminal, helper_path, out, err):
             queue_items(queue)
         except StateError:
             return refuse(queue_unreadable_refusal(queue), err)
-        tab_found = settle_earlier_reviews(terminal, queue, session, err)
+        tab = settle_earlier_reviews(terminal, queue, session, err)
         seq = next_seq([i for _, i in queue_items(queue)])
         directory = queue / uuid.uuid4().hex[:12]
         directory.mkdir(parents=True)
@@ -553,6 +619,7 @@ def open_review(args, env, terminal, helper_path, out, err):
                 "id": directory.name,
                 "file": os.path.abspath(file),
                 "thread": thread,
+                "project": project_of_asker,
                 "session": session,
                 "block": block,
                 "state": "queued",
@@ -562,10 +629,10 @@ def open_review(args, env, terminal, helper_path, out, err):
         )
         marker = closing_marker(queue)
         if marker.exists():
-            tab_found = False
+            tab = None
             marker.unlink()
         opened = None
-        if not tab_found:
+        if tab is None:
             try:
                 opened = promote(queue, terminal, session, block, helper_path, err)
             except TerminalError as error:
@@ -581,6 +648,10 @@ def open_review(args, env, terminal, helper_path, out, err):
         else:
             count = queue_count([i for _, i in queue_items(queue)])
             print(queued_message(thread, count), file=out)
+            if tab is not None:
+                label_review_tab(
+                    terminal, queue, session, tab.id, project_of_asker, err
+                )
     return 0
 
 
@@ -633,6 +704,18 @@ def open_next_item(queue, terminal):
         return directory
 
 
+def relabel_for_next(terminal, queue, session, directory, err):
+    """Name the tab for the review just promoted; a tab not found is left as it is."""
+    try:
+        tab = terminal.find_review_tab(session)
+    except TerminalError as error:
+        print(f"review: could not label the review tab: {error}", file=err)
+        return
+    if tab is not None:
+        fallback = read_item(directory)["project"]
+        label_review_tab(terminal, queue, session, tab.id, fallback, err)
+
+
 def edit_review(directory, env, terminal, helper_path, unsent, now, err, vim):
     queue = directory.parent
     vim_script = str(Path(__file__).resolve().parent / "review.vim")
@@ -653,6 +736,8 @@ def edit_review(directory, env, terminal, helper_path, unsent, now, err, vim):
             return 0
         end_item(terminal, directory, "abandoned", unsent, now)
         directory = open_next_item(queue, terminal)
+        if directory is not None:
+            relabel_for_next(terminal, queue, item["session"], directory, err)
     return 0
 
 
@@ -660,14 +745,15 @@ def real_now():
     return datetime.now(timezone.utc)
 
 
-def main(argv, env, terminal, helper_path, out, err, now=None, vim=None):
+def main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project=None):
     now = now or real_now
     vim = vim or run_vim
+    project = project or git_project
     unsent = state_root(env) / "unsent"
     command = argv[0] if argv else None
     try:
         if command == "open":
-            return open_review(argv[1:], env, terminal, helper_path, out, err)
+            return open_review(argv[1:], env, terminal, helper_path, out, err, project)
         if command == "edit" and len(argv) == 2:
             return edit_review(
                 Path(argv[1]), env, terminal, helper_path, unsent, now, err, vim

@@ -49,6 +49,7 @@ LAUNCHER = Path(__file__).parent / "run_helper.py"
 THREAD = "wf-X: Rex review"
 SESSION = "S"
 BLOCK = "P"
+PROJECT = "proj-bb"
 NOTES_TYPED = "T1: cut step 3"
 ABORT_PASTE = "\x1b[200~# wf-X: Rex review\nreview: aborted, no notes\x1b[201~\r"
 
@@ -77,7 +78,7 @@ class Review:
 def review(**overrides):
     clean = Review(
         opened=run(),
-        tabs_while_open=["Terminal", "review: open"],
+        tabs_while_open=["Terminal", "review: proj-bb (1)"],
         received="\x1b[200~# wf-X: Rex review\nT1: cut step 3\x1b[201~\r",
         tabs_after_close=["Terminal"],
         unsent_files=[],
@@ -128,7 +129,7 @@ class Queueing:
 def queueing(**overrides):
     clean = Queueing(
         second_request=run(stdout="review: queued wf-B: second (2 in queue)\n"),
-        tabs_while_queued=["Terminal", "review: open"],
+        tabs_while_queued=["Terminal", "review: proj-bb (2)"],
         received_when_b_shows={
             "P": "\x1b[200~# wf-A: first\nA1\x1b[201~\r",
             "Q": "",
@@ -201,10 +202,15 @@ def closed_pane(**overrides):
 
 @pytest.fixture
 def sandbox(tmp_path):
-    (tmp_path / "home").mkdir()
-    (tmp_path / "plan.md").write_text("the plan\n")
-    (tmp_path / "b.md").write_text("the next plan\n")
-    bin_dir = tmp_path / "bin"
+    # the helper's working directory is a git repository named for the project
+    # the tab label shows
+    root = tmp_path / PROJECT
+    root.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    (root / "home").mkdir()
+    (root / "plan.md").write_text("the plan\n")
+    (root / "b.md").write_text("the next plan\n")
+    bin_dir = root / "bin"
     bin_dir.mkdir()
     shim = bin_dir / "vim"
     shim.write_text(
@@ -212,11 +218,11 @@ def sandbox(tmp_path):
     )
     shim.chmod(0o755)
     (bin_dir / "python3").symlink_to(sys.executable)
-    fake = FakeTerminal(tmp_path / "fake.json")
+    fake = FakeTerminal(root / "fake.json")
     first_tab = fake.add_session(SESSION)
     fake.put_block_in_tab(SESSION, "P", first_tab)
     fake.put_block_in_tab(SESSION, "Q", first_tab)
-    return Sandbox(root=tmp_path, fake=fake)
+    return Sandbox(root=root, fake=fake)
 
 
 def review_cli(sandbox, *args, **env):

@@ -1,6 +1,8 @@
 """Sociable tests of the helper's coordinators: open, end, edit, through main.
 
-main(argv, env, terminal, helper_path, out, err, now=None, vim=None) -> exit code.
+main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project=None) -> exit code.
+project is a no-argument callable returning the base name of the main checkout of the
+helper's working directory, or None outside a git repository; these tests pass a stub.
 now is a callable returning an aware UTC datetime; these tests pass a fixed one. argv has no
 program name. The Terminal port is a scripted fake: it answers only what a
 test scripted and fails the test on any other call. So is vim, the injected
@@ -38,6 +40,7 @@ import pytest
 from rex_review.scripts import VIM_SCRIPT_PATH
 
 THREAD = "wf-X: Rex review"
+PROJECT = "proj-x"
 HELPER = "/plugins/rex-review/scripts/review"
 USAGE = "usage: review open <file> --thread <text>"
 ABORT = f"# {THREAD}\nreview: aborted, no notes"
@@ -75,6 +78,9 @@ class ScriptedTerminal:
 
     def place_tab_after_asker(self, session, block, tab_id):
         return self._answer(("place_tab_after_asker", session, block, tab_id))
+
+    def label_tab(self, session, tab_id, label):
+        return self._answer(("label_tab", session, tab_id, label))
 
 
 class ScriptedVim:
@@ -129,6 +135,7 @@ def item(**overrides):
         "id": "<id>",
         "file": "/work/plan.md",
         "thread": THREAD,
+        "project": PROJECT,
         "session": "S1",
         "block": "B1",
         "state": "open",
@@ -138,8 +145,16 @@ def item(**overrides):
     }
 
 
-OPEN_CALL = ("open_review_tab", "S1", "review: open", [HELPER, "edit", "<item>"])
+def open_call(label="review: proj-x (1)"):
+    return ("open_review_tab", "S1", label, [HELPER, "edit", "<item>"])
+
+
+OPEN_CALL = open_call()
 FIND_CALL = ("find_review_tab", "S1")
+
+
+def label_call(label, tab_id="w3"):
+    return ("label_tab", "S1", tab_id, label)
 
 
 def place_call(block="B1", tab_id="w9"):
@@ -313,11 +328,19 @@ def observe(code, out, err, terminal, env, vim=None):
     )
 
 
-def run(helper, argv, env, terminal, vim=None):
+def run(helper, argv, env, terminal, vim=None, project=PROJECT):
     out, err = io.StringIO(), io.StringIO()
     injected = {"vim": vim} if vim else {}
     code = helper.main(
-        argv, env, terminal, HELPER, out, err, now=lambda: NOW, **injected
+        argv,
+        env,
+        terminal,
+        HELPER,
+        out,
+        err,
+        now=lambda: NOW,
+        project=lambda: project,
+        **injected,
     )
     return observe(code, out, err, terminal, env, vim)
 
@@ -381,14 +404,14 @@ def test_a_request_that_queues_behind_an_open_tab_places_nothing(
     env = environment(tmp_path, REX_BLOCK="B3")
     store(env, first(workdir))
     terminal = ScriptedTerminal(
-        find_review_tab=helper.Tab(id="w3", label="review: open")
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
     )
 
     got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
 
     assert got == outcome(
         stdout="review: queued wf-B: second (2 in queue)\n",
-        terminal_calls=[FIND_CALL],
+        terminal_calls=[FIND_CALL, label_call("review: proj-x (2)")],
         items=[first(workdir), queued_now(workdir, block="B3")],
     )
 
@@ -406,7 +429,11 @@ def test_a_tab_recreated_after_a_hand_close_is_placed_for_the_pane_that_asked_no
 
     assert got == outcome(
         stdout="review: queued wf-C: third (2 in queue)\n",
-        terminal_calls=[FIND_CALL, OPEN_CALL, place_call(block="B3")],
+        terminal_calls=[
+            FIND_CALL,
+            open_call("review: proj-x (2)"),
+            place_call(block="B3"),
+        ],
         items=[
             second(workdir, seq=1, state="open"),
             queued_now(
@@ -429,6 +456,167 @@ def test_open_stores_the_absolute_path_of_a_relative_file(helper, tmp_path, work
     got = run(helper, open_argv(file="b.md"), env, terminal)
 
     assert got == opened(workdir, items=[new_item(workdir, file=str(workdir / "b.md"))])
+
+
+def test_open_records_the_project_of_the_working_directory_and_labels_the_tab_with_it(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    terminal = ScriptedTerminal(
+        find_review_tab=None, open_review_tab="w9", place_tab_after_asker=None
+    )
+
+    got = run(helper, open_argv(), env, terminal, project="proj-y")
+
+    assert got == opened(
+        workdir,
+        terminal_calls=[
+            FIND_CALL,
+            open_call("review: proj-y (1)"),
+            place_call(),
+        ],
+        items=[new_item(workdir, project="proj-y")],
+    )
+
+
+def test_open_outside_a_git_repository_refuses_and_takes_no_terminal_action(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, open_argv(), env, terminal, project=None)
+
+    assert got == refused("review: not in a git repository\n", 2)
+
+
+@pytest.mark.parametrize(
+    "argv, env_overrides, stderr, code",
+    [
+        pytest.param(
+            open_argv(),
+            {"REX_SESSION": None},
+            "review: not inside Rex (REX_SESSION is unset)\n",
+            1,
+            id="the_missing_session_is_reported_before_the_git_check",
+        ),
+        pytest.param(
+            open_argv(file="nope.md"),
+            {},
+            "review: no such file: nope.md\n",
+            2,
+            id="a_missing_file_is_reported_before_the_git_check",
+        ),
+        pytest.param(
+            open_argv(thread=""),
+            {},
+            USAGE + "\n",
+            2,
+            id="a_bad_thread_is_reported_before_the_git_check",
+        ),
+    ],
+)
+def test_open_outside_a_git_repository_gives_an_earlier_refusal_first(
+    helper, tmp_path, workdir, argv, env_overrides, stderr, code
+):
+    env = environment(tmp_path, **env_overrides)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, argv, env, terminal, project=None)
+
+    assert got == refused(stderr, code)
+
+
+def test_a_request_queued_behind_a_tab_labels_it_with_the_project_of_the_open_review(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir, project="proj-a"))
+    terminal = ScriptedTerminal(
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
+    )
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-B: second (2 in queue)\n",
+        terminal_calls=[FIND_CALL, label_call("review: proj-a (2)")],
+        items=[first(workdir, project="proj-a"), queued_now(workdir)],
+    )
+
+
+def test_a_request_queued_behind_a_tab_with_no_open_review_labels_it_with_its_own_project(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir, state="submitted", project="proj-a"))
+    terminal = ScriptedTerminal(
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
+    )
+
+    got = run(
+        helper,
+        open_argv(file="b.md", thread="wf-B: second"),
+        env,
+        terminal,
+        project="proj-y",
+    )
+
+    assert got == outcome(
+        stdout="review: queued wf-B: second (1 in queue)\n",
+        terminal_calls=[FIND_CALL, label_call("review: proj-y (1)")],
+        items=[
+            first(workdir, state="submitted", project="proj-a"),
+            queued_now(workdir, project="proj-y"),
+        ],
+    )
+
+
+def test_a_request_still_queues_and_warns_when_the_tab_cannot_be_labeled(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir))
+    terminal = ScriptedTerminal(
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=helper.TerminalError("boom"),
+    )
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-B: second (2 in queue)\n",
+        stderr="review: could not label the review tab: boom\n",
+        terminal_calls=[FIND_CALL, label_call("review: proj-x (2)")],
+        items=[first(workdir), queued_now(workdir)],
+    )
+
+
+def test_a_tab_closed_by_hand_is_replaced_with_a_label_for_the_project_of_the_promoted_review(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, second(workdir, seq=1, project="proj-b"))
+    terminal = ScriptedTerminal(
+        find_review_tab=None, open_review_tab="w9", place_tab_after_asker=None
+    )
+
+    got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-C: third (2 in queue)\n",
+        terminal_calls=[
+            FIND_CALL,
+            open_call("review: proj-b (2)"),
+            place_call(),
+        ],
+        items=[
+            second(workdir, seq=1, state="open", project="proj-b"),
+            queued_now(
+                workdir, file=str(workdir / "c.md"), thread="wf-C: third", seq=2
+            ),
+        ],
+    )
 
 
 @pytest.mark.parametrize(
@@ -556,14 +744,14 @@ def test_a_second_request_waits_while_a_review_tab_is_open(helper, tmp_path, wor
     env = environment(tmp_path)
     store(env, first(workdir))
     terminal = ScriptedTerminal(
-        find_review_tab=helper.Tab(id="w3", label="review: open")
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
     )
 
     got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
 
     assert got == outcome(
         stdout="review: queued wf-B: second (2 in queue)\n",
-        terminal_calls=[FIND_CALL],
+        terminal_calls=[FIND_CALL, label_call("review: proj-x (2)")],
         items=[first(workdir), queued_now(workdir)],
     )
 
@@ -575,14 +763,14 @@ def test_a_third_request_counts_the_open_review_and_both_waiting(
     store(env, first(workdir))
     store(env, second(workdir), item_id="i2")
     terminal = ScriptedTerminal(
-        find_review_tab=helper.Tab(id="w3", label="review: open")
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
     )
 
     got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
 
     assert got == outcome(
         stdout="review: queued wf-C: third (3 in queue)\n",
-        terminal_calls=[FIND_CALL],
+        terminal_calls=[FIND_CALL, label_call("review: proj-x (3)")],
         items=[
             first(workdir),
             second(workdir),
@@ -599,14 +787,14 @@ def test_a_request_queues_when_a_tab_is_found_but_no_item_is_open(
     env = environment(tmp_path)
     store(env, first(workdir, state="submitted"))
     terminal = ScriptedTerminal(
-        find_review_tab=helper.Tab(id="w3", label="review: open")
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
     )
 
     got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
 
     assert got == outcome(
         stdout="review: queued wf-B: second (1 in queue)\n",
-        terminal_calls=[FIND_CALL],
+        terminal_calls=[FIND_CALL, label_call("review: proj-x (1)")],
         items=[first(workdir, state="submitted"), queued_now(workdir)],
     )
 
@@ -631,7 +819,7 @@ def test_a_tab_closed_by_hand_opens_the_first_waiting_item_in_a_new_tab_and_queu
         terminal_calls=[
             FIND_CALL,
             send_call(FIRST_ABORT, block="B7"),
-            OPEN_CALL,
+            open_call("review: proj-x (2)"),
             place_call(),
         ],
         items=[
@@ -674,7 +862,7 @@ def test_open_puts_a_promoted_item_back_in_the_queue_when_the_tab_cannot_be_open
     assert got == refused(
         "review: cannot open the review tab: boom\n",
         1,
-        terminal_calls=[FIND_CALL, OPEN_CALL],
+        terminal_calls=[FIND_CALL, open_call("review: proj-x (2)")],
         items=[second(workdir, seq=1)],
     )
 
@@ -685,7 +873,7 @@ def test_open_prints_the_notice_of_a_failed_discard_before_it_queues(
     env = environment(tmp_path)
     store(env, item(block="B7", state="aborted", abort_sent=False))
     terminal = ScriptedTerminal(
-        find_review_tab=helper.Tab(id="w3", label="review: open")
+        find_review_tab=helper.Tab(id="w3", label="review: open"), label_tab=None
     )
 
     got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
@@ -693,7 +881,7 @@ def test_open_prints_the_notice_of_a_failed_discard_before_it_queues(
     assert got == outcome(
         stdout="review: queued wf-B: second (1 in queue)\n",
         stderr="review: could not send to pane B7\n",
-        terminal_calls=[FIND_CALL],
+        terminal_calls=[FIND_CALL, label_call("review: proj-x (1)")],
         items=[
             queued_now(workdir),
             item(block="B7", state="aborted", abort_sent=True),
@@ -1213,7 +1401,11 @@ def test_edit_opens_the_next_queued_items_in_arrival_order_each_notes_to_its_own
     store(env, first(workdir), notes=FIRST_NOTES)
     store(env, third(workdir), notes=THIRD_NOTES, item_id="i2")
     store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
-    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
+    )
     vim = ScriptedVim(
         ending(helper, env, terminal, ITEM_ID, "saved"),
         ending(helper, env, terminal, "i3", "saved"),
@@ -1225,7 +1417,11 @@ def test_edit_opens_the_next_queued_items_in_arrival_order_each_notes_to_its_own
     assert got == outcome(
         terminal_calls=[
             send_call("# wf-A: first\nT1", block="B7"),
+            FIND_CALL,
+            label_call("review: proj-x (2)"),
             send_call("# wf-B: second\nT2", block="B8"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
             send_call("# wf-C: third\nT3", block="B9"),
         ],
         vim_calls=[
@@ -1249,7 +1445,11 @@ def test_edit_skips_an_item_whose_file_is_gone_tells_its_asker_and_opens_the_nex
     store(env, first(workdir), notes=FIRST_NOTES)
     store(env, second(workdir, file=gone), item_id="i3")
     store(env, third(workdir), notes=THIRD_NOTES, item_id="i2")
-    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
+    )
     vim = ScriptedVim(
         ending(helper, env, terminal, ITEM_ID, "saved"),
         ending(helper, env, terminal, "i2", "saved"),
@@ -1261,6 +1461,8 @@ def test_edit_skips_an_item_whose_file_is_gone_tells_its_asker_and_opens_the_nex
         terminal_calls=[
             send_call("# wf-A: first\nT1", block="B7"),
             send_call(f"review: no such file: {gone}", block="B8"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
             send_call("# wf-C: third\nT3", block="B9"),
         ],
         vim_calls=[
@@ -1284,7 +1486,9 @@ def test_edit_ignores_a_failed_no_such_file_message_and_still_opens_the_next(
     store(env, second(workdir, file=gone), item_id="i3")
     store(env, third(workdir), notes=THIRD_NOTES, item_id="i2")
     terminal = ScriptedTerminal(
-        send_notes_to_asker=[None, helper.TerminalError("boom"), None]
+        send_notes_to_asker=[None, helper.TerminalError("boom"), None],
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
     )
     vim = ScriptedVim(
         ending(helper, env, terminal, ITEM_ID, "saved"),
@@ -1297,6 +1501,8 @@ def test_edit_ignores_a_failed_no_such_file_message_and_still_opens_the_next(
         terminal_calls=[
             send_call("# wf-A: first\nT1", block="B7"),
             send_call(f"review: no such file: {gone}", block="B8"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
             send_call("# wf-C: third\nT3", block="B9"),
         ],
         vim_calls=[
@@ -1334,7 +1540,11 @@ def test_edit_opens_the_next_item_after_one_ended_as_abandoned(
     env = environment(tmp_path)
     store(env, first(workdir), notes=FIRST_NOTES)
     store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
-    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
+    )
     vim = ScriptedVim(quitting, ending(helper, env, terminal, "i3", "saved"))
 
     got = run(helper, edit_argv(env), env, terminal, vim)
@@ -1342,6 +1552,8 @@ def test_edit_opens_the_next_item_after_one_ended_as_abandoned(
     assert got == outcome(
         terminal_calls=[
             send_call(FIRST_ABORT, block="B7"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
             send_call("# wf-B: second\nT2", block="B8"),
         ],
         vim_calls=[
@@ -1489,6 +1701,7 @@ def test_a_request_queues_again_once_the_closing_tab_was_replaced(
         ],
         open_review_tab="w9",
         place_tab_after_asker=None,
+        label_tab=None,
     )
     vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
     run(helper, edit_argv(env), env, terminal, vim)
@@ -1504,6 +1717,7 @@ def test_a_request_queues_again_once_the_closing_tab_was_replaced(
             OPEN_CALL,
             place_call(),
             FIND_CALL,
+            label_call("review: proj-x (2)", tab_id="w9"),
         ],
         items=[
             first(workdir, state="submitted"),
@@ -1521,7 +1735,11 @@ def test_edit_opens_the_next_item_after_one_ended_as_discarded(
     env = environment(tmp_path)
     store(env, first(workdir), notes=FIRST_NOTES)
     store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
-    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
+    )
     vim = ScriptedVim(
         ending(helper, env, terminal, ITEM_ID, "discarded"),
         ending(helper, env, terminal, "i3", "saved"),
@@ -1532,6 +1750,8 @@ def test_edit_opens_the_next_item_after_one_ended_as_discarded(
     assert got == outcome(
         terminal_calls=[
             send_call(FIRST_ABORT, block="B7"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
             send_call("# wf-B: second\nT2", block="B8"),
         ],
         vim_calls=[
@@ -1552,7 +1772,9 @@ def test_edit_opens_the_next_item_after_one_whose_notes_could_not_be_sent(
     store(env, first(workdir), notes=FIRST_NOTES)
     store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
     terminal = ScriptedTerminal(
-        send_notes_to_asker=[helper.TerminalError("boom"), None]
+        send_notes_to_asker=[helper.TerminalError("boom"), None],
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
     )
     vim = ScriptedVim(
         ending(helper, env, terminal, ITEM_ID, "saved"),
@@ -1564,6 +1786,8 @@ def test_edit_opens_the_next_item_after_one_whose_notes_could_not_be_sent(
     assert got == outcome(
         terminal_calls=[
             send_call("# wf-A: first\nT1", block="B7"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
             send_call("# wf-B: second\nT2", block="B8"),
         ],
         vim_calls=[
@@ -1575,4 +1799,94 @@ def test_edit_opens_the_next_item_after_one_whose_notes_could_not_be_sent(
             second(workdir, state="submitted"),
         ],
         unsent={f"{STAMP}-wf-A.md": "# wf-A: first\nT1\n"},
+    )
+
+
+@pytest.mark.parametrize("word", ["saved", "discarded"])
+def test_edit_labels_the_tab_with_the_project_of_the_next_review_when_projects_differ(
+    helper, tmp_path, workdir, word
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir, project="proj-b"), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=None,
+    )
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, word),
+        ending(helper, env, terminal, "i3", "saved"),
+    )
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got.terminal_calls[1:3] == [FIND_CALL, label_call("review: proj-b (1)")]
+
+
+def test_edit_skips_the_label_when_the_review_tab_cannot_be_found(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(send_notes_to_asker=None, find_review_tab=None)
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "saved"),
+        ending(helper, env, terminal, "i3", "saved"),
+    )
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            FIND_CALL,
+            send_call("# wf-B: second\nT2", block="B8"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i3", second(workdir)),
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            second(workdir, state="submitted"),
+        ],
+    )
+
+
+def test_edit_warns_and_goes_on_when_the_tab_cannot_be_labeled(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        label_tab=helper.TerminalError("boom"),
+    )
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "saved"),
+        ending(helper, env, terminal, "i3", "saved"),
+    )
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        stderr="review: could not label the review tab: boom\n",
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
+            send_call("# wf-B: second\nT2", block="B8"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i3", second(workdir)),
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            second(workdir, state="submitted"),
+        ],
     )

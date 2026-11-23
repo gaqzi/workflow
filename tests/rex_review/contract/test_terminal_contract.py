@@ -193,3 +193,28 @@ def test_a_failed_placement_after_a_closed_block_leaves_the_tab_order_unchanged(
         world.terminal.place_tab_after_asker(world.session, world.asker, tab_id)
 
     assert world.tab_order() == before
+
+
+def test_a_relabeled_review_tab_is_found_under_its_new_label_with_the_same_id(world):
+    tab_id = open_review(world)
+
+    world.terminal.label_tab(world.session, tab_id, "review: proj (2)")
+
+    assert found(world.terminal.find_review_tab(world.session)) == (
+        tab_id,
+        "review: proj (2)",
+    )
+
+
+def test_labeling_a_tab_that_does_not_exist_fails_with_a_terminal_error(world):
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.label_tab(world.session, world.unknown_tab, "review: proj (2)")
+
+
+def test_a_failed_labeling_leaves_the_tab_labels_unchanged(world):
+    open_review(world)
+
+    with suppress(load_helper().TerminalError):
+        world.terminal.label_tab(world.session, world.unknown_tab, "review: proj (2)")
+
+    assert world.tab_order() == ["Terminal", "W2", "W3", REVIEW_LABEL]

@@ -5,7 +5,8 @@ checks against real Rex: tabs that carry a label and the argv they run,
 an active tab that opening does not change, a list of a session's tabs,
 the bytes a block receives (paste markers, text, then CR), and one failure:
 sending to a closed block raises the helper's TerminalError and records
-nothing. Tabs have an order and a pane (block) can be put in a tab, so a tab
+nothing. A tab can be relabeled by id; relabeling a tab that does not exist
+raises the same error and changes nothing. Tabs have an order and a pane (block) can be put in a tab, so a tab
 can be placed right after the tab that holds a block; placing after a block
 that is in no tab, or is closed, raises the same error and changes nothing.
 Nothing else is modelled: no layout inside a tab, no focus changes.
@@ -75,6 +76,19 @@ class FakeTerminal:
             if tab["label"].startswith(REVIEW_PREFIX):
                 return Tab(tab["id"], tab["label"])
         return None
+
+    def label_tab(self, session, tab_id, label):
+        with self._changing() as state:
+            known = self._session(state, session)
+            tab = next((t for t in known["tabs"] if t["id"] == tab_id), None)
+            if tab is None:
+                # imported late, as in send_notes_to_asker
+                from rex_review.scripts import load_helper
+
+                raise load_helper().TerminalError(
+                    f"rex window rename failed: window target {tab_id!r} not found"
+                )
+            tab["label"] = label
 
     def send_notes_to_asker(self, session, block, text):
         with self._changing() as state:

@@ -23,6 +23,13 @@ the asking pane.
   wf-dylq.8.
 - The review tab is found by its label prefix `review: `, never by a stored
   id.
+- The tab is labeled `review: <project> (<n>)`: the project is the base name
+  of the main checkout (the parent of git's common dir, so a worktree names
+  its main checkout) of the open review's item, n the reviews open or
+  waiting. The label is renewed when a request queues behind the tab and when
+  the tab moves to the next review; a failed rename is a warning, never an
+  error. `open` outside a git repository is refused, after the other
+  refusals.
 - The outcome is decided by the quit typed, not by file state: `:w`/`ZZ`
   and a plain `:q` on unmodified notes are saved; `:q!`/`ZQ` are discarded;
   vim killed or hung up is abandoned. Saved submits the notes; discarded

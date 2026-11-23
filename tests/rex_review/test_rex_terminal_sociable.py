@@ -213,3 +213,20 @@ def test_place_tab_fails_when_the_move_fails(helper):
 
     with pytest.raises(helper.TerminalError):
         helper.RexTerminal(runner).place_tab_after_asker("S1", "B1", "w9")
+
+
+def test_label_tab_renames_the_window_in_the_session(helper):
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout="", stderr=""))
+
+    helper.RexTerminal(runner).label_tab("S1", "w9", "review: proj (2)")
+
+    assert runner.calls == [
+        (["rex", "window", "rename", "-s", "S1", "w9", "review: proj (2)"], None)
+    ]
+
+
+def test_label_tab_fails_when_rex_exits_non_zero(helper):
+    runner = ScriptedRunner(helper.RunResult(code=1, stdout="", stderr="boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).label_tab("S1", "w9", "review: proj (2)")
