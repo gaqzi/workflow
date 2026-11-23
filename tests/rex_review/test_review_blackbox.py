@@ -225,17 +225,33 @@ def sandbox(tmp_path):
     return Sandbox(root=root, fake=fake)
 
 
-def review_cli(sandbox, *args, **env):
+def review_cli(sandbox, *args, cwd=None, **env):
     done = subprocess.run(
         [str(LAUNCHER), *args],
         check=False,
-        cwd=sandbox.root,
+        cwd=cwd or sandbox.root,
         env=sandbox.env(**env),
         capture_output=True,
         text=True,
         timeout=10,
     )
     return Run(done.returncode, done.stdout, done.stderr)
+
+
+def commit_and_add_worktree(sandbox, name):
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(
+        [*git, "commit", "-q", "--allow-empty", "-m", "init"],
+        cwd=sandbox.root,
+        check=True,
+    )
+    worktree = sandbox.root.parent / name
+    subprocess.run(
+        ["git", "worktree", "add", "-q", "--detach", str(worktree)],
+        cwd=sandbox.root,
+        check=True,
+    )
+    return worktree
 
 
 def labels(sandbox):
@@ -486,3 +502,47 @@ def test_two_helpers_started_at_the_same_moment_create_one_tab_and_both_queue(sa
         review_tabs=len([t for t in labels(sandbox) if t.startswith("review: ")]),
     )
     assert got == race()
+
+
+@pytest.mark.parametrize(
+    "where",
+    ["a worktree named otherwise", "a subdirectory of the checkout"],
+)
+def test_the_tab_label_names_the_main_checkout_from_a_worktree_or_subdirectory(
+    sandbox, where
+):
+    worktree = commit_and_add_worktree(sandbox, "elsewhere")
+    subdirectory = sandbox.root / "home"
+    cwd = {
+        "a worktree named otherwise": worktree,
+        "a subdirectory of the checkout": subdirectory,
+    }[where]
+
+    review_cli(
+        sandbox, "open", str(sandbox.root / "plan.md"), "--thread", THREAD, cwd=cwd
+    )
+
+    assert labels(sandbox) == ["Terminal", "review: proj-bb (1)"]
+
+
+def test_open_outside_a_git_repository_is_refused_and_opens_no_tab(sandbox):
+    plain = sandbox.root.parent / "plain"
+    plain.mkdir()
+    before = sandbox.fake.snapshot()
+
+    got = Refusal(
+        run=review_cli(
+            sandbox,
+            "open",
+            str(sandbox.root / "plan.md"),
+            "--thread",
+            THREAD,
+            cwd=plain,
+        ),
+        fake_state=sandbox.fake.snapshot(),
+    )
+
+    assert got == refusal(
+        run=run(code=2, stdout="", stderr="review: not in a git repository\n"),
+        fake_state=before,
+    )
