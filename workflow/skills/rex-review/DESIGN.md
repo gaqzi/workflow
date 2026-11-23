@@ -126,6 +126,17 @@ the asking pane.
   `pane_exists` says is gone, the caller's own pane included, and `held`
   opens a new tab (`review wait <queue>`, the waiting screen) when none
   exists.
+- The view moves only while the human is in the session (wf-dylq.10):
+  when a request's own review opens at once and the port's active pane
+  (`active_pane(session)`) is the asking pane, the helper shows the new
+  tab's focused pane (`tab_pane`). When the last review ends (the tab is
+  closing, no item queued or held) and the active pane is the tab's own
+  pane (found through the port: `find_review_tab` for the last item's
+  project, then `tab_pane`; never env REX_BLOCK), the helper shows the pane that queued the last
+  item that ran; a gone pane is silent, the view stays where Rex puts it.
+  A queued request, `held`/`release`/`replace` and a hung-up or
+  closed tab move nothing. A failure to move is a warning on stderr
+  and never fails the command.
 
 ## Not verified
 
@@ -141,3 +152,5 @@ the asking pane.
   "not found" for a gone pane and "not accepting actions" with Remote
   Control off.
 - Whether the auto-mode classifier lets the helper's calls through.
+- `rex session inspect <session> --json` `.active_window_id`, and `rex
+  window inspect -s <session> <window> --json` `.focused_block_id`.

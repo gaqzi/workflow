@@ -61,6 +61,14 @@ session of the request that creates it. The label is renewed when a request
 queues behind the tab and when the tab moves to the next review; a failure to
 label is a warning, never an error. `open` outside a git repository is refused.
 
+Moving the view: when a request opens its review tab at once (not queued) and
+the human is in the asking pane, the view moves to the new tab's focused pane.
+When the last review ends and the human is still in the review tab (found by
+the project of the last review), the view returns to the pane that queued that last review. A
+failure to move is a warning on stderr ("review: could not move the view: ...",
+or the Remote Control or pane-gone message); it never fails the command, and at
+the end a pane that is gone is not mentioned. A hung-up tab moves nothing.
+
 Every message printed starts with "review: ". Only RexTerminal names rex.
 Python 3.9, standard library only.
 """
@@ -288,6 +296,19 @@ def remote_control_off_message(block):
     )
 
 
+def could_not_move_view_message(error):
+    return f"review: could not move the view: {error}"
+
+
+def view_failure_message(error, block, pane_gone_is_silent):
+    """What to tell on err when moving the view failed; None for nothing."""
+    if isinstance(error, RemoteControlOff):
+        return remote_control_off_message(block)
+    if isinstance(error, PaneGone):
+        return None if pane_gone_is_silent else pane_gone_message(block)
+    return could_not_move_view_message(error)
+
+
 def waiting(items):
     return sorted((i for i in items if i["state"] == "queued"), key=lambda i: i["seq"])
 
@@ -422,6 +443,26 @@ def parse_asker_window(stdout):
     return block["window_id"]
 
 
+def parse_active_window(stdout):
+    try:
+        data = json.loads(stdout)
+    except ValueError as err:
+        raise TerminalError(f"cannot read the session: {err}") from err
+    if not isinstance(data, dict) or not isinstance(data.get("active_window_id"), str):
+        raise TerminalError(f"no active_window_id in: {stdout!r}")
+    return data["active_window_id"]
+
+
+def parse_focused_block(stdout):
+    try:
+        data = json.loads(stdout)
+    except ValueError as err:
+        raise TerminalError(f"cannot read the window: {err}") from err
+    if not isinstance(data, dict) or not isinstance(data.get("focused_block_id"), str):
+        raise TerminalError(f"no focused_block_id in: {stdout!r}")
+    return data["focused_block_id"]
+
+
 def run_command(argv, stdin=None):
     try:
         done = subprocess.run(
@@ -508,6 +549,18 @@ class RexTerminal:
             pane_may_be_gone=False,
         )
         self._shown(["rex", "focus", "-s", session, block], pane_may_be_gone=True)
+
+    def active_pane(self, session):
+        """The focused pane of the session's active tab."""
+        inspected = self._checked(["rex", "session", "inspect", session, "--json"])
+        return self.tab_pane(session, parse_active_window(inspected.stdout))
+
+    def tab_pane(self, session, tab_id):
+        """The focused pane of the tab."""
+        inspected = self._checked(
+            ["rex", "window", "inspect", "-s", session, tab_id, "--json"]
+        )
+        return parse_focused_block(inspected.stdout)
 
     def _shown(self, argv, pane_may_be_gone):
         try:
@@ -818,7 +871,8 @@ def place_after_asker(terminal, session, block, tab_id, err):
 def promote(queue, terminal, session, block, helper_path, err):
     """Open the tab for the first waiting item whose file exists.
 
-    Returns that item's directory, or None when every waiting item was skipped.
+    Returns that item's directory and the new tab's id, or (None, None) when
+    every waiting item was skipped.
     Call it under the queue lock. On a terminal failure the item goes back to
     queued and the error is raised. The new tab is placed right of the tab of
     the pane (session, block) that asked, not the promoted item's. A failure to
@@ -826,7 +880,7 @@ def promote(queue, terminal, session, block, helper_path, err):
     """
     directory = take_next_item(queue, terminal)
     if directory is None:
-        return None
+        return None, None
     item = read_item(directory)
     items = [i for _, i in queue_items(queue)]
     label = tab_label(item["project"], queue_count(items), open_session_name(items))
@@ -838,7 +892,41 @@ def promote(queue, terminal, session, block, helper_path, err):
         write_item(directory, {**item, "state": "queued"})
         raise
     place_after_asker(terminal, session, block, tab_id, err)
-    return directory
+    return directory, tab_id
+
+
+def show_review_tab_to_asker(terminal, session, block, tab_id, err):
+    """Show the review tab's pane when the human is in the asking pane.
+
+    A failure is a warning on err: the review stays open.
+    """
+    tab_pane = None
+    try:
+        if terminal.active_pane(session) != block:
+            return
+        tab_pane = terminal.tab_pane(session, tab_id)
+        terminal.show_pane(session, tab_pane)
+    except TerminalError as error:
+        print(view_failure_message(error, tab_pane, False), file=err)
+
+
+def show_asker_after_last_review(terminal, last_item, err):
+    """Show the pane that queued the last review when the human is still in the tab.
+
+    The tab is found by the project of the last item. A failure is a warning on
+    err; a pane that is gone is not mentioned.
+    """
+    try:
+        tab = terminal.find_review_tab(last_item["project"])
+        if tab is None:
+            return
+        if terminal.active_pane(tab.session) != terminal.tab_pane(tab.session, tab.id):
+            return
+        terminal.show_pane(last_item["session"], last_item["block"])
+    except TerminalError as error:
+        message = view_failure_message(error, last_item["block"], True)
+        if message:
+            print(message, file=err)
 
 
 def closing_marker(queue):
@@ -887,7 +975,9 @@ def open_review(args, env, terminal, helper_path, out, err, project):
         opened = None
         if tab is None:
             try:
-                opened = promote(queue, terminal, session, block, helper_path, err)
+                opened, tab_id = promote(
+                    queue, terminal, session, block, helper_path, err
+                )
             except TerminalError as error:
                 shutil.rmtree(directory)
                 print(f"review: cannot open the review tab: {error}", file=err)
@@ -898,6 +988,7 @@ def open_review(args, env, terminal, helper_path, out, err, project):
                 return 2
         if opened == directory:
             print(f"review: opened {thread}", file=out)
+            show_review_tab_to_asker(terminal, session, block, tab_id, err)
         else:
             count = queue_count([i for _, i in queue_items(queue)])
             print(queued_message(thread, count), file=out)
@@ -1041,8 +1132,10 @@ def run_tab(
     vim_script = str(Path(__file__).resolve().parent / "review.vim")
     if directory is None:
         directory = wait_for_release(queue, terminal, out, err, wait_key)
+    last_item = None
     while directory is not None:
         item = read_item(directory)
+        last_item = item
         try:
             hung_up = vim(
                 vim_argv(item, vim_script),
@@ -1062,6 +1155,8 @@ def run_tab(
             relabel_for_next(terminal, queue, directory, err)
         elif held_items([i for _, i in queue_items(queue)]):
             directory = wait_for_release(queue, terminal, out, err, wait_key)
+    if last_item is not None:
+        show_asker_after_last_review(terminal, last_item, err)
     return 0
 
 
@@ -1102,7 +1197,7 @@ def held_review(args, env, terminal, helper_path, out, err, project):
             return 0
         marker.unlink(missing_ok=True)
         try:
-            opened = promote(queue, terminal, session, block, helper_path, err)
+            opened, _ = promote(queue, terminal, session, block, helper_path, err)
             if opened is None and held_items([i for _, i in queue_items(queue)]):
                 open_waiting_tab(
                     queue, terminal, helper_path, project_of_asker, session, block, err

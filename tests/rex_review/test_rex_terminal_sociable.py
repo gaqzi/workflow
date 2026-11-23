@@ -492,3 +492,53 @@ def test_pane_exists_raises_terminal_error_on_any_other_failure(helper, stderr):
 
     with pytest.raises(helper.TerminalError):
         helper.RexTerminal(runner).pane_exists("S1", "B1")
+
+
+SESSION_INSPECT_CALL = (["rex", "session", "inspect", "S1", "--json"], None)
+WINDOW_INSPECT_CALL = (["rex", "window", "inspect", "-s", "S1", "w9", "--json"], None)
+ACTIVE_W9 = '{"active_window_id": "w9"}'
+FOCUSED_B4 = '{"focused_block_id": "b4"}'
+
+
+def test_active_pane_inspects_the_session_then_that_window_and_returns_its_focused_block(
+    helper,
+):
+    runner = ScriptedRunner(ok(helper, ACTIVE_W9), ok(helper, FOCUSED_B4))
+
+    got = helper.RexTerminal(runner).active_pane("S1")
+
+    assert (got, runner.calls) == (
+        "b4",
+        [SESSION_INSPECT_CALL, WINDOW_INSPECT_CALL],
+    )
+
+
+def test_active_pane_makes_no_window_call_when_the_session_inspect_fails(helper):
+    runner = ScriptedRunner(failed(helper, "boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).active_pane("S1")
+
+    assert runner.calls == [SESSION_INSPECT_CALL]
+
+
+def test_active_pane_fails_when_the_window_inspect_fails(helper):
+    runner = ScriptedRunner(ok(helper, ACTIVE_W9), failed(helper, "boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).active_pane("S1")
+
+
+def test_tab_pane_inspects_only_the_window_and_returns_its_focused_block(helper):
+    runner = ScriptedRunner(ok(helper, FOCUSED_B4))
+
+    got = helper.RexTerminal(runner).tab_pane("S1", "w9")
+
+    assert (got, runner.calls) == ("b4", [WINDOW_INSPECT_CALL])
+
+
+def test_tab_pane_fails_when_the_window_inspect_fails(helper):
+    runner = ScriptedRunner(failed(helper, "boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).tab_pane("S1", "w9")

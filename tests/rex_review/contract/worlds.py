@@ -117,7 +117,13 @@ with open(sys.argv[1], "wb", buffering=0) as out:
 
 
 class RexWorld:
-    """UNRUN. A real Rex session whose blocks record the bytes they receive."""
+    """UNRUN. A real Rex session whose blocks record the bytes they receive.
+
+    UNRUN too: the active pane and a tab's pane are read through the port
+    (`rex session inspect` .active_window_id, `rex window inspect`
+    .focused_block_id); the world assumes the session's first tab, holding Q, is
+    active and that Q is its focused block.
+    """
 
     other_session = None
     unknown_block = UNKNOWN_BLOCK

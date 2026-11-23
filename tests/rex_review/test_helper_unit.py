@@ -15,6 +15,8 @@ Names the helper must export (the design these tests pin):
   needs_abort_notice(state=, abort_sent=, tab_found=) -> bool
   parse_window_list(stdout) -> list[Tab]          Tab has .id and .label
   parse_new_window(stdout) -> str                 the new tab's id
+  parse_active_window(stdout) -> str              the session's active tab id (key active_window_id)
+  parse_focused_block(stdout) -> str              a tab's focused pane id (key focused_block_id)
   unsent_slug(thread) -> str                      the file-name part of a thread
   unsent_file_name(stamp, slug, attempt) -> str   attempt 1 has no suffix
   utc_stamp(moment) -> str                        YYYYmmddTHHMMSSZ of an aware UTC datetime
@@ -406,6 +408,48 @@ def test_parse_new_window_reads_the_window_id(helper):
 def test_parse_new_window_refuses_anything_else(helper, stdout):
     with pytest.raises(helper.TerminalError):
         helper.parse_new_window(stdout)
+
+
+def test_parse_active_window_reads_the_active_window_id(helper):
+    assert helper.parse_active_window('{"active_window_id": "w2"}') == "w2"
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        pytest.param("", id="empty_output"),
+        pytest.param("w2", id="output_that_is_not_json"),
+        pytest.param("[]", id="a_json_list"),
+        pytest.param("{}", id="an_object_without_an_active_window_id"),
+        pytest.param(
+            '{"active_window_id": 2}', id="an_active_window_id_that_is_a_number"
+        ),
+    ],
+)
+def test_parse_active_window_refuses_anything_else(helper, stdout):
+    with pytest.raises(helper.TerminalError):
+        helper.parse_active_window(stdout)
+
+
+def test_parse_focused_block_reads_the_focused_block_id(helper):
+    assert helper.parse_focused_block('{"focused_block_id": "b7"}') == "b7"
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        pytest.param("", id="empty_output"),
+        pytest.param("b7", id="output_that_is_not_json"),
+        pytest.param("[]", id="a_json_list"),
+        pytest.param("{}", id="an_object_without_a_focused_block_id"),
+        pytest.param(
+            '{"focused_block_id": 7}', id="a_focused_block_id_that_is_a_number"
+        ),
+    ],
+)
+def test_parse_focused_block_refuses_anything_else(helper, stdout):
+    with pytest.raises(helper.TerminalError):
+        helper.parse_focused_block(stdout)
 
 
 @pytest.mark.parametrize(

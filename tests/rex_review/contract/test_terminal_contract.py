@@ -351,3 +351,63 @@ def test_a_pane_that_is_unknown_or_closed_does_not_exist(world, block_after):
     got = world.terminal.pane_exists(world.session, block)
 
     assert got is False
+
+
+def test_the_active_pane_of_a_new_session_is_the_pane_of_its_first_tab(world):
+    got = world.terminal.active_pane(world.session)
+
+    assert got == world.other_block
+
+
+def test_showing_a_pane_makes_it_the_active_pane(world):
+    world.require_remote_control_on()
+
+    world.terminal.show_pane(world.session, world.asker)
+
+    assert world.terminal.active_pane(world.session) == world.asker
+
+
+def test_the_pane_of_the_askers_tab_is_the_asker(world):
+    got = world.terminal.tab_pane(world.session, world.asker_tab)
+
+    assert got == world.asker
+
+
+def test_the_pane_of_an_opened_review_tab_is_neither_the_asker_nor_the_other_pane(
+    world,
+):
+    tab_id = open_review(world)
+
+    got = world.terminal.tab_pane(world.session, tab_id)
+
+    assert got not in (world.asker, world.other_block)
+
+
+def test_showing_the_pane_of_an_opened_review_tab_makes_that_tab_and_pane_active(
+    world,
+):
+    world.require_remote_control_on()
+    tab_id = open_review(world)
+    review_pane = world.terminal.tab_pane(world.session, tab_id)
+
+    world.terminal.show_pane(world.session, review_pane)
+
+    assert (
+        world.active_tab(world.session),
+        world.terminal.active_pane(world.session),
+    ) == (tab_id, review_pane)
+
+
+def test_the_active_pane_of_an_unknown_session_fails_with_a_terminal_error(world):
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.active_pane(world.unknown_session)
+
+
+def test_the_pane_of_an_unknown_tab_fails_with_a_terminal_error(world):
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.tab_pane(world.session, world.unknown_tab)
+
+
+def test_the_pane_of_a_tab_of_an_unknown_session_fails_with_a_terminal_error(world):
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.tab_pane(world.unknown_session, world.asker_tab)

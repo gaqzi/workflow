@@ -21,8 +21,12 @@ session id; an unknown session id raises the same error. Finding a review
 tab looks through the tabs of every session, in the order the sessions were
 first created, and returns the first tab whose label starts with
 "review: <project> (", with the session it is in.
-Nothing else is modelled: no layout inside a tab, no focus changes beyond the
-active tab.
+Each tab has a focused pane. Opening a review tab creates a pane in it, which
+is its focused pane; putting a block in a tab and showing a pane make that block
+the tab's focused pane. The active pane is the focused pane of the active tab;
+the pane of a tab is the focused pane of that tab. An unknown session or tab
+raises the helper's TerminalError. Closed blocks are not modelled for these.
+Nothing else is modelled: no layout inside a tab, no focus changes beyond these.
 
 The state lives in a file because the helper and the vim it starts are
 separate processes. The file is created by the first change, never by
@@ -81,13 +85,18 @@ class FakeTerminal:
     def put_block_in_tab(self, session, block, tab_id):
         """Test setup: the block is a pane of the tab."""
         with self._changing() as state:
-            self._session(state, session)["panes"][block] = tab_id
+            known = self._session(state, session)
+            known["panes"][block] = tab_id
+            known["focus"][tab_id] = block
 
     def open_review_tab(self, session, label, argv):
         with self._changing() as state:
             tab_id = self._new_id(state)
             known = self._session(state, session)
             known["tabs"].append({"id": tab_id, "label": label, "argv": list(argv)})
+            block = f"pane-{tab_id}"
+            known["panes"][block] = tab_id
+            known["focus"][tab_id] = block
             return tab_id
 
     def find_review_tab(self, project):
@@ -172,6 +181,15 @@ class FakeTerminal:
                     "rex do failed: Rex.app is not accepting actions"
                 )
             known["active"] = tab_id
+            known["focus"][tab_id] = block
+
+    def active_pane(self, session):
+        known = self._known(session, "rex session inspect")
+        return self._focused(known, known["active"])
+
+    def tab_pane(self, session, tab_id):
+        known = self._known(session, "rex window inspect")
+        return self._focused(known, tab_id)
 
     def pane_exists(self, session, block):
         known = self._read()["sessions"].get(session)
@@ -240,5 +258,28 @@ class FakeTerminal:
                 "received": {},
                 "closed": [],
                 "panes": {},
+                "focus": {},
             }
         return state["sessions"][session]
+
+    def _known(self, session, command):
+        known = self._read()["sessions"].get(session)
+        if known is None:
+            # imported late, as in send_notes_to_asker
+            from rex_review.scripts import load_helper
+
+            raise load_helper().TerminalError(
+                f"{command} failed: session {session!r} not found"
+            )
+        return known
+
+    def _focused(self, known, tab_id):
+        block = known["focus"].get(tab_id)
+        if block is None:
+            # imported late, as in send_notes_to_asker
+            from rex_review.scripts import load_helper
+
+            raise load_helper().TerminalError(
+                f"rex window inspect failed: window target {tab_id!r} not found"
+            )
+        return block
