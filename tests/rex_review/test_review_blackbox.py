@@ -11,7 +11,13 @@ tests). The cases here cover the wiring those cannot:
     then :wq on the first shows the second in the same tab process, whose
     notes go to its own pane, and the tab process exits after the last;
   - two helpers started at the same moment create one tab and both queue
-    (the queue lock, which no fake of the lock could prove).
+    (the queue lock, which no fake of the lock could prove);
+  - the shared-queue story's pair: a request made from a git worktree of the
+    checkout queues behind the review open from the checkout and creates no
+    second tab, which only a real `git worktree add` and the real
+    `git rev-parse` can prove. Cross-session finding, the label's session
+    suffix and other projects are proven in the unit, sociable and contract
+    layers.
 The hang-up tests send SIGHUP to the tab's process, the helper's edit loop,
 which forwards it to vim.
 
@@ -78,7 +84,7 @@ class Review:
 def review(**overrides):
     clean = Review(
         opened=run(),
-        tabs_while_open=["Terminal", "review: proj-bb (1)"],
+        tabs_while_open=["Terminal", "review: proj-bb (1) from S"],
         received="\x1b[200~# wf-X: Rex review\nT1: cut step 3\x1b[201~\r",
         tabs_after_close=["Terminal"],
         unsent_files=[],
@@ -129,7 +135,7 @@ class Queueing:
 def queueing(**overrides):
     clean = Queueing(
         second_request=run(stdout="review: queued wf-B: second (2 in queue)\n"),
-        tabs_while_queued=["Terminal", "review: proj-bb (2)"],
+        tabs_while_queued=["Terminal", "review: proj-bb (2) from S"],
         received_when_b_shows={
             "P": "\x1b[200~# wf-A: first\nA1\x1b[201~\r",
             "Q": "",
@@ -522,7 +528,7 @@ def test_the_tab_label_names_the_main_checkout_from_a_worktree_or_subdirectory(
         sandbox, "open", str(sandbox.root / "plan.md"), "--thread", THREAD, cwd=cwd
     )
 
-    assert labels(sandbox) == ["Terminal", "review: proj-bb (1)"]
+    assert labels(sandbox) == ["Terminal", "review: proj-bb (1) from S"]
 
 
 def test_open_outside_a_git_repository_is_refused_and_opens_no_tab(sandbox):
@@ -546,3 +552,39 @@ def test_open_outside_a_git_repository_is_refused_and_opens_no_tab(sandbox):
         run=run(code=2, stdout="", stderr="review: not in a git repository\n"),
         fake_state=before,
     )
+
+
+@dataclass(frozen=True)
+class WorktreeRequest:
+    run: Run
+    review_tabs: list
+
+
+def worktree_request(**overrides):
+    clean = WorktreeRequest(
+        run=run(stdout="review: queued wf-B: second (2 in queue)\n"),
+        review_tabs=["review: proj-bb (2) from S"],
+    )
+    return replace(clean, **overrides)
+
+
+def test_a_request_from_a_worktree_queues_behind_the_review_open_from_the_main_checkout(
+    sandbox,
+):
+    worktree = commit_and_add_worktree(sandbox, "elsewhere")
+    review_cli(sandbox, "open", "plan.md", "--thread", "wf-A: first")
+
+    second = review_cli(
+        sandbox,
+        "open",
+        str(sandbox.root / "b.md"),
+        "--thread",
+        "wf-B: second",
+        cwd=worktree,
+    )
+
+    got = WorktreeRequest(
+        run=second,
+        review_tabs=[t for t in labels(sandbox) if t.startswith("review: ")],
+    )
+    assert got == worktree_request()

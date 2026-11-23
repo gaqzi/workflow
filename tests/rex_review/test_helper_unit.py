@@ -9,9 +9,9 @@ Names the helper must export (the design these tests pin):
   notes_message(notes_text, thread) -> str
   abort_message(thread) -> str
   paste_payload(message) -> str
-  session_key(session) -> str
+  queue_key(path) -> str                          the main checkout's path made safe for a directory name, then "-" and the first 8 hex of the sha1 of the path
   state_root(env) -> pathlib.Path
-  is_review_label(label) -> bool
+  is_review_label(label, project) -> bool         the label starts with "review: <project> ("
   needs_abort_notice(state=, abort_sent=, tab_found=) -> bool
   parse_window_list(stdout) -> list[Tab]          Tab has .id and .label
   parse_new_window(stdout) -> str                 the new tab's id
@@ -31,10 +31,10 @@ Names the helper must export (the design these tests pin):
   queue_unreadable_refusal(queue_path) -> Refusal
   vim_environment(item, directory, helper_path) -> dict   the five REVIEW_* variables
   vim_argv(item, vim_script) -> list
-  item_is_valid(item) -> bool                     needs a str "project" among the str keys
-  project_name(common_dir, cwd) -> str            base name of the main checkout, the parent of git's common dir
-  tab_label(project, count) -> str                "review: <project> (<count>)"
-  label_project(items, fallback) -> str           the project of the "open" item, else the fallback
+  item_is_valid(item) -> bool                     needs str "project" and "session_name" among the str keys
+  main_checkout(common_dir, cwd) -> str           the main checkout's path: the parent of git's common dir, resolved against cwd
+  tab_label(project, count, from_session=None) -> str   "review: <project> (<count>)", plus " from <from_session>" when given
+  open_session_name(items) -> str | None          the session_name of the "open" item, else None
   not_in_git_refusal() -> Refusal
 Both parsers raise TerminalError on anything that is not the shape they know.
 
@@ -209,15 +209,32 @@ def test_paste_payload_wraps_the_message_in_bracketed_paste_markers(helper):
 
 
 @pytest.mark.parametrize(
-    "session, want",
+    "path, want",
     [
-        pytest.param("S1", "S1", id="a_plain_session_id_is_kept"),
-        pytest.param("sess-1.2_x", "sess-1.2_x", id="dash_dot_and_underscore_are_kept"),
-        pytest.param("a/b:c d", "a_b_c_d", id="other_characters_become_underscores"),
+        pytest.param(
+            "/w/proj-x",
+            "_w_proj-x-9e8d898c",
+            id="slashes_become_underscores_and_the_hash_of_the_path_follows",
+        ),
+        pytest.param(
+            "/home/u/work/my.repo",
+            "_home_u_work_my.repo-8e319668",
+            id="dots_dashes_and_underscores_are_kept",
+        ),
+        pytest.param(
+            "/w/a b",
+            "_w_a_b-a3ff7b74",
+            id="other_characters_become_underscores",
+        ),
+        pytest.param(
+            "/w/a_b",
+            "_w_a_b-6f4555d2",
+            id="paths_that_sanitize_alike_get_different_keys",
+        ),
     ],
 )
-def test_session_key_replaces_characters_outside_the_safe_set(helper, session, want):
-    assert helper.session_key(session) == want
+def test_queue_key_is_the_safe_path_then_the_hash_of_the_path(helper, path, want):
+    assert helper.queue_key(path) == want
 
 
 @pytest.mark.parametrize(
@@ -245,18 +262,45 @@ def test_state_root_follows_xdg_state_home(helper, env, want):
 
 
 @pytest.mark.parametrize(
-    "label, want",
+    "label, project, want",
     [
-        pytest.param("review: open", True, id="review_colon_space_matches"),
-        pytest.param("review: proj (2)", True, id="any_text_after_the_prefix_matches"),
-        pytest.param("review", False, id="a_bare_review_does_not_match"),
-        pytest.param("review:open", False, id="a_missing_space_does_not_match"),
-        pytest.param("my review: open", False, id="the_prefix_must_start_the_label"),
-        pytest.param("Review: open", False, id="the_prefix_is_case_sensitive"),
+        pytest.param(
+            "review: proj (1)", "proj", True, id="the_prefix_with_the_project"
+        ),
+        pytest.param(
+            "review: proj (12) from build",
+            "proj",
+            True,
+            id="text_after_the_count_still_matches",
+        ),
+        pytest.param(
+            "review: foo-bar (1)",
+            "foo",
+            False,
+            id="a_project_that_only_starts_with_the_name_does_not_match",
+        ),
+        pytest.param(
+            "review: foo (1)",
+            "foo-bar",
+            False,
+            id="a_project_whose_name_is_longer_does_not_match",
+        ),
+        pytest.param("review: other (1)", "proj", False, id="another_project"),
+        pytest.param("review: proj", "proj", False, id="no_count_does_not_match"),
+        pytest.param("review", "proj", False, id="a_bare_review_does_not_match"),
+        pytest.param(
+            "review:proj (1)", "proj", False, id="a_missing_space_does_not_match"
+        ),
+        pytest.param(
+            "my review: proj (1)", "proj", False, id="the_prefix_must_start_the_label"
+        ),
+        pytest.param(
+            "Review: proj (1)", "proj", False, id="the_prefix_is_case_sensitive"
+        ),
     ],
 )
-def test_review_label_is_a_prefix_match(helper, label, want):
-    assert helper.is_review_label(label) is want
+def test_review_label_is_the_prefix_for_the_project(helper, label, project, want):
+    assert helper.is_review_label(label, project) is want
 
 
 @pytest.mark.parametrize(
@@ -594,6 +638,7 @@ def project_item(**overrides):
         "session": "S1",
         "block": "B1",
         "project": "skills--private",
+        "session_name": "planning",
         "state": "open",
         "abort_sent": False,
         "seq": 1,
@@ -622,80 +667,140 @@ def test_an_item_with_a_bad_project_is_invalid(helper, item):
 
 
 @pytest.mark.parametrize(
+    "item",
+    [
+        pytest.param(
+            {k: v for k, v in project_item().items() if k != "session_name"},
+            id="an_item_without_a_session_name_is_invalid",
+        ),
+        pytest.param(
+            project_item(session_name=7),
+            id="a_session_name_that_is_not_text_is_invalid",
+        ),
+    ],
+)
+def test_an_item_with_a_bad_session_name_is_invalid(helper, item):
+    assert helper.item_is_valid(item) is False
+
+
+@pytest.mark.parametrize(
     "common_dir, cwd, want",
     [
         pytest.param(
             ".git",
             "/w/skills--private",
-            "skills--private",
+            "/w/skills--private",
             id="a_relative_git_dir_is_resolved_against_the_cwd",
         ),
         pytest.param(
             "/w/skills--private/.git",
             "/elsewhere",
-            "skills--private",
+            "/w/skills--private",
             id="an_absolute_git_dir_ignores_the_cwd",
         ),
         pytest.param(
             "/w/skills--private/.git",
             "/w/skills--private/.claude/worktrees/x",
-            "skills--private",
-            id="a_worktree_is_named_after_the_main_checkout",
+            "/w/skills--private",
+            id="a_worktree_is_the_main_checkout",
+        ),
+        pytest.param(
+            "../.git",
+            "/w/skills--private/sub",
+            "/w/skills--private",
+            id="a_git_dir_up_the_tree_is_normalised",
         ),
     ],
 )
-def test_project_name_is_the_main_checkouts_base_name(helper, common_dir, cwd, want):
-    assert helper.project_name(common_dir, cwd) == want
+def test_main_checkout_is_the_parent_of_the_git_common_dir(
+    helper, common_dir, cwd, want
+):
+    assert helper.main_checkout(common_dir, cwd) == want
 
 
 @pytest.mark.parametrize(
-    "project, count, want",
+    "project, count, from_session, want",
     [
         pytest.param(
             "skills--private",
             1,
+            None,
             "review: skills--private (1)",
-            id="the_label_names_the_project_and_the_count",
+            id="without_a_session_the_label_names_the_project_and_the_count",
         ),
         pytest.param(
-            "proj", 12, "review: proj (12)", id="a_count_of_two_digits_is_written_whole"
+            "proj",
+            12,
+            None,
+            "review: proj (12)",
+            id="a_count_of_two_digits_is_written_whole",
+        ),
+        pytest.param(
+            "skills--private",
+            1,
+            "build",
+            "review: skills--private (1) from build",
+            id="a_session_is_named_after_from",
+        ),
+        pytest.param(
+            "proj",
+            2,
+            "my plan",
+            "review: proj (2) from my plan",
+            id="a_session_name_with_a_space_is_written_whole",
         ),
     ],
 )
-def test_tab_label_is_review_project_and_count(helper, project, count, want):
-    assert helper.tab_label(project, count) == want
+def test_tab_label_is_review_project_count_and_the_session_it_came_from(
+    helper, project, count, from_session, want
+):
+    assert helper.tab_label(project, count, from_session) == want
 
 
-def test_a_tab_label_is_a_review_label(helper):
-    assert helper.is_review_label(helper.tab_label("skills--private", 1)) is True
+def test_tab_label_takes_no_session_by_default(helper):
+    assert helper.tab_label("proj", 3) == "review: proj (3)"
+
+
+@pytest.mark.parametrize("from_session", [None, "build"])
+def test_a_tab_label_is_a_review_label_for_its_project(helper, from_session):
+    label = helper.tab_label("skills--private", 1, from_session)
+
+    assert helper.is_review_label(label, "skills--private") is True
 
 
 @pytest.mark.parametrize(
     "items, want",
     [
         pytest.param(
-            [project_item(project="alpha", state="open")],
-            "alpha",
-            id="the_open_items_project_names_the_label",
+            [project_item(session_name="build", state="open")],
+            "build",
+            id="the_open_items_session_names_the_label",
         ),
         pytest.param(
             [
-                project_item(project="beta", state="queued", seq=2),
-                project_item(project="alpha", state="open", seq=1),
+                project_item(session_name="build", state="queued", seq=2),
+                project_item(session_name="planning", state="open", seq=1),
             ],
-            "alpha",
+            "planning",
             id="a_waiting_item_does_not_name_the_label",
         ),
         pytest.param(
-            [project_item(project="beta", state="queued", seq=2)],
-            "fallback",
-            id="without_an_open_item_the_fallback_names_the_label",
+            [project_item(session_name="build", state="queued", seq=2)],
+            None,
+            id="without_an_open_item_there_is_no_name",
         ),
-        pytest.param([], "fallback", id="without_items_the_fallback_names_the_label"),
+        pytest.param(
+            [project_item(session_name="build", state="submitted")],
+            None,
+            id="a_finished_item_does_not_name_the_label",
+        ),
+        pytest.param([], None, id="without_items_there_is_no_name"),
     ],
 )
-def test_label_project_is_the_open_items_project_else_the_fallback(helper, items, want):
-    assert helper.label_project(items, "fallback") == want
+def test_open_session_name_is_the_open_items_session_name_else_none(
+    helper, items, want
+):
+    assert helper.open_session_name(items) == want
 
 
 def test_not_in_git_refusal_names_git_with_exit_two(helper):

@@ -14,6 +14,11 @@ tab. A block that is closed or in no tab raises PaneGone and changes nothing;
 that check comes first. Then, when Remote Control has been turned off, it
 raises RemoteControlOff and changes nothing. Both are subclasses of the
 helper's TerminalError.
+Every session has a name, the one `rex ls` shows, and it can be asked for by
+session id; an unknown session id raises the same error. Finding a review
+tab looks through the tabs of every session, in the order the sessions were
+first created, and returns the first tab whose label starts with
+"review: <project> (", with the session it is in.
 Nothing else is modelled: no layout inside a tab, no focus changes beyond the
 active tab.
 
@@ -41,6 +46,7 @@ INITIAL_LABEL = "Terminal"
 class Tab:
     id: str
     label: str
+    session: str
 
 
 def _empty_state():
@@ -51,10 +57,16 @@ class FakeTerminal:
     def __init__(self, state_path):
         self._path = Path(state_path)
 
-    def add_session(self, session):
-        """Test setup: a session that already has its first tab, which is active."""
+    def add_session(self, session, name=None):
+        """Test setup: a session that already has its first tab, which is active.
+
+        Its name is the one given, else the session id.
+        """
         with self._changing() as state:
-            return self._session(state, session)["active"]
+            known = self._session(state, session)
+            if name is not None:
+                known["name"] = name
+            return known["active"]
 
     def add_tab(self, session, label):
         """Test setup: a plain tab at the end of the session's tabs."""
@@ -76,12 +88,24 @@ class FakeTerminal:
             known["tabs"].append({"id": tab_id, "label": label, "argv": list(argv)})
             return tab_id
 
-    def find_review_tab(self, session):
-        known = self._read()["sessions"].get(session)
-        for tab in known["tabs"] if known else []:
-            if tab["label"].startswith(REVIEW_PREFIX):
-                return Tab(tab["id"], tab["label"])
+    def find_review_tab(self, project):
+        prefix = f"{REVIEW_PREFIX}{project} ("
+        for session, known in self._read()["sessions"].items():
+            for tab in known["tabs"]:
+                if tab["label"].startswith(prefix):
+                    return Tab(tab["id"], tab["label"], session)
         return None
+
+    def session_name(self, session):
+        known = self._read()["sessions"].get(session)
+        if known is None:
+            # imported late, as in send_notes_to_asker
+            from rex_review.scripts import load_helper
+
+            raise load_helper().TerminalError(
+                f"rex ls failed: session {session!r} not found"
+            )
+        return known["name"]
 
     def label_tab(self, session, tab_id, label):
         with self._changing() as state:
@@ -200,6 +224,7 @@ class FakeTerminal:
         if session not in state["sessions"]:
             first = self._new_id(state)
             state["sessions"][session] = {
+                "name": session,
                 "active": first,
                 "tabs": [{"id": first, "label": INITIAL_LABEL, "argv": []}],
                 "received": {},

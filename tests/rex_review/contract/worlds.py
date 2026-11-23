@@ -5,7 +5,8 @@ cannot get from the port: the session's active tab, what a block received,
 and the order of the session's tabs by label.
 
 Both worlds start a session S with tabs Terminal (holding Q), W2 (holding the
-asker P) and W3, in that order, and a second session T.
+asker P) and W3, in that order, and a second session T. Each session has
+a name, as `rex ls` shows it: session_title and other_session_title.
 
 FakeWorld is checked on every run. RexWorld builds a real Rex session and
 real blocks through the rex CLI. It has NEVER been run: it is written from
@@ -46,6 +47,10 @@ OTHER_SESSION = "T"
 SESSION = "S"
 UNKNOWN_BLOCK = "no-such-block"
 UNKNOWN_TAB = "no-such-tab"
+UNKNOWN_SESSION = "no-such-session"
+SESSION_TITLE = "planning"
+OTHER_SESSION_TITLE = "build"
+PROJECT = "proj"
 REVIEW_ARGV = ["sleep", "300"]
 EXITING_ARGV = ["true"]
 
@@ -57,16 +62,19 @@ class FakeWorld:
     other_block = OTHER_BLOCK
     unknown_block = UNKNOWN_BLOCK
     unknown_tab = UNKNOWN_TAB
+    unknown_session = UNKNOWN_SESSION
+    session_title = SESSION_TITLE
+    other_session_title = OTHER_SESSION_TITLE
 
     def __init__(self, tmp_path):
         self.fake = FakeTerminal(tmp_path / "fake.json")
-        first = self.fake.add_session(SESSION)
+        first = self.fake.add_session(SESSION, SESSION_TITLE)
         self.fake.put_block_in_tab(SESSION, OTHER_BLOCK, first)
         second = self.fake.add_tab(SESSION, "W2")
         self.asker_tab = second
         self.fake.add_tab(SESSION, "W3")
         self.fake.put_block_in_tab(SESSION, ASKER, second)
-        self.fake.add_session(OTHER_SESSION)
+        self.fake.add_session(OTHER_SESSION, OTHER_SESSION_TITLE)
         self.terminal = self.fake
 
     def active_tab(self, session):
@@ -114,6 +122,7 @@ class RexWorld:
     other_session = None
     unknown_block = UNKNOWN_BLOCK
     unknown_tab = UNKNOWN_TAB
+    unknown_session = UNKNOWN_SESSION
 
     def __init__(self, tmp_path):
         self._tmp = tmp_path
@@ -121,9 +130,13 @@ class RexWorld:
         recorder.write_text(RECORDER)
         self._recorder = recorder
         self.terminal = load_helper().RexTerminal()
+        # UNRUN: the name given to `rex new` is assumed to be what `rex ls --json`
+        # shows as "name"
+        self.session_title = f"contract-{uuid.uuid4().hex[:8]}"
+        self.other_session_title = f"contract-{uuid.uuid4().hex[:8]}"
         created = self._json(
             "new",
-            f"contract-{uuid.uuid4().hex[:8]}",
+            self.session_title,
             "--window",
             "Terminal",
             "--shell=none",
@@ -151,7 +164,7 @@ class RexWorld:
         self._json("window", "new", "-s", self.session, "W3", "--focus=false", "--json")
         other = self._json(
             "new",
-            f"contract-{uuid.uuid4().hex[:8]}",
+            self.other_session_title,
             "--window",
             "Terminal",
             "--json",
@@ -183,7 +196,7 @@ class RexWorld:
         self.terminal.open_review_tab(self.session, label, EXITING_ARGV)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
-            if self.terminal.find_review_tab(self.session) is None:
+            if self.terminal.find_review_tab(PROJECT) is None:
                 return
             time.sleep(0.1)
 

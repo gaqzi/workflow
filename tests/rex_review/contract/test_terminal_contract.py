@@ -17,7 +17,8 @@ REX_REVIEW_REAL_REX=1 REX_REVIEW_REMOTE_CONTROL_OFF=1 script/test
 second variable.
 
 Each case shows only what differs from the default world: a session S with
-an asker block P, a second block Q, and a second session T.
+an asker block P, a second block Q, and a second session T. The sessions
+have names, as `rex ls` shows them.
 """
 
 from contextlib import suppress
@@ -27,7 +28,8 @@ import pytest
 from rex_review.contract.worlds import REVIEW_ARGV, FakeWorld, RexWorld
 from rex_review.scripts import load_helper
 
-REVIEW_LABEL = "review: open"
+REVIEW_LABEL = "review: proj (1)"
+PROJECT = "proj"
 
 
 @pytest.fixture(
@@ -43,19 +45,19 @@ def world(request, tmp_path):
 
 
 def found(tab):
-    return None if tab is None else (tab.id, tab.label)
+    return None if tab is None else (tab.id, tab.label, tab.session)
 
 
 def open_review(world, label=REVIEW_LABEL, session=None):
     return world.terminal.open_review_tab(session or world.session, label, REVIEW_ARGV)
 
 
-def test_an_opened_review_tab_is_found_by_its_label(world):
+def test_an_opened_review_tab_is_found_by_its_project_with_its_session(world):
     tab_id = open_review(world)
 
-    got = found(world.terminal.find_review_tab(world.session))
+    got = found(world.terminal.find_review_tab(PROJECT))
 
-    assert got == (tab_id, REVIEW_LABEL)
+    assert got == (tab_id, REVIEW_LABEL, world.session)
 
 
 def test_opening_a_review_tab_leaves_the_active_tab_alone(world):
@@ -66,44 +68,81 @@ def test_opening_a_review_tab_leaves_the_active_tab_alone(world):
     assert world.active_tab(world.session) == before
 
 
-def test_no_review_tab_is_found_when_the_session_has_none(world):
-    got = found(world.terminal.find_review_tab(world.session))
+def test_no_review_tab_is_found_when_no_session_has_one(world):
+    got = found(world.terminal.find_review_tab(PROJECT))
 
     assert got is None
+
+
+def test_a_review_tab_of_another_session_is_found_with_that_session(world):
+    tab_id = open_review(world, session=world.other_session)
+
+    got = found(world.terminal.find_review_tab(PROJECT))
+
+    assert got == (tab_id, REVIEW_LABEL, world.other_session)
 
 
 @pytest.mark.parametrize(
     "label",
     [
         pytest.param("review", id="a bare review"),
-        pytest.param("review:open", id="a colon without the space"),
-        pytest.param("Review: open", id="another case"),
-        pytest.param("reviews: open", id="a longer word"),
-        pytest.param("my review: open", id="the prefix not at the start"),
+        pytest.param("review:proj (1)", id="a colon without the space"),
+        pytest.param("Review: proj (1)", id="another case"),
+        pytest.param("reviews: proj (1)", id="a longer word"),
+        pytest.param("my review: proj (1)", id="the prefix not at the start"),
+        pytest.param("review: other (1)", id="another project"),
+        pytest.param("review: proj", id="no count"),
+        pytest.param("review: proj-bar (1)", id="a project whose name starts with it"),
     ],
 )
-def test_a_tab_whose_label_does_not_start_with_review_colon_space_is_not_found(
+def test_a_tab_whose_label_does_not_start_with_review_project_paren_is_not_found(
     world, label
 ):
     open_review(world, label=label)
 
-    got = found(world.terminal.find_review_tab(world.session))
+    got = found(world.terminal.find_review_tab(PROJECT))
 
     assert got is None
 
 
-def test_a_review_tab_of_another_session_is_not_found(world):
-    open_review(world, session=world.other_session)
+def test_a_review_tab_is_found_by_a_project_that_is_a_prefix_of_another_projects_name(
+    world,
+):
+    open_review(world, label="review: proj-bar (1)")
+    tab_id = open_review(world, label="review: proj (2) from build")
 
-    got = found(world.terminal.find_review_tab(world.session))
+    got = found(world.terminal.find_review_tab(PROJECT))
 
-    assert got is None
+    assert got == (tab_id, "review: proj (2) from build", world.session)
+
+
+def test_the_longer_named_projects_tab_is_found_by_its_own_name(world):
+    open_review(world, label="review: proj (1)")
+    tab_id = open_review(world, label="review: proj-bar (1)")
+
+    got = found(world.terminal.find_review_tab("proj-bar"))
+
+    assert got == (tab_id, "review: proj-bar (1)", world.session)
+
+
+def test_a_known_session_has_the_name_rex_ls_shows(world):
+    got = {
+        "session": world.terminal.session_name(world.session),
+        "other": world.terminal.session_name(world.other_session),
+    }
+
+    assert got == {"session": world.session_title, "other": world.other_session_title}
+
+
+def test_asking_the_name_of_an_unknown_session_fails_with_a_terminal_error(world):
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.session_name(world.unknown_session)
 
 
 def test_a_review_tab_whose_command_has_exited_is_no_longer_found(world):
     world.open_review_tab_whose_command_exits(REVIEW_LABEL)
 
-    got = found(world.terminal.find_review_tab(world.session))
+    got = found(world.terminal.find_review_tab(PROJECT))
 
     assert got is None
 
@@ -207,9 +246,10 @@ def test_a_relabeled_review_tab_is_found_under_its_new_label_with_the_same_id(wo
 
     world.terminal.label_tab(world.session, tab_id, "review: proj (2)")
 
-    assert found(world.terminal.find_review_tab(world.session)) == (
+    assert found(world.terminal.find_review_tab(PROJECT)) == (
         tab_id,
         "review: proj (2)",
+        world.session,
     )
 
 

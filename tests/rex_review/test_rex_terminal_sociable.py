@@ -28,9 +28,13 @@ class ScriptedRunner:
 WINDOWS = (
     '[{"window_id": "w1", "label": "review"},'
     ' {"window_id": "w2", "label": "review:x"},'
-    ' {"window_id": "w3", "label": "review: open"},'
-    ' {"window_id": "w4", "label": "review: other"}]'
+    ' {"window_id": "w3", "label": "review: foo-bar (1)"},'
+    ' {"window_id": "w4", "label": "review: foo (2) from build"},'
+    ' {"window_id": "w5", "label": "review: foo (1)"}]'
 )
+NO_REVIEW = '[{"window_id": "w1", "label": "sh"}]'
+SESSIONS = '[{"session_id": "S1", "label": "planning"}, {"session_id": "S2", "label": "build"}]'
+LS_CALL = (["rex", "ls", "--json"], None)
 
 
 def test_open_review_tab_runs_window_new_without_focus_and_returns_the_id(helper):
@@ -80,43 +84,159 @@ def test_open_review_tab_fails_when_rex_prints_no_window_id(helper):
         helper.RexTerminal(runner).open_review_tab("S1", "review: open", ["x"])
 
 
-def test_find_review_tab_lists_the_sessions_windows_as_json(helper):
-    runner = ScriptedRunner(helper.RunResult(code=0, stdout="[]", stderr=""))
-
-    helper.RexTerminal(runner).find_review_tab("S1")
-
-    assert runner.calls == [(["rex", "window", "ls", "-s", "S1", "--json"], None)]
+def ok_(helper, stdout=""):
+    return helper.RunResult(code=0, stdout=stdout, stderr="")
 
 
-def test_find_review_tab_takes_the_first_label_starting_with_review_colon_space(helper):
-    runner = ScriptedRunner(helper.RunResult(code=0, stdout=WINDOWS, stderr=""))
-
-    tab = helper.RexTerminal(runner).find_review_tab("S1")
-
-    assert (tab.id, tab.label) == ("w3", "review: open")
-
-
-def test_find_review_tab_finds_none_when_no_label_matches(helper):
-    stdout = (
-        '[{"window_id": "w1", "label": "review"}, {"window_id": "w2", "label": "sh"}]'
+def test_find_review_tab_lists_the_sessions_then_the_windows_of_each_as_json(helper):
+    runner = ScriptedRunner(
+        ok_(helper, SESSIONS), ok_(helper, NO_REVIEW), ok_(helper, NO_REVIEW)
     )
-    runner = ScriptedRunner(helper.RunResult(code=0, stdout=stdout, stderr=""))
 
-    assert helper.RexTerminal(runner).find_review_tab("S1") is None
+    helper.RexTerminal(runner).find_review_tab("foo")
+
+    assert runner.calls == [
+        LS_CALL,
+        (["rex", "window", "ls", "-s", "S1", "--json"], None),
+        (["rex", "window", "ls", "-s", "S2", "--json"], None),
+    ]
 
 
-def test_find_review_tab_fails_when_rex_exits_non_zero(helper):
+def test_find_review_tab_takes_the_first_label_starting_with_review_colon_project_paren(
+    helper,
+):
+    runner = ScriptedRunner(
+        ok_(helper, SESSIONS), ok_(helper, WINDOWS), ok_(helper, WINDOWS)
+    )
+
+    tab = helper.RexTerminal(runner).find_review_tab("foo")
+
+    assert (tab.id, tab.label, tab.session) == (
+        "w4",
+        "review: foo (2) from build",
+        "S1",
+    )
+
+
+def test_find_review_tab_returns_the_session_of_a_tab_found_in_a_later_session(helper):
+    runner = ScriptedRunner(
+        ok_(helper, SESSIONS), ok_(helper, NO_REVIEW), ok_(helper, WINDOWS)
+    )
+
+    tab = helper.RexTerminal(runner).find_review_tab("foo")
+
+    assert (tab.id, tab.session) == ("w4", "S2")
+
+
+def test_find_review_tab_prefers_the_first_session_listed_when_two_have_one(helper):
+    first = '[{"window_id": "w7", "label": "review: foo (1)"}]'
+    second = '[{"window_id": "w8", "label": "review: foo (1)"}]'
+    runner = ScriptedRunner(
+        ok_(helper, SESSIONS), ok_(helper, first), ok_(helper, second)
+    )
+
+    tab = helper.RexTerminal(runner).find_review_tab("foo")
+
+    assert (tab.id, tab.session) == ("w7", "S1")
+
+
+def test_find_review_tab_finds_none_when_no_session_has_a_matching_label(helper):
+    runner = ScriptedRunner(
+        ok_(helper, SESSIONS), ok_(helper, WINDOWS), ok_(helper, NO_REVIEW)
+    )
+
+    assert helper.RexTerminal(runner).find_review_tab("baz") is None
+
+
+def test_find_review_tab_finds_none_when_there_are_no_sessions(helper):
+    runner = ScriptedRunner(ok_(helper, "[]"))
+
+    assert helper.RexTerminal(runner).find_review_tab("foo") is None
+
+
+def test_find_review_tab_reads_sessions_under_a_sessions_key(helper):
+    runner = ScriptedRunner(
+        ok_(helper, '{"sessions": [{"session_id": "S9", "label": "x"}]}'),
+        ok_(helper, WINDOWS),
+    )
+
+    tab = helper.RexTerminal(runner).find_review_tab("foo")
+
+    assert (tab.id, tab.session) == ("w4", "S9")
+
+
+def test_find_review_tab_fails_when_listing_the_sessions_exits_non_zero(helper):
     runner = ScriptedRunner(helper.RunResult(code=2, stdout="", stderr="boom"))
 
     with pytest.raises(helper.TerminalError):
-        helper.RexTerminal(runner).find_review_tab("S1")
+        helper.RexTerminal(runner).find_review_tab("foo")
 
 
-def test_find_review_tab_fails_on_output_it_does_not_know(helper):
-    runner = ScriptedRunner(helper.RunResult(code=0, stdout="no windows", stderr=""))
+def test_find_review_tab_fails_when_listing_a_sessions_windows_exits_non_zero(helper):
+    runner = ScriptedRunner(
+        ok_(helper, SESSIONS), helper.RunResult(code=2, stdout="", stderr="boom")
+    )
 
     with pytest.raises(helper.TerminalError):
-        helper.RexTerminal(runner).find_review_tab("S1")
+        helper.RexTerminal(runner).find_review_tab("foo")
+
+
+def test_find_review_tab_fails_on_window_output_it_does_not_know(helper):
+    runner = ScriptedRunner(ok_(helper, SESSIONS), ok_(helper, "no windows"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).find_review_tab("foo")
+
+
+UNKNOWN_SESSION_LISTS = [
+    pytest.param("", id="empty_output"),
+    pytest.param("not json", id="output_that_is_not_json"),
+    pytest.param('{"x": 1}', id="an_object_without_a_sessions_key"),
+    pytest.param('"S1"', id="a_json_string"),
+    pytest.param("[1]", id="a_session_that_is_not_an_object"),
+    pytest.param('[{"label": "a"}]', id="a_session_without_an_id"),
+    pytest.param('[{"session_id": "S1"}]', id="a_session_without_a_label"),
+    pytest.param('[{"session_id": 7, "label": "a"}]', id="an_id_that_is_not_text"),
+    pytest.param('[{"session_id": "S1", "label": 7}]', id="a_label_that_is_not_text"),
+]
+
+
+@pytest.mark.parametrize("stdout", UNKNOWN_SESSION_LISTS)
+def test_find_review_tab_fails_on_a_session_list_it_does_not_know(helper, stdout):
+    runner = ScriptedRunner(ok_(helper, stdout))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).find_review_tab("foo")
+
+
+def test_session_name_lists_the_sessions_as_json_and_returns_the_name_of_the_id(helper):
+    runner = ScriptedRunner(ok_(helper, SESSIONS))
+
+    name = helper.RexTerminal(runner).session_name("S2")
+
+    assert (name, runner.calls) == ("build", [LS_CALL])
+
+
+def test_session_name_fails_for_a_session_id_that_is_not_listed(helper):
+    runner = ScriptedRunner(ok_(helper, SESSIONS))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).session_name("S3")
+
+
+def test_session_name_fails_when_rex_exits_non_zero(helper):
+    runner = ScriptedRunner(helper.RunResult(code=1, stdout="", stderr="boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).session_name("S1")
+
+
+@pytest.mark.parametrize("stdout", UNKNOWN_SESSION_LISTS)
+def test_session_name_fails_on_a_session_list_it_does_not_know(helper, stdout):
+    runner = ScriptedRunner(ok_(helper, stdout))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).session_name("S1")
 
 
 def test_send_notes_pastes_with_markers_then_presses_enter(helper):

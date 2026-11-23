@@ -18,18 +18,28 @@ the asking pane.
   helper to open a review.
 - The helper is Python 3.9, standard library only, no jq; it parses rex's
   `--json` itself.
-- State is under `${XDG_STATE_HOME:-$HOME/.local/state}/rex-review/<session>/<item>/`
-  (`item.json`, `notes.md`). The queue key is the Rex session until
-  wf-dylq.8.
-- The review tab is found by its label prefix `review: `, never by a stored
-  id.
-- The tab is labeled `review: <project> (<n>)`: the project is the base name
-  of the main checkout (the parent of git's common dir, so a worktree names
-  its main checkout) of the open review's item, n the reviews open or
-  waiting. The label is renewed when a request queues behind the tab and when
-  the tab moves to the next review; a failed rename is a warning, never an
-  error. `open` outside a git repository is refused, after the other
-  refusals.
+- State is under `${XDG_STATE_HOME:-$HOME/.local/state}/rex-review/<queue key>/<item>/`
+  (`item.json`, `notes.md`). The queue key is the absolute path of the
+  project's main checkout (the parent of git's common dir, so a worktree
+  shares its main checkout's queue), sanitized to `[A-Za-z0-9._-]` plus the
+  first 8 hex of the path's sha1 so two paths never share a key. The Rex
+  session is not part of it: one queue and one tab serve every checkout and
+  every Rex session of a project.
+- The review tab is found by its label, never by a stored id: the helper
+  lists the tabs of every Rex session (`rex ls --json`, then `rex window ls
+  -s <id> --json` each) and takes the first whose label starts with
+  `review: <project> (`. The tab lives in the Rex session of the first
+  request and is never moved; with none found (a first session that has
+  gone included) `open` creates one in the requester's session.
+- The tab is labeled `review: <project> (<n>) from <session name>`: the
+  project is the base name of the main checkout, n the reviews open or
+  waiting, and the session name (as `rex ls` shows it, recorded in the item
+  when it is queued) is that of the review open in the tab; with none open
+  the suffix is left out. The label is renewed when a request queues behind
+  the tab and when the tab moves to the next review, through the tab's own
+  session; a failed rename is a warning, never an error. `open` outside a git
+  repository is refused, after the other refusals. A failure to read the
+  session name stops `open` before any write.
 - The outcome is decided by the quit typed, not by file state: `:w`/`ZZ`
   and a plain `:q` on unmodified notes are saved; `:q!`/`ZQ` are discarded;
   vim killed or hung up is abandoned. Saved submits the notes; discarded
@@ -100,6 +110,9 @@ the asking pane.
 
 ## Not verified
 
+- rex's JSON shape for `rex ls --json` (a list, or `{"sessions": [...]}`,
+  of entries with `session_id` and `name`), and that `name` is what `rex ls`
+  shows
 - rex's JSON shapes for `window ls --json` and `window new --json`
   (`window_id`, `label`), and `rex send` reading the paste from stdin. The
   real-rex run is wf-61gh / wf-cj8y.
