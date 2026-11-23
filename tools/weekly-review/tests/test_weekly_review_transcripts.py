@@ -439,3 +439,37 @@ def test_points_are_numbered_over_the_files_in_sorted_path_order(tmp_path):
         numbered(first, project="-a-project"),
         numbered(second, project="-b-project", id="H0002"),
     ]
+
+
+def skill_loads(tmp_path, content):
+    path = tmp_path / "s.jsonl"
+    path.write_bytes(content)
+    return Transcripts(tmp_path).skill_loads(str(path))
+
+
+def test_the_lines_that_load_a_workflow_skill_are_numbered_from_one(tmp_path):
+    content = (
+        b'{"type":"user","text":"hello"}\n'
+        b'{"type":"user","text":"Launching skill: workflow:dispatch"}\n'
+        b"not json at all\n"
+        b'{"name":"Skill","input":{"skill":"workflow:test-design"}}\n'
+        b'{"name": "Skill", "input": {"skill": "claude-api"}}\n'
+    )
+
+    assert skill_loads(tmp_path, content) == [2, 4]
+
+
+def test_a_transcript_with_no_workflow_skill_has_no_load_line(tmp_path):
+    assert skill_loads(tmp_path, b'{"type":"user"}\n') == []
+
+
+def test_a_line_that_is_not_utf8_is_read_and_the_lines_after_it_are_still_numbered(
+    tmp_path,
+):
+    content = b'\xff\xfe broken\n{"input":{"skill":"workflow:dispatch"}}\n'
+
+    assert skill_loads(tmp_path, content) == [2]
+
+
+def test_a_transcript_that_cannot_be_read_has_no_answer(tmp_path):
+    assert Transcripts(tmp_path).skill_loads(str(tmp_path / "missing.jsonl")) is None

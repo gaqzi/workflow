@@ -1,0 +1,4 @@
+C1	unless the human asks in this session
+C2	One commit per red-green pass
+S4	File beads for anything left
+F2	when the pros and cons already run one concrete case through each option

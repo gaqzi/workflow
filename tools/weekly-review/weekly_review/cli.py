@@ -7,11 +7,18 @@ from pathlib import Path
 
 from .asks import Previous, landed_stories, own_project, render_asks
 from .beads import Bd
+from .decisions import render_decisions, reword_proposal
 from .labels import classify, parse_sidecar, sidecar_rows, sidecar_text
+from .loaded import changed_rules
+from .loaded_section import render_loaded
 from .model import Claude
 from .page import render_page
 from .period import labels_name, page_name, parse_args, previous_run, resolve_period
+from .phrases import load_phrases, phrase_hits
 from .pile import waiting_pile
+from .reach import changed_rows, reach_line
+from .repo import Repo
+from .sayback import say_back
 from .shape import Refusal
 from .store import PageStore
 from .transcripts import Transcripts
@@ -37,7 +44,25 @@ def previous_labels(store, names, start):
     return Previous(f"{begin} to {end}", (PAGES_DIR / name).as_posix(), rows)
 
 
-def review(args, now, bd, store, transcripts, model, root):
+def skill_loads_by_path(rows, transcripts):
+    return {
+        path: transcripts.skill_loads(path)
+        for path in sorted({row["path"] for row in changed_rows(rows)})
+    }
+
+
+def loaded_texts(start, end, texts, model, rows, transcripts, phrases):
+    """The "## Loaded texts" section and the proposals the losing phrases make."""
+    changes = texts.changes(start, end)
+    said, not_said = say_back(changed_rules(changes.files, start, end), model)
+    hits = phrase_hits(texts.texts(), phrases)
+    reach = reach_line(rows, skill_loads_by_path(rows, transcripts))
+    section = render_loaded(changes.touched, said, not_said, hits, reach)
+    return section, [reword_proposal(hit) for hit in hits]
+
+
+def review(args, now, bd, store, transcripts, texts, model, root):
+    phrases = load_phrases()
     names = store.page_names()
     start, end = resolve_period(args, now, names)
     records = bd.read_records()
@@ -53,8 +78,12 @@ def review(args, now, bd, store, transcripts, model, root):
         previous_labels(store, names, start),
         failures,
     )
+    loaded, proposals = loaded_texts(
+        start, end, texts, model, rows, transcripts, phrases
+    )
+    page = render_page(start, end, pile, asks, loaded, render_decisions(proposals))
     files = {
-        page_name(start, end): render_page(start, end, pile, asks),
+        page_name(start, end): page,
         labels_name(start, end): sidecar_text(rows),
     }
     try:
@@ -63,13 +92,13 @@ def review(args, now, bd, store, transcripts, model, root):
         raise Refusal(f"cannot write the page: {err}", 1) from err
 
 
-def main(argv, now, bd, store, transcripts, model, out, err, root):
+def main(argv, now, bd, store, transcripts, texts, model, out, err, root):
     try:
         args = parse_args(argv)
         if args.help:
             out.write(help_text(root))
         else:
-            review(args, now, bd, store, transcripts, model, root)
+            review(args, now, bd, store, transcripts, texts, model, root)
     except Refusal as refusal:
         err.write(f"weekly-review: {refusal.message}\n")
         return refusal.code
@@ -85,6 +114,7 @@ def run(argv):
         bd=Bd(),
         store=PageStore(root / PAGES_DIR),
         transcripts=Transcripts(Path.home()),
+        texts=Repo(root),
         model=Claude(),
         out=sys.stdout,
         err=sys.stderr,

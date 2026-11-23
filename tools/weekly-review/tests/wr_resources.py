@@ -96,14 +96,19 @@ class FakeStore:
 
 
 class FakeTranscripts:
-    """The extracted decision points; built with the points the test wants."""
+    """The extracted decision points and, per transcript path, its skill-load lines.
 
-    def __init__(self, outcome):
+    `loads` maps a path to the answer `skill_loads(path)` gives (a list of line
+    numbers, or None for an unreadable transcript); a path it does not hold fails.
+    """
+
+    def __init__(self, outcome, loads):
         self._outcome = outcome
+        self._loads = loads
 
     @classmethod
-    def answering(cls, points):
-        return cls(lambda: points)
+    def answering(cls, points, loads=None):
+        return cls(lambda: points, dict(loads or {}))
 
     @classmethod
     def unreachable(cls):
@@ -112,10 +117,71 @@ class FakeTranscripts:
                 "transcripts were read, but this case never reaches it"
             )
 
-        return cls(fail)
+        return cls(fail, {})
 
     def read(self, start, end, own_project):
         return self._outcome()
+
+    def skill_loads(self, path):
+        assert path in self._loads, f"skill_loads({path!r}) has no answer in this test"
+        return self._loads[path]
+
+
+class FakeTexts:
+    """The loaded texts and the period's changes; built with the answers the test wants.
+
+    `answering(texts, changes)`: `texts()` gives {path: text}, `changes(start, end)`
+    gives a weekly_review.repo.Changes. `refusing(refused)`: `changes` raises the
+    Refusal and `texts` is never reached. `unreachable()`: any use fails.
+    """
+
+    def __init__(self, texts_outcome, changes_outcome):
+        self._texts = texts_outcome
+        self._changes = changes_outcome
+
+    @classmethod
+    def answering(cls, texts, changes):
+        return cls(lambda: texts, lambda: changes)
+
+    @classmethod
+    def refusing(cls, refused):
+        def refuse():
+            raise refused
+
+        def fail():
+            raise AssertionError("texts was read, but this case never reaches it")
+
+        return cls(fail, refuse)
+
+    @classmethod
+    def unreachable(cls):
+        def fail():
+            raise AssertionError("the repo was read, but this case never reaches it")
+
+        return cls(fail, fail)
+
+    def texts(self):
+        return self._texts()
+
+    def changes(self, start, end):
+        return self._changes()
+
+
+class PromptModel:
+    """A model that answers by the exact prompt it is given; any other prompt fails."""
+
+    def __init__(self, answers):
+        self._answers = dict(answers)
+
+    @classmethod
+    def answering(cls, answers):
+        return cls(answers)
+
+    def answer(self, prompt):
+        assert prompt in self._answers, (
+            f"the model got a prompt the test did not stub: {prompt!r}"
+        )
+        return self._answers[prompt]
 
 
 class FakeModel:
@@ -184,6 +250,7 @@ class Project:
         self.bin = root / "bin"
         self.records = root / "records.jsonl"
         self.answers = root / "claude-answers.jsonl"
+        self.sayback = None
         self.pages_dir = self.root / "tmp" / "weekly-review"
         for directory in (self.root, self.home, self.bin):
             directory.mkdir(parents=True)
@@ -196,7 +263,7 @@ class Project:
         self.records.write_text("")
         (self.root / "README.md").write_text("a repo\n")
         for command in (
-            ["git", "init", "-q"],
+            ["git", "init", "-q", "-b", "main"],
             ["git", "add", "README.md"],
             ["git", "commit", "-q", "-m", "init"],
         ):
@@ -221,7 +288,44 @@ class Project:
             "GIT_COMMITTER_EMAIL": "test@example.com",
         }
         env.pop("BD_FAKE_FAIL", None)
+        if self.sayback is not None:
+            env["CLAUDE_STUB_SAYBACK"] = self.sayback
         return env
+
+    def say_back_answers(self, text):
+        """The stub claude answers a say-back prompt (one that holds no batch ids) with `text`."""
+        self.sayback = text
+
+    def commit(self, files, date, message="change", remove=()):
+        """Write `files` ({path: text}), delete `remove` (paths) and commit them on the current branch at `date` (YYYY-MM-DD, noon UTC)."""
+        for name, text in files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        env = {
+            **self._env(),
+            "GIT_AUTHOR_DATE": f"{date}T12:00:00+00:00",
+            "GIT_COMMITTER_DATE": f"{date}T12:00:00+00:00",
+        }
+        commands = [["git", "add", "--", *files]] if files else []
+        if remove:
+            commands.append(["git", "rm", "-q", "--", *remove])
+        commands.append(["git", "commit", "-q", "-m", message])
+        for command in commands:
+            subprocess.run(
+                command, cwd=self.root, env=env, check=True, capture_output=True
+            )
+
+    def commit_on_branch(self, branch, files, date, message="change"):
+        """Create `branch` from the current commit, check it out and commit `files` there; main does not get the commit."""
+        subprocess.run(
+            ["git", "checkout", "-q", "-b", branch],
+            cwd=self.root,
+            env=self._env(),
+            check=True,
+            capture_output=True,
+        )
+        self.commit(files, date, message)
 
     def export(self, *records):
         self.records.write_text("".join(json.dumps(r) + "\n" for r in records))

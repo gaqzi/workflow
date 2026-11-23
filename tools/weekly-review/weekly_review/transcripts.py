@@ -4,6 +4,7 @@ import json
 import re
 from datetime import datetime
 
+from .reach import loads_skill
 from .shape import Refusal
 
 SKIPPED_PREFIXES = ("-private-tmp-", "-private-var-folders-", "-var-folders-")
@@ -175,3 +176,11 @@ class Transcripts:
                 raise Refusal(f"cannot read transcript {path}: {err}", 1) from err
             points += extract(project, str(path), entries, start, end)
         return number(points)
+
+    def skill_loads(self, path):
+        """The 1-based lines of a transcript that load a workflow skill; None when unreadable."""
+        try:
+            with open(path, encoding="utf-8", errors="replace") as lines:
+                return [n for n, line in enumerate(lines, start=1) if loads_skill(line)]
+        except OSError:
+            return None

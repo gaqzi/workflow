@@ -2,10 +2,13 @@
 
 main parses the arguments, resolves the period from the store's page names,
 reads bd, builds the pile, reads the period's decision points, has the model
-label them, reads the previous run's labels, renders the page and writes the
-page and the labels sidecar TOGETHER. Every answer comes from the test: the
-fakes have no defaults, and a collaborator the case never reaches raises when
-it is touched (`unreachable`).
+label them, reads the previous run's labels, reads the repo's changes and
+loaded texts (`texts`), has the model say back each changed rule (after the
+labelling calls, on the same model), reads which transcripts loaded a workflow
+skill before a changed answer, renders the page and writes the page and the
+labels sidecar TOGETHER. Every answer comes from the test: the fakes have no
+defaults, and a collaborator the case never reaches raises when it is touched
+(`unreachable`).
 
 The one read-back of a collaborator: the written files are read from the fake
 store's files. They are main's only effect and main returns just an exit
@@ -20,7 +23,15 @@ from pathlib import Path
 import pytest
 import wr
 from weekly_review.cli import main
-from wr_resources import FakeBd, FakeModel, FakeStore, FakeTranscripts, refusal
+from weekly_review.repo import Changes
+from wr_resources import (
+    FakeBd,
+    FakeModel,
+    FakeStore,
+    FakeTexts,
+    FakeTranscripts,
+    refusal,
+)
 
 ROOT = Path("/srv/weekly")
 OWN = "-srv-weekly"
@@ -44,6 +55,38 @@ NO_ASKS = (
     "asks per landed story: – (0 asks in this repo, 0 stories)\n"
 )
 
+NO_REACH = "changed with no workflow skill loaded: no changed answers"
+NOTHING_TO_DECIDE = "## Your decisions\n\nNothing to decide.\n"
+
+
+def loaded_section(**overrides):
+    """The "## Loaded texts" section: a period with nothing changed and no phrase back."""
+    parts = {
+        "texts": "none",
+        "rules": "no rules changed",
+        "phrases": "losing phrases: none back",
+        "reach": NO_REACH,
+        **overrides,
+    }
+    return (
+        "## Loaded texts\n"
+        "\n"
+        "### Changed texts\n"
+        f"{parts['texts']}\n"
+        "\n"
+        "### Changed rules\n"
+        f"{parts['rules']}\n"
+        "\n"
+        "### Losing phrases\n"
+        f"{parts['phrases']}\n"
+        "\n"
+        "### Reach\n"
+        f"{parts['reach']}\n"
+    )
+
+
+NO_LOADED = loaded_section()
+
 DEFAULT_PAGE = (
     "# Review 2026-11-16T0700Z to 2026-11-23T0700Z\n"
     "\n"
@@ -57,9 +100,9 @@ DEFAULT_PAGE = (
     "\n"
     f"{NO_ASKS}"
     "\n"
-    "## Your decisions\n"
+    f"{NO_LOADED}"
     "\n"
-    "Nothing to decide.\n"
+    f"{NOTHING_TO_DECIDE}"
 )
 
 NOV9_PAGE = DEFAULT_PAGE.replace(
@@ -96,6 +139,12 @@ WEEK_LABELS = (
     '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
     '"question": "Which db?"}\n'
 )
+
+SESSION = "/home/u/.claude/projects/p/s.jsonl"
+DISPATCH = "workflow/skills/dispatch/SKILL.md"
+IN_PERIOD = 1794960000  # 2026-11-18
+BEFORE_PERIOD = 1794268800  # 2026-11-10
+BEFORE_WEEK = 1793491200  # 2026-11-01, before the week of 2026-11-09
 
 UNLABELLED_ASKS = NO_ASKS + "unlabelled: 1\n"
 FAILED_ASKS = (
@@ -137,7 +186,12 @@ def week_run():
 
 
 def week_page():
-    return NOV9_PAGE.replace(NO_ASKS, WEEK_ASKS)
+    return NOV9_PAGE.replace(NO_ASKS, WEEK_ASKS).replace(
+        NO_LOADED,
+        loaded_section(
+            reach="changed with no workflow skill loaded: srv-weekly 100% (1 of 1)"
+        ),
+    )
 
 
 def zebra_bead():
@@ -186,10 +240,14 @@ def week_invocation(**overrides):
         "bd": FakeBd.answering(
             [zebra_bead().build(), landed("wf-c1").build(), landed("wf-c2").build()]
         ),
-        "transcripts": FakeTranscripts.answering(week_points()),
+        "transcripts": FakeTranscripts.answering(week_points(), loads={SESSION: []}),
         "model": FakeModel.answering(week_answers()),
         **overrides,
     }
+
+
+def nothing_changed():
+    return FakeTexts.answering({}, Changes([], {}))
 
 
 def invocation(**overrides):
@@ -199,6 +257,7 @@ def invocation(**overrides):
         "bd": FakeBd.answering([zebra_bead().build()]),
         "store": FakeStore.holding({}),
         "transcripts": FakeTranscripts.answering([]),
+        "texts": nothing_changed(),
         "model": FakeModel.unreachable(),
         "root": ROOT,
         **overrides,
@@ -214,6 +273,7 @@ def observed(**overrides):
         bd=call["bd"],
         store=call["store"],
         transcripts=call["transcripts"],
+        texts=call["texts"],
         model=call["model"],
         out=out,
         err=err,
@@ -405,6 +465,7 @@ def test_a_range_that_cannot_be_reviewed_is_refused_and_nothing_is_written(
         argv=argv,
         bd=FakeBd.unreachable(),
         transcripts=FakeTranscripts.unreachable(),
+        texts=FakeTexts.unreachable(),
         model=FakeModel.unreachable(),
         store=FakeStore.holding({EARLIER: "earlier"}),
     )
@@ -418,6 +479,7 @@ def test_a_bd_that_cannot_be_read_is_refused_and_nothing_is_written():
     done = observed(
         bd=FakeBd.refusing(refusal("bd export failed with exit code 1", 1)),
         transcripts=FakeTranscripts.unreachable(),
+        texts=FakeTexts.unreachable(),
         model=FakeModel.unreachable(),
         store=FakeStore.holding({EARLIER: "earlier"}),
     )
@@ -433,6 +495,7 @@ def test_a_bead_without_a_usable_time_is_refused_and_nothing_is_written():
     done = observed(
         bd=FakeBd.answering([zebra_bead().without("created_at").build()]),
         transcripts=FakeTranscripts.unreachable(),
+        texts=FakeTexts.unreachable(),
         model=FakeModel.unreachable(),
         store=FakeStore.holding({EARLIER: "earlier"}),
     )
@@ -460,12 +523,186 @@ def test_the_waiting_pile_is_the_state_at_the_run_whatever_the_period():
     )
 
 
+def dispatch_changes(*times):
+    """The repo's changes: one loaded text, a heading, a blank line and a rule on line 3."""
+    return Changes(
+        [DISPATCH],
+        {
+            DISPATCH: {
+                "text": "Intro.\n\nDispatch merges whenever.\n",
+                "times": list(times),
+            }
+        },
+    )
+
+
+def dispatch_line(say):
+    return f"{DISPATCH}:3: {say}"
+
+
+def with_loaded(page, **overrides):
+    return page.replace(NO_LOADED, loaded_section(**overrides))
+
+
+def test_a_changed_rule_is_said_back_on_the_page_in_the_models_sentence():
+    done = observed(
+        texts=FakeTexts.answering(
+            {}, dispatch_changes(BEFORE_PERIOD, BEFORE_PERIOD, IN_PERIOD)
+        ),
+        model=FakeModel.answering("Dispatch merges only after the user says yes."),
+    )
+
+    assert done == run(
+        pages={
+            FIRST_RUN_PAGE: with_loaded(
+                DEFAULT_PAGE,
+                texts=DISPATCH,
+                rules=dispatch_line("Dispatch merges only after the user says yes."),
+            ),
+            FIRST_RUN_LABELS: "",
+        }
+    )
+
+
+def test_a_text_changed_only_by_a_moved_rule_is_listed_and_the_model_is_not_called():
+    done = observed(
+        texts=FakeTexts.answering(
+            {}, dispatch_changes(BEFORE_PERIOD, BEFORE_PERIOD, BEFORE_PERIOD)
+        ),
+        model=FakeModel.unreachable(),
+    )
+
+    assert done == run(
+        pages={
+            FIRST_RUN_PAGE: with_loaded(DEFAULT_PAGE, texts=DISPATCH),
+            FIRST_RUN_LABELS: "",
+        }
+    )
+
+
+def test_a_failed_say_back_is_shown_on_the_rule_and_the_page_is_still_written():
+    done = observed(
+        texts=FakeTexts.answering(
+            {}, dispatch_changes(BEFORE_PERIOD, BEFORE_PERIOD, IN_PERIOD)
+        ),
+        model=FakeModel.failing("claude failed with exit code 1"),
+    )
+
+    assert done == run(
+        pages={
+            FIRST_RUN_PAGE: with_loaded(
+                DEFAULT_PAGE,
+                texts=DISPATCH,
+                rules=dispatch_line("say-back failed: claude failed with exit code 1"),
+            ),
+            FIRST_RUN_LABELS: "",
+        }
+    )
+
+
+def test_a_losing_phrase_in_a_loaded_text_is_a_hit_and_the_first_proposal():
+    implementer = "\n".join(
+        ["Filler line."] * 73 + ["Rule: One commit per red-green pass, always."]
+    )
+
+    done = observed(
+        texts=FakeTexts.answering(
+            {"workflow/agents/implementer.md": implementer + "\n"},
+            Changes([], {}),
+        ),
+    )
+
+    assert done == run(
+        pages={
+            FIRST_RUN_PAGE: DEFAULT_PAGE.replace(
+                NO_LOADED,
+                loaded_section(
+                    phrases="C2 losing phrase back: workflow/agents/implementer.md:74"
+                ),
+            ).replace(
+                NOTHING_TO_DECIDE,
+                "## Your decisions\n"
+                "\n"
+                "1 proposal\n"
+                "\n"
+                "1. Reword workflow/agents/implementer.md:74 to agree with commit-style (C2)\n"
+                '   evidence: "One commit per red-green pass" at workflow/agents/implementer.md:74\n',
+            ),
+            FIRST_RUN_LABELS: "",
+        }
+    )
+
+
+def test_the_say_backs_follow_the_labelling_calls_on_the_same_model():
+    done = observed(
+        **week_invocation(
+            texts=FakeTexts.answering(
+                {}, dispatch_changes(BEFORE_WEEK, BEFORE_WEEK, BEFORE_PERIOD)
+            ),
+            model=FakeModel.answering(week_answers(), "Says it after the labels."),
+        )
+    )
+
+    assert done.pages[NOV9_WEEK] == NOV9_PAGE.replace(NO_ASKS, WEEK_ASKS).replace(
+        NO_LOADED,
+        loaded_section(
+            texts=DISPATCH,
+            rules=dispatch_line("Says it after the labels."),
+            reach="changed with no workflow skill loaded: srv-weekly 100% (1 of 1)",
+        ),
+    )
+
+
+def test_a_changed_answer_in_a_transcript_that_cannot_be_read_is_counted_unreadable():
+    done = observed(
+        **week_invocation(
+            transcripts=FakeTranscripts.answering(week_points(), loads={SESSION: None})
+        )
+    )
+
+    assert done.pages[NOV9_WEEK] == NOV9_PAGE.replace(NO_ASKS, WEEK_ASKS).replace(
+        NO_LOADED,
+        loaded_section(
+            reach="changed with no workflow skill loaded: srv-weekly – (0 of 0, 1 unreadable)"
+        ),
+    )
+
+
+def test_a_changed_answer_after_a_workflow_skill_loaded_is_not_counted():
+    done = observed(
+        **week_invocation(
+            transcripts=FakeTranscripts.answering(week_points(), loads={SESSION: [2]})
+        )
+    )
+
+    assert done.pages[NOV9_WEEK] == NOV9_PAGE.replace(NO_ASKS, WEEK_ASKS).replace(
+        NO_LOADED,
+        loaded_section(
+            reach="changed with no workflow skill loaded: srv-weekly 0% (0 of 1)"
+        ),
+    )
+
+
+def test_a_repo_that_cannot_be_read_is_refused_and_nothing_is_written():
+    done = observed(
+        texts=FakeTexts.refusing(refusal("git log failed with exit code 128", 1)),
+        store=FakeStore.holding({EARLIER: "earlier"}),
+    )
+
+    assert done == run(
+        exit_code=1,
+        stderr="weekly-review: git log failed with exit code 128\n",
+        pages={EARLIER: "earlier"},
+    )
+
+
 def test_help_prints_the_crontab_line_with_the_repo_root_and_does_nothing_else():
     done = observed(
         argv=["--help"],
         bd=FakeBd.unreachable(),
         store=FakeStore.unreachable(),
         transcripts=FakeTranscripts.unreachable(),
+        texts=FakeTexts.unreachable(),
         model=FakeModel.unreachable(),
     )
 
