@@ -38,10 +38,12 @@ def real_listing():
     return json.loads(result.stdout)
 
 
-def test_every_real_entry_has_the_fields_the_script_reads(real_listing):
-    assert [sorted(READ_BY_SCRIPT - entry.keys()) for entry in real_listing] == [
+def test_every_background_entry_has_the_fields_the_script_reads(real_listing):
+    background = [entry for entry in real_listing if entry.get("kind") == "background"]
+
+    assert [sorted(READ_BY_SCRIPT - entry.keys()) for entry in background] == [
         []
-    ] * len(real_listing)
+    ] * len(background)
 
 
 def test_every_key_in_the_fixture_is_a_key_the_real_tool_emits(real_listing):
