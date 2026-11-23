@@ -205,7 +205,7 @@ class Sandbox:
         base = {
             "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(self.root / "home"),
-            "XDG_STATE_HOME": str(self.root / "state"),
+            "REVIEW_TEST_STATE_ROOT": str(self.root / "state" / "rex-review"),
             "REVIEW_FAKE_STATE": str(self.root / "fake.json"),
             "REX_SESSION": SESSION,
             "REX_BLOCK": BLOCK,

@@ -24,7 +24,7 @@ Terminal and vim calls are read back from the fakes. Reason: the coordinator's
 effects on the terminal (open a tab, paste notes) and on vim (which file, which
 environment) leave no return value, and the effects are what the story is about.
 
-Item files follow the design: queue key dir = <XDG_STATE_HOME>/rex-review/<queue key
+Item files follow the design: queue key dir = <state root>/<queue key
 of the main checkout's path>, item dir inside it, item.json {id, file, thread,
 project (the name), session, session_name, block, state, abort_sent, seq},
 notes.md beside it. The queue key is written out as a literal below. Items are ordered by seq, never by the
@@ -299,14 +299,22 @@ def environment(tmp_path, **overrides):
     env = {
         "REX_SESSION": "S1",
         "REX_BLOCK": "B1",
-        "XDG_STATE_HOME": str(tmp_path / "state"),
+        STATE_ROOT_KEY: str(tmp_path / "state" / "rex-review"),
         **overrides,
     }
     return {k: v for k, v in env.items() if v is not None}
 
 
+STATE_ROOT_KEY = "STATE_ROOT_FOR_TEST"
+
+
+def state_root_of(env):
+    """The root these tests pass to main(root=...); the key is the tests' own, the helper ignores it."""
+    return Path(env[STATE_ROOT_KEY])
+
+
 def unsent_dir(env):
-    return Path(env["XDG_STATE_HOME"]) / "rex-review" / "unsent"
+    return state_root_of(env) / "unsent"
 
 
 def saved_message(env, name, block="B1"):
@@ -323,7 +331,7 @@ def store_unsent(env, name, content):
 
 
 def queue_dir(env, project=PROJECT_PATH):
-    return Path(env["XDG_STATE_HOME"]) / "rex-review" / QUEUE_KEYS[project]
+    return state_root_of(env) / QUEUE_KEYS[project]
 
 
 def store(env, stored, notes=None, item_id=ITEM_ID):
@@ -392,6 +400,7 @@ def run(helper, argv, env, terminal, vim=None, project=PROJECT_PATH):
         err,
         now=lambda: NOW,
         project=lambda: project,
+        root=state_root_of(env),
         **injected,
     )
     return observe(code, out, err, terminal, env, vim, project or PROJECT_PATH)
@@ -984,7 +993,7 @@ def test_open_takes_no_lock_when_the_session_name_cannot_be_fetched(
 
     run(helper, open_argv(), env, terminal)
 
-    assert list((Path(env["XDG_STATE_HOME"])).glob("**/*")) == []
+    assert list(state_root_of(env).parent.glob("**/*")) == []
 
 
 def test_open_puts_a_promoted_item_back_in_the_queue_when_the_tab_cannot_be_opened(
@@ -1529,6 +1538,7 @@ def ending(helper, env, terminal, item_id, word):
             io.StringIO(),
             io.StringIO(),
             now=lambda: NOW,
+            root=state_root_of(env),
         )
         return False
 
@@ -2246,6 +2256,7 @@ def run_watching(helper, argv, env, terminal, vim, keys):
             project=lambda: PROJECT_PATH,
             vim=vim,
             wait_key=keys,
+            root=state_root_of(env),
         )
     except LeftTheScreen:
         code = None
@@ -3854,6 +3865,7 @@ def open_then_mark(helper, tmp_path, fake):
             io.StringIO(),
             now=lambda: NOW,
             project=lambda: PROJECT_PATH,
+            root=state_root_of(env),
         )
     return marked.getvalue()
 
@@ -3977,3 +3989,227 @@ def test_mark_and_unmark_with_a_wrong_argument_count_are_the_usage_line(
     got = run(helper, argv, env, terminal)
 
     assert got == refused(USAGE + "\n", 2)
+
+
+def forged_item(tmp_path, where="elsewhere/q/i1", stored=None):
+    """An item directory with a valid item.json outside the state root."""
+    directory = tmp_path / where
+    directory.mkdir(parents=True)
+    path = directory / "item.json"
+    path.write_text(json.dumps({**item(), "id": directory.name, **(stored or {})}))
+    return directory
+
+
+def forged_item_command(command):
+    return {
+        "end saved": lambda d: ["end", str(d), "saved"],
+        "end discarded": lambda d: ["end", str(d), "discarded"],
+        "show": lambda d: ["show", str(d)],
+        "mark": lambda d: ["mark", str(d)],
+        "edit": lambda d: ["edit", str(d)],
+    }[command]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("end saved", id="end_saved"),
+        pytest.param("end discarded", id="end_discarded"),
+        pytest.param("show", id="show"),
+        pytest.param("mark", id="mark"),
+        pytest.param("edit", id="edit"),
+    ],
+)
+def test_an_internal_command_refuses_an_item_directory_outside_the_state_root(
+    helper, tmp_path, command
+):
+    env = environment(tmp_path)
+    directory = forged_item(tmp_path)
+    before = (directory / "item.json").read_text()
+    (directory / "notes.md").write_text("notes\n")
+    terminal = ScriptedTerminal()
+    vim = ScriptedVim()
+
+    got = run(helper, forged_item_command(command)(directory), env, terminal, vim)
+
+    assert (got, (directory / "item.json").read_text()) == (
+        refused(f"review: not a review item: {directory}\n", 2),
+        before,
+    )
+
+
+def test_end_refuses_an_item_directory_under_the_unsent_directory(helper, tmp_path):
+    env = environment(tmp_path)
+    directory = forged_item(tmp_path, where="state/rex-review/unsent/i1")
+    out, err = io.StringIO(), io.StringIO()
+
+    code = helper.main(
+        ["end", str(directory), "saved"],
+        env,
+        ScriptedTerminal(),
+        HELPER,
+        out,
+        err,
+        now=lambda: NOW,
+        root=state_root_of(env),
+    )
+
+    assert (code, err.getvalue()) == (
+        2,
+        f"review: not a review item: {directory}\n",
+    )
+
+
+def test_end_refuses_an_item_directory_reached_through_a_symlink_that_leaves_the_root(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    directory = forged_item(tmp_path)
+    state_root_of(env).mkdir(parents=True)
+    (state_root_of(env) / QUEUE_KEYS[PROJECT_PATH]).symlink_to(directory.parent)
+    given = queue_dir(env) / "i1"
+    terminal = ScriptedTerminal()
+
+    got = run(helper, ["end", str(given), "saved"], env, terminal)
+
+    assert (got.exit_code, got.stderr, got.terminal_calls) == (
+        2,
+        f"review: not a review item: {given}\n",
+        [],
+    )
+
+
+def test_wait_refuses_a_queue_directory_outside_the_state_root(helper, tmp_path):
+    env = environment(tmp_path)
+    queue = forged_item(tmp_path).parent
+    terminal = ScriptedTerminal()
+
+    got = run(helper, ["wait", str(queue)], env, terminal)
+
+    assert got == refused(f"review: not a review queue: {queue}\n", 2)
+
+
+def test_wait_refuses_the_unsent_directory_as_a_queue(helper, tmp_path):
+    env = environment(tmp_path)
+    unsent = unsent_dir(env)
+    unsent.mkdir(parents=True)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, ["wait", str(unsent)], env, terminal)
+
+    assert got == refused(f"review: not a review queue: {unsent}\n", 2, unsent={})
+
+
+def test_wait_refuses_a_queue_reached_through_a_symlink_that_leaves_the_root(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    queue = forged_item(tmp_path).parent
+    state_root_of(env).mkdir(parents=True)
+    given = state_root_of(env) / "link"
+    given.symlink_to(queue)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, ["wait", str(given)], env, terminal)
+
+    assert got == refused(f"review: not a review queue: {given}\n", 2)
+
+
+def test_a_write_keeps_only_the_known_item_keys(helper, tmp_path):
+    env = environment(tmp_path)
+    directory = store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
+    stored = json.loads((directory / "item.json").read_text())
+    (directory / "item.json").write_text(json.dumps({**stored, "extra": "x"}))
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert got.items == [item(block="B7", state="submitted")]
+
+
+def test_a_write_never_follows_a_symlink_at_the_temporary_file(helper, tmp_path):
+    env = environment(tmp_path)
+    directory = store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
+    target = tmp_path / "victim"
+    target.write_text("keep\n")
+    (directory / "item.json.tmp").symlink_to(target)
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert (got.items, target.read_text()) == (
+        [item(block="B7", state="submitted")],
+        "keep\n",
+    )
+
+
+def without_os_detail(got, prefix):
+    return replace(got, stderr=got.stderr[: len(prefix)])
+
+
+def test_a_symlink_at_the_queue_lock_is_not_followed_and_stops_the_command(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
+    target = tmp_path / "victim"
+    lock = state_root_of(env) / f"{QUEUE_KEYS[PROJECT_PATH]}.lock"
+    lock.symlink_to(target)
+    prefix = f"review: cannot lock {queue_dir(env)}"
+    terminal = ScriptedTerminal()
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert (without_os_detail(got, prefix), target.exists()) == (
+        refused(prefix, 1, items=[item(block="B7")]),
+        False,
+    )
+
+
+def test_a_symlink_at_the_closing_marker_is_not_followed_and_stops_the_command(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, first(tmp_path), notes=FIRST_NOTES)
+    target = tmp_path / "victim"
+    marker = state_root_of(env) / f"{QUEUE_KEYS[PROJECT_PATH]}.closing"
+    marker.symlink_to(target)
+    terminal = ScriptedTerminal(find_review_tab=None, send_notes_to_asker=None)
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert (got.exit_code, target.exists()) == (1, False)
+
+
+def test_reading_an_item_of_an_unknown_shape_does_not_print_its_contents(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    directory = store(env, item(), notes="n\n")
+    (directory / "item.json").write_text(json.dumps({"secret": "hunter2"}))
+    terminal = ScriptedTerminal()
+    out, err = io.StringIO(), io.StringIO()
+
+    code = helper.main(
+        end_argv(env, "saved"),
+        env,
+        terminal,
+        HELPER,
+        out,
+        err,
+        now=lambda: NOW,
+        root=state_root_of(env),
+    )
+
+    assert (
+        code,
+        err.getvalue(),
+        json.loads((directory / "item.json").read_text()),
+        terminal.calls,
+    ) == (
+        1,
+        f"review: cannot read {directory / 'item.json'}: unknown item shape\n",
+        {"secret": "hunter2"},
+        [],
+    )

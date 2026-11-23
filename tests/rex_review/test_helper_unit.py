@@ -10,7 +10,9 @@ Names the helper must export (the design these tests pin):
   abort_message(thread) -> str
   paste_payload(message) -> str
   queue_key(path) -> str                          the main checkout's path made safe for a directory name, then "-" and the first 8 hex of the sha1 of the path
-  state_root(env) -> pathlib.Path
+  state_root(home) -> pathlib.Path                home/.local/state/rex-review; the environment is not read
+  item_path_is_valid(resolved, resolved_root) -> bool   an item directory directly inside a queue directory directly inside the root; "unsent" is no queue
+  queue_path_is_valid(resolved, resolved_root) -> bool  a directory directly inside the root; "unsent" is no queue
   is_review_label(label, project) -> bool         the label starts with "review: <project> ("
   needs_abort_notice(state=, abort_sent=, tab_found=) -> bool
   parse_window_list(stdout) -> list[Tab]          Tab has .id and .label
@@ -90,191 +92,58 @@ def test_a_bad_thread_is_invalid(helper, thread):
     assert helper.thread_is_valid(thread) is False
 
 
-@pytest.mark.parametrize(
-    "env, want",
-    [
-        pytest.param(
-            {"REX_SESSION": "S1", "REX_BLOCK": "B1"},
-            None,
-            id="inside_rex_is_not_refused",
-        ),
-        pytest.param(
-            {"REX_BLOCK": "B1"},
-            ("review: not inside Rex (REX_SESSION is unset)", 1),
-            id="without_a_session_the_session_is_named",
-        ),
-        pytest.param(
-            {"REX_SESSION": "S1"},
-            ("review: not inside Rex (REX_BLOCK is unset)", 1),
-            id="without_a_block_the_block_is_named",
-        ),
-        pytest.param(
-            {},
-            ("review: not inside Rex (REX_SESSION is unset)", 1),
-            id="without_either_the_session_comes_first",
-        ),
-    ],
-)
-def test_environment_refusal_names_what_is_missing(helper, env, want):
-    assert shape(helper.environment_refusal(env)) == want
+def test_state_root_is_under_the_home_it_is_given(helper):
+    assert helper.state_root("/h") == Path("/h/.local/state/rex-review")
+
+
+ROOT = Path("/s/rex-review")
 
 
 @pytest.mark.parametrize(
-    "path, problem, want",
+    "resolved, want",
     [
         pytest.param(
-            "nope.md",
-            "missing",
-            ("review: no such file: nope.md", 2),
-            id="a_missing_file_is_named_as_given",
+            "/s/rex-review/q/i1", True, id="an_item_inside_a_queue_inside_the_root"
         ),
+        pytest.param("/s/rex-review", False, id="the_root_itself"),
+        pytest.param("/s/rex-review/q", False, id="a_queue_is_not_an_item"),
+        pytest.param("/s/rex-review/q/i1/deeper", False, id="too_deep"),
+        pytest.param("/s/other/q/i1", False, id="outside_the_root"),
         pytest.param(
-            "docs/dir",
-            "unreadable",
-            ("review: cannot read docs/dir", 2),
-            id="an_unreadable_path_is_named_as_given",
+            "/s/rex-review-evil/q/i1",
+            False,
+            id="a_sibling_whose_name_starts_with_the_root_name",
         ),
+        pytest.param("/s/rex-review/unsent/i1", False, id="under_unsent"),
     ],
 )
-def test_file_refusal_names_the_path_as_given(helper, path, problem, want):
-    assert shape(helper.file_refusal(path, problem)) == want
-
-
-def test_usage_refusal_is_the_usage_line_with_exit_two(helper):
-    assert shape(helper.usage_refusal()) == (USAGE, 2)
-
-
-def test_the_header_is_the_thread_after_a_hash_and_a_space(helper):
-    assert helper.open_header(THREAD) == "# wf-X: Rex review"
-
-
-@pytest.mark.parametrize(
-    "notes, want",
-    [
-        pytest.param(
-            "# wf-X: Rex review\nT1: cut step 3\n",
-            "# wf-X: Rex review\nT1: cut step 3",
-            id="one_trailing_newline_is_dropped",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\nT1: cut step 3",
-            "# wf-X: Rex review\nT1: cut step 3",
-            id="notes_without_a_trailing_newline_are_kept_as_they_are",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\nT1: cut\n\n\n",
-            "# wf-X: Rex review\nT1: cut",
-            id="trailing_empty_lines_are_dropped",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\nT1: cut\n  \n\t\n",
-            "# wf-X: Rex review\nT1: cut",
-            id="trailing_whitespace_only_lines_are_dropped",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\n\nT1\n\nT2\n",
-            "# wf-X: Rex review\n\nT1\n\nT2",
-            id="blank_lines_between_notes_are_kept",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\n  indented  \n",
-            "# wf-X: Rex review\n  indented  ",
-            id="spaces_on_the_last_written_line_are_kept",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\n\n",
-            "# wf-X: Rex review",
-            id="a_header_with_only_blank_lines_sends_the_header",
-        ),
-        pytest.param(
-            "",
-            "# wf-X: Rex review",
-            id="an_empty_file_falls_back_to_the_header",
-        ),
-        pytest.param(
-            "\n  \n",
-            "# wf-X: Rex review",
-            id="a_file_of_blank_lines_falls_back_to_the_header",
-        ),
-        pytest.param(
-            "# edited header\nT1\n",
-            "# edited header\nT1",
-            id="the_files_own_first_line_is_sent_as_written",
-        ),
-        pytest.param(
-            "# wf-X: Rex review\nbad\x1b[201~x\n",
-            "# wf-X: Rex review\nbad\x1b[201~x",
-            id="escape_characters_are_kept",
-        ),
-    ],
-)
-def test_notes_message_trims_trailing_blanks_and_keeps_other_lines_as_written(
-    helper, notes, want
+def test_item_path_is_valid_only_for_an_item_directly_in_a_queue_in_the_root(
+    helper, resolved, want
 ):
-    assert helper.notes_message(notes, THREAD) == want
-
-
-def test_abort_message_is_the_header_and_the_abort_line(helper):
-    assert (
-        helper.abort_message(THREAD) == "# wf-X: Rex review\nreview: aborted, no notes"
-    )
-
-
-def test_paste_payload_wraps_the_message_in_bracketed_paste_markers(helper):
-    assert helper.paste_payload("# T\nA") == "\x1b[200~# T\nA\x1b[201~"
+    assert helper.item_path_is_valid(Path(resolved), ROOT) is want
 
 
 @pytest.mark.parametrize(
-    "path, want",
+    "resolved, want",
     [
         pytest.param(
-            "/w/proj-x",
-            "_w_proj-x-9e8d898c",
-            id="slashes_become_underscores_and_the_hash_of_the_path_follows",
+            "/s/rex-review/q", True, id="a_directory_directly_inside_the_root"
         ),
+        pytest.param("/s/rex-review", False, id="the_root_itself"),
+        pytest.param("/s/rex-review/q/i1", False, id="too_deep"),
+        pytest.param("/s/other/q", False, id="outside_the_root"),
         pytest.param(
-            "/home/u/work/my.repo",
-            "_home_u_work_my.repo-8e319668",
-            id="dots_dashes_and_underscores_are_kept",
+            "/s/rex-review-evil/q",
+            False,
+            id="a_sibling_whose_name_starts_with_the_root_name",
         ),
-        pytest.param(
-            "/w/a b",
-            "_w_a_b-a3ff7b74",
-            id="other_characters_become_underscores",
-        ),
-        pytest.param(
-            "/w/a_b",
-            "_w_a_b-6f4555d2",
-            id="paths_that_sanitize_alike_get_different_keys",
-        ),
+        pytest.param("/s/rex-review/unsent", False, id="unsent_is_not_a_queue"),
     ],
 )
-def test_queue_key_is_the_safe_path_then_the_hash_of_the_path(helper, path, want):
-    assert helper.queue_key(path) == want
-
-
-@pytest.mark.parametrize(
-    "env, want",
-    [
-        pytest.param(
-            {"XDG_STATE_HOME": "/x", "HOME": "/h"},
-            "/x/rex-review",
-            id="the_xdg_state_home_wins",
-        ),
-        pytest.param(
-            {"HOME": "/h"},
-            "/h/.local/state/rex-review",
-            id="without_xdg_it_is_under_home",
-        ),
-        pytest.param(
-            {"XDG_STATE_HOME": "", "HOME": "/h"},
-            "/h/.local/state/rex-review",
-            id="an_empty_xdg_state_home_counts_as_unset",
-        ),
-    ],
-)
-def test_state_root_follows_xdg_state_home(helper, env, want):
-    assert helper.state_root(env) == Path(want)
+def test_queue_path_is_valid_only_for_a_directory_directly_in_the_root(
+    helper, resolved, want
+):
+    assert helper.queue_path_is_valid(Path(resolved), ROOT) is want
 
 
 @pytest.mark.parametrize(

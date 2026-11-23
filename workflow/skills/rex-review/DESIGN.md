@@ -18,8 +18,11 @@ the asking pane.
   helper to open a review.
 - The helper is Python 3.9, standard library only, no jq; it parses rex's
   `--json` itself.
-- State is under `${XDG_STATE_HOME:-$HOME/.local/state}/rex-review/<queue key>/<item>/`
-  (`item.json`, `notes.md`). The queue key is the absolute path of the
+- State is under the real home's `.local/state/rex-review/<queue key>/<item>/`
+  (`item.json`, `notes.md`), the home read from the user database. The
+  environment cannot redirect it (ruling wf-yji0): the helper runs outside
+  the sandbox, so a redirected root would let a forged environment steer
+  its writes. The internal commands refuse paths outside that root. The queue key is the absolute path of the
   project's main checkout (the parent of git's common dir, so a worktree
   shares its main checkout's queue), sanitized to `[A-Za-z0-9._-]` plus the
   first 8 hex of the path's sha1 so two paths never share a key. The Rex

@@ -33,6 +33,11 @@ it. Both act only on held items of the calling pane, print "review: released
 no review tab exists; otherwise it waits its turn. Refusals exit 2 and
 touch nothing.
 
+State lives under the real home's .local/state/rex-review, found from the
+user database; no environment variable (XDG_STATE_HOME, HOME) moves it. The
+internal commands below refuse a path that, once symlinks are resolved, is
+not an item (or queue) directory inside that root.
+
 Each queue is a directory of items (state under queued, open, submitted,
 aborted, unsent, skipped; order by seq), one per main checkout, shared by every
 session and worktree asking from it. Commands that change it hold an
@@ -81,6 +86,7 @@ import fcntl
 import hashlib
 import json
 import os
+import pwd
 import re
 import select
 import shutil
@@ -89,7 +95,7 @@ import subprocess
 import sys
 import time
 import uuid
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -102,6 +108,19 @@ REVIEW_PREFIX = "review: "
 PASTE_START = "\x1b[200~"
 PASTE_END = "\x1b[201~"
 ABORT_LINE = "review: aborted, no notes"
+ITEM_KEYS = (
+    "id",
+    "file",
+    "thread",
+    "project",
+    "session",
+    "session_name",
+    "block",
+    "state",
+    "abort_sent",
+    "seq",
+    "held_for",
+)
 STATES = ("queued", "open", "submitted", "aborted", "unsent", "skipped", "held")
 
 
@@ -266,9 +285,18 @@ def queue_key(path):
     return f"{safe}-{hashlib.sha1(path.encode('utf-8')).hexdigest()[:8]}"
 
 
-def state_root(env):
-    base = env.get("XDG_STATE_HOME") or str(Path(env.get("HOME", "")) / ".local/state")
-    return Path(base) / "rex-review"
+def state_root(home):
+    return Path(home) / ".local/state" / "rex-review"
+
+
+def queue_path_is_valid(resolved, resolved_root):
+    """A directory directly inside the root, other than unsent."""
+    return resolved.parent == resolved_root and resolved.name != "unsent"
+
+
+def item_path_is_valid(resolved, resolved_root):
+    """A directory directly inside a queue directory, which is directly inside the root."""
+    return queue_path_is_valid(resolved.parent, resolved_root)
 
 
 def unsent_slug(thread):
@@ -367,6 +395,14 @@ def queued_message(thread, count):
 
 def no_such_file_message(path):
     return f"review: no such file: {path}"
+
+
+def not_a_review_item(path):
+    return Refusal(f"review: not a review item: {path}", 2)
+
+
+def not_a_review_queue(path):
+    return Refusal(f"review: not a review queue: {path}", 2)
 
 
 def queue_unreadable_refusal(queue_path):
@@ -631,15 +667,23 @@ def read_item(directory):
     except (OSError, ValueError) as err:
         raise StateError(f"cannot read {path}: {err}") from err
     if not item_is_valid(item):
-        raise StateError(f"cannot read {path}: unknown item shape: {item!r}")
+        raise StateError(f"cannot read {path}: unknown item shape")
     return item
 
 
 def write_item(directory, item):
     path = directory / "item.json"
     temporary = directory / "item.json.tmp"
+    known = {key: item[key] for key in ITEM_KEYS if key in item}
     try:
-        temporary.write_text(json.dumps(item), encoding="utf-8")
+        temporary.unlink(missing_ok=True)
+        descriptor = os.open(
+            temporary,
+            os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY,
+            0o666,
+        )
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(known))
         os.replace(temporary, path)
     except OSError as err:
         raise StateError(f"cannot write {path}: {err}") from err
@@ -659,14 +703,16 @@ def locked(queue):
     parent is created if absent.
     """
     lock = queue.parent / f"{queue.name}.lock"
-    with ExitStack() as stack:
-        try:
-            lock.parent.mkdir(parents=True, exist_ok=True)
-            handle = stack.enter_context(open(lock, "w"))
-        except OSError as err:
-            raise StateError(f"cannot lock {queue}: {err}") from err
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(lock, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o666)
+    except OSError as err:
+        raise StateError(f"cannot lock {queue}: {err}") from err
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
         yield
+    finally:
+        os.close(descriptor)
 
 
 def try_send(terminal, item, message):
@@ -956,7 +1002,16 @@ def closing_marker(queue):
     return queue.parent / f"{queue.name}.closing"
 
 
-def open_review(args, env, terminal, helper_path, out, err, project):
+def mark_closing(queue):
+    """Create the closing marker; never follows a symlink."""
+    marker = closing_marker(queue)
+    try:
+        os.close(os.open(marker, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o666))
+    except OSError as err:
+        raise StateError(f"cannot mark {queue} closing: {err}") from err
+
+
+def open_review(args, env, terminal, helper_path, out, err, project, root):
     refusal, parsed = open_refusal(args, env, project)
     if refusal:
         return refuse(refusal, err)
@@ -964,7 +1019,7 @@ def open_review(args, env, terminal, helper_path, out, err, project):
     project_of_asker = Path(checkout).name
     session, block = env["REX_SESSION"], env["REX_BLOCK"]
     asker_session_name = terminal.session_name(session)
-    queue = state_root(env) / queue_key(checkout)
+    queue = root / queue_key(checkout)
     with locked(queue):
         try:
             queue_items(queue)
@@ -1064,7 +1119,7 @@ def open_next_item(queue, terminal):
     with locked(queue):
         directory = take_next_item(queue, terminal)
         if directory is None and not held_items([i for _, i in queue_items(queue)]):
-            closing_marker(queue).touch()
+            mark_closing(queue)
         return directory
 
 
@@ -1127,7 +1182,7 @@ def wait_for_release(queue, terminal, out, err, wait_key):
             directory = take_next_item(queue, terminal)
             held = held_items([i for _, i in queue_items(queue)])
             if directory is None and not held:
-                closing_marker(queue).touch()
+                mark_closing(queue)
                 return None
         if directory is not None:
             relabel_for_next(terminal, queue, directory, err)
@@ -1189,7 +1244,7 @@ def open_waiting_tab(queue, terminal, helper_path, project, session, block, err)
     place_after_asker(terminal, session, block, tab_id, err)
 
 
-def held_review(args, env, terminal, helper_path, out, err, project):
+def held_review(args, env, terminal, helper_path, out, err, project, root):
     refusal = environment_refusal(env)
     if refusal:
         return refuse(refusal, err)
@@ -1200,7 +1255,7 @@ def held_review(args, env, terminal, helper_path, out, err, project):
         return refuse(not_in_git_refusal(), err)
     project_of_asker = Path(checkout).name
     session, block = env["REX_SESSION"], env["REX_BLOCK"]
-    queue = state_root(env) / queue_key(checkout)
+    queue = root / queue_key(checkout)
     with locked(queue):
         try:
             queue_items(queue)
@@ -1231,7 +1286,7 @@ def held_review(args, env, terminal, helper_path, out, err, project):
 
 
 def release_or_replace(
-    parsed, new_file, env, terminal, helper_path, out, err, project, done
+    parsed, new_file, env, terminal, helper_path, out, err, project, root, done
 ):
     """Queue the held item `parsed` (its id), pointing it at new_file when not None.
 
@@ -1243,7 +1298,7 @@ def release_or_replace(
         return refuse(not_in_git_refusal(), err)
     project_of_asker = Path(checkout).name
     session, block = env["REX_SESSION"], env["REX_BLOCK"]
-    queue = state_root(env) / queue_key(checkout)
+    queue = root / queue_key(checkout)
     with locked(queue):
         try:
             entries = queue_items(queue)
@@ -1277,7 +1332,7 @@ def release_or_replace(
     return 0
 
 
-def release_review(args, env, terminal, helper_path, out, err, project):
+def release_review(args, env, terminal, helper_path, out, err, project, root):
     refusal = environment_refusal(env)
     if refusal:
         return refuse(refusal, err)
@@ -1285,11 +1340,11 @@ def release_review(args, env, terminal, helper_path, out, err, project):
     if seq is None:
         return refuse(Refusal("usage: review release <id>", 2), err)
     return release_or_replace(
-        seq, None, env, terminal, helper_path, out, err, project, "released"
+        seq, None, env, terminal, helper_path, out, err, project, root, "released"
     )
 
 
-def replace_review(args, env, terminal, helper_path, out, err, project):
+def replace_review(args, env, terminal, helper_path, out, err, project, root):
     refusal = environment_refusal(env)
     if refusal:
         return refuse(refusal, err)
@@ -1298,7 +1353,7 @@ def replace_review(args, env, terminal, helper_path, out, err, project):
         return refuse(Refusal("usage: review replace <id> <file>", 2), err)
     seq, file = parsed
     return release_or_replace(
-        seq, file, env, terminal, helper_path, out, err, project, "replaced"
+        seq, file, env, terminal, helper_path, out, err, project, root, "replaced"
     )
 
 
@@ -1333,6 +1388,17 @@ def real_now():
     return datetime.now(timezone.utc)
 
 
+def real_state_root():
+    """The state root under the real home; no environment variable moves it."""
+    return state_root(pwd.getpwuid(os.getuid()).pw_dir)
+
+
+def resolved_inside(argument, root, is_valid):
+    """The real path of argument when is_valid accepts it against the real root, else None."""
+    resolved = Path(os.path.realpath(argument))
+    return resolved if is_valid(resolved, Path(os.path.realpath(root))) else None
+
+
 def main(
     argv,
     env,
@@ -1344,18 +1410,24 @@ def main(
     vim=None,
     project=None,
     wait_key=None,
+    root=None,
 ):
     now = now or real_now
+    root = root or real_state_root()
     wait_key = wait_key or read_key
     vim = vim or run_vim
     project = project or git_project
-    unsent = state_root(env) / "unsent"
+    unsent = root / "unsent"
     command = argv[0] if argv else None
     try:
         if command == "open":
-            return open_review(argv[1:], env, terminal, helper_path, out, err, project)
+            return open_review(
+                argv[1:], env, terminal, helper_path, out, err, project, root
+            )
         if command == "edit" and len(argv) == 2:
-            directory = Path(argv[1])
+            directory = resolved_inside(argv[1], root, item_path_is_valid)
+            if directory is None:
+                return refuse(not_a_review_item(argv[1]), err)
             return run_tab(
                 directory.parent,
                 directory,
@@ -1370,8 +1442,11 @@ def main(
                 wait_key,
             )
         if command == "wait" and len(argv) == 2:
+            queue = resolved_inside(argv[1], root, queue_path_is_valid)
+            if queue is None:
+                return refuse(not_a_review_queue(argv[1]), err)
             return run_tab(
-                Path(argv[1]),
+                queue,
                 None,
                 env,
                 terminal,
@@ -1384,19 +1459,27 @@ def main(
                 wait_key,
             )
         if command == "held":
-            return held_review(argv[1:], env, terminal, helper_path, out, err, project)
+            return held_review(
+                argv[1:], env, terminal, helper_path, out, err, project, root
+            )
         if command == "release":
             return release_review(
-                argv[1:], env, terminal, helper_path, out, err, project
+                argv[1:], env, terminal, helper_path, out, err, project, root
             )
         if command == "replace":
             return replace_review(
-                argv[1:], env, terminal, helper_path, out, err, project
+                argv[1:], env, terminal, helper_path, out, err, project, root
             )
         if command == "show" and len(argv) == 2:
-            return show_pane_of_item(terminal, Path(argv[1]), out)
+            directory = resolved_inside(argv[1], root, item_path_is_valid)
+            if directory is None:
+                return refuse(not_a_review_item(argv[1]), err)
+            return show_pane_of_item(terminal, directory, out)
         if command == "mark" and len(argv) == 2:
-            return print_marker_unless_in_tab(terminal, Path(argv[1]), out)
+            directory = resolved_inside(argv[1], root, item_path_is_valid)
+            if directory is None:
+                return refuse(not_a_review_item(argv[1]), err)
+            return print_marker_unless_in_tab(terminal, directory, out)
         if command == "unmark" and len(argv) == 2:
             out.write(terminal.clear_marker())
             return 0
@@ -1410,7 +1493,10 @@ def main(
                 "abandoned",
             )
         ):
-            failure = end_item(terminal, Path(argv[1]), argv[2], unsent, now)
+            directory = resolved_inside(argv[1], root, item_path_is_valid)
+            if directory is None:
+                return refuse(not_a_review_item(argv[1]), err)
+            failure = end_item(terminal, directory, argv[2], unsent, now)
             if failure:
                 print(failure, file=out)
                 return 1
