@@ -1329,8 +1329,8 @@ once, as a ruling), the promoted learnings with their suggested
 fixes, the cleanup lines not yet run, each in full, any close
 the tracker refused at landing, and each story that landed as more
 than one commit of a kind (structural or behavioural), from its chain
-ledger line, with its commits, the case the implementer named (or "no
-listed case") and its reason no cleaner cut was found, a
+ledger line, with its commits and the implementer's reason any other
+cut was too much work (a listed example or its own), a
 story-slicing miss flagged as one,
 so the user can decide what to do. Such a story lands as usual and asks nothing,
 grant or not.

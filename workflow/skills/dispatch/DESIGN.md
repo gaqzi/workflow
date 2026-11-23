@@ -535,24 +535,27 @@ any structural commit. A later layer of the same story is part of that
 change, not a "new change" in the sense of commit-style's correction
 rule, which is why its pass is a fixup though it adds tests and files;
 the ground is commit-style Scope. A story aims for one commit: at most one structural and one
-behavioural; past that, only the three listed cases, and otherwise
-`DONE_WITH_CONCERNS` naming no listed case. In the
+behavioural. In the
 user's words: "if you need more than 2 (behavior/structure) then it's
-likely too large a step". More is exceedingly rare: the implementer
-works to find the cut that makes it two. A further commit is allowed
-in three cases only: a later refactor of the story's new code that
-also touches old code (it fits neither commit); two behaviours on
-separate paths with separate tests (a story-slicing miss); a file
-move that must be its own commit so git shows it as a move and cannot
-fold into an unrelated structural commit. The user on these cases:
-"these cases I all find as acceptable reasons ... so if that's the bar
-then we won't have issues". Anything else is cut into the two; when
-no listed case applies and no cut is found, the run still does not
-stop (the user's answer). Either way the story lands as it is: the
+likely too large a step". The implementer works hard to find the cut
+that makes it two. A further commit is accepted only when every other
+cut is too much work, which is rare and the bar is high. Three cases
+are examples that clear it, not a closed list: a later refactor of
+the story's new code that also touches old code (it fits neither
+commit); two behaviours on separate paths with separate tests (a
+story-slicing miss); a file move that must be its own commit so git
+shows it as a move and cannot fold into an unrelated structural
+commit. The user on these cases: "these cases I all find as
+acceptable reasons ... so if that's the bar then we won't have
+issues", and (wf-dks5): "the 3 cases aren't exhaustive, they're
+examples of what is allowed" / "because the point is that we strive
+to avoid more than 2 but will accept them when it's too much work to
+do anything else, but it's rare and the bar is high". The run never
+stops on commit shape. The story lands as it is: the
 implementer returns `DONE_WITH_CONCERNS` with the concern line "more
 than one commit of a kind (structural or behavioural): <the
-commits>", naming the case or "no listed case", and why no cleaner
-cut was found, and the coordinator writes it to the
+commits>" and the reason any other cut was too much work, a listed
+example or its own, and the coordinator writes it to the
 chain ledger, lands the story as usual and lists it, with its
 commits, in the final report. Nothing is asked, grant or not. A
 commit with no ledger line is classified by its diff and noted, not a

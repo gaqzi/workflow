@@ -108,9 +108,9 @@ to any other language or a new test dependency. Per layer:
    `DONE_WITH_CONCERNS` with the evidence.
 5. **Commit.** A story's behaviour, wiring and tests land as one
    commit, never one per layer (commit-style Scope). Aim for one commit:
-   at most one structural and one behavioural; past that, only the
-   three listed cases in Two commits at most, and otherwise
-   `DONE_WITH_CONCERNS` naming no listed case. The first red-green
+   at most one structural and one behavioural; more only when every
+   other cut is too much work (Two commits at most), returned as
+   `DONE_WITH_CONCERNS` with the reason. The first red-green
    pass makes the behaviour commit; each later layer of the same story
    is part of that change, so its pass is committed as
    `git commit --fixup=<sha>` of it, even though
@@ -168,13 +168,12 @@ to any other language or a new test dependency. Per layer:
 Record every pass in the ledger as it happens, not at the end.
 
 **Two commits at most.** A story aims for one commit: at most one
-structural and one behavioural; past that, only the three listed
-cases, and otherwise `DONE_WITH_CONCERNS` naming no listed case. More
-is exceedingly rare: a story that needs more is likely too large a
-step, so look hard for the cut that makes it two (a structural change
-that carries part of it, or a fixup that
-belongs to a commit already there). A further commit is allowed in
-only three cases; anything else is cut into the two:
+structural and one behavioural. A story that needs more is likely too
+large a step, so look hard for the cut that makes it two (a structural
+change that carries part of it, or a fixup that belongs to a commit
+already there). A further commit is accepted only when every other cut
+is too much work: that is rare and the bar is high. These cases clear
+it; they are examples, not a closed list:
 
 1. A later refactor of the story's new code that also touches old
    code, when the old-code part cannot be separated into the
@@ -200,14 +199,14 @@ your own ledger or the copied one. A commit with no such line:
 classify it by its diff, write the line, note it in the report, and go
 on. A fix round's finding is a correction, a fixup to the commit it
 changes, when it fixes what that commit does. When it asks for
-behaviour no commit had, it is a new commit only if case 2 applies,
-else a fixup to the behaviour commit; commit it and count. When the
-rest is more than one commit of a kind, do not stop, whether or not
-one of the three cases applies: return `DONE_WITH_CONCERNS` with the
-concern line "more than one commit of a kind (structural or
-behavioural): <the commits>", naming the case, or "no listed case"
-when none applies and you found no cut, and why no cleaner cut was
-found. The run never stops on commit shape. The coordinator lands the
+behaviour no commit had, it is a fixup to the behaviour commit, and a
+new commit only when every other cut is too much work (the listed cases
+are examples); commit it and count. When the
+rest is more than one commit of a kind, do not stop: return
+`DONE_WITH_CONCERNS` with the concern line "more than one commit of a
+kind (structural or behavioural): <the commits>", and the reason any
+other cut was too much work: a listed example, or your own. The run
+never stops on commit shape. The coordinator lands the
 story as usual and lists it in its final report, case 2 as a
 story-slicing miss.
 
