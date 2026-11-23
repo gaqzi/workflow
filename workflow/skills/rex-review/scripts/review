@@ -528,7 +528,11 @@ def run_command(argv, stdin=None):
 
 
 class RexTerminal:
-    """The terminal port, in Rex. The JSON shapes are unverified against real rex."""
+    """The terminal port, in Rex. Real-Rex runs confirmed every call: one at
+    374218b, then the feature-end runs with Remote Control on (ruling wf-cj8y).
+    The first failed on spellings that were then fixed; the next passed 52
+    needs_rex cases, 2 skipped. The Remote Control off refusal is unrun
+    (list: tests/rex_review/contract/worlds.py)."""
 
     def __init__(self, run=run_command):
         self._run = run

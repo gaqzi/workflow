@@ -158,18 +158,9 @@ the asking pane.
 
 ## Not verified
 
-- rex's JSON shape for `rex ls --json` (a list, or `{"sessions": [...]}`,
-  of entries with `session_id` and `name`), and that `name` is what `rex ls`
-  shows
-- rex's JSON shapes for `window ls --json` and `window new --json`
-  (`window_id`, `label`), and `rex send` reading the paste from stdin. The
-  real-rex run is wf-61gh / wf-cj8y.
-- rex's JSON shape for `block inspect --json` (`block.window_id`), and
-  `rex window move --after`.
-- `rex do session.select` and `rex focus`, and that their stderr says
-  "not found" for a gone pane and "not accepting actions" with Remote
-  Control off.
+- That `rex do session.select` and `rex focus` say "not accepting actions"
+  with Remote Control off (the "not found" case and every other call ran
+  against real Rex with Remote Control on, wf-cj8y).
 - Whether the auto-mode classifier lets the helper's calls through.
-- `rex session inspect <session> --json` `.active_window_id`, and `rex
-  window inspect -s <session> <window> --json` `.focused_block_id`.
-- OSC 7501 and the `program_status` record shape (`rex block call -s <S> -b <block> program_status`), and that the contract's marker cases pass on real Rex (UNRUN, wf-cj8y).
+- OSC 7501's on-screen look, and that Rex clears the record when the view
+  reaches the tab; the contract run reads only the record.

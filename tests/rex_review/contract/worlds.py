@@ -9,11 +9,38 @@ asker P) and W3, in that order, and a second session T. Each session has
 a name, as `rex ls` shows it: session_title and other_session_title.
 
 FakeWorld is checked on every run. RexWorld builds a real Rex session and
-real blocks through the rex CLI. It has NEVER been run: it is written from
-`rex skill show` and `rex <cmd> -h`, and the JSON keys it reads are guesses
-the real-rex run (wf-61gh, wf-cj8y) must confirm. It only runs under
-under the needs_rex marker: tests/rex_review/conftest.py skips those cases
-unless REX_REVIEW_REAL_REX=1.
+real blocks through the rex CLI. It only runs under the needs_rex marker:
+tests/rex_review/conftest.py skips those cases unless REX_REVIEW_REAL_REX=1.
+
+Run against real Rex at feature head 374218b (stories up to wf-dylq.1; 11
+needs_rex cases passed). That run confirmed:
+- RexTerminal.open_review_tab: `rex window new -s S LABEL --focus=false --json
+  -- ARGV`, and the window_id key of its JSON.
+- RexTerminal.find_review_tab (then per session): `rex window ls -s S --json`,
+  and its window_id and label keys.
+- RexTerminal.send_notes_to_asker: `rex send -s S -b B` with the paste on stdin,
+  then `rex send-key -s S -b B enter`.
+- RexWorld setup: `rex new NAME --window Terminal --shell=none --json -- CMD`
+  (session_id, initial_windows[0].block_ids[0]), `rex split -s S -b B
+  --split=below --focus=false --shell=none --json -- CMD` (block_ids[0]),
+  `rex new NAME --window Terminal --json` (session_id), `rex session inspect
+  S --json` (active_window_id), `rex kill`.
+
+The first feature-end run with Remote Control on (ruling wf-cj8y) failed on the
+spellings below (37 failed, 15 passed, 2 skipped). After they were fixed, the
+next run passed 52 needs_rex cases, with the 2 Remote Control off cases
+skipped:
+- `rex ls --json` names a session by `label`, not `name`.
+- `rex block inspect` and `rex block close` take the block as an argument
+  (`-s S B`), not `-b`.
+- `rex window ls --json` is the session object, with the tabs under
+  `windows`; `rex block call -s S -b B program_status` answers
+  `{"records": [...]}`, empty when the block has none.
+- The writer block of RexWorld has a tab of its own, W4, which tab_order leaves
+  out because FakeWorld's writer is the asker's block.
+
+Still unrun against real Rex: the Remote Control off cases ("not accepting
+actions").
 
 Remote Control cannot be toggled from the CLI. To run the Remote Control off
 cases against real Rex, turn it off by hand in Rex Settings, under Rex Server,
@@ -135,9 +162,10 @@ with open(sys.argv[1], "wb", buffering=0) as out:
 
 
 class RexWorld:
-    """UNRUN. A real Rex session whose blocks record the bytes they receive.
+    """A real Rex session whose blocks record the bytes they receive.
 
-    UNRUN too: the active pane and a tab's pane are read through the port
+    Its setup, active_tab, received and close ran at 374218b (see the module
+    docstring); the rest is UNRUN. The active pane and a tab's pane are read through the port
     (`rex session inspect` .active_window_id, `rex window inspect`
     .focused_block_id); the world assumes the session's first tab, holding Q, is
     active and that Q is its focused block.
@@ -258,7 +286,11 @@ class RexWorld:
         return [label for label in labels if label != WRITER_TAB]
 
     def open_review_tab_whose_command_exits(self, label):
-        """UNRUN. Opens a review tab running `true`, and waits for Rex to close it."""
+        """Opens a review tab running `true`, and waits for Rex to close it.
+
+        Ran at 374218b with find_review_tab asking by session, and in the run
+        after ruling wf-cj8y with the project lookup it uses now.
+        """
         self.terminal.open_review_tab(self.session, label, EXITING_ARGV)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:

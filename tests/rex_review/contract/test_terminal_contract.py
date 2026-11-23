@@ -3,11 +3,11 @@
 Parametrised over FakeTerminal (runs in the fast suite) and RexTerminal
 against real Rex (marked needs_rex: skipped unless REX_REVIEW_REAL_REX=1).
 
-THE REX SIDE IS UNRUN. It is written from `rex skill show` and the CLI
-help only; executing rex was not possible where it was written. The
-real-rex run (wf-61gh, wf-cj8y) is where it gets its first execution and
-where the JSON shapes in worlds.py and in RexTerminal are confirmed. The
-fake models only what this suite checks (decision wf-hvf).
+The Rex side ran once against real Rex, at feature head 374218b: 11 passed
+(the cases of wf-dylq.1). The cases added since, for RexTerminal methods and
+rex commands that run did not exercise, are still UNRUN; the module docstring
+of worlds.py lists both. The fake models only what this suite checks
+(decision wf-hvf).
 
 Remote Control off cases run against real Rex only when the runner turned
 Remote Control off by hand and set REX_REVIEW_REMOTE_CONTROL_OFF=1; every
