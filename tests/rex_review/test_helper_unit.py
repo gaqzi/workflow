@@ -34,7 +34,9 @@ Names the helper must export (the design these tests pin):
   queued_message(thread, count) -> str
   no_such_file_message(path) -> str
   queue_unreadable_refusal(queue_path) -> Refusal
-  vim_environment(item, directory, helper_path) -> dict   the five REVIEW_* variables
+  vim_environment(item, directory, helper_path, token) -> dict   the six REVIEW_* variables
+  token_hash(token) -> str                        the sha256 hex of the token
+  token_matches(token, stored_hash) -> bool       False for None or an empty token; else the hash of the token equals stored_hash
   vim_argv(item, vim_script) -> list
   item_is_valid(item) -> bool                     needs str "project" and "session_name" among the str keys
   main_checkout(common_dir, cwd) -> str           the main checkout's path: the parent of git's common dir, resolved against cwd
@@ -574,11 +576,14 @@ def test_queue_unreadable_refusal_names_the_queue_with_exit_two(helper):
     assert shape(got) == ("review: cannot read queue /s/rex-review/S1", 2)
 
 
-def test_vim_environment_is_the_five_review_variables(helper):
+def test_vim_environment_is_the_six_review_variables(helper):
     item = {"file": "/work/plan.md", "thread": THREAD}
 
     got = helper.vim_environment(
-        item, Path("/s/rex-review/S1/i1"), "/plugins/rex-review/scripts/review"
+        item,
+        Path("/s/rex-review/S1/i1"),
+        "/plugins/rex-review/scripts/review",
+        "0123456789abcdef0123456789abcdef",
     )
 
     assert got == {
@@ -587,7 +592,49 @@ def test_vim_environment_is_the_five_review_variables(helper):
         "REVIEW_FILE": "/work/plan.md",
         "REVIEW_NOTES": "/s/rex-review/S1/i1/notes.md",
         "REVIEW_THREAD": THREAD,
+        "REVIEW_TOKEN": "0123456789abcdef0123456789abcdef",
     }
+
+
+def test_token_hash_is_the_sha256_hex_of_the_token(helper):
+    got = helper.token_hash("0123456789abcdef0123456789abcdef")
+
+    assert got == "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9"
+
+
+@pytest.mark.parametrize(
+    "token, stored, expected",
+    [
+        pytest.param(
+            "0123456789abcdef0123456789abcdef",
+            "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9",
+            True,
+            id="the_token_of_the_stored_hash",
+        ),
+        pytest.param(
+            "fedcba9876543210fedcba9876543210",
+            "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9",
+            False,
+            id="another_token",
+        ),
+        pytest.param(
+            "",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            False,
+            id="an_empty_token_even_against_the_hash_of_nothing",
+        ),
+        pytest.param(
+            None,
+            "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9",
+            False,
+            id="no_token",
+        ),
+    ],
+)
+def test_token_matches_only_the_token_that_hashes_to_the_stored_value(
+    helper, token, stored, expected
+):
+    assert helper.token_matches(token, stored) is expected
 
 
 def test_vim_argv_loads_the_review_script_and_opens_the_items_file(helper):

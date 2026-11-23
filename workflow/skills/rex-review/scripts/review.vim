@@ -1,6 +1,6 @@
 " The review window: the file above, read-only; a notes window below.
 " Run by `review edit` through `vim -S`, with REVIEW_HELPER, REVIEW_ITEM,
-" REVIEW_FILE, REVIEW_NOTES and REVIEW_THREAD set. Works in vim and nvim.
+" REVIEW_FILE, REVIEW_NOTES, REVIEW_THREAD and REVIEW_TOKEN set. Works in vim and nvim.
 " At startup the helper's mark command runs; its output, when it succeeds, is
 " written raw to the terminal. A failing mark marks nothing and never stops the
 " review.

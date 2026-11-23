@@ -156,6 +156,22 @@ the asking pane.
   writes the port's `clear_marker` before the `end` call (marked or not). Each item's vim marks
   again, since Rex drops the record when its writer exits.
 
+- Each review tab has a secret token, so only the tab can end its review.
+  Without it an agent could end a review the human had open: a forged
+  abort, with the human's notes dropped. Whoever creates a tab (`promote`,
+  `open_waiting_tab`) draws a token, stores its sha256 in `<queue key>.tab`
+  beside the `.lock` (under the lock), and passes the token in the tab's
+  command (`edit <dir> <token>`, `wait <queue> <token>`); the tab gives it
+  to vim as `REVIEW_TOKEN`. `edit`, `wait`, `end`, `show` and `mark`
+  refuse ("review: not this queue's review tab", exit 2) unless it matches,
+  after the path check and before any read, write or terminal call.
+  `unmark` only prints a marker and is unguarded. Option not taken: vim
+  writes the outcome itself. `edit` and `wait` stay callable by the agent
+  and a headless vim ends the item, so the token guards all five. It rests
+  on the agent not reading the tab's argv or environment (sandboxed
+  processes cannot inspect others); this is unchecked against Rex's own
+  `window ls` output.
+
 ## Not verified
 
 - That `rex do session.select` and `rex focus` say "not accepting actions"

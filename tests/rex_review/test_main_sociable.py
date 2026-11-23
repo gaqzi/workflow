@@ -58,6 +58,10 @@ ABORT = f"# {THREAD}\nreview: aborted, no notes"
 ITEM_ID = "i1"
 NOW = datetime(2026, 11, 23, 9, 5, 7, tzinfo=timezone.utc)
 STAMP = "20261123T090507Z"
+TOKEN = "0123456789abcdef0123456789abcdef"
+TOKEN_HASH = "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9"
+WRONG_TOKEN = "fedcba9876543210fedcba9876543210"
+NOT_THIS_TAB = "review: not this queue's review tab\n"
 
 
 class ScriptedTerminal:
@@ -179,7 +183,7 @@ def item(**overrides):
 
 
 def open_call(label="review: proj-x (1) from planning"):
-    return ("open_review_tab", "S1", label, [HELPER, "edit", "<item>"])
+    return ("open_review_tab", "S1", label, [HELPER, "edit", "<item>", TOKEN])
 
 
 OPEN_CALL = open_call()
@@ -299,6 +303,7 @@ def environment(tmp_path, **overrides):
     env = {
         "REX_SESSION": "S1",
         "REX_BLOCK": "B1",
+        "REVIEW_TOKEN": TOKEN,
         STATE_ROOT_KEY: str(tmp_path / "state" / "rex-review"),
         **overrides,
     }
@@ -334,10 +339,19 @@ def queue_dir(env, project=PROJECT_PATH):
     return state_root_of(env) / QUEUE_KEYS[project]
 
 
+def tab_file(env, project=PROJECT_PATH):
+    """Where the hash of the queue's review tab token lives, beside the queue."""
+    return state_root_of(env) / f"{QUEUE_KEYS[project]}.tab"
+
+
 def store(env, stored, notes=None, item_id=ITEM_ID):
-    """Write an item as an earlier command left it, under the id i1 unless told."""
+    """Write an item as an earlier command left it, under the id i1 unless told.
+
+    The queue's review tab, as the helper opened it, carries TOKEN.
+    """
     directory = queue_dir(env) / item_id
     directory.mkdir(parents=True)
+    tab_file(env).write_text(TOKEN_HASH)
     (directory / "item.json").write_text(json.dumps({**stored, "id": item_id}))
     if notes is not None:
         (directory / "notes.md").write_text(notes)
@@ -401,6 +415,7 @@ def run(helper, argv, env, terminal, vim=None, project=PROJECT_PATH):
         now=lambda: NOW,
         project=lambda: project,
         root=state_root_of(env),
+        new_token=lambda: TOKEN,
         **injected,
     )
     return observe(code, out, err, terminal, env, vim, project or PROJECT_PATH)
@@ -1544,7 +1559,7 @@ def test_end_with_any_other_word_is_the_usage_line(helper, tmp_path, word):
 
 
 def edit_argv(env, item_id=ITEM_ID):
-    return ["edit", str(queue_dir(env) / item_id)]
+    return ["edit", str(queue_dir(env) / item_id), TOKEN]
 
 
 def ending(helper, env, terminal, item_id, word):
@@ -1585,6 +1600,7 @@ def vim_call(env, item_id, shown):
             "REVIEW_FILE": shown["file"],
             "REVIEW_NOTES": str(directory / "notes.md"),
             "REVIEW_THREAD": shown["thread"],
+            "REVIEW_TOKEN": TOKEN,
         },
     )
 
@@ -2238,6 +2254,8 @@ def test_show_of_an_item_it_cannot_read_fails_and_asks_the_terminal_nothing(
     helper, tmp_path
 ):
     env = environment(tmp_path)
+    tab_file(env).parent.mkdir(parents=True, exist_ok=True)
+    tab_file(env).write_text(TOKEN_HASH)
     terminal = ScriptedTerminal()
 
     got = run(helper, show_argv(env), env, terminal)
@@ -2278,6 +2296,7 @@ def run_watching(helper, argv, env, terminal, vim, keys):
             vim=vim,
             wait_key=keys,
             root=state_root_of(env),
+            new_token=lambda: TOKEN,
         )
     except LeftTheScreen:
         code = None
@@ -2479,7 +2498,7 @@ def test_any_other_key_on_the_waiting_screen_releases_nothing(
 
     got = run_watching(
         helper,
-        ["wait", str(queue_dir(env))],
+        ["wait", str(queue_dir(env)), TOKEN],
         env,
         terminal,
         None,
@@ -2626,7 +2645,7 @@ def test_an_item_queued_while_the_waiting_screen_shows_opens_at_once_and_is_not_
 
     got = run_watching(
         helper,
-        ["wait", str(queue_dir(env))],
+        ["wait", str(queue_dir(env)), TOKEN],
         env,
         terminal,
         vim,
@@ -2661,7 +2680,7 @@ def test_a_released_later_item_opens_ahead_of_a_held_earlier_one(
 
     got = run_watching(
         helper,
-        ["wait", str(queue_dir(env))],
+        ["wait", str(queue_dir(env)), TOKEN],
         env,
         terminal,
         vim,
@@ -2769,7 +2788,7 @@ def test_a_tab_closed_by_hand_comes_back_on_the_waiting_screen_at_the_next_revie
                 "open_review_tab",
                 "S1",
                 "review: proj-x (2)",
-                [HELPER, "wait", str(queue_dir(env))],
+                [HELPER, "wait", str(queue_dir(env)), TOKEN],
             ),
             place_call(block="B7"),
         ],
@@ -3683,7 +3702,7 @@ def test_a_wait_that_never_ran_vim_neither_looks_for_the_review_tab_nor_moves_th
     store(env, first(workdir, state="submitted"))
     terminal = ScriptedTerminal()
 
-    got = run(helper, ["wait", str(queue_dir(env))], env, terminal)
+    got = run(helper, ["wait", str(queue_dir(env)), TOKEN], env, terminal)
 
     assert got == outcome(items=[first(workdir, state="submitted")])
 
@@ -3906,6 +3925,7 @@ def open_then_mark(helper, tmp_path, fake):
             now=lambda: NOW,
             project=lambda: PROJECT_PATH,
             root=state_root_of(env),
+            new_token=lambda: TOKEN,
         )
     return marked.getvalue()
 
@@ -4046,7 +4066,7 @@ def forged_item_command(command):
         "end discarded": lambda d: ["end", str(d), "discarded"],
         "show": lambda d: ["show", str(d)],
         "mark": lambda d: ["mark", str(d)],
-        "edit": lambda d: ["edit", str(d)],
+        "edit": lambda d: ["edit", str(d), TOKEN],
     }[command]
 
 
@@ -4124,7 +4144,7 @@ def test_wait_refuses_a_queue_directory_outside_the_state_root(helper, tmp_path)
     queue = forged_item(tmp_path).parent
     terminal = ScriptedTerminal()
 
-    got = run(helper, ["wait", str(queue)], env, terminal)
+    got = run(helper, ["wait", str(queue), TOKEN], env, terminal)
 
     assert got == refused(f"review: not a review queue: {queue}\n", 2)
 
@@ -4135,7 +4155,7 @@ def test_wait_refuses_the_unsent_directory_as_a_queue(helper, tmp_path):
     unsent.mkdir(parents=True)
     terminal = ScriptedTerminal()
 
-    got = run(helper, ["wait", str(unsent)], env, terminal)
+    got = run(helper, ["wait", str(unsent), TOKEN], env, terminal)
 
     assert got == refused(f"review: not a review queue: {unsent}\n", 2, unsent={})
 
@@ -4150,7 +4170,7 @@ def test_wait_refuses_a_queue_reached_through_a_symlink_that_leaves_the_root(
     given.symlink_to(queue)
     terminal = ScriptedTerminal()
 
-    got = run(helper, ["wait", str(given)], env, terminal)
+    got = run(helper, ["wait", str(given), TOKEN], env, terminal)
 
     assert got == refused(f"review: not a review queue: {given}\n", 2)
 
@@ -4253,3 +4273,137 @@ def test_reading_an_item_of_an_unknown_shape_does_not_print_its_contents(
         {"secret": "hunter2"},
         [],
     )
+
+
+def test_open_records_the_hash_of_the_tabs_token_beside_the_queue(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    terminal = ScriptedTerminal(
+        session_name="planning",
+        find_review_tab=None,
+        open_review_tab="w9",
+        place_tab_after_asker=None,
+        active_pane="O1",
+    )
+
+    run(helper, open_argv(), env, terminal)
+
+    assert tab_file(env).read_text().strip() == TOKEN_HASH
+
+
+def test_held_records_the_hash_of_the_waiting_tabs_token_beside_the_queue(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path, **P_ENV)
+    holding_three(workdir, env)
+    tab_file(env).unlink()
+    terminal = ScriptedTerminal(
+        find_review_tab=None,
+        send_notes_to_asker=None,
+        pane_exists=True,
+        open_review_tab="w9",
+        place_tab_after_asker=None,
+    )
+
+    run(helper, held_argv(), env, terminal)
+
+    assert tab_file(env).read_text().strip() == TOKEN_HASH
+
+
+def forget_the_tab(env):
+    tab_file(env).unlink()
+
+
+def keep_the_tab(env):
+    return None
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(lambda d: ["end", str(d), "abandoned"], id="end"),
+        pytest.param(lambda d: ["show", str(d)], id="show"),
+        pytest.param(lambda d: ["mark", str(d)], id="mark"),
+    ],
+)
+@pytest.mark.parametrize(
+    "token, tamper",
+    [
+        pytest.param(None, keep_the_tab, id="without_a_token"),
+        pytest.param(WRONG_TOKEN, keep_the_tab, id="with_a_wrong_token"),
+        pytest.param(TOKEN, forget_the_tab, id="with_no_tab_file_for_the_queue"),
+    ],
+)
+def test_end_show_and_mark_refuse_a_call_that_is_not_from_the_queues_review_tab(
+    helper, tmp_path, argv, token, tamper
+):
+    env = environment(tmp_path, REVIEW_TOKEN=token)
+    directory = store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
+    tamper(env)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, argv(directory), env, terminal)
+
+    assert got == refused(NOT_THIS_TAB, 2, items=[item(block="B7")])
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(lambda d: ["edit", str(d), WRONG_TOKEN], id="edit"),
+        pytest.param(lambda d: ["wait", str(d.parent), WRONG_TOKEN], id="wait"),
+    ],
+)
+def test_edit_and_wait_refuse_a_wrong_token_without_running_vim(
+    helper, tmp_path, workdir, argv
+):
+    env = environment(tmp_path)
+    directory = store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal()
+    vim = ScriptedVim()
+
+    got = run(helper, argv(directory), env, terminal, vim)
+
+    assert got == refused(NOT_THIS_TAB, 2, items=[first(workdir)])
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(lambda d: ["edit", str(d), TOKEN], id="edit"),
+        pytest.param(lambda d: ["wait", str(d.parent), TOKEN], id="wait"),
+    ],
+)
+def test_edit_and_wait_refuse_a_queue_with_no_tab_file_without_running_vim(
+    helper, tmp_path, workdir, argv
+):
+    env = environment(tmp_path)
+    directory = store(env, first(workdir), notes=FIRST_NOTES)
+    forget_the_tab(env)
+    terminal = ScriptedTerminal()
+    vim = ScriptedVim()
+
+    got = run(helper, argv(directory), env, terminal, vim)
+
+    assert got == refused(NOT_THIS_TAB, 2, items=[first(workdir)])
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(lambda d: ["edit", str(d)], id="edit"),
+        pytest.param(lambda d: ["wait", str(d.parent)], id="wait"),
+    ],
+)
+def test_edit_and_wait_in_the_old_form_without_a_token_are_a_usage_error(
+    helper, tmp_path, workdir, argv
+):
+    env = environment(tmp_path)
+    directory = store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal()
+    vim = ScriptedVim()
+
+    got = run(helper, argv(directory), env, terminal, vim)
+
+    assert replace(got, stderr="") == outcome(exit_code=2, items=[first(workdir)])

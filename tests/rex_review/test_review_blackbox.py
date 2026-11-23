@@ -127,6 +127,20 @@ def abort(**overrides):
 
 
 @dataclass(frozen=True)
+class Forgery:
+    attempt: Run
+    received: str
+
+
+def forgery(**overrides):
+    clean = Forgery(
+        attempt=run(code=2, stdout="", stderr="review: not this queue's review tab\n"),
+        received="\x1b[200~# wf-X: Rex review\nT1: cut step 3\x1b[201~\r",
+    )
+    return replace(clean, **overrides)
+
+
+@dataclass(frozen=True)
 class Queueing:
     second_request: Run
     tabs_while_queued: list
@@ -374,6 +388,21 @@ def test_wq_submits_the_notes_and_closes_the_tab(sandbox):
         unsent_files=unsent_names(sandbox),
     )
     assert got == review()
+
+
+def test_an_end_call_without_the_tabs_token_is_refused_and_the_humans_save_still_arrives(
+    sandbox,
+):
+    review_cli(sandbox, "open", "plan.md", "--thread", THREAD)
+    item_dir = next(
+        (sandbox.root / "state" / "rex-review").glob("*/*/item.json")
+    ).parent
+
+    attempt = review_cli(sandbox, "end", str(item_dir), "abandoned")
+    type_into_the_review_tab(sandbox, "\x1b:wq\r")
+
+    got = Forgery(attempt=attempt, received=sandbox.fake.received(SESSION, BLOCK))
+    assert got == forgery()
 
 
 def test_open_outside_rex_is_refused_and_touches_nothing(sandbox):
