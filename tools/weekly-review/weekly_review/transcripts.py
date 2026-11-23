@@ -4,6 +4,7 @@ import json
 import re
 from datetime import datetime
 
+from .labels import section_of
 from .reach import loads_skill
 from .shape import Refusal
 
@@ -68,13 +69,14 @@ def human_point(project, path, line, entry, context):
         "ts": entry["timestamp"],
         "question": question_of(prev),
         "cand": candidate,
+        "section": section_of(prev),
         "agent_before": prev[-1500:] if candidate else prev[-400:],
         "user": NOISE.sub("", text_of(entry["message"]["content"])).strip()[:1200],
     }
 
 
 def dialog_point(project, path, asked, result_block, answered):
-    line, stamp, questions, context = asked
+    line, stamp, questions, context, section = asked
     shown = json.dumps(
         [{key: q.get(key) for key in ("question", "options")} for q in questions]
     )
@@ -93,6 +95,7 @@ def dialog_point(project, path, asked, result_block, answered):
         "ts": stamp,
         "question": question_of(asked_text) or question_of(context),
         "cand": True,
+        "section": section,
         "agent_before": context[-600:] + DIALOG + shown[:2000],
         "user": user[:1000],
     }
@@ -113,7 +116,8 @@ def extract(project, path, entries, start, end):
                 ):
                     questions = block.get("input", {}).get("questions") or []
                     asked = (line, entry.get("timestamp"), questions)
-                    pending[block["id"]] = (*asked, "\n\n".join(context)[-2500:])
+                    full = "\n\n".join(context)
+                    pending[block["id"]] = (*asked, full[-2500:], section_of(full))
             continue
         if entry.get("type") != "user":
             continue

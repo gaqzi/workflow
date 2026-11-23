@@ -4,7 +4,7 @@ from .period import TIME_FORMAT
 from .pile import render_pile
 
 
-def render_page(start, end, pile, asks, loaded, decisions):
+def render_page(start, end, pile, asks, accepted, loaded, decisions):
     return (
         f"# Review {start.strftime(TIME_FORMAT)} to {end.strftime(TIME_FORMAT)}\n"
         "\n"
@@ -13,6 +13,8 @@ def render_page(start, end, pile, asks, loaded, decisions):
         f"{render_pile(pile)}"
         "\n"
         f"{asks}"
+        "\n"
+        f"{accepted}"
         "\n"
         f"{loaded}"
         "\n"

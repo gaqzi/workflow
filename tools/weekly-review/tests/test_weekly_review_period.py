@@ -10,6 +10,7 @@ import pytest
 import wr
 from weekly_review.period import (
     labels_name,
+    labels_sidecars,
     page_name,
     parse_args,
     previous_run,
@@ -245,3 +246,26 @@ def test_pages_with_the_same_end_give_the_one_with_the_later_start():
         "2026-11-02T0000Z",
         "2026-11-09T0000Z",
     )
+
+
+def test_the_labels_sidecars_are_listed_by_start_then_name_and_pages_are_left_out():
+    names = [
+        "2026-11-09T0000Z_2026-11-16T0000Z.labels.jsonl",
+        "2026-11-09T0000Z_2026-11-16T0000Z.md",
+        "notes.labels.jsonl",
+        "2026-11-02T0000Z_2026-11-09T0000Z.labels.jsonl",
+        "2026-11-09T0000Z_2026-11-10T0000Z.labels.jsonl",
+        "README.md",
+    ]
+
+    got = labels_sidecars(names)
+
+    assert got == [
+        (wr.utc(2026, 11, 2), "2026-11-02T0000Z_2026-11-09T0000Z.labels.jsonl"),
+        (wr.utc(2026, 11, 9), "2026-11-09T0000Z_2026-11-10T0000Z.labels.jsonl"),
+        (wr.utc(2026, 11, 9), "2026-11-09T0000Z_2026-11-16T0000Z.labels.jsonl"),
+    ]
+
+
+def test_no_names_give_no_sidecars():
+    assert labels_sidecars([]) == []

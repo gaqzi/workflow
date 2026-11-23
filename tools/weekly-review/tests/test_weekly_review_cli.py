@@ -17,6 +17,7 @@ status, so no output carries them; the store's files are that effect's record.
 
 import io
 import json
+import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -54,6 +55,8 @@ NO_ASKS = (
     "changed: – this run\n"
     "asks per landed story: – (0 asks in this repo, 0 stories)\n"
 )
+
+NONE_ACCEPTED = "## Accepted every time (over 7 days of labels)\n\nnone\n"
 
 NO_REACH = "changed with no workflow skill loaded: no changed answers"
 NOTHING_TO_DECIDE = "## Your decisions\n\nNothing to decide.\n"
@@ -100,6 +103,8 @@ DEFAULT_PAGE = (
     "\n"
     f"{NO_ASKS}"
     "\n"
+    f"{NONE_ACCEPTED}"
+    "\n"
     f"{NO_LOADED}"
     "\n"
     f"{NOTHING_TO_DECIDE}"
@@ -127,17 +132,17 @@ WEEK_LABELS = (
     '"outcome": "accepted", "mechanism": "other", '
     '"ts": "2026-11-18T10:00:00.000Z", "project": "-srv-weekly", '
     '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
-    '"question": "Which db?"}\n'
+    '"question": "Which db?", "section": null}\n'
     '{"id": "H0002", "sub": 1, "asked": "scope", "rec": "yes", '
     '"outcome": "rejected_redirected", "mechanism": "other", '
     '"ts": "2026-11-18T10:00:00.000Z", "project": "-srv-weekly", '
     '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
-    '"question": "Which db?"}\n'
+    '"question": "Which db?", "section": null}\n'
     '{"id": "H0003", "sub": 1, "asked": "technical", "rec": "yes", '
     '"outcome": "accepted", "mechanism": "other", '
     '"ts": "2026-11-18T10:00:00.000Z", "project": "-other", '
     '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
-    '"question": "Which db?"}\n'
+    '"question": "Which db?", "section": null}\n'
 )
 
 SESSION = "/home/u/.claude/projects/p/s.jsonl"
@@ -155,7 +160,7 @@ UNLABELLED_LABELS = (
     '"mechanism": null, "ts": "2026-11-18T10:00:00.000Z", '
     '"project": "-srv-weekly", '
     '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
-    '"question": "Which db?"}\n'
+    '"question": "Which db?", "section": null}\n'
 )
 
 
@@ -680,6 +685,146 @@ def test_a_changed_answer_after_a_workflow_skill_loaded_is_not_counted():
         loaded_section(
             reach="changed with no workflow skill loaded: srv-weekly 0% (0 of 1)"
         ),
+    )
+
+
+OLD_LABELS = "2026-10-19T0000Z_2026-10-26T0000Z.labels.jsonl"
+UNREADABLE_LABELS = "2026-10-12T0000Z_2026-10-19T0000Z.labels.jsonl"
+THIRD_QUESTION = "Shall I land wf-r9?"
+ACCEPTED_LINE = (
+    f'commit_land via skill_message: 3 asks, all accepted, e.g. "{THIRD_QUESTION}"\n'
+)
+ACCEPTED_HEADING = "## Accepted every time"
+SEVEN_DAYS_HEADING = f"{ACCEPTED_HEADING} (over 7 days of labels)"
+DECISIONS_HEADING = "## Your decisions"
+
+
+def sections(page):
+    """The page's blocks by their first line, each without its trailing blank line."""
+    blocks = re.split(r"(?m)^(?=## )", page)
+    return {block.splitlines()[0]: block.rstrip("\n") + "\n" for block in blocks}
+
+
+def accepted_of(done):
+    found = sections(done.pages[FIRST_RUN_PAGE])
+    return next(
+        block
+        for heading, block in found.items()
+        if heading.startswith(ACCEPTED_HEADING)
+    )
+
+
+def third_accepted_ask():
+    """This run's labelled point: the third accepted commit_land via skill_message ask."""
+    return {
+        "transcripts": FakeTranscripts.answering(
+            [wr.point(id="H0003", project=OWN, line=3, question=THIRD_QUESTION)]
+        ),
+        "model": FakeModel.answering(
+            jsonl(wr.answer(id="H0003", asked="commit_land", mechanism="skill_message"))
+        ),
+    }
+
+
+def test_the_page_puts_the_accepted_section_between_the_asks_and_the_loaded_texts():
+    done = observed()
+
+    assert list(sections(done.pages[FIRST_RUN_PAGE])) == [
+        "# Review 2026-11-16T0700Z to 2026-11-23T0700Z",
+        "## Waiting on you",
+        "## Asks",
+        SEVEN_DAYS_HEADING,
+        "## Loaded texts",
+        DECISIONS_HEADING,
+    ]
+
+
+def test_two_accepted_asks_in_an_older_sidecar_and_this_runs_third_are_listed():
+    done = observed(
+        store=FakeStore.holding({OLD_LABELS: jsonl(*wr.accepted_asks(2))}),
+        **third_accepted_ask(),
+    )
+
+    assert accepted_of(done) == f"{ACCEPTED_HEADING}\n\n{ACCEPTED_LINE}"
+
+
+def test_the_listed_group_is_proposed_in_your_decisions_with_its_evidence():
+    done = observed(
+        store=FakeStore.holding({OLD_LABELS: jsonl(*wr.accepted_asks(2))}),
+        **third_accepted_ask(),
+    )
+
+    assert sections(done.pages[FIRST_RUN_PAGE])[DECISIONS_HEADING] == (
+        f"{DECISIONS_HEADING}\n"
+        "\n"
+        "1 proposal\n"
+        "\n"
+        "1. Stop asking commit_land via skill_message? 3 of 3 accepted in 28 days\n"
+        "   evidence: /home/u/.claude/projects/p/s.jsonl:3\n"
+    )
+
+
+def test_an_unreadable_sidecar_is_named_in_the_section_and_left_as_it_was():
+    done = observed(store=FakeStore.holding({UNREADABLE_LABELS: "not json"}))
+
+    assert done == run(
+        pages={
+            FIRST_RUN_PAGE: DEFAULT_PAGE.replace(
+                NONE_ACCEPTED,
+                f"{SEVEN_DAYS_HEADING}\n"
+                "\n"
+                "none\n"
+                f"skipped tmp/weekly-review/{UNREADABLE_LABELS}: labels unreadable\n",
+            ),
+            FIRST_RUN_LABELS: "",
+            UNREADABLE_LABELS: "not json",
+        }
+    )
+
+
+def test_an_earliest_sidecar_inside_the_window_says_how_many_days_of_labels_there_are():
+    done = observed(
+        store=FakeStore.holding({NOV9_LABELS: jsonl(*wr.accepted_asks(3))}),
+    )
+
+    assert accepted_of(done) == (
+        f"{ACCEPTED_HEADING} (over 14 days of labels)\n"
+        "\n"
+        "commit_land via skill_message: 3 asks, all accepted"
+        f', e.g. "{wr.accepted_row()["question"]}"\n'
+    )
+
+
+def test_this_runs_own_sidecar_from_an_earlier_run_is_not_read_again():
+    done = observed(
+        store=FakeStore.holding({FIRST_RUN_LABELS: jsonl(*wr.accepted_asks(3))}),
+    )
+
+    assert accepted_of(done) == NONE_ACCEPTED
+
+
+def test_a_phrase_hit_is_proposal_one_and_the_accepted_group_proposal_two():
+    implementer = "\n".join(
+        ["Filler line."] * 73 + ["Rule: One commit per red-green pass, always."]
+    )
+
+    done = observed(
+        store=FakeStore.holding({OLD_LABELS: jsonl(*wr.accepted_asks(2))}),
+        texts=FakeTexts.answering(
+            {"workflow/agents/implementer.md": implementer + "\n"}, Changes([], {})
+        ),
+        **third_accepted_ask(),
+    )
+
+    assert sections(done.pages[FIRST_RUN_PAGE])[DECISIONS_HEADING] == (
+        f"{DECISIONS_HEADING}\n"
+        "\n"
+        "2 proposals\n"
+        "\n"
+        "1. Reword workflow/agents/implementer.md:74 to agree with commit-style (C2)\n"
+        '   evidence: "One commit per red-green pass" at workflow/agents/implementer.md:74\n'
+        "2. Stop asking commit_land via skill_message? 3 of 3 accepted in 28 days\n"
+        "   evidence: /home/u/.claude/projects/p/s.jsonl:3\n"
     )
 
 

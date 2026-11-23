@@ -16,9 +16,11 @@ from weekly_review.labels import (
     OUTCOMES,
     RECS,
     RUBRIC,
+    SIDECAR_KEYS,
     classify,
     parse_answer,
     parse_sidecar,
+    section_of,
     sidecar_rows,
     sidecar_text,
 )
@@ -206,7 +208,7 @@ def test_the_sidecar_text_is_one_json_object_per_line_with_the_keys_in_the_writt
         '"ts": "2026-11-18T10:00:00.000Z", '
         '"project": "-Users-ba-workspace-skills--private", '
         '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
-        '"question": "Which db?"}\n'
+        '"question": "Which db?", "section": null}\n'
     )
 
 
@@ -289,6 +291,61 @@ def test_a_batch_the_model_fails_gives_no_labels_and_its_row_count_and_message_a
         [wr.answer(id="H0051")],
         [(50, "claude failed with exit code 3")],
     )
+
+
+def test_the_sidecar_keys_end_with_the_section():
+    assert SIDECAR_KEYS[-1] == "section"
+
+
+def test_a_point_with_a_section_gives_a_row_with_that_section():
+    point = wr.point(section="Open for you")
+
+    got = sidecar_rows([point], [wr.answer()])
+
+    assert got == [wr.sidecar_row(section="Open for you")]
+
+
+def test_an_unlabelled_row_also_gets_the_section_of_its_point():
+    point = wr.point(section="Not safe to clear")
+
+    got = sidecar_rows([point], [])
+
+    assert got == [wr.unlabelled_row(section="Not safe to clear")]
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        pytest.param("Open for you:\nWhich db?", "Open for you", id="open for you"),
+        pytest.param("Not safe to clear: x", "Not safe to clear", id="not safe"),
+        pytest.param(
+            "Not safe to clear.", "Not safe to clear", id="not safe with a full stop"
+        ),
+        pytest.param(
+            "Not safe to clear - two agents running",
+            "Not safe to clear",
+            id="not safe with a dash",
+        ),
+        pytest.param("Open for you", None, id="open for you needs its colon"),
+        pytest.param("Shall I merge? reply go", "reply go", id="reply go"),
+        pytest.param("Pick one\n1) pg\n2) sqlite", "numbered list", id="paren list"),
+        pytest.param("Pick one\n10. pg", "numbered list", id="dot list"),
+        pytest.param("1) pg", "numbered list", id="a list from the first character"),
+        pytest.param("Pick one\n  2. pg", None, id="dot list indented"),
+        pytest.param("Pick one\n\t10) pg", None, id="tab then digits"),
+        pytest.param(
+            "reply go\nOpen for you:", "reply go", id="the earliest candidate wins"
+        ),
+        pytest.param("open for you:", None, id="case matters"),
+        pytest.param("Which db? About 1) maybe", None, id="a number mid-line"),
+        pytest.param("Which db?", None, id="no candidate"),
+        pytest.param("", None, id="no text"),
+    ],
+)
+def test_the_section_is_the_candidate_that_occurs_earliest_in_the_agents_text(
+    text, want
+):
+    assert section_of(text) == want
 
 
 @pytest.mark.parametrize(

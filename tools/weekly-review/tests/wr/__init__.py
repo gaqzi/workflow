@@ -12,10 +12,14 @@ Named `wr`, not `a`, because tools/session-cost/tests already owns the package
     wr.answer()        one label as the model answers it
     wr.sidecar_row()   one row of the labels sidecar
     wr.unlabelled_row()  a sidecar row the model did not label
+    wr.accepted_row()  a sidecar row of an ask whose recommendation was accepted
+    wr.accepted_asks(n)  n such rows, one per line
+    wr.group()         an accepted.Group, the listed asks of one category
     wr.utc(...)       an aware UTC datetime
     wr.NOW             2026-11-23 07:00 UTC, the story's background time
 """
 
+from .accepted_state import accepted_asks, accepted_row, group
 from .args_state import args
 from .bead_builder import bead
 from .clock import NOW, utc
@@ -24,11 +28,14 @@ from .pile_state import area_row, awaiting_row, pile
 
 __all__ = [
     "NOW",
+    "accepted_asks",
+    "accepted_row",
     "answer",
     "area_row",
     "args",
     "awaiting_row",
     "bead",
+    "group",
     "pile",
     "point",
     "sidecar_row",

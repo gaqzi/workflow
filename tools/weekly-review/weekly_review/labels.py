@@ -1,6 +1,7 @@
 """The model's labels, and the sidecar rows made from them."""
 
 import json
+import re
 from pathlib import Path
 
 from .batches import batches, prompt
@@ -42,6 +43,13 @@ SIDECAR_KEYS = (
     "path",
     "line",
     "question",
+    "section",
+)
+SECTIONS = (
+    ("Open for you", re.compile(r"Open for you:")),
+    ("Not safe to clear", re.compile(r"Not safe to clear")),
+    ("reply go", re.compile(r"reply go")),
+    ("numbered list", re.compile(r"^\d+[.)]", re.MULTILINE)),
 )
 UNLABELLED = {"asked": None, "rec": None, "outcome": None, "mechanism": None}
 
@@ -75,6 +83,16 @@ def sub_of(label):
         return 1
 
 
+def section_of(text):
+    """The name of the section marker that occurs earliest in `text`, or None."""
+    found = [
+        (match.start(), name)
+        for name, pattern in SECTIONS
+        if (match := pattern.search(text))
+    ]
+    return min(found)[1] if found else None
+
+
 def row_of(point, label):
     return {
         "id": point["id"],
@@ -90,6 +108,7 @@ def row_of(point, label):
         "path": point["path"],
         "line": point["line"],
         "question": point["question"],
+        "section": point["section"],
     }
 
 

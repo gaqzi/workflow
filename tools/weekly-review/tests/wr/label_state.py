@@ -21,6 +21,7 @@ def point(**overrides):
         "cand": True,
         "agent_before": "Which db?",
         "user": "pg",
+        "section": None,
         **overrides,
     }
 
@@ -53,6 +54,7 @@ def sidecar_row(**overrides):
         "path": PATH,
         "line": 3,
         "question": "Which db?",
+        "section": None,
         **overrides,
     }
 

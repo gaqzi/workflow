@@ -83,6 +83,7 @@ def point(**overrides):
         "cand": True,
         "agent_before": "Shall I land it?",
         "user": "yes",
+        "section": None,
         **overrides,
     }
 
@@ -127,6 +128,14 @@ def test_the_agent_text_of_a_turn_that_is_not_a_candidate_is_cut_to_its_last_400
     got = extracted(assistant(IN_PERIOD, "x" * 500), human(IN_PERIOD, "ok"))
 
     assert got[0]["agent_before"] == "x" * 400
+
+
+def test_a_long_closing_message_gives_the_section_of_its_full_text_not_of_the_cut_one():
+    closing = "Open for you:\n" + "y" * 1600
+
+    got = extracted(assistant(IN_PERIOD, closing), human(IN_PERIOD, "ok"))
+
+    assert got[0]["section"] == "Open for you"
 
 
 def test_the_users_text_is_cut_to_1200_characters():
@@ -255,6 +264,18 @@ def test_an_answered_dialog_makes_a_point_with_the_dialog_text_appended_to_the_c
             user='{"Which db?": "pg"}',
         )
     ]
+
+
+def test_a_dialog_after_a_long_closing_message_gives_the_section_of_the_full_text():
+    closing = "Open for you:\n" + "y" * 3000
+
+    got = extracted(
+        assistant(IN_PERIOD, closing),
+        dialog(IN_PERIOD, "t1", which_db()),
+        dialog_answer(LATER, "t1", "pg"),
+    )
+
+    assert got[0]["section"] == "Open for you"
 
 
 def test_a_dialog_answered_without_structured_answers_uses_the_result_text():

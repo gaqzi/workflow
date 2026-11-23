@@ -10,6 +10,9 @@ from .shape import Refusal
 
 TIME_FORMAT = "%Y-%m-%dT%H%MZ"
 PAGE_NAME = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{4}Z)_(\d{4}-\d{2}-\d{2}T\d{4}Z)\.md")
+LABELS_NAME = re.compile(
+    r"(\d{4}-\d{2}-\d{2}T\d{4}Z)_\d{4}-\d{2}-\d{2}T\d{4}Z\.labels\.jsonl"
+)
 FIRST_RUN_DAYS = 7
 
 
@@ -101,3 +104,14 @@ def previous_run(names, start):
         return None
     end, begin = max(ended)
     return begin, end
+
+
+def labels_sidecars(names):
+    """The (start, name) of each labels sidecar, ordered by start then name."""
+    found = []
+    for name in names:
+        match = LABELS_NAME.fullmatch(name)
+        if match:
+            start = datetime.strptime(match.group(1), TIME_FORMAT)
+            found.append((start.replace(tzinfo=timezone.utc), name))
+    return sorted(found)

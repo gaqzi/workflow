@@ -5,6 +5,12 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .accepted import (
+    accepted_groups,
+    accepted_proposals,
+    lead_line,
+    render_accepted,
+)
 from .asks import Previous, landed_stories, own_project, render_asks
 from .beads import Bd
 from .decisions import render_decisions, reword_proposal
@@ -13,7 +19,14 @@ from .loaded import changed_rules
 from .loaded_section import render_loaded
 from .model import Claude
 from .page import render_page
-from .period import labels_name, page_name, parse_args, previous_run, resolve_period
+from .period import (
+    labels_name,
+    labels_sidecars,
+    page_name,
+    parse_args,
+    previous_run,
+    resolve_period,
+)
 from .phrases import load_phrases, phrase_hits
 from .pile import waiting_pile
 from .reach import changed_rows, reach_line
@@ -42,6 +55,21 @@ def previous_labels(store, names, start):
     except (OSError, ValueError):
         rows = None
     return Previous(f"{begin} to {end}", (PAGES_DIR / name).as_posix(), rows)
+
+
+def history_rows(store, names, own_name):
+    """Rows of every other readable sidecar, their starts, and the unreadable paths."""
+    rows, starts, skipped = [], [], []
+    for begin, name in labels_sidecars(names):
+        if name == own_name:
+            continue
+        try:
+            rows += parse_sidecar(store.read_text(name))
+        except (OSError, ValueError):
+            skipped.append((PAGES_DIR / name).as_posix())
+        else:
+            starts.append(begin)
+    return rows, starts, skipped
 
 
 def skill_loads_by_path(rows, transcripts):
@@ -81,7 +109,14 @@ def review(args, now, bd, store, transcripts, texts, model, root):
     loaded, proposals = loaded_texts(
         start, end, texts, model, rows, transcripts, phrases
     )
-    page = render_page(start, end, pile, asks, loaded, render_decisions(proposals))
+    older, starts, skipped = history_rows(store, names, labels_name(start, end))
+    groups = accepted_groups(rows + older, end)
+    lead = lead_line(min([start, *starts]), end)
+    accepted = render_accepted(groups, skipped, lead)
+    proposals += accepted_proposals(groups)
+    page = render_page(
+        start, end, pile, asks, accepted, loaded, render_decisions(proposals)
+    )
     files = {
         page_name(start, end): page,
         labels_name(start, end): sidecar_text(rows),
