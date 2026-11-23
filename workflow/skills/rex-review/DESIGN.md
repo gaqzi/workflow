@@ -109,7 +109,9 @@ the asking pane.
   message. Any other failure is reported on stderr, exit 1.
 - Holding (wf-dylq.9): ending an open item (saved, discarded or abandoned,
   a hand-closed tab included) holds the other queued items of the same pane
-  (session and block), but only when the send reached the pane; the paste
+  (session and block) and every item of it still held from earlier notes
+  (re-held, held_for updated to the newest notes; ruling: the pane can
+  still affect anything downstream of it), but only when the send reached the pane; the paste
   then ends with `review: held <n> item(s) for recheck; run review held`.
   Held is an item state, counted in the tab label, never opened by the
   queue. An item queued after the hold is not held. The id the agent uses

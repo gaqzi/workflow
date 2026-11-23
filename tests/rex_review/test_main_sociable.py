@@ -3043,3 +3043,136 @@ def test_held_refuses_before_any_terminal_action_or_write(
     got = run(helper, argv, env, terminal, project=project)
 
     assert got == outcome(exit_code=code, stderr=stderr + "\n", items=[first(workdir)])
+
+
+def b_ends_with_c_still_held(root, env, *more):
+    """b.md (released earlier) is open for pane B7; c.md is still held from a.md's notes."""
+    store(env, first(root, state="submitted"))
+    store(env, p_second(root, state="open", held_for="wf-A: first"), SECOND_NOTES, "i2")
+    store(env, p_third(root, **HELD), item_id="i3")
+
+
+RE_HELD = {"state": "held", "held_for": "wf-B: second"}
+
+
+def held_1_message():
+    return "# wf-B: second\nT2\nreview: held 1 item for recheck; run review held"
+
+
+def test_an_item_still_held_is_held_again_for_the_newest_notes_and_counted(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    b_ends_with_c_still_held(workdir, env)
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, ["end", str(queue_dir(env) / "i2"), "saved"], env, terminal)
+
+    assert got == outcome(
+        terminal_calls=[send_call(held_1_message(), block="B7")],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, state="submitted", held_for="wf-A: first"),
+            p_third(workdir, **RE_HELD),
+        ],
+    )
+
+
+def test_a_still_held_item_and_a_queued_one_of_the_pane_are_both_held_and_counted(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    b_ends_with_c_still_held(workdir, env)
+    store(env, fourth(workdir, block="B7"), item_id="i4")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, ["end", str(queue_dir(env) / "i2"), "saved"], env, terminal)
+
+    assert got == outcome(
+        terminal_calls=[
+            send_call(
+                "# wf-B: second\nT2\nreview: held 2 items for recheck; run review held",
+                block="B7",
+            )
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, state="submitted", held_for="wf-A: first"),
+            p_third(workdir, **RE_HELD),
+            fourth(workdir, block="B7", **RE_HELD),
+        ],
+    )
+
+
+def test_another_panes_held_item_keeps_its_held_for_and_is_not_counted(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    b_ends_with_c_still_held(workdir, env)
+    store(env, fourth(workdir, **HELD), item_id="i4")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, ["end", str(queue_dir(env) / "i2"), "saved"], env, terminal)
+
+    assert got == outcome(
+        terminal_calls=[send_call(held_1_message(), block="B7")],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, state="submitted", held_for="wf-A: first"),
+            p_third(workdir, **RE_HELD),
+            fourth(workdir, **HELD),
+        ],
+    )
+
+
+def test_a_failed_send_leaves_a_still_held_item_held_for_the_earlier_notes(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    b_ends_with_c_still_held(workdir, env)
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    got = run(helper, ["end", str(queue_dir(env) / "i2"), "saved"], env, terminal)
+
+    assert got == outcome(
+        exit_code=1,
+        stdout=saved_message(env, f"{STAMP}-wf-B.md", block="B7"),
+        terminal_calls=[send_call(held_1_message(), block="B7")],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, state="unsent", held_for="wf-A: first"),
+            p_third(workdir, **HELD),
+        ],
+        unsent={f"{STAMP}-wf-B.md": "# wf-B: second\nT2\n"},
+    )
+
+
+def test_the_waiting_screen_names_the_newest_notes_after_an_item_is_held_again(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    b_ends_with_c_still_held(workdir, env)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None, find_review_tab=found_tab(helper), label_tab=None
+    )
+    vim = ScriptedVim(ending(helper, env, terminal, "i2", "saved"))
+
+    got = run_watching(helper, edit_argv(env, "i2"), env, terminal, vim, ScriptedKeys())
+
+    assert got == outcome(
+        exit_code=None,
+        stdout=screen("waiting: wf-B: second rechecking 1 item (r releases all)"),
+        terminal_calls=[
+            send_call(held_1_message(), block="B7"),
+            FIND_CALL,
+            label_call("review: proj-x (1)"),
+        ],
+        vim_calls=[
+            vim_call(env, "i2", p_second(workdir, state="open", held_for="wf-A: first"))
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, state="submitted", held_for="wf-A: first"),
+            p_third(workdir, **RE_HELD),
+        ],
+    )

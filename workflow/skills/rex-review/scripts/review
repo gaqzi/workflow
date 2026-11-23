@@ -17,7 +17,7 @@ tab then shows the next waiting review, in arrival order, and closes when
 none is left. `open` never waits for a review.
 
 Ending a review (saved, discarded or abandoned) holds the other queued
-items of the asking pane (REX_SESSION, REX_BLOCK): their state becomes held,
+and still held items of the asking pane (REX_SESSION, REX_BLOCK): their state becomes held,
 and the notes sent carry a final line "review: held <n item(s)> for recheck;
 run review held" (no line when nothing is held). An item the pane queues
 later is not held. While items are held and no review is waiting, the tab
@@ -188,12 +188,12 @@ def waiting_screen_text(thread, count):
 
 
 def items_to_hold(items, session, block):
-    """The queued items of the pane (session, block), in seq order."""
+    """The queued and still held items of the pane (session, block), in seq order."""
     return sorted(
         (
             i
             for i in items
-            if i["state"] == "queued"
+            if i["state"] in ("queued", "held")
             and i["session"] == session
             and i["block"] == block
         ),

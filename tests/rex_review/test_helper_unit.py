@@ -40,7 +40,7 @@ Names the helper must export (the design these tests pin):
   held_line(count) -> str                         "review: held <n item(s)> for recheck; run review held"
   with_held_line(message, count) -> str           the message alone for 0, else it and a newline and the held line
   waiting_screen_text(thread, count) -> str       "waiting: <thread> rechecking <n item(s)> (r releases all)"
-  items_to_hold(items, session, block) -> list    the "queued" items of that pane, by seq
+  items_to_hold(items, session, block) -> list    the "queued" and still "held" items of that pane, by seq
   held_items(items) -> list                       the "held" items, by seq
   held_listing_line(item) -> str                  "<seq>\t<thread>\t<file>"
   parse_release_args(args) -> int | None          the one all-digit argument as an int, else None
@@ -902,12 +902,24 @@ def pane_entry(state, seq, session="S1", block="B1", id="i"):
                 pane_entry("submitted", 3, id="c"),
                 pane_entry("queued", 4, id="d"),
             ],
-            ["d"],
-            id="only_queued_items",
+            ["b", "d"],
+            id="queued_and_still_held_items_only",
+        ),
+        pytest.param(
+            [pane_entry("held", 2, id="b"), pane_entry("held", 3, block="B2", id="c")],
+            ["b"],
+            id="a_held_item_of_another_pane_is_left_alone",
+        ),
+        pytest.param(
+            [pane_entry("queued", 4, id="d"), pane_entry("held", 2, id="b")],
+            ["b", "d"],
+            id="held_and_queued_items_mixed_in_seq_order",
         ),
     ],
 )
-def test_items_to_hold_is_the_pane_queued_items_in_arrival_order(helper, items, want):
+def test_items_to_hold_is_the_pane_queued_and_held_items_in_arrival_order(
+    helper, items, want
+):
     got = [i["id"] for i in helper.items_to_hold(items, "S1", "B1")]
 
     assert got == want
