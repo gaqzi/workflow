@@ -31,6 +31,7 @@ notes.md beside it. The queue key is written out as a literal below. Items are o
 directory name: the ids below are chosen so the two orders differ.
 """
 
+import fcntl
 import io
 import json
 from dataclasses import dataclass, field, replace
@@ -39,6 +40,7 @@ from pathlib import Path
 
 import pytest
 
+from rex_review.fake_terminal import FakeTerminal
 from rex_review.scripts import VIM_SCRIPT_PATH
 
 THREAD = "wf-X: Rex review"
@@ -105,6 +107,12 @@ class ScriptedTerminal:
 
     def tab_pane(self, session, tab_id):
         return self._answer(("tab_pane", session, tab_id))
+
+    def waiting_marker(self, thread):
+        return self._answer(("waiting_marker", thread))
+
+    def clear_marker(self):
+        return self._answer(("clear_marker",))
 
 
 class ScriptedVim:
@@ -3714,3 +3722,258 @@ def test_the_end_exits_zero_when_the_view_cannot_be_moved(
         vim_calls=[vim_call(env, ITEM_ID, first(workdir))],
         items=[first(workdir, state="submitted")],
     )
+
+
+# Marking the review tab: `mark` prints the port's waiting marker when the human
+# is not in the review tab's pane; `unmark` prints the port's clear marker.
+
+MARK = "<waiting marker>"
+CLEAR = "<clear marker>"
+
+
+def mark_argv(env, item_id=ITEM_ID):
+    return ["mark", str(queue_dir(env) / item_id)]
+
+
+def unmark_argv(env, item_id=ITEM_ID):
+    return ["unmark", str(queue_dir(env) / item_id)]
+
+
+def mark_calls(session="S1"):
+    return [FIND_CALL, ("active_pane", session), ("tab_pane", session, "w3")]
+
+
+def test_mark_prints_the_waiting_marker_of_the_thread_when_the_human_is_not_in_the_tab_pane(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item())
+    terminal = ScriptedTerminal(
+        find_review_tab=found_tab(helper),
+        active_pane="O1",
+        tab_pane="TP3",
+        waiting_marker=MARK,
+    )
+
+    got = run(helper, mark_argv(env), env, terminal)
+
+    assert got == outcome(
+        stdout=MARK,
+        terminal_calls=[*mark_calls(), ("waiting_marker", THREAD)],
+        items=[item()],
+    )
+
+
+def test_mark_asks_for_the_marker_of_the_thread_the_item_recorded(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item(thread="wf-Q: other"))
+    terminal = ScriptedTerminal(
+        find_review_tab=found_tab(helper),
+        active_pane="O1",
+        tab_pane="TP3",
+        waiting_marker=MARK,
+    )
+
+    got = run(helper, mark_argv(env), env, terminal)
+
+    assert got.terminal_calls[-1] == ("waiting_marker", "wf-Q: other")
+
+
+def test_mark_compares_the_panes_in_the_session_of_the_review_tab_not_the_askers(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item())
+    terminal = ScriptedTerminal(
+        find_review_tab=found_tab(helper, session="S2"),
+        active_pane="O1",
+        tab_pane="TP3",
+        waiting_marker=MARK,
+    )
+
+    got = run(helper, mark_argv(env), env, terminal)
+
+    assert got.terminal_calls == [*mark_calls("S2"), ("waiting_marker", THREAD)]
+
+
+def test_mark_prints_nothing_when_the_human_is_in_the_tab_pane(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item())
+    terminal = ScriptedTerminal(
+        find_review_tab=found_tab(helper), active_pane="TP3", tab_pane="TP3"
+    )
+
+    got = run(helper, mark_argv(env), env, terminal)
+
+    assert got == outcome(terminal_calls=mark_calls(), items=[item()])
+
+
+def test_mark_prints_nothing_when_no_review_tab_is_found(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item())
+    terminal = ScriptedTerminal(find_review_tab=None)
+
+    got = run(helper, mark_argv(env), env, terminal)
+
+    assert got == outcome(terminal_calls=[FIND_CALL], items=[item()])
+
+
+def fake_session(tmp_path, active_block):
+    """Session S1 on the stateful fake: asker B1 in tab W2, the human in `active_block`.
+
+    The human's pane is in the session's first (active) tab; for B1 that tab
+    is W2 itself.
+    """
+    fake = FakeTerminal(tmp_path / "fake.json")
+    first = fake.add_session("S1", "planning")
+    asker_tab = first if active_block == "B1" else fake.add_tab("S1", "W2")
+    fake.put_block_in_tab("S1", "B1", asker_tab)
+    if active_block != "B1":
+        fake.put_block_in_tab("S1", active_block, first)
+    return fake
+
+
+def open_then_mark(helper, tmp_path, fake):
+    """Run `review open` then `review mark` of the item it created; mark's stdout."""
+    env = environment(tmp_path)
+    (tmp_path / "plan.md").write_text("plan\n")
+    opened_out = io.StringIO()
+    for argv, out in (
+        (open_argv(str(tmp_path / "plan.md")), opened_out),
+        (None, io.StringIO()),
+    ):
+        if argv is None:
+            argv = ["mark", str(next(queue_dir(env).iterdir()))]
+            marked = out
+        helper.main(
+            argv,
+            env,
+            fake,
+            HELPER,
+            out,
+            io.StringIO(),
+            now=lambda: NOW,
+            project=lambda: PROJECT_PATH,
+        )
+    return marked.getvalue()
+
+
+def test_a_review_opened_while_the_human_is_elsewhere_is_marked(helper, tmp_path):
+    fake = fake_session(tmp_path, "O1")
+
+    got = open_then_mark(helper, tmp_path, fake)
+
+    assert got == fake.waiting_marker(THREAD)
+
+
+def test_a_review_the_human_was_moved_to_is_not_marked(helper, tmp_path):
+    fake = fake_session(tmp_path, "B1")
+
+    got = (
+        open_then_mark(helper, tmp_path, fake),
+        fake.active_pane("S1") == fake.tab_pane("S1", fake.find_review_tab(PROJECT).id),
+    )
+
+    assert got == ("", True)
+
+
+class LockProbingTerminal(ScriptedTerminal):
+    """Records, on the first find, whether the queue's lock was held by someone else.
+
+    Reading it back is the only way to see the lock at that moment: a held
+    lock leaves no output, and a run that waits for a lock cannot be timed
+    deterministically.
+    """
+
+    def __init__(self, lock_path, **scripted):
+        super().__init__(**scripted)
+        self.lock_path = lock_path
+        self.lock_was_held = None
+
+    def find_review_tab(self, project):
+        with open(self.lock_path, "w") as probe:
+            try:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.lock_was_held = False
+            except BlockingIOError:
+                self.lock_was_held = True
+        return super().find_review_tab(project)
+
+
+def test_mark_looks_for_the_tab_while_it_holds_the_queue_lock(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item())
+    queue = queue_dir(env)
+    terminal = LockProbingTerminal(
+        queue.parent / f"{queue.name}.lock", find_review_tab=None
+    )
+
+    run(helper, mark_argv(env), env, terminal)
+
+    assert terminal.lock_was_held is True
+
+
+@pytest.mark.parametrize(
+    "failing, calls",
+    [
+        pytest.param("find_review_tab", [FIND_CALL], id="finding_the_tab"),
+        pytest.param(
+            "active_pane", [FIND_CALL, ACTIVE_CALL], id="asking_the_active_pane"
+        ),
+        pytest.param(
+            "tab_pane",
+            [FIND_CALL, ACTIVE_CALL, ("tab_pane", "S1", "w3")],
+            id="asking_the_tab_pane",
+        ),
+    ],
+)
+def test_mark_reports_a_terminal_failure_on_stderr_and_prints_no_marker(
+    helper, tmp_path, failing, calls
+):
+    env = environment(tmp_path)
+    store(env, item())
+    scripted = {
+        "find_review_tab": found_tab(helper),
+        "active_pane": "O1",
+        "tab_pane": "TP3",
+        failing: helper.TerminalError("boom"),
+    }
+    terminal = ScriptedTerminal(**scripted)
+
+    got = run(helper, mark_argv(env), env, terminal)
+
+    assert got == outcome(
+        exit_code=1, stderr="review: boom\n", terminal_calls=calls, items=[item()]
+    )
+
+
+def test_unmark_prints_the_clear_marker(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item())
+    terminal = ScriptedTerminal(clear_marker=CLEAR)
+
+    got = run(helper, unmark_argv(env), env, terminal)
+
+    assert got == outcome(
+        stdout=CLEAR, terminal_calls=[("clear_marker",)], items=[item()]
+    )
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(["mark"], id="mark_without_an_item"),
+        pytest.param(["mark", "a", "b"], id="mark_with_two_arguments"),
+        pytest.param(["unmark"], id="unmark_without_an_item"),
+        pytest.param(["unmark", "a", "b"], id="unmark_with_two_arguments"),
+    ],
+)
+def test_mark_and_unmark_with_a_wrong_argument_count_are_the_usage_line(
+    helper, tmp_path, argv
+):
+    env = environment(tmp_path)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, argv, env, terminal)
+
+    assert got == refused(USAGE + "\n", 2)

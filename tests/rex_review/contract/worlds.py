@@ -43,6 +43,7 @@ from rex_review.scripts import load_helper
 
 ASKER = "P"
 OTHER_BLOCK = "Q"
+WRITER_TAB = "W4"  # real Rex only: the fake writes in the asker block
 OTHER_SESSION = "T"
 SESSION = "S"
 UNKNOWN_BLOCK = "no-such-block"
@@ -59,6 +60,7 @@ class FakeWorld:
     session = SESSION
     other_session = OTHER_SESSION
     asker = ASKER
+    writer = ASKER
     other_block = OTHER_BLOCK
     unknown_block = UNKNOWN_BLOCK
     unknown_tab = UNKNOWN_TAB
@@ -89,6 +91,14 @@ class FakeWorld:
     def close_block(self, block):
         self.fake.close_block(SESSION, block)
 
+    def write_to_terminal(self, data):
+        """A process in the writer block writes the bytes to its own terminal."""
+        self.fake.write_to_terminal(SESSION, self.writer, data)
+
+    def program_status(self):
+        """The writer block's program status record, or None."""
+        return self.fake.program_status(SESSION, self.writer)
+
     def turn_remote_control_off(self):
         self.fake.turn_remote_control_off()
 
@@ -103,6 +113,14 @@ class FakeWorld:
     def close(self):
         pass
 
+
+WRITER = """\
+import os, sys
+while True:
+    with open(sys.argv[1], "rb") as pipe:
+        data = pipe.read()
+    os.write(1, data)
+"""
 
 RECORDER = """\
 import os, sys, tty
@@ -135,6 +153,11 @@ class RexWorld:
         recorder = tmp_path / "recorder.py"
         recorder.write_text(RECORDER)
         self._recorder = recorder
+        writer = tmp_path / "writer.py"
+        writer.write_text(WRITER)
+        self._writer = writer
+        self._pipe = tmp_path / "writer.pipe"
+        os.mkfifo(self._pipe)
         self.terminal = load_helper().RexTerminal()
         # UNRUN: the name given to `rex new` is assumed to be what `rex ls --json`
         # shows as "name"
@@ -168,6 +191,23 @@ class RexWorld:
         self._blocks[ASKER] = second["block_ids"][0]
         self.asker_tab = second["window_id"]
         self._json("window", "new", "-s", self.session, "W3", "--focus=false", "--json")
+        # UNRUN: a block whose process copies what it reads from a pipe to its own
+        # terminal, so a test can have "a process in a block" write bytes
+        third = self._json(
+            "window",
+            "new",
+            "-s",
+            self.session,
+            WRITER_TAB,
+            "--focus=false",
+            "--shell=none",
+            "--json",
+            "--",
+            sys.executable,
+            str(self._writer),
+            str(self._pipe),
+        )
+        self.writer = third["block_ids"][0]
         other = self._json(
             "new",
             self.other_session_title,
@@ -191,11 +231,31 @@ class RexWorld:
             time.sleep(0.05)
         return path.read_bytes().decode()
 
+    def write_to_terminal(self, data):
+        """The writer block's process writes the bytes to its own terminal."""
+        with open(self._pipe, "wb") as pipe:
+            pipe.write(data.encode())
+        time.sleep(0.5)
+
+    def program_status(self):
+        """`rex block call program_status` of the writer block, or None.
+
+        The answer is {"records": [...]}; a record has state, kind, app, id and msg.
+        """
+        answer = self._json(
+            "block", "call", "-s", self.session, "-b", self.writer, "program_status"
+        )
+        records = answer["records"]
+        if not records:
+            return None
+        record = records[0]
+        return {k: record[k] for k in ("state", "kind", "app", "id", "msg")}
+
     def tab_order(self):
-        """UNRUN. The labels of `rex window ls --json`, assumed to be in tab order."""
-        return [
-            w["label"] for w in self._json("window", "ls", "-s", self.session, "--json")
-        ]
+        """The labels of `rex window ls --json` in tab order, without the writer's tab."""
+        listed = self._json("window", "ls", "-s", self.session, "--json")
+        labels = [w["label"] for w in listed["windows"]]
+        return [label for label in labels if label != WRITER_TAB]
 
     def open_review_tab_whose_command_exits(self, label):
         """UNRUN. Opens a review tab running `true`, and waits for Rex to close it."""

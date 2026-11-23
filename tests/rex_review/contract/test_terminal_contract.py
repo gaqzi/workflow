@@ -30,6 +30,14 @@ from rex_review.scripts import load_helper
 
 REVIEW_LABEL = "review: proj (1)"
 PROJECT = "proj"
+THREAD = "wf-X: Rex review"
+BLOCKED_RECORD = {
+    "state": "blocked",
+    "kind": "question",
+    "app": "rex-review",
+    "id": "review",
+    "msg": THREAD,
+}
 
 
 @pytest.fixture(
@@ -411,3 +419,52 @@ def test_the_pane_of_an_unknown_tab_fails_with_a_terminal_error(world):
 def test_the_pane_of_a_tab_of_an_unknown_session_fails_with_a_terminal_error(world):
     with pytest.raises(load_helper().TerminalError):
         world.terminal.tab_pane(world.unknown_session, world.asker_tab)
+
+
+def test_the_waiting_marker_for_a_thread_is_the_program_status_blocked_record(world):
+    got = world.terminal.waiting_marker(THREAD)
+
+    assert got == (
+        "\x1b]7501;state=blocked:kind=question:app=rex-review:id=review:"
+        "msg=d2YtWDogUmV4IHJldmlldw==\x1b\\"
+    )
+
+
+def test_the_clear_marker_is_the_program_status_clear_of_the_review_id(world):
+    got = world.terminal.clear_marker()
+
+    assert got == "\x1b]7501;state=clear:id=review\x1b\\"
+
+
+@pytest.mark.parametrize(
+    "thread",
+    [
+        pytest.param(THREAD, id="an_ascii_thread"),
+        pytest.param("wf-Ö: café ✓", id="a_non_ascii_thread"),
+    ],
+)
+def test_a_block_that_writes_the_waiting_marker_has_a_blocked_status_with_the_thread(
+    world, thread
+):
+    world.write_to_terminal(world.terminal.waiting_marker(thread))
+
+    got = world.program_status()
+
+    assert got == {**BLOCKED_RECORD, "msg": thread}
+
+
+def test_a_block_that_has_written_nothing_has_no_status(world):
+    got = world.program_status()
+
+    assert got is None
+
+
+def test_a_block_that_writes_the_clear_marker_after_the_waiting_marker_has_no_status(
+    world,
+):
+    world.write_to_terminal(world.terminal.waiting_marker(THREAD))
+    world.write_to_terminal(world.terminal.clear_marker())
+
+    got = world.program_status()
+
+    assert got is None

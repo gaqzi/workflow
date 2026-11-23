@@ -42,7 +42,10 @@ order and create one tab.
 Internal, run by the tab and by review.vim: `review edit <item-dir>` (runs
 vim on that item, then on each next waiting item) and
 `review end <item-dir> saved|discarded|abandoned`, and
-`review show <item-dir>` (shows the asking pane; run by review.vim on gc). The human's typed
+`review show <item-dir>` (shows the asking pane; run by review.vim on gc),
+`review mark <item-dir>` (prints the terminal's waiting marker for the item's thread when
+the human is not in the review tab's pane, else nothing) and `review unmark <item-dir>`
+(prints the terminal's clear marker); review.vim writes what they print. The human's typed
 quit ends as saved or discarded; abandoned is vim gone without a quit typed
 (hung up or killed). A failed abort notice is shown in the tab and final for
 discarded; for abandoned no tab is left to show it, so the next command
@@ -73,6 +76,7 @@ Every message printed starts with "review: ". Only RexTerminal names rex.
 Python 3.9, standard library only.
 """
 
+import base64
 import fcntl
 import hashlib
 import json
@@ -158,6 +162,18 @@ def file_refusal(path_as_given, problem):
 
 def usage_refusal():
     return Refusal(USAGE, 2)
+
+
+def waiting_marker_bytes(thread):
+    msg = base64.b64encode(thread.encode("utf-8")).decode("ascii")
+    return (
+        "\x1b]7501;state=blocked:kind=question:app=rex-review:id=review:"
+        f"msg={msg}\x1b\\"
+    )
+
+
+def clear_marker_bytes():
+    return "\x1b]7501;state=clear:id=review\x1b\\"
 
 
 def open_header(thread):
@@ -561,6 +577,12 @@ class RexTerminal:
             ["rex", "window", "inspect", "-s", session, tab_id, "--json"]
         )
         return parse_focused_block(inspected.stdout)
+
+    def waiting_marker(self, thread):
+        return waiting_marker_bytes(thread)
+
+    def clear_marker(self):
+        return clear_marker_bytes()
 
     def _shown(self, argv, pane_may_be_gone):
         try:
@@ -1293,6 +1315,20 @@ def show_pane_of_item(terminal, directory, out):
     return 0
 
 
+def print_marker_unless_in_tab(terminal, directory, out):
+    item = read_item(directory)
+    with locked(directory.parent):
+        tab = terminal.find_review_tab(item["project"])
+        if tab is None:
+            return 0
+        in_tab = terminal.active_pane(tab.session) == terminal.tab_pane(
+            tab.session, tab.id
+        )
+    if not in_tab:
+        out.write(terminal.waiting_marker(item["thread"]))
+    return 0
+
+
 def real_now():
     return datetime.now(timezone.utc)
 
@@ -1359,6 +1395,11 @@ def main(
             )
         if command == "show" and len(argv) == 2:
             return show_pane_of_item(terminal, Path(argv[1]), out)
+        if command == "mark" and len(argv) == 2:
+            return print_marker_unless_in_tab(terminal, Path(argv[1]), out)
+        if command == "unmark" and len(argv) == 2:
+            out.write(terminal.clear_marker())
+            return 0
         if (
             command == "end"
             and len(argv) == 3
@@ -1377,7 +1418,7 @@ def main(
     except (TerminalError, StateError) as error:
         print(f"review: {error}", file=err)
         return 1
-    if command in ("edit", "show", "end"):
+    if command in ("edit", "show", "end", "mark", "unmark"):
         return refuse(usage_refusal(), err)
     return refuse(Refusal(DISPATCH_USAGE, 2), err)
 

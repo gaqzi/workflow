@@ -137,6 +137,18 @@ the asking pane.
   A queued request, `held`/`release`/`replace` and a hung-up or
   closed tab move nothing. A failure to move is a warning on stderr
   and never fails the command.
+- The review tab is marked while a review waits for the human
+  (wf-dylq.11): the vim showing a review runs `review mark <item-dir>` as
+  it opens and writes what it prints to its own terminal (never `rex
+  send`, which would type into vim): `echoraw()` in vim, `chansend(v:stderr,
+  ...)` in nvim. `mark` takes the queue lock, so an `open` that moves the
+  view to the tab finishes first, then prints the port's `waiting_marker`
+  (OSC 7501, blocked, kind question, app rex-review, id review, msg the
+  base64 thread) only when the active pane of the tab's session is not the
+  tab's pane; else nothing. A failing `mark` marks nothing and never stops
+  the review. Whenever a review in the tab ends, vim runs `review unmark` and
+  writes the port's `clear_marker` before the `end` call (marked or not). Each item's vim marks
+  again, since Rex drops the record when its writer exits.
 
 ## Not verified
 
@@ -154,3 +166,4 @@ the asking pane.
 - Whether the auto-mode classifier lets the helper's calls through.
 - `rex session inspect <session> --json` `.active_window_id`, and `rex
   window inspect -s <session> <window> --json` `.focused_block_id`.
+- OSC 7501 and the `program_status` record shape (`rex block call -s <S> -b <block> program_status`), and that the contract's marker cases pass on real Rex (UNRUN, wf-cj8y).

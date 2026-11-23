@@ -26,6 +26,11 @@ is its focused pane; putting a block in a tab and showing a pane make that block
 the tab's focused pane. The active pane is the focused pane of the active tab;
 the pane of a tab is the focused pane of that tab. An unknown session or tab
 raises the helper's TerminalError. Closed blocks are not modelled for these.
+Bytes a process writes to its own terminal are recorded per block, and the
+block's program status record is parsed from them: the last OSC 7501 record
+wins, a clear record removes it, and the record holds
+state, kind, app, id and msg (the base64 decoded as UTF-8). The port's
+waiting_marker(thread) and clear_marker() are the helper's bytes.
 Nothing else is modelled: no layout inside a tab, no focus changes beyond these.
 
 The state lives in a file because the helper and the vim it starts are
@@ -36,8 +41,10 @@ Observers (tabs, active_tab, received, snapshot) and close_tab,
 close_block and turn_remote_control_off are for tests: real Rex closes a tab when its command exits.
 """
 
+import base64
 import fcntl
 import json
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -106,6 +113,38 @@ class FakeTerminal:
                 if tab["label"].startswith(prefix):
                     return Tab(tab["id"], tab["label"], session)
         return None
+
+    def waiting_marker(self, thread):
+        # imported late, as in send_notes_to_asker
+        from rex_review.scripts import load_helper
+
+        return load_helper().waiting_marker_bytes(thread)
+
+    def clear_marker(self):
+        # imported late, as in send_notes_to_asker
+        from rex_review.scripts import load_helper
+
+        return load_helper().clear_marker_bytes()
+
+    def write_to_terminal(self, session, block, data):
+        """Test setup: a process in the block writes the bytes to its own terminal."""
+        with self._changing() as state:
+            blocks = self._session(state, session)["written"]
+            blocks[block] = blocks.get(block, "") + data
+
+    def program_status(self, session, block):
+        """The block's program status record, or None when it has none."""
+        known = self._read()["sessions"].get(session)
+        written = known["written"].get(block, "") if known else ""
+        record = None
+        for body in re.findall(r"\x1b\]7501;(.*?)\x1b\\", written):
+            fields = dict(part.split("=", 1) for part in body.split(":"))
+            if fields["state"] == "clear":
+                record = None
+            else:
+                msg = base64.b64decode(fields["msg"]).decode("utf-8")
+                record = {**fields, "msg": msg}
+        return record
 
     def session_name(self, session):
         known = self._read()["sessions"].get(session)
@@ -256,6 +295,7 @@ class FakeTerminal:
                 "active": first,
                 "tabs": [{"id": first, "label": INITIAL_LABEL, "argv": []}],
                 "received": {},
+                "written": {},
                 "closed": [],
                 "panes": {},
                 "focus": {},

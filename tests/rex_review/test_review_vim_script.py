@@ -29,6 +29,11 @@ pytestmark = pytest.mark.slow
 
 ITEM = "/review-item"
 THREAD = "wf-X: Rex review"
+BLOCKED = (
+    "\x1b]7501;state=blocked:kind=question:app=rex-review:id=review:"
+    "msg=d2YtWDogUmV4IHJldmlldw==\x1b\\"
+)
+CLEAR = "\x1b]7501;state=clear:id=review\x1b\\"
 
 EDITORS = [
     pytest.param("vim", id="vim"),
@@ -109,8 +114,20 @@ class Ending:
 
 
 def ending(**overrides):
-    clean = Ending(calls=[], stayed_open=False)
+    clean = Ending(calls=[mark_call(), unmark_call()], stayed_open=False)
     return replace(clean, **overrides)
+
+
+def mark_call():
+    return f"mark {ITEM}"
+
+
+def unmark_call():
+    return f"unmark {ITEM}"
+
+
+def ended(outcome):
+    return [mark_call(), unmark_call(), end_call(outcome)]
 
 
 def end_call(outcome):
@@ -125,6 +142,10 @@ def workdir(tmp_path):
     stub = tmp_path / "helper-stub"
     stub.write_text(
         '#!/bin/sh\necho "$@" >> "$STUB_LOG"\n'
+        'case "$1" in\n'
+        "  mark) printf '%s' \"$STUB_MARK\"; exit ${STUB_MARK_EXIT:-0};;\n"
+        "  unmark) printf '\\033]7501;state=clear:id=review\\033\\\\'; exit 0;;\n"
+        "esac\n"
         '[ "$1" = show ] || exit 0\n'
         '[ -n "$STUB_MESSAGE" ] && echo "$STUB_MESSAGE"\n'
         "exit ${STUB_EXIT:-0}\n"
@@ -154,7 +175,7 @@ def run_editor(editor, workdir, extra_args, keys="", thread=THREAD, stub_env=Non
         "vim": ["vim", "-N", "-u", "NONE", "-i", "NONE", "-n", "--not-a-term"],
         "nvim": ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n"],
     }[editor]
-    subprocess.run(
+    return subprocess.run(
         [
             *common,
             "-s",
@@ -172,6 +193,23 @@ def run_editor(editor, workdir, extra_args, keys="", thread=THREAD, stub_env=Non
         capture_output=True,
         timeout=15,
     )
+
+
+@dataclass(frozen=True)
+class Written:
+    sequences: list
+
+
+def written(**overrides):
+    clean = Written(sequences=[])
+    return replace(clean, **overrides)
+
+
+def observe_written(editor, workdir, keys=":qa!\r", stub_env=None):
+    """What the editor wrote raw to its terminal: vim to stdout, nvim to stderr."""
+    done = run_editor(editor, workdir, [], keys=keys, stub_env=stub_env)
+    text = (done.stdout + done.stderr).decode("utf-8", errors="replace")
+    return Written(sequences=re.findall(r"\x1b\]7501;.*?\x1b\\", text))
 
 
 def observe_layout(editor, workdir, thread=THREAD, keys=""):
@@ -193,9 +231,15 @@ def observe_layout(editor, workdir, thread=THREAD, keys=""):
     )
 
 
-def observe_ending(editor, workdir, keys):
+def observe_ending(editor, workdir, keys, stub_env=None):
     marker = workdir / "still-open"
-    run_editor(editor, workdir, [], keys=keys.replace("MARKER", str(marker)))
+    run_editor(
+        editor,
+        workdir,
+        [],
+        keys=keys.replace("MARKER", str(marker)),
+        stub_env=stub_env,
+    )
     log = workdir / "calls.log"
     return Ending(
         calls=log.read_text().splitlines() if log.exists() else [],
@@ -213,7 +257,7 @@ class Jump:
 
 def jump(**overrides):
     clean = Jump(
-        calls=[f"show {ITEM}", end_call("discarded")],
+        calls=[mark_call(), f"show {ITEM}", unmark_call(), end_call("discarded")],
         stayed_open=True,
         notes=[f"# {THREAD}", "T1: cut step 3"],
         messages=[],
@@ -409,7 +453,7 @@ def test_a_quit_calls_the_helper_once_with_what_became_of_the_notes(
 ):
     got = observe_ending(editor, workdir, keys)
 
-    assert got == ending(calls=[end_call(outcome)])
+    assert got == ending(calls=ended(outcome))
 
 
 @pytest.mark.parametrize("editor", EDITORS)
@@ -420,10 +464,56 @@ def test_a_plain_q_on_unsaved_notes_is_refused_and_vim_stays_open(editor, workdi
 
     got = observe_ending(editor, workdir, keys)
 
-    assert got == ending(calls=[end_call("discarded")], stayed_open=True)
+    assert got == ending(calls=ended("discarded"), stayed_open=True)
 
 
 def test_the_vim_script_never_names_rex():
     words = re.findall(r"\brex\b", VIM_SCRIPT_PATH.read_text(), flags=re.IGNORECASE)
 
     assert words == []
+
+
+MARKED = {"STUB_MARK": BLOCKED}
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_a_review_the_helper_marks_writes_the_marker_once_at_open_and_the_clear_at_quit(
+    editor, workdir
+):
+    got = observe_written(editor, workdir, stub_env=MARKED)
+
+    assert got == written(sequences=[BLOCKED, CLEAR])
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_a_review_the_helper_does_not_mark_still_writes_the_clear_at_quit(
+    editor, workdir
+):
+    got = observe_written(editor, workdir)
+
+    assert got == written(sequences=[CLEAR])
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_quitting_a_marked_review_unmarks_before_it_ends(editor, workdir):
+    got = observe_ending(editor, workdir, ":wq\r", stub_env=MARKED)
+
+    assert got == ending(calls=ended("saved"))
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_a_failing_mark_writes_the_clear_at_quit_and_no_marker(editor, workdir):
+    got = observe_written(editor, workdir, stub_env={**MARKED, "STUB_MARK_EXIT": "1"})
+
+    assert got == written(sequences=[CLEAR])
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_a_failing_mark_does_not_stop_the_review_and_the_quit_still_unmarks_then_ends(
+    editor, workdir
+):
+    got = observe_ending(
+        editor, workdir, ":wq\r", stub_env={**MARKED, "STUB_MARK_EXIT": "1"}
+    )
+
+    assert got == ending(calls=ended("saved"))

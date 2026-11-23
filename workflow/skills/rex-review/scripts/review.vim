@@ -1,8 +1,13 @@
 " The review window: the file above, read-only; a notes window below.
 " Run by `review edit` through `vim -S`, with REVIEW_HELPER, REVIEW_ITEM,
 " REVIEW_FILE, REVIEW_NOTES and REVIEW_THREAD set. Works in vim and nvim.
-" When vim ends, the helper is told what the quit typed decided: saved, discarded, or
-" abandoned when no quit was typed (hung up or killed).
+" At startup the helper's mark command runs; its output, when it succeeds, is
+" written raw to the terminal. A failing mark marks nothing and never stops the
+" review.
+" When vim ends, whether or not mark printed anything, the helper's unmark output
+" is written the same way, then the helper is told
+" what the quit typed decided: saved, discarded, or abandoned when no quit was
+" typed (hung up or killed).
 " In the notes window Ctrl-D/U/E/Y scroll the file above, and + / - grow or shrink
 " the notes window by 3 rows, keeping 3 rows for each window. gc in the notes
 " window shows the pane that asked, through the helper's show command.
@@ -104,7 +109,29 @@ endfunction
 
 nnoremap <buffer> <silent> gc :call <SID>ShowAsker()<CR>
 
+" the helper's output is a terminal escape sequence: write it raw, not into the buffer
+function! s:WriteRaw(text) abort
+  if exists('*echoraw')
+    call echoraw(a:text)
+  else
+    call chansend(v:stderr, a:text)
+  endif
+endfunction
+
+function! s:Mark() abort
+  let l:output = system(shellescape($REVIEW_HELPER) . ' mark ' . shellescape($REVIEW_ITEM))
+  if v:shell_error || l:output ==# ''
+    return
+  endif
+  call s:WriteRaw(l:output)
+endfunction
+
+function! s:Unmark() abort
+  call s:WriteRaw(system(shellescape($REVIEW_HELPER) . ' unmark ' . shellescape($REVIEW_ITEM)))
+endfunction
+
 function! s:End() abort
+  call s:Unmark()
   let l:output = system(shellescape($REVIEW_HELPER) . ' end '
         \ . shellescape($REVIEW_ITEM) . ' ' . s:outcome)
   " A dying vim (SIGHUP) has no terminal to prompt on; the helper recorded the failure.
@@ -121,6 +148,8 @@ augroup review
   autocmd!
   autocmd VimLeavePre * call s:End()
 augroup END
+
+call s:Mark()
 
 let &cpo = s:save_cpo
 unlet s:save_cpo

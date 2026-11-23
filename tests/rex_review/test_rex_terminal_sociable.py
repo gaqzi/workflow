@@ -542,3 +542,21 @@ def test_tab_pane_fails_when_the_window_inspect_fails(helper):
 
     with pytest.raises(helper.TerminalError):
         helper.RexTerminal(runner).tab_pane("S1", "w9")
+
+
+def test_the_markers_are_the_helpers_bytes_and_cost_no_rex_call(helper):
+    runner = ScriptedRunner()
+    terminal = helper.RexTerminal(runner)
+
+    got = (terminal.waiting_marker("wf-X: Rex review"), terminal.clear_marker())
+
+    assert (got, runner.calls) == (
+        (
+            (
+                "\x1b]7501;state=blocked:kind=question:app=rex-review:id=review:"
+                "msg=d2YtWDogUmV4IHJldmlldw==\x1b\\"
+            ),
+            "\x1b]7501;state=clear:id=review\x1b\\",
+        ),
+        [],
+    )

@@ -47,6 +47,8 @@ Names the helper must export (the design these tests pin):
   held_listing_line(item) -> str                  "<seq>\t<thread>\t<file>"
   parse_release_args(args) -> int | None          the one all-digit argument as an int, else None
   parse_replace_args(args) -> (int, str) | None   an all-digit id and a file, nothing else, else None
+  waiting_marker_bytes(thread) -> str            the OSC 7501 blocked/question record for the review tab, msg = base64 of the UTF-8 thread
+  clear_marker_bytes() -> str                     the OSC 7501 clear record of id review
   held_item_refusal(items, session, block, seq) -> Refusal | None
       no "held" item with that seq: "review: no held item <seq>", 2; held but not
       queued by the pane (session, block): "review: item <seq> was queued by another pane", 2
@@ -1098,3 +1100,28 @@ def held_entry(seq, state="held", session="S1", block="B1"):
 )
 def test_held_item_refusal_names_the_missing_or_foreign_item(helper, items, seq, want):
     assert shape(helper.held_item_refusal(items, "S1", "B1", seq)) == want
+
+
+@pytest.mark.parametrize(
+    "thread, want",
+    [
+        pytest.param(
+            THREAD,
+            "\x1b]7501;state=blocked:kind=question:app=rex-review:id=review:"
+            "msg=d2YtWDogUmV4IHJldmlldw==\x1b\\",
+            id="an_ascii_thread",
+        ),
+        pytest.param(
+            "wf-Ö: café ✓",
+            "\x1b]7501;state=blocked:kind=question:app=rex-review:id=review:"
+            "msg=d2Ytw5Y6IGNhZsOpIOKckw==\x1b\\",
+            id="a_non_ascii_thread_is_encoded_as_utf8",
+        ),
+    ],
+)
+def test_the_waiting_marker_carries_the_base64_of_the_thread(helper, thread, want):
+    assert helper.waiting_marker_bytes(thread) == want
+
+
+def test_the_clear_marker_clears_the_review_record(helper):
+    assert helper.clear_marker_bytes() == "\x1b]7501;state=clear:id=review\x1b\\"
