@@ -1145,7 +1145,9 @@ remove its worktree with
 its branch with `git branch -d`. If git refuses either because the
 harness has locked the worktree, leave the worktree and its branch,
 without forcing or unlocking, and name them to the user as open
-until "land the plane" cleans them up. The go-ahead to land covers
+until "land the plane" cleans them up, and a cleanup line that fails
+dispatch's check (Cleanup the sandbox denies) goes to the user then,
+not to a run. The go-ahead to land covers
 these steps and nothing more: main is not pushed.
 
 A brief for a worker that will commit says it may commit on its own

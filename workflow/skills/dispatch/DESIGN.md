@@ -410,10 +410,33 @@ dispatcher (user: "majordomo does checks on main"), and the user's own
 session keeps the per-story check ("dispatch in main session stays on
 main is good and then worktrees that merge to main, push as before
 where I approve"). The feature worktree's removal after main landed is
-wf-r03q.5's; until it lands, a dispatcher writes it as cleanup lines.
+described in the next entry.
 Evidence: spike2-part1.md steps 1, 2, 5
 and 6, spike2-part2.md steps 2 to 7, inferred from them, not run
 through a real dispatch.
+
+**A dispatcher removes its own feature worktree once main holds the
+feature (wf-r03q.5).** After Closing out has deleted the ledger
+directory (the removal deletes the directory that holds it), the
+dispatcher runs `ExitWorktree` `keep`, then from the main checkout,
+each as its own call, `git worktree unlock`, `git worktree remove` and
+`git branch -d`, and only then sends the final report, which lists a
+failed command and each after it as cleanup lines. The user: "I do want
+this built because I want to remove the retries so things run
+smoother. I want the process to be made clear and explicit." Choices:
+`ExitWorktree` `remove` is not used, since it refuses a worktree the
+session adopted and one path for both cases is clearer; `-d`, never
+`-D`, so git refuses a branch main does not contain, and no `--force`;
+the unlock is part of this removal because Claude Code locks the
+worktree, so "no unlock" in Cleanup the sandbox denies stands for every
+other worktree. Only a dispatcher in its feature worktree
+does this; an old-style one at the project root removes in step 8. The
+re-entry check covers "main landed" and ends with the removal. Output
+Land a story counts as passed counts here too, and any other refusal is
+a cleanup line, never a question. Land the feature step 8 keeps the plain removal for the
+user's own session, which majordomo's worker landing follows. Evidence:
+spike2-part2.md (keep, then unlock, remove, prune and branch delete
+pass in the sandbox), inferred from it, not run through a real dispatch.
 
 **A denied permission-list widening goes up, never around
 (wf-0hw; wf-r03q.2).** The auto-mode classifier judges an agent's own
@@ -830,12 +853,87 @@ the coordinator writes the exact command, bare and run from the main
 checkout, to the chain ledger, and runs it on "land the plane" (decision
 wf-zs6). The human ruled that the phrase is the approval for that
 cleanup, a run outside the sandbox included, so no separate ask
-follows. A command git refuses only because an earlier one was denied
-(the branch is still checked out) or a harness lock is held is
+follows, for a line that passes a check the coordinator makes before
+it runs it. The ledger and the report are written by agents in
+worktrees, and a line in a file does not show who wrote it; no ledger
+or record survives close-out to check a line against. So the check
+judges the line: one bare command in one of four forms, no flag and
+no `..`, every operand matching `[A-Za-z0-9._/-]+` and not starting
+with `-`. That form check keeps a line to one command with no
+injected option. What guards each form beyond it:
+- `git worktree remove <path>`, the path under `.claude/worktrees/`:
+  git refuses a locked worktree and one with modified or untracked
+  files, but removes an unlocked, clean one with its ignored files
+  (`.dispatch/` ledgers and reports, `.env`, `.venv`), which git
+  cannot recover. A feature worktree made with `git worktree add -b`
+  is not locked, so a forged remove could take another epic's
+  unlanded feature and its fix-round ledger. The form check is the
+  guard, by path. A story's worktree, `.claude/worktrees/agent-<hex>`,
+  passes: git refuses a live agent's worktree because Claude Code
+  locks it, and a story's worktree ledger and report are copied to
+  the story ledger before its removal, so a forged line can take only
+  a finished agent's leftovers. Its branch is not checked, since
+  landing may rewrite it. Any other path is a feature worktree, and
+  its checked-out branch must already be in main, so a forged line
+  cannot touch an unlanded feature; a detached HEAD, with no branch to
+  check, fails. That branch name comes from git, not the line, and git
+  allows `$`, `;` and backticks in one, so it must match the operand
+  rule before it goes into `git merge-base`. A dispatcher removes its
+  feature worktree only once main holds it, and a story's lines wait
+  until its feature reaches main, recorded with the feature when
+  written, so no question reaches the user in the normal case. Open
+  risks of the path carve-out, from the user's guard-by-path ruling:
+  it relies on Claude Code keeping an idle implementer's worktree
+  locked between rounds until the story lands, which nothing
+  confirms; if it does not, a forged remove line takes an idle,
+  unlanded story's worktree with its uncopied `.dispatch/` ledger and
+  report, though its commits survive on its branch. And a parked
+  story (`NEEDS_DECISION`, unlanded) has a finished, unlocked agent
+  worktree whose report is not yet copied, which a forged line can
+  take the same way.
+- `git branch -d <branch>`: git refuses a branch not merged into the
+  checked-out main and a branch a worktree has checked out. A story
+  branch that landing rewrote is refused as not fully merged, and the
+  refusal goes to the user, never to a force.
+- `git worktree prune`: git drops only the records of worktrees whose
+  directories are already gone.
+- `git update-ref -d refs/heads/<B1> <S1>`: git refuses only when B1
+  has moved off S1, and whoever forges the line can read B1's sha, so
+  git guards nothing here. The form check is the guard: `<B1>` must
+  match `worktree-agent-[0-9a-f]+`, the branch Claude Code gives an
+  isolated agent's worktree, so main, feature and story branches
+  never pass; and no worktree in `git worktree list --porcelain` may
+  have B1 checked out, so a live agent's branch does not pass. A
+  prune line a fork left for W1 was written before the update-ref
+  line and runs first, dropping W1's record, so a real line passes.
+  What a forged line can still delete is the branch of an agent
+  worktree already removed, with its reflog; its commits stay as
+  unreachable objects until git's garbage collection prunes them.
+  The delete is update-ref, not a deferred `git branch -D`, which
+  would force-delete unmerged work; at landing it deletes B1 whether
+  or not a worktree still holds it, so it never waits for a prune.
+- `git worktree unlock <path>` never passes. Claude Code locks a live
+  agent's or dispatcher's worktree, and that lock is what makes git
+  refuse to remove it. A forged unlock and remove of the same path
+  would delete another session's live worktree with its ignored files
+  (`.dispatch/`, `.env`, `.venv`), which git cannot recover. An unlock
+  line goes to the user like any failing line, with the remove and
+  branch delete after it for the same worktree: run alone, the remove
+  would meet the lock and ask the user a second time.
+A failing line is shown to the user verbatim with the reason and runs
+only on their yes. A command git refuses only because
+an earlier one was denied (the branch is still checked out) or a harness lock is held is
 written the same way; any other refusal goes to the user, never to a
 force. The lines run with main checked out, so a story branch's line
 waits while its feature is off main: `git branch -d` from main
-refuses a branch merged only into the feature branch. The final
+refuses a branch merged only into the feature branch. The line's
+`waits on <feature branch>` prefix must pass the operand rule before
+any command uses it, since a forged name such as `x$(cmd)` would run
+in the user's session. Landing usually deletes the feature branch,
+so `git merge-base --is-ancestor` cannot always tell; the final
+report's entry naming the feature under what reached main counts as
+the record, and with neither the line keeps waiting rather than run
+on a guess. The final
 report lists the commands in full, because a landed feature's ledger
 is deleted at close-out and a ledger kept only for them would read as
 an open epic to the next dispatch. Matches majordomo's rule for a
@@ -1132,6 +1230,11 @@ defects that the close-out rules answer.
 
 ## Open questions
 
+- Untested, checked by review only (wf-r03q.5): keep plus plain removal
+  by the session that made the worktree, `git branch -d` printing the
+  config-lock error after it, and the removal by a restored dispatcher
+  that adopted the worktree. A failure leaves a cleanup line, not lost
+  work.
 - Untested, checked by review only (wf-r03q.4): a dispatcher entering
   its feature worktree, adopting one by path after a stop, a respawned
   session going on in it, and the launch with `--settings`. The first
