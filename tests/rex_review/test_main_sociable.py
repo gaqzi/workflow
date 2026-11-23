@@ -1387,3 +1387,66 @@ def test_a_request_queues_again_once_the_closing_tab_was_replaced(
             ),
         ],
     )
+
+
+def test_edit_opens_the_next_item_after_one_ended_as_discarded(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "discarded"),
+        ending(helper, env, terminal, "i3", "saved"),
+    )
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[
+            send_call(FIRST_ABORT, block="B7"),
+            send_call("# wf-B: second\nT2", block="B8"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i3", second(workdir)),
+        ],
+        items=[
+            first(workdir, state="aborted", abort_sent=True),
+            second(workdir, state="submitted"),
+        ],
+    )
+
+
+def test_edit_opens_the_next_item_after_one_whose_notes_could_not_be_sent(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=[helper.TerminalError("boom"), None]
+    )
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "saved"),
+        ending(helper, env, terminal, "i3", "saved"),
+    )
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            send_call("# wf-B: second\nT2", block="B8"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i3", second(workdir)),
+        ],
+        items=[
+            first(workdir, state="unsent"),
+            second(workdir, state="submitted"),
+        ],
+        unsent={f"{STAMP}-wf-A.md": "# wf-A: first\nT1\n"},
+    )
