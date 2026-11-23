@@ -1,7 +1,11 @@
 """The two worlds the Terminal contract suite runs in.
 
 A world is a terminal under test plus the observers the contract needs and
-cannot get from the port: the session's active tab and what a block received.
+cannot get from the port: the session's active tab, what a block received,
+and the order of the session's tabs by label.
+
+Both worlds start a session S with tabs Terminal (holding Q), W2 (holding the
+asker P) and W3, in that order, and a second session T.
 
 FakeWorld is checked on every run. RexWorld builds a real Rex session and
 real blocks through the rex CLI. It has NEVER been run: it is written from
@@ -24,6 +28,7 @@ ASKER = "P"
 OTHER_BLOCK = "Q"
 OTHER_SESSION = "T"
 SESSION = "S"
+UNKNOWN_BLOCK = "no-such-block"
 REVIEW_ARGV = ["sleep", "300"]
 EXITING_ARGV = ["true"]
 
@@ -33,10 +38,15 @@ class FakeWorld:
     other_session = OTHER_SESSION
     asker = ASKER
     other_block = OTHER_BLOCK
+    unknown_block = UNKNOWN_BLOCK
 
     def __init__(self, tmp_path):
         self.fake = FakeTerminal(tmp_path / "fake.json")
-        self.fake.add_session(SESSION)
+        first = self.fake.add_session(SESSION)
+        self.fake.put_block_in_tab(SESSION, OTHER_BLOCK, first)
+        second = self.fake.add_tab(SESSION, "W2")
+        self.fake.add_tab(SESSION, "W3")
+        self.fake.put_block_in_tab(SESSION, ASKER, second)
         self.fake.add_session(OTHER_SESSION)
         self.terminal = self.fake
 
@@ -45,6 +55,9 @@ class FakeWorld:
 
     def received(self, block):
         return self.fake.received(SESSION, block)
+
+    def tab_order(self):
+        return [tab["label"] for tab in self.fake.tabs(SESSION)]
 
     def close_block(self, block):
         self.fake.close_block(SESSION, block)
@@ -74,6 +87,7 @@ class RexWorld:
     """UNRUN. A real Rex session whose blocks record the bytes they receive."""
 
     other_session = None
+    unknown_block = UNKNOWN_BLOCK
 
     def __init__(self, tmp_path):
         self._tmp = tmp_path
@@ -89,24 +103,25 @@ class RexWorld:
             "--shell=none",
             "--json",
             "--",
-            *self._record(ASKER),
+            *self._record(OTHER_BLOCK),
         )
         self.session = created["session_id"]
-        self._blocks = {ASKER: created["initial_windows"][0]["block_ids"][0]}
-        other_block = self._json(
-            "split",
+        self._blocks = {OTHER_BLOCK: created["initial_windows"][0]["block_ids"][0]}
+        # UNRUN: the shape of `rex window new --json` (block_ids) is a guess
+        second = self._json(
+            "window",
+            "new",
             "-s",
             self.session,
-            "-b",
-            self._blocks[ASKER],
-            "--split=below",
+            "W2",
             "--focus=false",
             "--shell=none",
             "--json",
             "--",
-            *self._record(OTHER_BLOCK),
+            *self._record(ASKER),
         )
-        self._blocks[OTHER_BLOCK] = other_block["block_ids"][0]
+        self._blocks[ASKER] = second["block_ids"][0]
+        self._json("window", "new", "-s", self.session, "W3", "--focus=false", "--json")
         other = self._json(
             "new",
             f"contract-{uuid.uuid4().hex[:8]}",
@@ -129,6 +144,12 @@ class RexWorld:
         while time.monotonic() < deadline and not path.read_bytes():
             time.sleep(0.05)
         return path.read_bytes().decode()
+
+    def tab_order(self):
+        """UNRUN. The labels of `rex window ls --json`, assumed to be in tab order."""
+        return [
+            w["label"] for w in self._json("window", "ls", "-s", self.session, "--json")
+        ]
 
     def open_review_tab_whose_command_exits(self, label):
         """UNRUN. Opens a review tab running `true`, and waits for Rex to close it."""

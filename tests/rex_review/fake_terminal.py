@@ -5,7 +5,10 @@ checks against real Rex: tabs that carry a label and the argv they run,
 an active tab that opening does not change, a list of a session's tabs,
 the bytes a block receives (paste markers, text, then CR), and one failure:
 sending to a closed block raises the helper's TerminalError and records
-nothing. Nothing else is modelled: no panes, no focus changes.
+nothing. Tabs have an order and a pane (block) can be put in a tab, so a tab
+can be placed right after the tab that holds a block; placing after a block
+that is in no tab, or is closed, raises the same error and changes nothing.
+Nothing else is modelled: no layout inside a tab, no focus changes.
 
 The state lives in a file because the helper and the vim it starts are
 separate processes. The file is created by the first change, never by
@@ -46,6 +49,19 @@ class FakeTerminal:
         with self._changing() as state:
             return self._session(state, session)["active"]
 
+    def add_tab(self, session, label):
+        """Test setup: a plain tab at the end of the session's tabs."""
+        with self._changing() as state:
+            tab_id = self._new_id(state)
+            known = self._session(state, session)
+            known["tabs"].append({"id": tab_id, "label": label, "argv": []})
+            return tab_id
+
+    def put_block_in_tab(self, session, block, tab_id):
+        """Test setup: the block is a pane of the tab."""
+        with self._changing() as state:
+            self._session(state, session)["panes"][block] = tab_id
+
     def open_review_tab(self, session, label, argv):
         with self._changing() as state:
             tab_id = self._new_id(state)
@@ -75,6 +91,22 @@ class FakeTerminal:
             blocks[block] = (
                 blocks.get(block, "") + PASTE_START + text + PASTE_END + "\r"
             )
+
+    def place_tab_after_asker(self, session, block, tab_id):
+        with self._changing() as state:
+            known = self._session(state, session)
+            asker_tab = known["panes"].get(block)
+            if block in known["closed"] or asker_tab is None:
+                # imported late, as in send_notes_to_asker
+                from rex_review.scripts import load_helper
+
+                raise load_helper().TerminalError(
+                    f"rex block inspect failed: block target {block!r} not found"
+                )
+            moving = next(t for t in known["tabs"] if t["id"] == tab_id)
+            others = [t for t in known["tabs"] if t["id"] != tab_id]
+            at = next(i for i, t in enumerate(others) if t["id"] == asker_tab)
+            known["tabs"] = others[: at + 1] + [moving] + others[at + 1 :]
 
     def tabs(self, session):
         known = self._read()["sessions"].get(session)
@@ -128,5 +160,6 @@ class FakeTerminal:
                 "tabs": [{"id": first, "label": INITIAL_LABEL, "argv": []}],
                 "received": {},
                 "closed": [],
+                "panes": {},
             }
         return state["sessions"][session]

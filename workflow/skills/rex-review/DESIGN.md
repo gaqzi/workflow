@@ -77,10 +77,17 @@ the asking pane.
 - Notes are sent as written; only trailing blank lines are dropped.
 - The skill's settings snippet needs an absolute path: a `~` exclusion
   does not match an absolute-path call (wf-yji0).
+- The review tab is placed right of the requesting pane's tab (the
+  REX_SESSION/REX_BLOCK of the `review open` call that creates or recreates
+  it, not the promoted item's), `rex window move ... --after
+  <block.window_id>`. Later requests do not move it. A placement failure is a warning on stderr; the tab and
+  item stay open.
 
 ## Not verified
 
 - rex's JSON shapes for `window ls --json` and `window new --json`
   (`window_id`, `label`), and `rex send` reading the paste from stdin. The
   real-rex run is wf-61gh / wf-cj8y.
+- rex's JSON shape for `block inspect --json` (`block.window_id`), and
+  `rex window move --after`.
 - Whether the auto-mode classifier lets the helper's calls through.

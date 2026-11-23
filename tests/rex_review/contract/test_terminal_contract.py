@@ -130,3 +130,66 @@ def test_a_failed_send_to_a_closed_block_leaves_every_block_without_notes(world)
     }
 
     assert got == {"other": "", "asker": ""}
+
+
+def test_a_new_review_tab_is_placed_right_after_the_askers_tab(world):
+    tab_id = open_review(world)
+
+    world.terminal.place_tab_after_asker(world.session, world.asker, tab_id)
+
+    assert world.tab_order() == ["Terminal", "W2", REVIEW_LABEL, "W3"]
+
+
+@pytest.mark.parametrize(
+    "first_placed_after",
+    [
+        pytest.param("asker", id="already_right_after_the_asker"),
+        pytest.param("other_block", id="after_the_tab_of_another_pane"),
+    ],
+)
+def test_placing_a_review_tab_that_is_already_placed_ends_right_after_the_asker(
+    world, first_placed_after
+):
+    tab_id = open_review(world)
+    world.terminal.place_tab_after_asker(
+        world.session, getattr(world, first_placed_after), tab_id
+    )
+
+    world.terminal.place_tab_after_asker(world.session, world.asker, tab_id)
+
+    assert world.tab_order() == ["Terminal", "W2", REVIEW_LABEL, "W3"]
+
+
+def test_placing_after_an_unknown_block_fails_with_a_terminal_error(world):
+    tab_id = open_review(world)
+
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.place_tab_after_asker(world.session, world.unknown_block, tab_id)
+
+
+def test_a_failed_placement_leaves_the_tab_order_unchanged(world):
+    tab_id = open_review(world)
+
+    with suppress(load_helper().TerminalError):
+        world.terminal.place_tab_after_asker(world.session, world.unknown_block, tab_id)
+
+    assert world.tab_order() == ["Terminal", "W2", "W3", REVIEW_LABEL]
+
+
+def test_placing_after_a_closed_block_fails_with_a_terminal_error(world):
+    tab_id = open_review(world)
+    world.close_block(world.asker)
+
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.place_tab_after_asker(world.session, world.asker, tab_id)
+
+
+def test_a_failed_placement_after_a_closed_block_leaves_the_tab_order_unchanged(world):
+    tab_id = open_review(world)
+    world.close_block(world.asker)
+    before = world.tab_order()
+
+    with suppress(load_helper().TerminalError):
+        world.terminal.place_tab_after_asker(world.session, world.asker, tab_id)
+
+    assert world.tab_order() == before

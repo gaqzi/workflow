@@ -212,7 +212,11 @@ def sandbox(tmp_path):
     )
     shim.chmod(0o755)
     (bin_dir / "python3").symlink_to(sys.executable)
-    return Sandbox(root=tmp_path, fake=FakeTerminal(tmp_path / "fake.json"))
+    fake = FakeTerminal(tmp_path / "fake.json")
+    first_tab = fake.add_session(SESSION)
+    fake.put_block_in_tab(SESSION, "P", first_tab)
+    fake.put_block_in_tab(SESSION, "Q", first_tab)
+    return Sandbox(root=tmp_path, fake=fake)
 
 
 def review_cli(sandbox, *args, **env):
@@ -316,6 +320,8 @@ def test_wq_submits_the_notes_and_closes_the_tab(sandbox):
 
 
 def test_open_outside_rex_is_refused_and_touches_nothing(sandbox):
+    before = sandbox.fake.snapshot()
+
     got = Refusal(
         run=review_cli(
             sandbox, "open", "plan.md", "--thread", THREAD, REX_SESSION=None
@@ -323,7 +329,7 @@ def test_open_outside_rex_is_refused_and_touches_nothing(sandbox):
         fake_state=sandbox.fake.snapshot(),
     )
 
-    assert got == refusal()
+    assert got == refusal(fake_state=before)
 
 
 def test_q_bang_then_the_next_open_sends_the_abort_notice_exactly_once(sandbox):
@@ -379,7 +385,9 @@ def test_a_vim_hung_up_after_saving_with_the_pane_closed_leaves_the_abort_failur
         terminal.close()
     sandbox.fake.close_tab(SESSION, tab["id"])
 
-    next_open = review_cli(sandbox, "open", "b.md", "--thread", "wf-B: next")
+    next_open = review_cli(
+        sandbox, "open", "b.md", "--thread", "wf-B: next", REX_BLOCK="Q"
+    )
 
     got = Abort(received=sandbox.fake.received(SESSION, BLOCK), next_open=next_open)
     assert got == abort(

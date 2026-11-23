@@ -4,7 +4,7 @@
 usage: review open <file> --thread <text>
 
 Queues a review of <file> for the human, one at a time. The first request
-opens a tab that shows <file> read-only above a notes window headed by
+opens a tab, placed right of the asking pane's tab, that shows <file> read-only above a notes window headed by
 "# <text>"; a request made while a review is open waits, and prints
 "review: queued <text> (<n> in queue)". When the human saves the notes and
 quits, they reach the asking pane as a bracketed paste followed by Enter;
@@ -240,6 +240,17 @@ def parse_new_window(stdout):
     return data["window_id"]
 
 
+def parse_asker_window(stdout):
+    try:
+        data = json.loads(stdout)
+    except ValueError as err:
+        raise TerminalError(f"cannot read the asker block: {err}") from err
+    block = data.get("block") if isinstance(data, dict) else None
+    if not isinstance(block, dict) or not isinstance(block.get("window_id"), str):
+        raise TerminalError(f"no block.window_id in: {stdout!r}")
+    return block["window_id"]
+
+
 def run_command(argv, stdin=None):
     try:
         done = subprocess.run(
@@ -270,6 +281,15 @@ class RexTerminal:
             if is_review_label(tab.label):
                 return tab
         return None
+
+    def place_tab_after_asker(self, session, block, tab_id):
+        inspected = self._checked(
+            ["rex", "block", "inspect", "-s", session, block, "--json"]
+        )
+        asker_window = parse_asker_window(inspected.stdout)
+        self._checked(
+            ["rex", "window", "move", "-s", session, tab_id, "--after", asker_window]
+        )
 
     def send_notes_to_asker(self, session, block, text):
         self._checked(["rex", "send", "-s", session, "-b", block], paste_payload(text))
@@ -479,24 +499,30 @@ def first_waiting(entries):
     return min(queued, key=lambda e: e[1]["seq"], default=None)
 
 
-def promote(queue, terminal, session, helper_path):
+def promote(queue, terminal, session, block, helper_path, err):
     """Open the tab for the first waiting item whose file exists.
 
     Returns that item's directory, or None when every waiting item was skipped.
     Call it under the queue lock. On a terminal failure the item goes back to
-    queued and the error is raised.
+    queued and the error is raised. The new tab is placed right of the tab of
+    the pane (session, block) that asked, not the promoted item's. A failure to
+    place it is a warning on err: the tab and the item stay open.
     """
     directory = take_next_item(queue, terminal)
     if directory is None:
         return None
     item = read_item(directory)
     try:
-        terminal.open_review_tab(
+        tab_id = terminal.open_review_tab(
             session, REVIEW_LABEL, [helper_path, "edit", str(directory)]
         )
     except TerminalError:
         write_item(directory, {**item, "state": "queued"})
         raise
+    try:
+        terminal.place_tab_after_asker(session, block, tab_id)
+    except TerminalError as error:
+        print(f"review: could not place the review tab: {error}", file=err)
     return directory
 
 
@@ -541,7 +567,7 @@ def open_review(args, env, terminal, helper_path, out, err):
         opened = None
         if not tab_found:
             try:
-                opened = promote(queue, terminal, session, helper_path)
+                opened = promote(queue, terminal, session, block, helper_path, err)
             except TerminalError as error:
                 shutil.rmtree(directory)
                 print(f"review: cannot open the review tab: {error}", file=err)

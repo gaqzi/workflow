@@ -150,3 +150,66 @@ def test_send_notes_fails_when_enter_fails(helper):
 
     with pytest.raises(helper.TerminalError):
         helper.RexTerminal(runner).send_notes_to_asker("S1", "B1", "# T")
+
+
+INSPECT = '{"block": {"window_id": "w2", "block_id": "B1"}}'
+
+
+def test_place_tab_inspects_the_asker_block_then_moves_the_tab_after_its_window(
+    helper,
+):
+    runner = ScriptedRunner(
+        helper.RunResult(code=0, stdout=INSPECT, stderr=""),
+        helper.RunResult(code=0, stdout="", stderr=""),
+    )
+
+    helper.RexTerminal(runner).place_tab_after_asker("S1", "B1", "w9")
+
+    assert runner.calls == [
+        (["rex", "block", "inspect", "-s", "S1", "B1", "--json"], None),
+        (["rex", "window", "move", "-s", "S1", "w9", "--after", "w2"], None),
+    ]
+
+
+@pytest.mark.parametrize(
+    "inspected",
+    [
+        pytest.param(
+            lambda helper: helper.RunResult(code=1, stdout="", stderr="boom"),
+            id="inspect_exits_non_zero",
+        ),
+        pytest.param(
+            lambda helper: helper.RunResult(code=0, stdout="found", stderr=""),
+            id="inspect_prints_no_json",
+        ),
+        pytest.param(
+            lambda helper: helper.RunResult(code=0, stdout='{"block": {}}', stderr=""),
+            id="inspect_has_no_window_id",
+        ),
+        pytest.param(
+            lambda helper: helper.RunResult(
+                code=0, stdout='{"block": {"window_id": 7}}', stderr=""
+            ),
+            id="window_id_is_not_a_string",
+        ),
+    ],
+)
+def test_place_tab_fails_and_moves_nothing_when_the_asker_window_is_unknown(
+    helper, inspected
+):
+    runner = ScriptedRunner(inspected(helper))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).place_tab_after_asker("S1", "B1", "w9")
+
+    assert [argv[1:3] for argv, _ in runner.calls] == [["block", "inspect"]]
+
+
+def test_place_tab_fails_when_the_move_fails(helper):
+    runner = ScriptedRunner(
+        helper.RunResult(code=0, stdout=INSPECT, stderr=""),
+        helper.RunResult(code=1, stdout="", stderr="boom"),
+    )
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).place_tab_after_asker("S1", "B1", "w9")
