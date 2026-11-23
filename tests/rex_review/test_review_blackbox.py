@@ -19,6 +19,7 @@ interpreter that runs the suite.
 """
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -32,6 +33,9 @@ from rex_review.fake_terminal import FakeTerminal
 from rex_review.tty_session import TtySession
 
 pytestmark = pytest.mark.slow
+
+# wide enough that the saved file's long path is not wrapped on the screen
+WIDE = 400
 
 LAUNCHER = Path(__file__).parent / "run_helper.py"
 THREAD = "wf-X: Rex review"
@@ -59,6 +63,7 @@ class Review:
     tabs_while_open: list
     received: str
     tabs_after_close: list
+    unsent_files: list
 
 
 def review(**overrides):
@@ -67,6 +72,7 @@ def review(**overrides):
         tabs_while_open=["Terminal", "review: open"],
         received="\x1b[200~# wf-X: Rex review\nT1: cut step 3\x1b[201~\r",
         tabs_after_close=["Terminal"],
+        unsent_files=[],
     )
     return replace(clean, **overrides)
 
@@ -121,6 +127,26 @@ class Sandbox:
         return {k: v for k, v in merged.items() if v is not None}
 
 
+@dataclass(frozen=True)
+class ClosedPane:
+    saved: dict
+    shown: str
+    running_before_enter: bool
+    exit_code: int
+
+
+def closed_pane(**overrides):
+    clean = ClosedPane(
+        saved={"<stamp>-wf-X.md": "# wf-X: Rex review\nT1: cut step 3\n"},
+        shown=(
+            "review: could not send to pane P; notes saved to <file>. Enter to close."
+        ),
+        running_before_enter=True,
+        exit_code=0,
+    )
+    return replace(clean, **overrides)
+
+
 @pytest.fixture
 def sandbox(tmp_path):
     (tmp_path / "home").mkdir()
@@ -160,6 +186,52 @@ def review_tab(sandbox):
     )
 
 
+def unsent_dir(sandbox):
+    return sandbox.root / "state" / "rex-review" / "unsent"
+
+
+def unsent_names(sandbox):
+    folder = unsent_dir(sandbox)
+    return sorted(f.name for f in folder.iterdir()) if folder.exists() else []
+
+
+def end_the_review_of_a_closed_pane(sandbox, ending_keys):
+    """Open the review, close the asking pane, type notes, end vim, then press Enter."""
+    review_cli(sandbox, "open", "plan.md", "--thread", THREAD)
+    sandbox.fake.close_block(SESSION, BLOCK)
+    tab = review_tab(sandbox)
+    # the tab's own block is not the asker's: the message must come from the item
+    tab_env = sandbox.env(REX_BLOCK="TAB")
+    terminal = TtySession(tab["argv"], tab_env, sandbox.root, columns=WIDE)
+    try:
+        terminal.wait_for(f"# {THREAD}")
+        terminal.send(f"i{NOTES_TYPED}")
+        terminal.wait_for(NOTES_TYPED)
+        terminal.send(ending_keys)
+        terminal.wait_for(f"could not send to pane {BLOCK}")
+        terminal.wait_for("Enter to close.")
+        seen = terminal.seen()
+        running = terminal.running()
+        terminal.send("\r")
+        exit_code = terminal.wait_exit()
+    finally:
+        terminal.close()
+    sandbox.fake.close_tab(SESSION, tab["id"])
+    shown = re.search(r"review: could not send to pane.*?Enter to close\.", seen)
+    files = {f: (unsent_dir(sandbox) / f).read_text() for f in unsent_names(sandbox)}
+    return ClosedPane(
+        saved={
+            re.sub(r"\d{8}T\d{6}Z", "<stamp>", name): text
+            for name, text in files.items()
+        },
+        shown=re.sub(
+            r"notes saved to \S+\.md\.", "notes saved to <file>.", shown.group(0)
+        ),
+        running_before_enter=running,
+        exit_code=exit_code,
+    )
+
+
 def type_into_the_review_tab(sandbox, ending_keys):
     """What Rex does with the tab: run its argv in a terminal. The human types."""
     tab = review_tab(sandbox)
@@ -186,6 +258,7 @@ def test_wq_submits_the_notes_and_closes_the_tab(sandbox):
         tabs_while_open=tabs_while_open,
         received=sandbox.fake.received(SESSION, BLOCK),
         tabs_after_close=labels(sandbox),
+        unsent_files=unsent_names(sandbox),
     )
     assert got == review()
 
@@ -233,3 +306,49 @@ def test_a_vim_hung_up_after_saving_counts_as_an_abort_sent_once(sandbox):
 
     got = Abort(received=sandbox.fake.received(SESSION, BLOCK), next_open=next_open)
     assert got == abort()
+
+
+def test_a_vim_hung_up_after_saving_with_the_pane_closed_leaves_the_abort_failure_on_the_next_open(
+    sandbox,
+):
+    review_cli(sandbox, "open", "plan.md", "--thread", THREAD)
+    sandbox.fake.close_block(SESSION, BLOCK)
+    tab = review_tab(sandbox)
+    terminal = TtySession(tab["argv"], sandbox.env(REX_BLOCK="TAB"), sandbox.root)
+    try:
+        terminal.wait_for(f"# {THREAD}")
+        terminal.send(f"i{NOTES_TYPED}")
+        terminal.wait_for(NOTES_TYPED)
+        terminal.send("\x1b:w\r")
+        terminal.wait_for("written")
+        terminal._process.send_signal(signal.SIGHUP)
+        terminal.wait_exit()
+    finally:
+        terminal.close()
+    sandbox.fake.close_tab(SESSION, tab["id"])
+
+    next_open = review_cli(sandbox, "open", "b.md", "--thread", "wf-B: next")
+
+    got = Abort(received=sandbox.fake.received(SESSION, BLOCK), next_open=next_open)
+    assert got == abort(
+        received="",
+        next_open=run(
+            stdout="review: opened wf-B: next\n",
+            stderr="review: could not send to pane P\n",
+        ),
+    )
+
+
+def test_wq_for_a_closed_pane_saves_the_notes_and_shows_where_until_enter(sandbox):
+    got = end_the_review_of_a_closed_pane(sandbox, "\x1b:wq\r")
+
+    assert got == closed_pane()
+
+
+def test_q_bang_for_a_closed_pane_saves_nothing_and_shows_the_abort_failed(sandbox):
+    got = end_the_review_of_a_closed_pane(sandbox, "\x1b:q!\r")
+
+    assert got == closed_pane(
+        saved={},
+        shown="review: could not send to pane P. Enter to close.",
+    )

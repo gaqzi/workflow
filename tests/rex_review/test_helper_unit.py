@@ -15,11 +15,19 @@ Names the helper must export (the design these tests pin):
   needs_abort_notice(state=, abort_sent=, tab_found=) -> bool
   parse_window_list(stdout) -> list[Tab]          Tab has .id and .label
   parse_new_window(stdout) -> str                 the new tab's id
+  unsent_slug(thread) -> str                      the file-name part of a thread
+  unsent_file_name(stamp, slug, attempt) -> str   attempt 1 has no suffix
+  utc_stamp(moment) -> str                        YYYYmmddTHHMMSSZ of an aware UTC datetime
+  could_not_send_saved(block, path) -> str
+  could_not_send_aborted(block) -> str
+  could_not_send_notice(block) -> str
 Both parsers raise TerminalError on anything that is not the shape they know.
 
 The refusal texts are literals from the brief's table. Each row is one case.
 """
 
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -327,3 +335,102 @@ def test_parse_new_window_reads_the_window_id(helper):
 def test_parse_new_window_refuses_anything_else(helper, stdout):
     with pytest.raises(helper.TerminalError):
         helper.parse_new_window(stdout)
+
+
+@pytest.mark.parametrize(
+    "thread, want",
+    [
+        pytest.param("wf-X: Rex review", "wf-X", id="the_text_before_the_first_colon"),
+        pytest.param("a:b:c", "a", id="only_the_first_colon_counts"),
+        pytest.param(
+            "no colon here", "nocolonhere", id="no_colon_keeps_the_whole_text"
+        ),
+        pytest.param(
+            "v1.2_final-draft",
+            "v1.2_final-draft",
+            id="dots_underscores_and_dashes_stay",
+        ),
+        pytest.param("../../etc: x", "....etc", id="slashes_of_a_path_are_dropped"),
+        pytest.param("..", "..", id="two_dots_stay_as_text"),
+        pytest.param("a/b:c", "ab", id="a_slash_before_the_colon_is_dropped"),
+        pytest.param("///", "thread", id="nothing_left_becomes_thread"),
+        pytest.param(
+            ": only", "thread", id="an_empty_text_before_the_colon_becomes_thread"
+        ),
+        pytest.param("", "thread", id="an_empty_thread_becomes_thread"),
+        pytest.param(
+            "wf X/\u00e9\\ \t: z",
+            "wfX",
+            id="spaces_non_ascii_and_backslashes_are_dropped",
+        ),
+        pytest.param("a" * 300, "a" * 100, id="a_long_text_is_capped_at_a_hundred"),
+        pytest.param(
+            "a" * 300 + ": x", "a" * 100, id="a_long_text_before_a_colon_is_capped"
+        ),
+    ],
+)
+def test_unsent_slug_keeps_only_safe_characters_of_the_text_before_the_colon(
+    helper, thread, want
+):
+    assert helper.unsent_slug(thread) == want
+
+
+@pytest.mark.parametrize(
+    "attempt, want",
+    [
+        pytest.param(
+            1, "20261123T090507Z-wf-X.md", id="the_first_attempt_has_no_suffix"
+        ),
+        pytest.param(
+            2, "20261123T090507Z-wf-X-2.md", id="the_second_attempt_ends_in_2"
+        ),
+        pytest.param(3, "20261123T090507Z-wf-X-3.md", id="the_third_attempt_ends_in_3"),
+        pytest.param(
+            12, "20261123T090507Z-wf-X-12.md", id="the_twelfth_attempt_ends_in_12"
+        ),
+    ],
+)
+def test_unsent_file_name_is_the_stamp_the_slug_and_the_attempt(helper, attempt, want):
+    assert helper.unsent_file_name("20261123T090507Z", "wf-X", attempt) == want
+
+
+def test_utc_stamp_is_the_date_a_T_the_time_and_a_Z(helper):
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+
+    assert helper.utc_stamp(moment) == "20260102T030405Z"
+
+
+def test_could_not_send_saved_names_the_pane_and_the_file(helper):
+    got = helper.could_not_send_saved("P", "/s/rex-review/unsent/a.md")
+
+    assert got == (
+        "review: could not send to pane P; notes saved to "
+        "/s/rex-review/unsent/a.md. Enter to close."
+    )
+
+
+def test_could_not_send_aborted_names_the_pane(helper):
+    got = helper.could_not_send_aborted("P")
+
+    assert got == "review: could not send to pane P. Enter to close."
+
+
+def test_could_not_send_notice_names_the_pane_and_says_nothing_else(helper):
+    assert helper.could_not_send_notice("P") == "review: could not send to pane P"
+
+
+def test_real_now_is_utc_whatever_the_process_timezone(helper, monkeypatch):
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    try:
+        before = time.time()
+        moment = helper.real_now()
+        after = time.time()
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+    assert (moment.utcoffset(), before - 5 <= moment.timestamp() <= after + 5) == (
+        timedelta(0),
+        True,
+    )

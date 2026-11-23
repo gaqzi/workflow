@@ -10,8 +10,21 @@ HELPER_PATH = SKILL_DIR / "scripts" / "review"
 VIM_SCRIPT_PATH = SKILL_DIR / "scripts" / "review.vim"
 
 
+_loaded = []
+
+
 def load_helper():
-    """Load the extensionless python helper as a module."""
+    """The extensionless python helper as a module, loaded once per process.
+
+    One module per process, so the exception classes a fake raises are the
+    ones the helper catches.
+    """
+    if not _loaded:
+        _loaded.append(_load())
+    return _loaded[0]
+
+
+def _load():
     loader = importlib.machinery.SourceFileLoader("rex_review_helper", str(HELPER_PATH))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)

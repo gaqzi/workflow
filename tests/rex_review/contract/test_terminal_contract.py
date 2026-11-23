@@ -13,9 +13,12 @@ Each case shows only what differs from the default world: a session S with
 an asker block P, a second block Q, and a second session T.
 """
 
+from contextlib import suppress
+
 import pytest
 
 from rex_review.contract.worlds import REVIEW_ARGV, FakeWorld, RexWorld
+from rex_review.scripts import load_helper
 
 REVIEW_LABEL = "review: open"
 
@@ -107,3 +110,23 @@ def test_notes_reach_the_named_block_as_a_paste_then_enter_and_no_other_block(wo
     }
 
     assert got == {"asker": "\x1b[200~# T\nT1: cut\x1b[201~\r", "other": ""}
+
+
+def test_sending_notes_to_a_closed_block_fails_with_a_terminal_error(world):
+    world.close_block(world.asker)
+
+    with pytest.raises(load_helper().TerminalError):
+        world.terminal.send_notes_to_asker(world.session, world.asker, "# T\nT1: cut")
+
+
+def test_a_failed_send_to_a_closed_block_leaves_every_block_without_notes(world):
+    world.close_block(world.asker)
+
+    with suppress(load_helper().TerminalError):
+        world.terminal.send_notes_to_asker(world.session, world.asker, "# T\nT1: cut")
+    got = {
+        "other": world.received(world.other_block),
+        "asker": world.received(world.asker),
+    }
+
+    assert got == {"other": "", "asker": ""}

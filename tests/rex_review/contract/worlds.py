@@ -46,6 +46,9 @@ class FakeWorld:
     def received(self, block):
         return self.fake.received(SESSION, block)
 
+    def close_block(self, block):
+        self.fake.close_block(SESSION, block)
+
     def open_review_tab_whose_command_exits(self, label):
         """The fake closes the tab at once, as Rex does when the command exits."""
         tab_id = self.fake.open_review_tab(SESSION, label, REVIEW_ARGV)
@@ -135,6 +138,10 @@ class RexWorld:
             if self.terminal.find_review_tab(self.session) is None:
                 return
             time.sleep(0.1)
+
+    def close_block(self, block):
+        """Closes the block."""
+        subprocess.run(["rex", "block", "close", "-s", self.session, block], check=True)
 
     def close(self):
         subprocess.run(["rex", "kill", self.session, self.other_session], check=False)

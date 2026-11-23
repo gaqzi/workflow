@@ -1,7 +1,8 @@
 " The review window: the file above, read-only; a notes window below.
 " Run by `review edit` through `vim -S`, with REVIEW_HELPER, REVIEW_ITEM,
 " REVIEW_FILE, REVIEW_NOTES and REVIEW_THREAD set. Works in vim and nvim.
-" When vim ends, the helper is told what the quit typed decided: saved or discarded.
+" When vim ends, the helper is told what the quit typed decided: saved, discarded, or
+" abandoned when no quit was typed (hung up or killed).
 
 let s:save_cpo = &cpo
 set cpo&vim
@@ -13,7 +14,7 @@ call setline(1, ['# ' . $REVIEW_THREAD, ''])
 setlocal winfixheight
 call cursor(2, 1)
 let s:notes_buffer = bufnr('%')
-let s:outcome = 'discarded'
+let s:outcome = 'abandoned'
 
 function! s:Write() abort
   call writefile(getbufline(s:notes_buffer, 1, '$'), $REVIEW_NOTES)
@@ -59,9 +60,13 @@ nnoremap <silent> ZQ :ReviewQuit!<CR>
 function! s:End() abort
   let l:output = system(shellescape($REVIEW_HELPER) . ' end '
         \ . shellescape($REVIEW_ITEM) . ' ' . s:outcome)
-  if v:shell_error
-    echo l:output
-    call input('The notes were not sent. Press Enter to close. ')
+  " A dying vim (SIGHUP) has no terminal to prompt on; the helper recorded the failure.
+  if v:shell_error && !(exists('v:dying') && v:dying)
+    let l:prompt = substitute(l:output, '\n\+$', '', '')
+    if l:prompt !~# 'Enter to close\.$'
+      let l:prompt .= ' Enter to close.'
+    endif
+    call input(l:prompt . ' ')
   endif
 endfunction
 

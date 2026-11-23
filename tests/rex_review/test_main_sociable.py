@@ -1,12 +1,14 @@
 """Sociable tests of the helper's coordinators: open, end, edit, through main.
 
-main(argv, env, terminal, helper_path, out, err) -> exit code. argv has no
+main(argv, env, terminal, helper_path, out, err, now=None) -> exit code.
+now is a callable returning an aware UTC datetime; these tests pass a fixed one. argv has no
 program name. The Terminal port is a scripted fake: it answers only what a
 test scripted and fails the test on any other call. The state directory and
 the files are real (tmp_path), since they are not collaborators.
 
 The state of a run is one Outcome: exit code, stdout, stderr, the terminal
-calls, and the item.json of every item in the queue. Item ids are not
+calls, the item.json of every item in the queue, and the files under
+<state>/unsent/ (None while that directory does not exist). Item ids are not
 predictable, so the observer shows an id equal to its directory name as
 "<id>", and a directory under the queue in an argv as "<item>".
 
@@ -23,6 +25,7 @@ import io
 import json
 import os
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -34,6 +37,8 @@ HELPER = "/plugins/rex-review/scripts/review"
 USAGE = "usage: review open <file> --thread <text>"
 ABORT = f"# {THREAD}\nreview: aborted, no notes"
 ITEM_ID = "i1"
+NOW = datetime(2026, 11, 23, 9, 5, 7, tzinfo=timezone.utc)
+STAMP = "20261123T090507Z"
 
 
 class Exec(BaseException):
@@ -76,10 +81,13 @@ class Outcome:
     stderr: str
     terminal_calls: list = field(default_factory=list)
     items: list = field(default_factory=list)
+    unsent: object = None
 
 
 def outcome(**overrides):
-    clean = Outcome(exit_code=0, stdout="", stderr="", terminal_calls=[], items=[])
+    clean = Outcome(
+        exit_code=0, stdout="", stderr="", terminal_calls=[], items=[], unsent=None
+    )
     return replace(clean, **overrides)
 
 
@@ -134,6 +142,23 @@ def environment(tmp_path, **overrides):
     return {k: v for k, v in env.items() if v is not None}
 
 
+def unsent_dir(env):
+    return Path(env["XDG_STATE_HOME"]) / "rex-review" / "unsent"
+
+
+def saved_message(env, name, block="B1"):
+    return (
+        f"review: could not send to pane {block}; "
+        f"notes saved to {unsent_dir(env) / name}. Enter to close.\n"
+    )
+
+
+def store_unsent(env, name, content):
+    """A file an earlier failed send left under <state>/unsent/."""
+    unsent_dir(env).mkdir(parents=True, exist_ok=True)
+    (unsent_dir(env) / name).write_text(content)
+
+
 def queue_dir(env):
     return Path(env["XDG_STATE_HOME"]) / "rex-review" / "S1"
 
@@ -173,18 +198,24 @@ def observe(code, out, err, terminal, env):
             argv = ["<item>" if Path(p).parent == queue else p for p in call[3]]
             call = call[:3] + (argv,)
         calls.append(call)
+    saved = unsent_dir(env)
     return Outcome(
         exit_code=code,
         stdout=out.getvalue(),
         stderr=err.getvalue(),
         terminal_calls=calls,
         items=sorted(items, key=lambda i: i["thread"]),
+        unsent=(
+            {f.name: f.read_text() for f in sorted(saved.iterdir())}
+            if saved.exists()
+            else None
+        ),
     )
 
 
 def run(helper, argv, env, terminal):
     out, err = io.StringIO(), io.StringIO()
-    code = helper.main(argv, env, terminal, HELPER, out, err)
+    code = helper.main(argv, env, terminal, HELPER, out, err, now=lambda: NOW)
     return observe(code, out, err, terminal, env)
 
 
@@ -447,6 +478,70 @@ def test_open_records_a_sent_notice_without_sending_it_again(helper, tmp_path, w
     )
 
 
+def test_open_prints_the_notice_on_stderr_when_the_abort_cannot_be_sent_then_opens(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"))
+    terminal = ScriptedTerminal(
+        find_review_tab=None,
+        send_notes_to_asker=helper.TerminalError("boom"),
+        open_review_tab="w9",
+    )
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
+
+    assert got == opened(
+        workdir,
+        stdout="review: opened wf-B: next\n",
+        stderr="review: could not send to pane B7\n",
+        terminal_calls=[FIND_CALL, send_call(ABORT, block="B7"), OPEN_CALL],
+        items=[
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            item(block="B7", state="aborted", abort_sent=True),
+        ],
+    )
+
+
+def test_open_does_not_retry_the_notice_of_a_failed_discard_it_prints_it_once(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7", state="aborted", abort_sent=False))
+    terminal = ScriptedTerminal(find_review_tab=None, open_review_tab="w9")
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
+
+    assert got == opened(
+        workdir,
+        stdout="review: opened wf-B: next\n",
+        stderr="review: could not send to pane B7\n",
+        items=[
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            item(block="B7", state="aborted", abort_sent=True),
+        ],
+    )
+
+
+def test_open_prints_the_notice_of_a_failed_discard_before_the_already_open_refusal(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7", state="aborted", abort_sent=False))
+    terminal = ScriptedTerminal(
+        find_review_tab=helper.Tab(id="w3", label="review: open")
+    )
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
+
+    assert got == refused(
+        "review: could not send to pane B7\nreview: a review is already open\n",
+        1,
+        terminal_calls=[FIND_CALL],
+        items=[item(block="B7", state="aborted", abort_sent=True)],
+    )
+
+
 def test_end_saved_sends_the_notes_and_marks_the_item_submitted(helper, tmp_path):
     env = environment(tmp_path)
     store(env, item(block="B7"), notes=f"# {THREAD}\nT1: cut step 3\n")
@@ -504,6 +599,16 @@ def test_end_discarded_sends_the_abort_notice_and_records_it(helper, tmp_path):
             item(state="aborted", abort_sent=True),
             id="discarding_an_aborted_item_sends_no_second_notice",
         ),
+        pytest.param(
+            "abandoned",
+            item(state="aborted", abort_sent=True),
+            id="abandoning_an_aborted_item_sends_no_second_notice",
+        ),
+        pytest.param(
+            "abandoned",
+            item(state="submitted"),
+            id="abandoning_a_submitted_item_does_nothing",
+        ),
     ],
 )
 def test_end_leaves_an_item_that_is_no_longer_open_alone(
@@ -518,30 +623,226 @@ def test_end_leaves_an_item_that_is_no_longer_open_alone(
     assert got == outcome(items=[stored])
 
 
-def test_end_keeps_the_item_open_when_the_notes_cannot_be_sent(helper, tmp_path):
+def test_end_saved_keeps_the_notes_in_a_file_when_they_cannot_be_sent(helper, tmp_path):
     env = environment(tmp_path)
-    store(env, item(), notes=f"# {THREAD}\nT1\n")
+    store(env, item(), notes=f"# {THREAD}\nT1: cut step 3\n\n")
     terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
 
     got = run(helper, end_argv(env, "saved"), env, terminal)
 
-    assert (got.exit_code, got.stdout, got.items) == (1, "", [item()])
+    assert got == outcome(
+        exit_code=1,
+        stdout=saved_message(env, f"{STAMP}-wf-X.md"),
+        terminal_calls=[send_call(f"# {THREAD}\nT1: cut step 3")],
+        items=[item(state="unsent")],
+        unsent={f"{STAMP}-wf-X.md": f"# {THREAD}\nT1: cut step 3\n"},
+    )
 
 
-def test_end_says_why_the_notes_could_not_be_sent(helper, tmp_path):
+def test_end_saved_names_the_pane_the_item_recorded(helper, tmp_path):
     env = environment(tmp_path)
-    store(env, item(), notes=f"# {THREAD}\nT1\n")
+    store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
     terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
 
     got = run(helper, end_argv(env, "saved"), env, terminal)
 
-    assert got.stderr.startswith("review: ") and "boom" in got.stderr
+    assert got.stdout == saved_message(env, f"{STAMP}-wf-X.md", block="B7")
+
+
+def test_end_saved_with_only_the_header_saves_the_header_alone(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item(), notes=f"# {THREAD}\n\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert got.unsent == {f"{STAMP}-wf-X.md": f"# {THREAD}\n"}
+
+
+@pytest.mark.parametrize(
+    "existing, saved_as",
+    [
+        pytest.param(
+            [f"{STAMP}-wf-X.md"],
+            f"{STAMP}-wf-X-2.md",
+            id="a_name_that_exists_gets_2",
+        ),
+        pytest.param(
+            [f"{STAMP}-wf-X.md", f"{STAMP}-wf-X-2.md"],
+            f"{STAMP}-wf-X-3.md",
+            id="a_name_and_its_2_that_exist_get_3",
+        ),
+        pytest.param(
+            [f"{STAMP}-wf-X.md", f"{STAMP}-wf-X-3.md"],
+            f"{STAMP}-wf-X-2.md",
+            id="the_first_free_suffix_is_taken",
+        ),
+    ],
+)
+def test_end_saved_never_overwrites_a_file_that_exists(
+    helper, tmp_path, existing, saved_as
+):
+    env = environment(tmp_path)
+    store(env, item(), notes=f"# {THREAD}\nT1\n")
+    for name in existing:
+        store_unsent(env, name, "earlier notes\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert got.unsent == {
+        **{name: "earlier notes\n" for name in existing},
+        saved_as: f"# {THREAD}\nT1\n",
+    }
+
+
+@pytest.mark.parametrize(
+    "thread, name",
+    [
+        pytest.param("../../etc: x", f"{STAMP}-....etc.md", id="a_path_up_the_tree"),
+        pytest.param("/etc/cron.d: x", f"{STAMP}-etccron.d.md", id="an_absolute_path"),
+        pytest.param("..: x", f"{STAMP}-...md", id="two_dots_alone"),
+        pytest.param("///: x", f"{STAMP}-thread.md", id="only_slashes"),
+        pytest.param(
+            "a/b\\c", f"{STAMP}-abc.md", id="slashes_and_a_backslash_without_a_colon"
+        ),
+    ],
+)
+def test_end_saved_keeps_a_thread_with_path_characters_inside_the_unsent_directory(
+    helper, tmp_path, thread, name
+):
+    env = environment(tmp_path)
+    store(env, item(thread=thread), notes=f"# {thread}\nT1\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert got.unsent == {name: f"# {thread}\nT1\n"}
+
+
+def test_end_saved_leaves_no_unsent_directory_when_the_notes_are_sent(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item(), notes=f"# {THREAD}\nT1\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, end_argv(env, "saved"), env, terminal)
+
+    assert got.unsent is None
+
+
+def test_end_discarded_saves_nothing_and_says_the_abort_could_not_be_sent(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"), notes=f"# {THREAD}\nT1: cut step 3\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    got = run(helper, end_argv(env, "discarded"), env, terminal)
+
+    assert got == outcome(
+        exit_code=1,
+        stdout="review: could not send to pane B7. Enter to close.\n",
+        terminal_calls=[send_call(ABORT, block="B7")],
+        items=[item(block="B7", state="aborted", abort_sent=True)],
+    )
+
+
+def test_end_abandoned_sends_the_abort_notice_and_records_it(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item(), notes=f"# {THREAD}\nT1: cut step 3\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+
+    got = run(helper, end_argv(env, "abandoned"), env, terminal)
+
+    assert got == outcome(
+        terminal_calls=[send_call(ABORT)],
+        items=[item(state="aborted", abort_sent=True)],
+    )
+
+
+def test_end_abandoned_leaves_the_failed_abort_for_the_next_command_to_report(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"), notes=f"# {THREAD}\nT1: cut step 3\n")
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    got = run(helper, end_argv(env, "abandoned"), env, terminal)
+
+    assert got == outcome(
+        exit_code=1,
+        stdout="review: could not send to pane B7. Enter to close.\n",
+        terminal_calls=[send_call(ABORT, block="B7")],
+        items=[item(block="B7", state="aborted", abort_sent=False)],
+    )
+
+
+def test_a_failed_discard_was_shown_in_the_tab_so_the_next_open_prints_nothing_for_it(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
+    run(
+        helper,
+        end_argv(env, "discarded"),
+        env,
+        ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom")),
+    )
+    terminal = ScriptedTerminal(find_review_tab=None, open_review_tab="w9")
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
+
+    assert got == opened(
+        workdir,
+        stdout="review: opened wf-B: next\n",
+        items=[
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            item(block="B7", state="aborted", abort_sent=True),
+        ],
+    )
+
+
+def test_a_failed_abandon_is_reported_on_stderr_by_the_next_open_without_a_resend(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"), notes=f"# {THREAD}\nT1\n")
+    run(
+        helper,
+        end_argv(env, "abandoned"),
+        env,
+        ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom")),
+    )
+    terminal = ScriptedTerminal(find_review_tab=None, open_review_tab="w9")
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
+
+    assert got == opened(
+        workdir,
+        stdout="review: opened wf-B: next\n",
+        stderr="review: could not send to pane B7\n",
+        items=[
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            item(block="B7", state="aborted", abort_sent=True),
+        ],
+    )
+
+
+@pytest.mark.parametrize("word", ["bogus", "", "Abandoned", "saved discarded"])
+def test_end_with_any_other_word_is_the_usage_line(helper, tmp_path, word):
+    env = environment(tmp_path)
+    store(env, item(), notes=f"# {THREAD}\nT1\n")
+    terminal = ScriptedTerminal()
+
+    got = run(helper, end_argv(env, word), env, terminal)
+
+    assert got == refused(USAGE + "\n", 2, items=[item()])
 
 
 def exec_edit(helper, tmp_path, monkeypatch, fake_execvp):
     """Run `edit` with os.execvp replaced and os.environ the env main is given."""
     env = environment(tmp_path)
-    directory = store(env, item(file="/work/plan.md"))
+    directory = store(env, item(file="/work/plan.md", block="B7"))
     monkeypatch.setattr(os, "environ", env)
     monkeypatch.setattr(os, "execvp", fake_execvp)
     out, err = io.StringIO(), io.StringIO()
@@ -610,6 +911,32 @@ def test_edit_ends_the_review_as_aborted_when_vim_cannot_run(
     assert observe(code, out, err, terminal, env) == refused(
         "review: cannot run vim: no vim here\n",
         1,
-        terminal_calls=[send_call(ABORT)],
-        items=[item(file="/work/plan.md", state="aborted", abort_sent=True)],
+        terminal_calls=[send_call(ABORT, block="B7")],
+        items=[
+            item(file="/work/plan.md", block="B7", state="aborted", abort_sent=True)
+        ],
+    )
+
+
+def test_edit_says_on_stderr_that_the_abort_could_not_be_sent_when_vim_cannot_run(
+    helper, tmp_path, monkeypatch
+):
+    def vim_missing(file, args):
+        raise FileNotFoundError("no vim here")
+
+    env, directory, _, out, err = exec_edit(helper, tmp_path, monkeypatch, vim_missing)
+    terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+
+    code = helper.main(
+        ["edit", str(directory)], env, terminal, HELPER, out, err, now=lambda: NOW
+    )
+
+    assert observe(code, out, err, terminal, env) == refused(
+        "review: cannot run vim: no vim here\n"
+        "review: could not send to pane B7. Enter to close.\n",
+        1,
+        terminal_calls=[send_call(ABORT, block="B7")],
+        items=[
+            item(file="/work/plan.md", block="B7", state="aborted", abort_sent=True)
+        ],
     )

@@ -25,10 +25,24 @@ the asking pane.
   id.
 - The outcome is decided by the quit typed, not by file state: `:w`/`ZZ`
   and a plain `:q` on unmodified notes are saved; `:q!`/`ZQ` are discarded;
-  vim killed or hung up is discarded. Saved submits the notes; discarded
-  sends the abort notice. A tab closed by hand counts as an abort, noticed
-  at the next `review open`. The notice is sent once: sent first, recorded
-  after, so a failed send is retried.
+  vim killed or hung up is abandoned. Saved submits the notes; discarded
+  and abandoned send the abort notice. A tab closed by hand counts as an abort, noticed
+  at the next `review open`. The notice is sent once, and no send is ever
+  retried.
+- A send that fails (a closed pane) is shown, not retried. Saved notes are
+  written to `<state>/unsent/<UTC stamp>-<slug>.md` (exclusive create, so no
+  file is overwritten; slug from the thread up to its first colon, only
+  `[A-Za-z0-9._-]`, capped at 100) with a trailing newline, and the tab
+  shows `review: could not send to pane P; notes saved to <file>. Enter to
+  close.` A failed abort notice saves nothing; the tab shows
+  `review: could not send to pane P. Enter to close.` A failed
+  `end discarded` (a typed `:q!`/`ZQ`) is shown in the tab and final: the
+  item is aborted with the notice counted as sent. Only a failed `end
+  abandoned` (no quit typed: hung up or killed vim) leaves the item aborted
+  with the notice unsent, so the next `review` command prints `review: could
+  not send to pane P` on stderr (without resending) and does its own job.
+  A vim dying from a signal (`v:dying`) never prompts: the failure is already
+  recorded for the next command. The pane in these messages is always the item's recorded block. Saved files are never deleted.
 - Every `review open` looks for the review tab first, before creating
   anything. A review tab present, with or without an open item, refuses
   with `review: a review is already open`. Open items with no tab get their

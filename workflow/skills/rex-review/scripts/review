@@ -10,7 +10,11 @@ or the tab is closed by hand, the asking pane gets "review: aborted, no
 notes" under the same header. `open` never waits for the review.
 
 Internal, run by the tab and by review.vim: `review edit <item-dir>` and
-`review end <item-dir> saved|discarded`.
+`review end <item-dir> saved|discarded|abandoned`. The human's typed
+quit ends as saved or discarded; abandoned is vim gone without a quit typed
+(hung up or killed). A failed abort notice is shown in the tab and final for
+discarded; for abandoned no tab is left to show it, so the next command
+reports it on stderr.
 
 Every message printed starts with "review: ". Only RexTerminal names rex.
 Python 3.9, standard library only.
@@ -24,6 +28,7 @@ import subprocess
 import sys
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 USAGE = "usage: review open <file> --thread <text>"
@@ -112,6 +117,36 @@ def session_key(session):
 def state_root(env):
     base = env.get("XDG_STATE_HOME") or str(Path(env.get("HOME", "")) / ".local/state")
     return Path(base) / "rex-review"
+
+
+def unsent_slug(thread):
+    """The part of a thread fit for a file name: safe characters before the first colon."""
+    slug = re.sub(r"[^A-Za-z0-9._-]", "", thread.split(":", 1)[0])[:100]
+    return slug or "thread"
+
+
+def unsent_file_name(stamp, slug, attempt):
+    suffix = "" if attempt == 1 else f"-{attempt}"
+    return f"{stamp}-{slug}{suffix}.md"
+
+
+def utc_stamp(moment):
+    return moment.strftime("%Y%m%dT%H%M%SZ")
+
+
+def could_not_send_saved(block, path):
+    return (
+        f"review: could not send to pane {block}; notes saved to {path}. "
+        "Enter to close."
+    )
+
+
+def could_not_send_aborted(block):
+    return f"review: could not send to pane {block}. Enter to close."
+
+
+def could_not_send_notice(block):
+    return f"review: could not send to pane {block}"
 
 
 def is_review_label(label):
@@ -220,31 +255,69 @@ def queue_items(queue):
     return [(d, read_item(d)) for d in sorted(queue.iterdir()) if d.is_dir()]
 
 
-def send_abort_notice(terminal, directory, item):
-    """Send first, record after: a failed send leaves the notice to be retried."""
+def try_send(terminal, item, message):
+    """True when the message reached the asking pane."""
+    try:
+        terminal.send_notes_to_asker(item["session"], item["block"], message)
+    except TerminalError:
+        return False
+    return True
+
+
+def save_unsent(unsent, thread, message, now):
+    """Write the message to a new file under unsent; never replaces a file."""
+    try:
+        unsent.mkdir(parents=True, exist_ok=True)
+        stamp, slug = utc_stamp(now()), unsent_slug(thread)
+        attempt = 1
+        while True:
+            path = unsent / unsent_file_name(stamp, slug, attempt)
+            try:
+                with open(path, "x", encoding="utf-8") as handle:
+                    handle.write(message + "\n")
+            except FileExistsError:
+                attempt += 1
+                continue
+            return path
+    except OSError as err:
+        raise StateError(f"cannot save the notes under {unsent}: {err}") from err
+
+
+def settle_item(terminal, directory, item, err):
+    """Send the abort notice of an item the tab left behind, once; no retry."""
     if not item["abort_sent"]:
-        terminal.send_notes_to_asker(
-            item["session"], item["block"], abort_message(item["thread"])
+        sent = item["state"] == "open" and try_send(
+            terminal, item, abort_message(item["thread"])
         )
+        if not sent:
+            print(could_not_send_notice(item["block"]), file=err)
     write_item(directory, {**item, "state": "aborted", "abort_sent": True})
 
 
-def end_item(terminal, directory, outcome):
+def end_item(terminal, directory, outcome, unsent, now):
+    """Returns the message to show when the send failed, else None."""
     item = read_item(directory)
     if item["state"] != "open":
-        return
+        return None
     if outcome == "saved":
         notes = directory / "notes.md"
         try:
             text = notes.read_text(encoding="utf-8")
         except OSError as err:
             raise StateError(f"cannot read {notes}: {err}") from err
-        terminal.send_notes_to_asker(
-            item["session"], item["block"], notes_message(text, item["thread"])
-        )
-        write_item(directory, {**item, "state": "submitted"})
-    else:
-        send_abort_notice(terminal, directory, item)
+        message = notes_message(text, item["thread"])
+        if try_send(terminal, item, message):
+            write_item(directory, {**item, "state": "submitted"})
+            return None
+        path = save_unsent(unsent, item["thread"], message, now)
+        write_item(directory, {**item, "state": "unsent"})
+        return could_not_send_saved(item["block"], path)
+    sent = try_send(terminal, item, abort_message(item["thread"]))
+    shown_in_tab = outcome == "discarded"
+    write_item(
+        directory, {**item, "state": "aborted", "abort_sent": sent or shown_in_tab}
+    )
+    return None if sent else could_not_send_aborted(item["block"])
 
 
 def parse_open_args(args):
@@ -297,19 +370,20 @@ def open_refusal(args, env):
     return None, (file, thread)
 
 
-def settle_earlier_reviews(terminal, queue, session):
+def settle_earlier_reviews(terminal, queue, session, err):
     """Send the abort notice of each open review whose tab is gone.
 
     Returns True when a review tab is there, whether or not an item is open.
     """
     tab = terminal.find_review_tab(session)
     for directory, item in queue_items(queue):
-        if item["state"] != "open":
-            continue
-        if needs_abort_notice(item["state"], item["abort_sent"], tab is not None):
-            send_abort_notice(terminal, directory, item)
-        elif tab is None:
-            write_item(directory, {**item, "state": "aborted"})
+        if (
+            item["state"] == "aborted"
+            and not item["abort_sent"]
+            or item["state"] == "open"
+            and tab is None
+        ):
+            settle_item(terminal, directory, item, err)
     return tab is not None
 
 
@@ -320,7 +394,7 @@ def open_review(args, env, terminal, helper_path, out, err):
     file, thread = parsed
     session, block = env["REX_SESSION"], env["REX_BLOCK"]
     queue = state_root(env) / session_key(session)
-    if settle_earlier_reviews(terminal, queue, session):
+    if settle_earlier_reviews(terminal, queue, session, err):
         return refuse(Refusal("review: a review is already open", 1), err)
     directory = queue / uuid.uuid4().hex[:12]
     directory.mkdir(parents=True)
@@ -348,7 +422,7 @@ def open_review(args, env, terminal, helper_path, out, err):
     return 0
 
 
-def edit_review(directory, terminal, helper_path, err):
+def edit_review(directory, terminal, helper_path, unsent, now, err):
     item = read_item(directory)
     os.environ.update(
         {
@@ -364,20 +438,40 @@ def edit_review(directory, terminal, helper_path, err):
         os.execvp("vim", ["vim", "-S", vim_script, "--", item["file"]])
     except OSError as error:
         print(f"review: cannot run vim: {error}", file=err)
-        end_item(terminal, directory, "discarded")
+        failure = end_item(terminal, directory, "discarded", unsent, now)
+        if failure:
+            print(failure, file=err)
         return 1
     return 0
 
 
-def main(argv, env, terminal, helper_path, out, err):
+def real_now():
+    return datetime.now(timezone.utc)
+
+
+def main(argv, env, terminal, helper_path, out, err, now=None):
+    now = now or real_now
+    unsent = state_root(env) / "unsent"
     command = argv[0] if argv else None
     try:
         if command == "open":
             return open_review(argv[1:], env, terminal, helper_path, out, err)
         if command == "edit" and len(argv) == 2:
-            return edit_review(Path(argv[1]), terminal, helper_path, err)
-        if command == "end" and len(argv) == 3 and argv[2] in ("saved", "discarded"):
-            end_item(terminal, Path(argv[1]), argv[2])
+            return edit_review(Path(argv[1]), terminal, helper_path, unsent, now, err)
+        if (
+            command == "end"
+            and len(argv) == 3
+            and argv[2]
+            in (
+                "saved",
+                "discarded",
+                "abandoned",
+            )
+        ):
+            failure = end_item(terminal, Path(argv[1]), argv[2], unsent, now)
+            if failure:
+                print(failure, file=out)
+                return 1
             return 0
     except (TerminalError, StateError) as error:
         print(f"review: {error}", file=err)

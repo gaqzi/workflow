@@ -19,9 +19,9 @@ COLUMNS = 80
 
 
 class TtySession:
-    def __init__(self, argv, env, cwd):
+    def __init__(self, argv, env, cwd, columns=COLUMNS):
         master, slave = pty.openpty()
-        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLUMNS, 0, 0))
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, columns, 0, 0))
         self._master = master
         self._seen = ""
         self._process = subprocess.Popen(
@@ -41,6 +41,12 @@ class TtySession:
             left = deadline - time.monotonic()
             assert left > 0, f"never saw {text!r}; saw {self._seen[-400:]!r}"
             self._read(left)
+
+    def seen(self):
+        return self._seen
+
+    def running(self):
+        return self._process.poll() is None
 
     def send(self, text):
         os.write(self._master, text.encode())
