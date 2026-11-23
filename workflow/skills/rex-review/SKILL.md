@@ -20,6 +20,10 @@ out of your context. Their notes come back as their next message.
    <absolute path>/scripts/review open <file> --thread "<story id>: <what is reviewed>"
    ```
 
+   The thread holds only letters, digits, spaces and `. , : - _ / # ' "`;
+   leave other punctuation out (story titles often hold `?`, `!`, `&` or
+   parentheses).
+
    To open a review, call only this helper; never call rex
    yourself.
 3. Exit 0: end the turn with no further tool calls, because the human's

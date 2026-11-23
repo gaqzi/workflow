@@ -83,12 +83,57 @@ def test_a_plain_thread_is_valid(helper):
 @pytest.mark.parametrize(
     "thread",
     [
+        pytest.param("abcXYZ019", id="letters_and_digits_are_valid"),
+        pytest.param("a b", id="a_space_is_valid"),
+        pytest.param("a.b", id="a_full_stop_is_valid"),
+        pytest.param("a,b", id="a_comma_is_valid"),
+        pytest.param("a:b", id="a_colon_is_valid"),
+        pytest.param("a-b", id="a_hyphen_is_valid"),
+        pytest.param("a_b", id="an_underscore_is_valid"),
+        pytest.param("a/b", id="a_slash_is_valid"),
+        pytest.param("a#1", id="a_hash_is_valid"),
+        pytest.param("it's", id="a_single_quote_is_valid"),
+        pytest.param('say "hi"', id="a_double_quote_is_valid"),
+        pytest.param("caf\u00e9", id="a_non_ascii_letter_is_valid"),
+    ],
+)
+def test_a_thread_of_allowed_characters_is_valid(helper, thread):
+    assert helper.thread_is_valid(thread) is True
+
+
+@pytest.mark.parametrize(
+    "thread",
+    [
         pytest.param(None, id="a_missing_thread_is_invalid"),
         pytest.param("", id="an_empty_thread_is_invalid"),
         pytest.param("a\nb", id="a_thread_with_a_newline_is_invalid"),
         pytest.param("a\rb", id="a_thread_with_a_carriage_return_is_invalid"),
         pytest.param("a\x1bb", id="a_thread_with_escape_is_invalid"),
         pytest.param("a\x1b[201~b", id="a_thread_that_closes_the_paste_is_invalid"),
+        pytest.param("a; cmd", id="a_thread_with_a_semicolon_is_invalid"),
+        pytest.param("a | b", id="a_thread_with_a_pipe_is_invalid"),
+        pytest.param("a & b", id="a_thread_with_an_ampersand_is_invalid"),
+        pytest.param("a$b", id="a_thread_with_a_dollar_is_invalid"),
+        pytest.param("a`b", id="a_thread_with_a_backtick_is_invalid"),
+        pytest.param("a<b", id="a_thread_with_a_less_than_is_invalid"),
+        pytest.param("a>b", id="a_thread_with_a_greater_than_is_invalid"),
+        pytest.param("a*b", id="a_thread_with_an_asterisk_is_invalid"),
+        pytest.param("a?b", id="a_thread_with_a_question_mark_is_invalid"),
+        pytest.param("a!b", id="a_thread_with_an_exclamation_mark_is_invalid"),
+        pytest.param("a\\b", id="a_thread_with_a_backslash_is_invalid"),
+        pytest.param("a{b}", id="a_thread_with_braces_is_invalid"),
+        pytest.param("a[b]", id="a_thread_with_brackets_is_invalid"),
+        pytest.param("a~b", id="a_thread_with_a_tilde_is_invalid"),
+        pytest.param("a%b", id="a_thread_with_a_percent_is_invalid"),
+        pytest.param("a@b", id="a_thread_with_an_at_sign_is_invalid"),
+        pytest.param("a^b", id="a_thread_with_a_caret_is_invalid"),
+        pytest.param("a=b", id="a_thread_with_an_equals_sign_is_invalid"),
+        pytest.param("a+b", id="a_thread_with_a_plus_is_invalid"),
+        pytest.param("a\tb", id="a_thread_with_a_tab_is_invalid"),
+        pytest.param("a\u2713b", id="a_thread_with_a_non_letter_symbol_is_invalid"),
+        pytest.param("(", id="a_thread_of_an_opening_parenthesis_is_invalid"),
+        pytest.param(")", id="a_thread_of_a_closing_parenthesis_is_invalid"),
+        pytest.param("/(e:'cmd':)", id="a_thread_with_a_glob_qualifier_is_invalid"),
     ],
 )
 def test_a_bad_thread_is_invalid(helper, thread):

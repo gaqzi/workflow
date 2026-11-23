@@ -98,6 +98,12 @@ the asking pane.
 - The file argument of `open` and `replace` is refused as usage (exit 2) when its
   absolute path has a control character (below 0x20 or 0x7f), before the
   existence check: the path is pasted into a terminal.
+- `--thread` is refused as usage (exit 2), before any terminal action or write,
+  unless it is non-empty and holds only letters (Unicode, `str.isalpha`),
+  digits, space and `. , : - _ / # ' "`. The thread is pasted into a
+  terminal, so everything else, tab included, is refused. Parentheses are
+  out because interactive zsh expands the header's arguments and a glob
+  qualifier such as `/(e:'cmd':)` runs its code.
 - The skill's settings snippet needs an absolute path: a `~` exclusion
   does not match an absolute-path call (wf-yji0).
 - The review tab is placed right of the requesting pane's tab (the

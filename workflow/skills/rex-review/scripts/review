@@ -172,10 +172,13 @@ class RunResult:
     stderr: str
 
 
+THREAD_CHARACTERS = frozenset("0123456789 .,:-_/#'\"")
+
+
 def thread_is_valid(thread):
     if not thread:
         return False
-    return not any(bad in thread for bad in ("\n", "\r", "\x1b"))
+    return all(char.isalpha() or char in THREAD_CHARACTERS for char in thread)
 
 
 def file_path_is_valid(path):

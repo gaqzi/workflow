@@ -842,6 +842,13 @@ def test_a_tab_closed_by_hand_is_replaced_with_a_label_for_the_session_of_the_pr
             id="a_thread_that_closes_the_paste_is_the_usage_line",
         ),
         pytest.param(
+            open_argv(thread="a; cmd"),
+            {},
+            USAGE + "\n",
+            2,
+            id="a_thread_with_a_shell_metacharacter_is_the_usage_line",
+        ),
+        pytest.param(
             ["open", "--thread", THREAD],
             {},
             USAGE + "\n",
