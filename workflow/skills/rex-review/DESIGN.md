@@ -89,6 +89,14 @@ the asking pane.
   it, not the promoted item's), `rex window move ... --after
   <block.window_id>`. Later requests do not move it. A placement failure is a warning on stderr; the tab and
   item stay open.
+- `gc` in the notes window shows the pane that asked: review.vim runs the
+  helper's `show <item-dir>`, which inspects the item's block for its
+  window, runs `rex do session.select`, then `rex focus`. It needs Remote
+  Control on in Rex (a one-time human step, in SKILL.md). Stderr "not
+  accepting actions" on any step is RemoteControlOff; "not found" on the
+  inspect or focus step is PaneGone (on select it is a plain error). Both
+  print a `review: ` message to stdout and exit 1; vim shows it as an error
+  message. Any other failure is reported on stderr, exit 1.
 
 ## Not verified
 
@@ -97,4 +105,7 @@ the asking pane.
   real-rex run is wf-61gh / wf-cj8y.
 - rex's JSON shape for `block inspect --json` (`block.window_id`), and
   `rex window move --after`.
+- `rex do session.select` and `rex focus`, and that their stderr says
+  "not found" for a gone pane and "not accepting actions" with Remote
+  Control off.
 - Whether the auto-mode classifier lets the helper's calls through.

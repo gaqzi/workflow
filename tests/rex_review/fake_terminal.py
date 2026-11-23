@@ -9,14 +9,20 @@ nothing. A tab can be relabeled by id; relabeling a tab that does not exist
 raises the same error and changes nothing. Tabs have an order and a pane (block) can be put in a tab, so a tab
 can be placed right after the tab that holds a block; placing after a block
 that is in no tab, or is closed, raises the same error and changes nothing.
-Nothing else is modelled: no layout inside a tab, no focus changes.
+Showing a pane makes the tab that holds the block the session's active
+tab. A block that is closed or in no tab raises PaneGone and changes nothing;
+that check comes first. Then, when Remote Control has been turned off, it
+raises RemoteControlOff and changes nothing. Both are subclasses of the
+helper's TerminalError.
+Nothing else is modelled: no layout inside a tab, no focus changes beyond the
+active tab.
 
 The state lives in a file because the helper and the vim it starts are
 separate processes. The file is created by the first change, never by
 reading, so a test can show that a refused command left the state alone.
 
-Observers (tabs, active_tab, received, snapshot) and close_tab and
-close_block are for tests: real Rex closes a tab when its command exits.
+Observers (tabs, active_tab, received, snapshot) and close_tab,
+close_block and turn_remote_control_off are for tests: real Rex closes a tab when its command exits.
 """
 
 import fcntl
@@ -121,6 +127,30 @@ class FakeTerminal:
             others = [t for t in known["tabs"] if t["id"] != tab_id]
             at = next(i for i, t in enumerate(others) if t["id"] == asker_tab)
             known["tabs"] = others[: at + 1] + [moving] + others[at + 1 :]
+
+    def show_pane(self, session, block):
+        with self._changing() as state:
+            known = self._session(state, session)
+            tab_id = known["panes"].get(block)
+            if block in known["closed"] or tab_id is None:
+                # imported late, as in send_notes_to_asker
+                from rex_review.scripts import load_helper
+
+                raise load_helper().PaneGone(
+                    f"rex block inspect failed: block target {block!r} not found"
+                )
+            if state.get("remote_control_off"):
+                from rex_review.scripts import load_helper
+
+                raise load_helper().RemoteControlOff(
+                    "rex do failed: Rex.app is not accepting actions"
+                )
+            known["active"] = tab_id
+
+    def turn_remote_control_off(self):
+        """Test setup: showing a pane fails (after the pane check) and changes nothing."""
+        with self._changing() as state:
+            state["remote_control_off"] = True
 
     def tabs(self, session):
         known = self._read()["sessions"].get(session)

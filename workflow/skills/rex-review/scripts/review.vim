@@ -4,7 +4,8 @@
 " When vim ends, the helper is told what the quit typed decided: saved, discarded, or
 " abandoned when no quit was typed (hung up or killed).
 " In the notes window Ctrl-D/U/E/Y scroll the file above, and + / - grow or shrink
-" the notes window by 3 rows, keeping 3 rows for each window.
+" the notes window by 3 rows, keeping 3 rows for each window. gc in the notes
+" window shows the pane that asked, through the helper's show command.
 
 let s:save_cpo = &cpo
 set cpo&vim
@@ -91,6 +92,17 @@ nnoremap <buffer> <silent> <C-e> :call <SID>ScrollTop("\<lt>C-e>", 1)<CR>
 nnoremap <buffer> <silent> <C-y> :call <SID>ScrollTop("\<lt>C-y>", 1)<CR>
 nnoremap <buffer> <silent> + :call <SID>ResizeNotes(1)<CR>
 nnoremap <buffer> <silent> - :call <SID>ResizeNotes(-1)<CR>
+
+function! s:ShowAsker() abort
+  let l:output = system(shellescape($REVIEW_HELPER) . ' show ' . shellescape($REVIEW_ITEM))
+  if v:shell_error
+    echohl ErrorMsg
+    echomsg substitute(l:output, '\n\+$', '', '')
+    echohl None
+  endif
+endfunction
+
+nnoremap <buffer> <silent> gc :call <SID>ShowAsker()<CR>
 
 function! s:End() abort
   let l:output = system(shellescape($REVIEW_HELPER) . ' end '

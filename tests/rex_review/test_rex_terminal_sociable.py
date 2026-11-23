@@ -230,3 +230,115 @@ def test_label_tab_fails_when_rex_exits_non_zero(helper):
 
     with pytest.raises(helper.TerminalError):
         helper.RexTerminal(runner).label_tab("S1", "w9", "review: proj (2)")
+
+
+def ok(helper, stdout=""):
+    return helper.RunResult(code=0, stdout=stdout, stderr="")
+
+
+def failed(helper, stderr):
+    return helper.RunResult(code=1, stdout="", stderr=stderr)
+
+
+NOT_ACCEPTING = (
+    "Error: Rex.app is not accepting actions. "
+    "Turn on Remote Control in its Settings under Rex Server."
+)
+NOT_FOUND = "Error: block B1 not found"
+
+INSPECT_CALL = (["rex", "block", "inspect", "-s", "S1", "B1", "--json"], None)
+SELECT_CALL = (
+    ["rex", "do", "session.select", "session_id=S1", "window_id=w2"],
+    None,
+)
+FOCUS_CALL = (["rex", "focus", "-s", "S1", "B1"], None)
+
+
+def test_show_pane_inspects_the_block_selects_its_window_then_focuses_the_block(
+    helper,
+):
+    runner = ScriptedRunner(ok(helper, INSPECT), ok(helper), ok(helper))
+
+    helper.RexTerminal(runner).show_pane("S1", "B1")
+
+    assert runner.calls == [INSPECT_CALL, SELECT_CALL, FOCUS_CALL]
+
+
+SHOW_FAILURES = [
+    pytest.param(
+        [lambda h: failed(h, NOT_ACCEPTING)],
+        "RemoteControlOff",
+        1,
+        id="inspect_not_accepting_actions",
+    ),
+    pytest.param(
+        [lambda h: ok(h, INSPECT), lambda h: failed(h, NOT_ACCEPTING)],
+        "RemoteControlOff",
+        2,
+        id="select_not_accepting_actions",
+    ),
+    pytest.param(
+        [
+            lambda h: ok(h, INSPECT),
+            lambda h: ok(h),
+            lambda h: failed(h, NOT_ACCEPTING),
+        ],
+        "RemoteControlOff",
+        3,
+        id="focus_not_accepting_actions",
+    ),
+    pytest.param(
+        [lambda h: failed(h, NOT_FOUND)],
+        "PaneGone",
+        1,
+        id="inspect_not_found",
+    ),
+    pytest.param(
+        [lambda h: ok(h, INSPECT), lambda h: ok(h), lambda h: failed(h, NOT_FOUND)],
+        "PaneGone",
+        3,
+        id="focus_not_found",
+    ),
+    pytest.param(
+        [lambda h: ok(h, INSPECT), lambda h: failed(h, NOT_FOUND)],
+        "TerminalError",
+        2,
+        id="select_not_found_is_not_a_gone_pane",
+    ),
+    pytest.param(
+        [lambda h: failed(h, "boom")],
+        "TerminalError",
+        1,
+        id="inspect_fails_otherwise",
+    ),
+    pytest.param(
+        [lambda h: ok(h, INSPECT), lambda h: failed(h, "boom")],
+        "TerminalError",
+        2,
+        id="select_fails_otherwise",
+    ),
+    pytest.param(
+        [lambda h: ok(h, INSPECT), lambda h: ok(h), lambda h: failed(h, "boom")],
+        "TerminalError",
+        3,
+        id="focus_fails_otherwise",
+    ),
+    pytest.param(
+        [lambda h: ok(h, "found")],
+        "TerminalError",
+        1,
+        id="inspect_prints_no_json",
+    ),
+]
+
+
+@pytest.mark.parametrize(("results", "raised", "calls_made"), SHOW_FAILURES)
+def test_show_pane_raises_the_error_its_failure_means_and_makes_no_later_call(
+    helper, results, raised, calls_made
+):
+    runner = ScriptedRunner(*[result(helper) for result in results])
+
+    with pytest.raises(helper.TerminalError) as caught:
+        helper.RexTerminal(runner).show_pane("S1", "B1")
+
+    assert (caught.type, len(runner.calls)) == (getattr(helper, raised), calls_made)

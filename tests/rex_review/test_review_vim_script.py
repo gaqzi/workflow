@@ -123,13 +123,18 @@ def workdir(tmp_path):
         "".join(f"plan line {n}\n" for n in range(1, 201))
     )
     stub = tmp_path / "helper-stub"
-    stub.write_text('#!/bin/sh\necho "$@" >> "$STUB_LOG"\n')
+    stub.write_text(
+        '#!/bin/sh\necho "$@" >> "$STUB_LOG"\n'
+        '[ "$1" = show ] || exit 0\n'
+        '[ -n "$STUB_MESSAGE" ] && echo "$STUB_MESSAGE"\n'
+        "exit ${STUB_EXIT:-0}\n"
+    )
     stub.chmod(0o755)
     (tmp_path / "probe.vim").write_text(PROBE)
     return tmp_path
 
 
-def run_editor(editor, workdir, extra_args, keys="", thread=THREAD):
+def run_editor(editor, workdir, extra_args, keys="", thread=THREAD, stub_env=None):
     (workdir / "keys").write_text(keys)
     env = {
         "PATH": os.environ["PATH"],
@@ -143,6 +148,7 @@ def run_editor(editor, workdir, extra_args, keys="", thread=THREAD):
         "REVIEW_THREAD": thread,
         "STUB_LOG": str(workdir / "calls.log"),
         "PROBE_OUT": str(workdir / "probe.json"),
+        **(stub_env or {}),
     }
     common = {
         "vim": ["vim", "-N", "-u", "NONE", "-i", "NONE", "-n", "--not-a-term"],
@@ -195,6 +201,94 @@ def observe_ending(editor, workdir, keys):
         calls=log.read_text().splitlines() if log.exists() else [],
         stayed_open=marker.exists(),
     )
+
+
+@dataclass(frozen=True)
+class Jump:
+    calls: list
+    stayed_open: bool
+    notes: list
+    messages: list
+
+
+def jump(**overrides):
+    clean = Jump(
+        calls=[f"show {ITEM}", end_call("discarded")],
+        stayed_open=True,
+        notes=[f"# {THREAD}", "T1: cut step 3"],
+        messages=[],
+    )
+    return replace(clean, **overrides)
+
+
+TYPE_NOTES_THEN_JUMP = "iT1: cut step 3\x1bgc\x1b"
+
+
+def observe_jump(editor, workdir, stub_env=None):
+    """Type notes, press gc, then report what the helper saw and what vim kept.
+
+    The marker proves vim read on after gc; the final :qa! only ends the run,
+    which is why the discarded end call is in the clean Jump.
+    """
+    marker = workdir / "still-open"
+    notes = workdir / "notes-seen"
+    messages = workdir / "messages-seen"
+    keys = (
+        f"{TYPE_NOTES_THEN_JUMP}"
+        f':call writefile(["open"], "{marker}")\r'
+        f':call writefile(getbufline(bufnr("%"), 1, "$"), "{notes}")\r'
+        f":redir! > {messages}\r:silent messages\r:redir END\r"
+        ":qa!\r"
+    )
+    run_editor(editor, workdir, [], keys=keys, stub_env=stub_env)
+    log = workdir / "calls.log"
+    return Jump(
+        calls=log.read_text().splitlines() if log.exists() else [],
+        stayed_open=marker.exists(),
+        notes=notes.read_text().splitlines() if notes.exists() else [],
+        messages=[
+            line
+            for line in messages.read_text().splitlines()
+            if line.startswith("review:")
+        ]
+        if messages.exists()
+        else [],
+    )
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_gc_in_the_notes_window_shows_the_pane_through_the_helper_and_keeps_the_notes(
+    editor, workdir
+):
+    got = observe_jump(editor, workdir)
+
+    assert got == jump()
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_gc_shows_what_the_helper_printed_when_it_fails(editor, workdir):
+    stub_env = {"STUB_EXIT": "1", "STUB_MESSAGE": "review: pane P is gone"}
+
+    got = observe_jump(editor, workdir, stub_env)
+
+    assert got == jump(messages=["review: pane P is gone"])
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_gc_is_mapped_in_the_notes_window_only(editor, workdir):
+    out = workdir / "maps.json"
+    keys = (
+        ":call win_execute(win_getid(1), "
+        '\'let g:top = get(maparg("gc", "n", 0, 1), "buffer", 0)\')\r'
+        ":call writefile([json_encode({"
+        "'notes': get(maparg('gc', 'n', 0, 1), 'buffer', 0), "
+        f"'top': g:top}})], '{out}')\r"
+        ":qa!\r"
+    )
+
+    run_editor(editor, workdir, [], keys=keys)
+
+    assert json.loads(out.read_text()) == {"notes": 1, "top": 0}
 
 
 @pytest.mark.parametrize("editor", EDITORS)

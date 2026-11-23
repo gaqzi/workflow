@@ -82,6 +82,9 @@ class ScriptedTerminal:
     def label_tab(self, session, tab_id, label):
         return self._answer(("label_tab", session, tab_id, label))
 
+    def show_pane(self, session, block):
+        return self._answer(("show_pane", session, block))
+
 
 class ScriptedVim:
     """Runs the next scripted step on each call; any call beyond them fails the test.
@@ -1890,3 +1893,84 @@ def test_edit_warns_and_goes_on_when_the_tab_cannot_be_labeled(
             second(workdir, state="submitted"),
         ],
     )
+
+
+def show_argv(env, item_id=ITEM_ID):
+    return ["show", str(queue_dir(env) / item_id)]
+
+
+def show_call(block="B1"):
+    return ("show_pane", "S1", block)
+
+
+def test_show_asks_the_terminal_to_show_the_pane_that_queued_the_item_and_prints_nothing(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item(), notes=f"# {THREAD}\nT1: cut step 3\n")
+    terminal = ScriptedTerminal(show_pane=None)
+
+    got = run(helper, show_argv(env), env, terminal)
+
+    assert got == outcome(terminal_calls=[show_call()], items=[item()])
+
+
+def test_show_says_the_pane_is_gone_naming_the_pane_the_item_recorded(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item(block="B7"))
+    terminal = ScriptedTerminal(show_pane=helper.PaneGone("gone"))
+
+    got = run(helper, show_argv(env), env, terminal)
+
+    assert got == outcome(
+        exit_code=1,
+        stdout="review: pane B7 is gone\n",
+        terminal_calls=[show_call("B7")],
+        items=[item(block="B7")],
+    )
+
+
+def test_show_says_to_turn_on_remote_control_naming_the_pane_the_item_recorded(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7"))
+    terminal = ScriptedTerminal(show_pane=helper.RemoteControlOff("off"))
+
+    got = run(helper, show_argv(env), env, terminal)
+
+    assert got == outcome(
+        exit_code=1,
+        stdout=(
+            "review: cannot show pane B7; turn on Remote Control "
+            "in Rex Settings, under Rex Server\n"
+        ),
+        terminal_calls=[show_call("B7")],
+        items=[item(block="B7")],
+    )
+
+
+def test_show_reports_any_other_terminal_error_on_stderr(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item())
+    terminal = ScriptedTerminal(show_pane=helper.TerminalError("boom"))
+
+    got = run(helper, show_argv(env), env, terminal)
+
+    assert got == outcome(
+        exit_code=1,
+        stderr="review: boom\n",
+        terminal_calls=[show_call()],
+        items=[item()],
+    )
+
+
+def test_show_of_an_item_it_cannot_read_fails_and_asks_the_terminal_nothing(
+    helper, tmp_path
+):
+    env = environment(tmp_path)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, show_argv(env), env, terminal)
+
+    assert (got.exit_code, got.terminal_calls) == (1, [])

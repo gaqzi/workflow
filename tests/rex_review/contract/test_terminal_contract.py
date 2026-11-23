@@ -9,6 +9,13 @@ real-rex run (wf-61gh, wf-cj8y) is where it gets its first execution and
 where the JSON shapes in worlds.py and in RexTerminal are confirmed. The
 fake models only what this suite checks (decision wf-hvf).
 
+Remote Control off cases run against real Rex only when the runner turned
+Remote Control off by hand and set REX_REVIEW_REMOTE_CONTROL_OFF=1; every
+show_pane case that needs it on skips then. Run that pass with:
+REX_REVIEW_REAL_REX=1 REX_REVIEW_REMOTE_CONTROL_OFF=1 script/test
+--include=rex_review -k "remote_control". Real-rex runs with it on omit the
+second variable.
+
 Each case shows only what differs from the default world: a session S with
 an asker block P, a second block Q, and a second session T.
 """
@@ -218,3 +225,67 @@ def test_a_failed_labeling_leaves_the_tab_labels_unchanged(world):
         world.terminal.label_tab(world.session, world.unknown_tab, "review: proj (2)")
 
     assert world.tab_order() == ["Terminal", "W2", "W3", REVIEW_LABEL]
+
+
+def test_showing_the_askers_pane_makes_its_tab_the_active_tab(world):
+    world.require_remote_control_on()
+
+    world.terminal.show_pane(world.session, world.asker)
+
+    assert world.active_tab(world.session) == world.asker_tab
+
+
+def test_showing_an_unknown_pane_fails_with_pane_gone(world):
+    world.require_remote_control_on()
+
+    with pytest.raises(load_helper().PaneGone):
+        world.terminal.show_pane(world.session, world.unknown_block)
+
+
+def test_a_failed_show_of_an_unknown_pane_leaves_the_active_tab_unchanged(world):
+    world.require_remote_control_on()
+
+    before = world.active_tab(world.session)
+
+    with suppress(load_helper().PaneGone):
+        world.terminal.show_pane(world.session, world.unknown_block)
+
+    assert world.active_tab(world.session) == before
+
+
+def test_showing_a_closed_pane_fails_with_pane_gone(world):
+    world.require_remote_control_on()
+
+    world.close_block(world.asker)
+
+    with pytest.raises(load_helper().PaneGone):
+        world.terminal.show_pane(world.session, world.asker)
+
+
+def test_a_failed_show_of_a_closed_pane_leaves_the_active_tab_unchanged(world):
+    world.require_remote_control_on()
+
+    world.close_block(world.asker)
+    before = world.active_tab(world.session)
+
+    with suppress(load_helper().PaneGone):
+        world.terminal.show_pane(world.session, world.asker)
+
+    assert world.active_tab(world.session) == before
+
+
+def test_showing_a_pane_with_remote_control_off_fails_with_remote_control_off(world):
+    world.turn_remote_control_off()
+
+    with pytest.raises(load_helper().RemoteControlOff):
+        world.terminal.show_pane(world.session, world.asker)
+
+
+def test_a_failed_show_with_remote_control_off_leaves_the_active_tab_unchanged(world):
+    world.turn_remote_control_off()
+    before = world.active_tab(world.session)
+
+    with suppress(load_helper().RemoteControlOff):
+        world.terminal.show_pane(world.session, world.asker)
+
+    assert world.active_tab(world.session) == before

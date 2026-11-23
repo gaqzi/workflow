@@ -20,7 +20,8 @@ order and create one tab.
 
 Internal, run by the tab and by review.vim: `review edit <item-dir>` (runs
 vim on that item, then on each next waiting item) and
-`review end <item-dir> saved|discarded|abandoned`. The human's typed
+`review end <item-dir> saved|discarded|abandoned`, and
+`review show <item-dir>` (shows the asking pane; run by review.vim on gc). The human's typed
 quit ends as saved or discarded; abandoned is vim gone without a quit typed
 (hung up or killed). A failed abort notice is shown in the tab and final for
 discarded; for abandoned no tab is left to show it, so the next command
@@ -60,6 +61,14 @@ STATES = ("queued", "open", "submitted", "aborted", "unsent", "skipped")
 
 
 class TerminalError(Exception):
+    pass
+
+
+class PaneGone(TerminalError):
+    pass
+
+
+class RemoteControlOff(TerminalError):
     pass
 
 
@@ -167,6 +176,17 @@ def could_not_send_aborted(block):
 
 def could_not_send_notice(block):
     return f"review: could not send to pane {block}"
+
+
+def pane_gone_message(block):
+    return f"review: pane {block} is gone"
+
+
+def remote_control_off_message(block):
+    return (
+        f"review: cannot show pane {block}; "
+        "turn on Remote Control in Rex Settings, under Rex Server"
+    )
 
 
 def waiting(items):
@@ -324,6 +344,34 @@ class RexTerminal:
     def send_notes_to_asker(self, session, block, text):
         self._checked(["rex", "send", "-s", session, "-b", block], paste_payload(text))
         self._checked(["rex", "send-key", "-s", session, "-b", block, "enter"])
+
+    def show_pane(self, session, block):
+        inspected = self._shown(
+            ["rex", "block", "inspect", "-s", session, block, "--json"],
+            pane_may_be_gone=True,
+        )
+        window = parse_asker_window(inspected.stdout)
+        self._shown(
+            [
+                "rex",
+                "do",
+                "session.select",
+                f"session_id={session}",
+                f"window_id={window}",
+            ],
+            pane_may_be_gone=False,
+        )
+        self._shown(["rex", "focus", "-s", session, block], pane_may_be_gone=True)
+
+    def _shown(self, argv, pane_may_be_gone):
+        try:
+            return self._checked(argv)
+        except TerminalError as error:
+            if "not accepting actions" in str(error):
+                raise RemoteControlOff(str(error)) from error
+            if pane_may_be_gone and "not found" in str(error):
+                raise PaneGone(str(error)) from error
+            raise
 
     def _checked(self, argv, stdin=None):
         result = self._run(argv, stdin)
@@ -741,6 +789,19 @@ def edit_review(directory, env, terminal, helper_path, unsent, now, err, vim):
     return 0
 
 
+def show_pane_of_item(terminal, directory, out):
+    item = read_item(directory)
+    try:
+        terminal.show_pane(item["session"], item["block"])
+    except PaneGone:
+        print(pane_gone_message(item["block"]), file=out)
+        return 1
+    except RemoteControlOff:
+        print(remote_control_off_message(item["block"]), file=out)
+        return 1
+    return 0
+
+
 def real_now():
     return datetime.now(timezone.utc)
 
@@ -758,6 +819,8 @@ def main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project
             return edit_review(
                 Path(argv[1]), env, terminal, helper_path, unsent, now, err, vim
             )
+        if command == "show" and len(argv) == 2:
+            return show_pane_of_item(terminal, Path(argv[1]), out)
         if (
             command == "end"
             and len(argv) == 3

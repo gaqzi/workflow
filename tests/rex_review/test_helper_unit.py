@@ -21,6 +21,8 @@ Names the helper must export (the design these tests pin):
   could_not_send_saved(block, path) -> str
   could_not_send_aborted(block) -> str
   could_not_send_notice(block) -> str
+  pane_gone_message(block) -> str
+  remote_control_off_message(block) -> str
   waiting(items) -> list[dict]                    "queued" items, sorted by seq
   queue_count(items) -> int                       items "open" plus items "queued"
   next_seq(items) -> int                          1 for none, else the highest seq + 1
@@ -430,6 +432,17 @@ def test_could_not_send_aborted_names_the_pane(helper):
 
 def test_could_not_send_notice_names_the_pane_and_says_nothing_else(helper):
     assert helper.could_not_send_notice("P") == "review: could not send to pane P"
+
+
+def test_pane_gone_message_names_the_pane_and_says_nothing_else(helper):
+    assert helper.pane_gone_message("P") == "review: pane P is gone"
+
+
+def test_remote_control_off_message_names_the_pane_and_where_to_turn_it_on(helper):
+    assert helper.remote_control_off_message("P") == (
+        "review: cannot show pane P; "
+        "turn on Remote Control in Rex Settings, under Rex Server"
+    )
 
 
 def test_real_now_is_utc_whatever_the_process_timezone(helper, monkeypatch):

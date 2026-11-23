@@ -51,3 +51,8 @@ For example `P` is
 `/Users/<you>/.claude/plugins/cache/<marketplace>/workflow/*/skills/rex-review/scripts/review`.
 Write it absolute, never with `~`: an exclusion with `~` does not match a
 call by absolute path.
+
+Remote Control: a one-time step for the human, not for you. The human turns
+on Remote Control in Rex (Settings, under Rex Server). The jump key `gc` in
+the review notes window needs it; without it, vim shows `review: cannot show
+pane P; turn on Remote Control in Rex Settings, under Rex Server`.

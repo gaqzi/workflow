@@ -13,13 +13,29 @@ real blocks through the rex CLI. It has NEVER been run: it is written from
 the real-rex run (wf-61gh, wf-cj8y) must confirm. It only runs under
 under the needs_rex marker: tests/rex_review/conftest.py skips those cases
 unless REX_REVIEW_REAL_REX=1.
+
+Remote Control cannot be toggled from the CLI. To run the Remote Control off
+cases against real Rex, turn it off by hand in Rex Settings, under Rex Server,
+and run: REX_REVIEW_REAL_REX=1 REX_REVIEW_REMOTE_CONTROL_OFF=1 script/test
+--include=rex_review -k "remote_control". A real-rex run with Remote Control
+on omits the second variable; the off cases then skip.
 """
 
+REMOTE_CONTROL_OFF_VAR = "REX_REVIEW_REMOTE_CONTROL_OFF"
+
+
+def remote_control_is_off():
+    return os.environ.get(REMOTE_CONTROL_OFF_VAR) == "1"
+
+
 import json
+import os
 import subprocess
 import sys
 import time
 import uuid
+
+import pytest
 
 from rex_review.fake_terminal import FakeTerminal
 from rex_review.scripts import load_helper
@@ -47,6 +63,7 @@ class FakeWorld:
         first = self.fake.add_session(SESSION)
         self.fake.put_block_in_tab(SESSION, OTHER_BLOCK, first)
         second = self.fake.add_tab(SESSION, "W2")
+        self.asker_tab = second
         self.fake.add_tab(SESSION, "W3")
         self.fake.put_block_in_tab(SESSION, ASKER, second)
         self.fake.add_session(OTHER_SESSION)
@@ -63,6 +80,12 @@ class FakeWorld:
 
     def close_block(self, block):
         self.fake.close_block(SESSION, block)
+
+    def turn_remote_control_off(self):
+        self.fake.turn_remote_control_off()
+
+    def require_remote_control_on(self):
+        pass
 
     def open_review_tab_whose_command_exits(self, label):
         """The fake closes the tab at once, as Rex does when the command exits."""
@@ -124,6 +147,7 @@ class RexWorld:
             *self._record(ASKER),
         )
         self._blocks[ASKER] = second["block_ids"][0]
+        self.asker_tab = second["window_id"]
         self._json("window", "new", "-s", self.session, "W3", "--focus=false", "--json")
         other = self._json(
             "new",
@@ -166,6 +190,18 @@ class RexWorld:
     def close_block(self, block):
         """Closes the block."""
         subprocess.run(["rex", "block", "close", "-s", self.session, block], check=True)
+
+    def turn_remote_control_off(self):
+        if remote_control_is_off():
+            return
+        pytest.skip(
+            f"Remote Control is on: turn Remote Control off by hand in Rex "
+            f"Settings, under Rex Server, and run with {REMOTE_CONTROL_OFF_VAR}=1"
+        )
+
+    def require_remote_control_on(self):
+        if remote_control_is_off():
+            pytest.skip("Remote Control is off for this run")
 
     def close(self):
         subprocess.run(["rex", "kill", self.session, self.other_session], check=False)
