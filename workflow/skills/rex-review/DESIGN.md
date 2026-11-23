@@ -95,6 +95,9 @@ the asking pane.
   returns at once: vim's own `end abandoned` handled the item. The tab
   gets no new terminal action.
 - Notes are sent as written; only trailing blank lines are dropped.
+- The file argument of `open` and `replace` is refused as usage (exit 2) when its
+  absolute path has a control character (below 0x20 or 0x7f), before the
+  existence check: the path is pasted into a terminal.
 - The skill's settings snippet needs an absolute path: a `~` exclusion
   does not match an absolute-path call (wf-yji0).
 - The review tab is placed right of the requesting pane's tab (the

@@ -2,6 +2,7 @@
 
 Names the helper must export (the design these tests pin):
   thread_is_valid(thread) -> bool
+  file_path_is_valid(path) -> bool                no code point below 0x20 and no 0x7f
   environment_refusal(env) -> Refusal | None      Refusal has .message and .code
   file_refusal(path_as_given, problem) -> Refusal  problem is "missing" or "unreadable"
   usage_refusal() -> Refusal
@@ -90,6 +91,33 @@ def test_a_plain_thread_is_valid(helper):
 )
 def test_a_bad_thread_is_invalid(helper, thread):
     assert helper.thread_is_valid(thread) is False
+
+
+def test_a_plain_file_path_is_valid(helper):
+    assert helper.file_path_is_valid("/work/plans/plan.md") is True
+
+
+def test_a_file_path_with_a_non_ascii_letter_is_valid(helper):
+    assert helper.file_path_is_valid("/work/plans/caf\u00e9.md") is True
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("/work/a\nb.md", id="a_path_with_a_newline_is_invalid"),
+        pytest.param("/work/a\rb.md", id="a_path_with_a_carriage_return_is_invalid"),
+        pytest.param("/work/a\tb.md", id="a_path_with_a_tab_is_invalid"),
+        pytest.param("/work/a\x1bb.md", id="a_path_with_escape_is_invalid"),
+        pytest.param("/work/a\x7fb.md", id="a_path_with_delete_is_invalid"),
+        pytest.param("/work/a\x01b.md", id="a_path_with_a_low_control_is_invalid"),
+        pytest.param(
+            "/work/a\x1b[201~\nrm -rf ~\n.md",
+            id="a_path_that_closes_the_paste_is_invalid",
+        ),
+    ],
+)
+def test_a_file_path_with_a_control_character_is_invalid(helper, path):
+    assert helper.file_path_is_valid(path) is False
 
 
 def test_state_root_is_under_the_home_it_is_given(helper):

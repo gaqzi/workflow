@@ -853,6 +853,27 @@ def test_open_refuses_before_any_terminal_action_and_prints_nothing_on_stdout(
     assert got == refused(stderr, code)
 
 
+CONTROL_NAMES = [
+    pytest.param("x\x1b[201~\nrm -rf ~\n.md", id="a_paste_closing_escape_and_newlines"),
+    pytest.param("x\ny.md", id="a_newline"),
+    pytest.param("x\ty.md", id="a_tab"),
+    pytest.param("x\x7fy.md", id="a_delete"),
+]
+
+
+@pytest.mark.parametrize("name", CONTROL_NAMES)
+def test_open_refuses_an_existing_file_whose_path_has_a_control_character(
+    helper, tmp_path, workdir, name
+):
+    (workdir / name).write_text("hostile\n")
+    env = environment(tmp_path)
+    terminal = ScriptedTerminal()
+
+    got = run(helper, open_argv(file=name), env, terminal)
+
+    assert got == refused(USAGE + "\n", 2)
+
+
 def test_a_second_request_waits_while_a_review_tab_is_open(helper, tmp_path, workdir):
     env = environment(tmp_path)
     store(env, first(workdir))
@@ -2952,6 +2973,25 @@ def test_release_and_replace_refuse_before_any_terminal_action_or_write(
             p_second(workdir, **HELD),
             fourth(workdir, **HELD),
         ],
+    )
+
+
+@pytest.mark.parametrize("name", CONTROL_NAMES)
+def test_replace_refuses_an_existing_file_whose_path_has_a_control_character(
+    helper, tmp_path, workdir, name
+):
+    (workdir / name).write_text("hostile\n")
+    env = environment(tmp_path, **P_ENV)
+    store(env, first(workdir))
+    store(env, p_second(workdir, **HELD), item_id="i2")
+    terminal = ScriptedTerminal()
+
+    got = run(helper, replace_argv("2", name), env, terminal)
+
+    assert got == outcome(
+        exit_code=2,
+        stderr=REPLACE_USAGE + "\n",
+        items=[first(workdir), p_second(workdir, **HELD)],
     )
 
 

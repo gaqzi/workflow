@@ -31,7 +31,9 @@ item unchanged; `review replace <id> <file>` points it at <file> and queues
 it. Both act only on held items of the calling pane, print "review: released
 <id>" or "review: replaced <id>", and open the item in a new tab at once when
 no review tab exists; otherwise it waits its turn. Refusals exit 2 and
-touch nothing.
+touch nothing. A file whose absolute path has a control character (below
+0x20, or 0x7f) is refused as usage by `open` and `replace`, before any check
+of the file.
 
 State lives under the real home's .local/state/rex-review, found from the
 user database; no environment variable (XDG_STATE_HOME, HOME) moves it. The
@@ -164,6 +166,10 @@ def thread_is_valid(thread):
     if not thread:
         return False
     return not any(bad in thread for bad in ("\n", "\r", "\x1b"))
+
+
+def file_path_is_valid(path):
+    return not any(ord(char) < 0x20 or ord(char) == 0x7F for char in path)
 
 
 def environment_refusal(env):
@@ -867,6 +873,8 @@ def open_refusal(args, env, project):
     if parsed is None:
         return usage_refusal(), None
     file, thread = parsed
+    if not file_path_is_valid(os.path.abspath(file)):
+        return usage_refusal(), None
     problem = file_problem(file)
     if problem:
         return file_refusal(file, problem), None
@@ -1352,6 +1360,8 @@ def replace_review(args, env, terminal, helper_path, out, err, project, root):
     if parsed is None:
         return refuse(Refusal("usage: review replace <id> <file>", 2), err)
     seq, file = parsed
+    if not file_path_is_valid(os.path.abspath(file)):
+        return refuse(Refusal("usage: review replace <id> <file>", 2), err)
     return release_or_replace(
         seq, file, env, terminal, helper_path, out, err, project, root, "replaced"
     )
