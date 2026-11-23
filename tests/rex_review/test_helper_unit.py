@@ -32,7 +32,7 @@ Names the helper must export (the design these tests pin):
   queue_count(items) -> int                       items "open" plus items "queued"
   next_seq(items) -> int                          1 for none, else the highest seq + 1
   queued_message(thread, count) -> str
-  no_such_file_message(path) -> str
+  no_such_file_message() -> str
   queue_unreadable_refusal(queue_path) -> Refusal
   vim_environment(item, directory, helper_path, token) -> dict   the six REVIEW_* variables
   token_hash(token) -> str                        the sha256 hex of the token
@@ -563,11 +563,10 @@ def test_queued_message_names_the_thread_and_the_count(helper):
     assert got == "review: queued wf-B: second (3 in queue)"
 
 
-def test_no_such_file_message_names_the_path(helper):
-    assert (
-        helper.no_such_file_message("/work/gone.md")
-        == "review: no such file: /work/gone.md"
-    )
+def test_no_such_file_message_says_skipped(helper):
+    got = helper.no_such_file_message()
+
+    assert got == "review: no such file, skipped"
 
 
 def test_queue_unreadable_refusal_names_the_queue_with_exit_two(helper):

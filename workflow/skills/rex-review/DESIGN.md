@@ -91,7 +91,7 @@ the asking pane.
   marker exists: it opens a new tab and clears the marker. The lock is not
   reentrant, so the unlocked take-next is shared by the edit loop and
   `open`'s promote. A waiting item whose file is gone is
-  skipped and its asker gets `review: no such file: <path>`. A hangup
+  skipped and its asker gets `review: no such file, skipped`. A hangup
   returns at once: vim's own `end abandoned` handled the item. The tab
   gets no new terminal action.
 - Notes are sent as written; only trailing blank lines are dropped.

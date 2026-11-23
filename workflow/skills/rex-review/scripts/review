@@ -409,8 +409,8 @@ def queued_message(thread, count):
     return f"review: queued {thread} ({count} in queue)"
 
 
-def no_such_file_message(path):
-    return f"review: no such file: {path}"
+def no_such_file_message():
+    return "review: no such file, skipped"
 
 
 def not_a_review_item(path):
@@ -1120,7 +1120,7 @@ def open_review(args, env, terminal, helper_path, new_token, out, err, project, 
                 return 1
             if opened is None:
                 shutil.rmtree(directory)
-                print(no_such_file_message(file), file=err)
+                print(file_refusal(file, "missing").message, file=err)
                 return 2
         if opened == directory:
             print(f"review: opened {thread}", file=out)
@@ -1169,7 +1169,7 @@ def take_next_item(queue, terminal):
         if os.path.exists(first["file"]):
             write_item(directory, {**first, "state": "open"})
             return directory
-        try_send(terminal, first, no_such_file_message(first["file"]))
+        try_send(terminal, first, no_such_file_message())
         write_item(directory, {**first, "state": "skipped"})
 
 
