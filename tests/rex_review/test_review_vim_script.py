@@ -51,10 +51,13 @@ function! Probe(timer)
         \\ 'top_file': fnamemodify(bufname(winbufnr(l:top)), ':t'),
         \\ 'top_readonly': getwinvar(l:top, '&readonly'),
         \\ 'top_modifiable': getwinvar(l:top, '&modifiable'),
+        \\ 'top_topline': getwininfo(win_getid(l:top))[0].topline,
+        \\ 'top_height': winheight(l:top),
         \\ 'notes_height': winheight(l:notes),
         \\ 'notes_winfixheight': getwinvar(l:notes, '&winfixheight'),
         \\ 'notes_first_line': getbufline(winbufnr(l:notes), 1)[0],
         \\ 'cursor_line': line('.'),
+        \\ 'notes_line_count': line('$'),
         \\ 'mode': mode(),
         \\ })], $PROBE_OUT)
   qa!
@@ -70,10 +73,13 @@ class Layout:
     top_file: str
     top_readonly: bool
     top_modifiable: bool
+    top_topline: int
+    top_height: int
     notes_height: int
     notes_winfixheight: bool
     notes_first_line: str
     cursor_line: int
+    notes_line_count: int
     mode: str
 
 
@@ -84,10 +90,13 @@ def layout(**overrides):
         top_file="plan.md",
         top_readonly=True,
         top_modifiable=False,
+        top_topline=1,
+        top_height=11,
         notes_height=10,
         notes_winfixheight=True,
         notes_first_line=f"# {THREAD}",
         cursor_line=2,
+        notes_line_count=2,
         mode="n",
     )
     return replace(clean, **overrides)
@@ -110,7 +119,9 @@ def end_call(outcome):
 
 @pytest.fixture
 def workdir(tmp_path):
-    (tmp_path / "plan.md").write_text("the plan\n")
+    (tmp_path / "plan.md").write_text(
+        "".join(f"plan line {n}\n" for n in range(1, 201))
+    )
     stub = tmp_path / "helper-stub"
     stub.write_text('#!/bin/sh\necho "$@" >> "$STUB_LOG"\n')
     stub.chmod(0o755)
@@ -157,9 +168,13 @@ def run_editor(editor, workdir, extra_args, keys="", thread=THREAD):
     )
 
 
-def observe_layout(editor, workdir, thread=THREAD):
+def observe_layout(editor, workdir, thread=THREAD, keys=""):
     run_editor(
-        editor, workdir, ["-c", f"source {workdir / 'probe.vim'}"], thread=thread
+        editor,
+        workdir,
+        [],
+        keys=f"{keys}:source {workdir / 'probe.vim'}\r",
+        thread=thread,
     )
     seen = json.loads((workdir / "probe.json").read_text())
     return Layout(
@@ -196,6 +211,70 @@ def test_the_notes_header_is_the_thread_text(editor, workdir):
     got = observe_layout(editor, workdir, thread="wf-B: next")
 
     assert got == layout(notes_first_line="# wf-B: next")
+
+
+CTRL_D, CTRL_U, CTRL_E, CTRL_Y = "\x04", "\x15", "\x05", "\x19"
+
+SCROLLS_AND_RESIZES = [
+    pytest.param(
+        CTRL_D, {"top_topline": 6}, id="Ctrl-D scrolls the top half its height"
+    ),
+    pytest.param(
+        CTRL_D * 2 + CTRL_U,
+        {"top_topline": 6},
+        id="Ctrl-U scrolls the top up half its height",
+    ),
+    pytest.param(CTRL_D + CTRL_U * 2, {}, id="Ctrl-U at line 1 stays at line 1"),
+    pytest.param(CTRL_E, {"top_topline": 2}, id="Ctrl-E scrolls the top down 1 line"),
+    pytest.param(
+        CTRL_E * 3 + CTRL_Y,
+        {"top_topline": 3},
+        id="Ctrl-Y scrolls the top up 1 line",
+    ),
+    pytest.param(CTRL_E + CTRL_Y * 2, {}, id="Ctrl-Y at line 1 stays at line 1"),
+    pytest.param(
+        "+", {"top_height": 8, "notes_height": 13}, id="plus shrinks the top by 3 rows"
+    ),
+    pytest.param(
+        "+++",
+        {"top_height": 3, "notes_height": 18},
+        id="plus does not shrink the top below 3 rows",
+    ),
+    pytest.param(
+        "-",
+        {"top_height": 14, "notes_height": 7},
+        id="minus shrinks the notes by 3 rows",
+    ),
+    pytest.param(
+        "---",
+        {"top_height": 18, "notes_height": 3},
+        id="minus does not shrink the notes below 3 rows",
+    ),
+    pytest.param(
+        "+-", {}, id="plus then minus returns both windows to where they were"
+    ),
+    pytest.param(
+        "+:set lines=30\r",
+        {"top_height": 14, "notes_height": 13},
+        id="terminal growing by 6 rows after plus gives all 6 to the top, "
+        "since top is 30 - 13 notes - 1 cmdline - 2 status rows = 14",
+    ),
+    pytest.param(
+        "+" + CTRL_D,
+        {"top_height": 8, "notes_height": 13, "top_topline": 5},
+        id="Ctrl-D after plus scrolls the top half its new height of 8",
+    ),
+]
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+@pytest.mark.parametrize(("keys", "changed"), SCROLLS_AND_RESIZES)
+def test_scroll_and_resize_keys_in_the_notes_window_act_on_the_top_window(
+    editor, workdir, keys, changed
+):
+    got = observe_layout(editor, workdir, keys=keys)
+
+    assert got == layout(**changed)
 
 
 QUITS = [

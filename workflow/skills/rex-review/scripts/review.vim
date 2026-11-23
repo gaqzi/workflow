@@ -3,6 +3,8 @@
 " REVIEW_FILE, REVIEW_NOTES and REVIEW_THREAD set. Works in vim and nvim.
 " When vim ends, the helper is told what the quit typed decided: saved, discarded, or
 " abandoned when no quit was typed (hung up or killed).
+" In the notes window Ctrl-D/U/E/Y scroll the file above, and + / - grow or shrink
+" the notes window by 3 rows, keeping 3 rows for each window.
 
 let s:save_cpo = &cpo
 set cpo&vim
@@ -56,6 +58,39 @@ endfunction
 cnoremap <expr> <CR> <SID>CommandEnter()
 nnoremap <silent> ZZ :ReviewWrite<CR>
 nnoremap <silent> ZQ :ReviewQuit!<CR>
+
+let s:resize_rows = 3
+let s:min_rows = 3
+
+" rows to move by: the step, or what is left above the minimum when that is less
+function! s:RowsToMove(height) abort
+  return max([0, min([s:resize_rows, a:height - s:min_rows])])
+endfunction
+
+function! s:ScrollTop(keys, count) abort
+  let l:top = win_getid(1)
+  call win_execute(l:top, 'execute "normal! ' . a:count . a:keys . '"')
+endfunction
+
+function! s:ScrollTopHalfPage(keys) abort
+  call s:ScrollTop(a:keys, winheight(1) / 2)
+endfunction
+
+function! s:ResizeNotes(direction) abort
+  let l:donor = a:direction ># 0 ? winheight(1) : winheight(0)
+  let l:rows = s:RowsToMove(l:donor)
+  if l:rows > 0
+    execute 'resize ' . (winheight(0) + a:direction * l:rows)
+  endif
+  setlocal winfixheight
+endfunction
+
+nnoremap <buffer> <silent> <C-d> :call <SID>ScrollTopHalfPage("\<lt>C-d>")<CR>
+nnoremap <buffer> <silent> <C-u> :call <SID>ScrollTopHalfPage("\<lt>C-u>")<CR>
+nnoremap <buffer> <silent> <C-e> :call <SID>ScrollTop("\<lt>C-e>", 1)<CR>
+nnoremap <buffer> <silent> <C-y> :call <SID>ScrollTop("\<lt>C-y>", 1)<CR>
+nnoremap <buffer> <silent> + :call <SID>ResizeNotes(1)<CR>
+nnoremap <buffer> <silent> - :call <SID>ResizeNotes(-1)<CR>
 
 function! s:End() abort
   let l:output = system(shellescape($REVIEW_HELPER) . ' end '
