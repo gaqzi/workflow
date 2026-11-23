@@ -515,8 +515,40 @@ the ground is commit-style Scope. A story aims for one commit: at most one struc
 behavioural; past that, only the three listed cases, and otherwise
 `DONE_WITH_CONCERNS` naming no listed case. In the
 user's words: "if you need more than 2 (behavior/structure) then it's
-likely too large a step"; what to do past two is wf-r03q.6's. A
-refactor of code that landed before the story is the structural commit.
+likely too large a step". More is exceedingly rare: the implementer
+works to find the cut that makes it two. A further commit is allowed
+in three cases only: a later refactor of the story's new code that
+also touches old code (it fits neither commit); two behaviours on
+separate paths with separate tests (a story-slicing miss); a file
+move that must be its own commit so git shows it as a move and cannot
+fold into an unrelated structural commit. The user on these cases:
+"these cases I all find as acceptable reasons ... so if that's the bar
+then we won't have issues". Anything else is cut into the two; when
+no listed case applies and no cut is found, the run still does not
+stop (the user's answer). Either way the story lands as it is: the
+implementer returns `DONE_WITH_CONCERNS` with the concern line "more
+than one commit of a kind (structural or behavioural): <the
+commits>", naming the case or "no listed case", and why no cleaner
+cut was found, and the coordinator writes it to the
+chain ledger, lands the story as usual and lists it, with its
+commits, in the final report. Nothing is asked, grant or not. A
+commit with no ledger line is classified by its diff and noted, not a
+stop, for the same reason. The user's ruling
+(wf-r03q.6, 2026-11-23): "as long as it's rare I'd rather the split
+just happens and is reported in the end so we cna decide what to do. I
+don't want an overnight run to be stopped because a clean cut for a
+git commit couldn't be found", and "the whole point is *still* that it
+should be exceedingly rare". Before every DONE the implementer counts
+`git log <H>..HEAD`, leaving out `fixup! ` subjects and classifying
+the rest by its ledger lines (structural or behavioural, keyed by
+subject, which survives a squash). H is the latest base the ledger
+records, not the first: after a landing failure or a fork the story
+is rebased onto a moved feature branch, and the first base would
+count other stories' landed commits, which have no ledger line.
+Feature fix rounds have no `Base:` and are not counted. The count
+does not run at "land onto <branch>": the rebase adds or removes no
+commit, and it ran before the earlier DONE.
+A refactor of code that landed before the story is the structural commit.
 There is no fixed order between it and the behaviour commit. The user
 (T101): "I don't care if the behavioral or structural commit comes
 first, I just care about them being different." And, as the rule for

@@ -48,7 +48,9 @@ on from its work. Never reset on a resume, or when the brief has no
 reset, stop with `BLOCKED` and git's message in the report. At that
 first git step also record the worktree path and its branch (`git
 rev-parse --abbrev-ref HEAD`) in the ledger first, and in the report
-when you write it at the end. The coordinator's authority for the path
+when you write it at the end. Record the `Base:` line there too, as
+`Base: <sha>`; a fork's copied ledger already holds the first one.
+The coordinator's authority for the path
 and branch is the Agent result that spawned you; your record is a
 cross-check, and where the two differ the Agent result wins. A brief
 that names a worktree path also names the branch there; that branch,
@@ -105,11 +107,13 @@ to any other language or a new test dependency. Per layer:
    agent with the revert noted. Twice is a stop: return
    `DONE_WITH_CONCERNS` with the evidence.
 5. **Commit.** A story's behaviour, wiring and tests land as one
-   commit, never one per layer (commit-style Scope). Aim for one
-   commit, and ideally no more than two: one structural, one
-   behavioural. The first red-green pass makes the behaviour commit;
-   each later layer of the same story is part of that change, so its
-   pass is committed as `git commit --fixup=<sha>` of it, even though
+   commit, never one per layer (commit-style Scope). Aim for one commit:
+   at most one structural and one behavioural; past that, only the
+   three listed cases in Two commits at most, and otherwise
+   `DONE_WITH_CONCERNS` naming no listed case. The first red-green
+   pass makes the behaviour commit; each later layer of the same story
+   is part of that change, so its pass is committed as
+   `git commit --fixup=<sha>` of it, even though
    it adds tests and files, and squashed into it at once as below. A
    refactor of the story's own unlanded
    code, such as extracting pure functions from what green wrote, is a
@@ -120,7 +124,11 @@ to any other language or a new test dependency. Per layer:
    behaviour change, look for a structural change that would make it
    clearer, and make that change first when you see one. A later
    refactor of such code is a fixup to that structural commit.
-   Follow commit-style. Before each commit,
+   Follow commit-style. Write a ledger line for each commit that is
+   not a fixup when you make it, naming its subject and `structural` or
+   `behavioural`: the count below reads these lines, and you are their
+   only writer. A subject survives a squash and a rebase, a sha does
+   not. Before each commit,
    run the full test command and check that
    `git rev-parse --abbrev-ref HEAD` prints the branch the brief names
    (a feature fix round's), else the branch you recorded at your first
@@ -158,6 +166,50 @@ to any other language or a new test dependency. Per layer:
    stop with `BLOCKED` and its stderr, not a fix.
 
 Record every pass in the ledger as it happens, not at the end.
+
+**Two commits at most.** A story aims for one commit: at most one
+structural and one behavioural; past that, only the three listed
+cases, and otherwise `DONE_WITH_CONCERNS` naming no listed case. More
+is exceedingly rare: a story that needs more is likely too large a
+step, so look hard for the cut that makes it two (a structural change
+that carries part of it, or a fixup that
+belongs to a commit already there). A further commit is allowed in
+only three cases; anything else is cut into the two:
+
+1. A later refactor of the story's new code that also touches old
+   code, when the old-code part cannot be separated into the
+   structural commit: it fits neither the structural commit (the new
+   code does not exist there yet) nor the behaviour commit (it would
+   hide a refactor of old code). The further commit is structural.
+2. The story turns out to hold two behaviours on separate paths with
+   separate tests: a story-slicing miss.
+3. A file move that must be its own commit so git shows it as a move,
+   and that cannot fold into an unrelated structural commit.
+
+The count runs only for a brief with a `Base:` line, never for a
+feature fix round. Before every `DONE` or `DONE_WITH_CONCERNS`, but
+not at "land onto <branch>" (the rebase adds or removes no commit, and
+the count ran before the earlier `DONE`), run `git log --format='%s'
+<H>..HEAD`, `<H>` being `<onto>` as Inputs defines it (the brief's
+`Base:`, the commit after "onto" on a fork's Worktree line, or a head
+a resume message gave after a landing failure), so that other
+stories' commits landed on the feature branch since are not
+counted. Leave out each commit whose subject starts `fixup! `, and
+classify each other commit by the ledger line naming its subject, in
+your own ledger or the copied one. A commit with no such line:
+classify it by its diff, write the line, note it in the report, and go
+on. A fix round's finding is a correction, a fixup to the commit it
+changes, when it fixes what that commit does. When it asks for
+behaviour no commit had, it is a new commit only if case 2 applies,
+else a fixup to the behaviour commit; commit it and count. When the
+rest is more than one commit of a kind, do not stop, whether or not
+one of the three cases applies: return `DONE_WITH_CONCERNS` with the
+concern line "more than one commit of a kind (structural or
+behavioural): <the commits>", naming the case, or "no listed case"
+when none applies and you found no cut, and why no cleaner cut was
+found. The run never stops on commit shape. The coordinator lands the
+story as usual and lists it in its final report, case 2 as a
+story-slicing miss.
 
 ## Landing
 

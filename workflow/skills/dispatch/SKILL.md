@@ -617,7 +617,9 @@ nothing. An item that does not bear on the step does not hold it up.
 Reviewers' reports carry no such section.
 
 - `DONE` or `DONE_WITH_CONCERNS`: continue to review. Carry the
-  concerns into the reviewer's prompt.
+  concerns into the reviewer's prompt. A concern line "more than one
+  commit of a kind" is also written to the chain ledger as one line
+  with the story id, for the final report.
 - `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
   park the story (see Chains). For a single story, put the packet to
   the user as written, recommendation first. Under the grant, a packet
@@ -1235,8 +1237,14 @@ why, the rulings (the user's own as ruling beads with their ids, with no
 record proposed; an agent's ruling with its suggested record, also
 awaiting agreement, and a deferred or rejected finding appears here
 once, as a ruling), the promoted learnings with their suggested
-fixes, the cleanup lines not yet run, each in full, and any close
-the tracker refused at landing.
+fixes, the cleanup lines not yet run, each in full, any close
+the tracker refused at landing, and each story that landed as more
+than one commit of a kind (structural or behavioural), from its chain
+ledger line, with its commits, the case the implementer named (or "no
+listed case") and its reason no cleaner cut was found, a
+story-slicing miss flagged as one,
+so the user can decide what to do. Such a story lands as usual and asks nothing,
+grant or not.
 
 ## What reaches the user
 
