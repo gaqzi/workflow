@@ -27,8 +27,8 @@ to main, suite green on main.
 ## Brief template
 
 Written by the coordinator to
-`.dispatch/<feature-branch>/<story-slug>/brief.md`, or for a feature
-fix round to `.dispatch/<feature-branch>/feature/brief.md`.
+`.dispatch/<feature-name>/<story-slug>/brief.md`, or for a feature
+fix round to `.dispatch/<feature-name>/feature/brief.md`.
 Leave out sections the story does not need; never write "N/A".
 
 ```
@@ -161,7 +161,7 @@ story's branch point is its Base commit H, its head is
 `git diff <H>..<story branch>`, both run from the coordinator's own
 checkout, not inside the story worktree.
 The feature review's two reviewers get every story's brief and its
-report's copy in `.dispatch/<feature-branch>/<story-slug>/`, and
+report's copy in `.dispatch/<feature-name>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. On a fix round
 they get the fix diff and the findings it fixes. Add the implementer's
 concerns verbatim when there are any. Do not add your own reading of
@@ -214,10 +214,15 @@ one. With any other tracker, the ledger record is the only one.
 
 ## Ledger
 
+The directory sits at the project root in the user's own session, and
+in the feature worktree for a dispatcher (dispatch SKILL.md, Running
+as a dispatcher); `<feature-name>` is `<epic-id>-<short-summary-slug>`.
+
 ```
-.dispatch/<feature-branch>/
+.dispatch/<feature-name>/
   ledger.md          chain: stories in order, each status, the feature
-                     branch and its worktree, pacing state, pause
+                     branch and its worktree, the main head the feature
+                     was made from, pacing state, pause
                      lines, every ruling the user gave
   feature/           never a story slug
     brief.md         a feature fix round's brief: the selected findings

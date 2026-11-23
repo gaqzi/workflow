@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume (with `claude respawn` of its stopped dispatcher), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -25,7 +25,10 @@ resuming one the human says to continue: run `dispatch-status show
 prints, and run `bd show` and `git rev-parse main`,
 yourself. In the answer, landing and continue cases, never for a
 status question, run `claude respawn <session-id>` yourself to
-restore a stopped dispatcher (the restore bullet in "Running a dispatch"). Another exception is
+restore a stopped dispatcher (the restore bullet in "Running a dispatch").
+Before it starts or restores a dispatcher, run `git status --porcelain`
+in the main checkout yourself (the main-checkout check bullet).
+Another exception is
 `workflow:feedback`'s filing: run its steps yourself, both its `bd -C`
 calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
@@ -242,13 +245,19 @@ notice makes you read no file and send no message.
   session id `claude --bg` prints. For it, do not load
   `workflow:dispatch`, coordinate it, or spawn a `workflow:worker` to
   run it. The start: from your own working directory run
-  `cd <project> && claude --bg -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
+  `cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
   where `<project>` is the project root (`--bg` has no cwd flag); the
-  trailing `as dispatcher` is a marker. The sandbox blocks `claude --bg`,
+  trailing `as dispatcher` is a marker, and the setting makes the
+  worktree of each story's implementer start at the dispatcher's
+  feature worktree head. Run the main-checkout check (next bullet)
+  first. The sandbox blocks `claude --bg`,
   so the start costs the human one permission prompt; that is recorded,
-  not worked around. If the human refuses it, that one sentence is the
+  not worked around. If the human refuses it, or the command exits
+  non-zero or refuses `--settings`, that one sentence, with the
+  command's output when it ran, is the
   last message and no "dispatcher started" line is written; start
-  nothing else. Take the session id from what `claude --bg` printed.
+  nothing else, and do not retry without `--settings`. Take the
+  session id from what `claude --bg` printed.
   Then send the dispatcher an opening cross-session SendMessage to that
   session id, carrying its own session id and saying the sender is the
   human's session, the address for its notices and replies; the
@@ -258,6 +267,21 @@ notice makes you read no file and send no message.
   no grant. If that SendMessage fails, say
   so in one sentence and stop; build no workaround. The turn's last
   message is the line `<epic-id>: dispatcher started.`
+- The main-checkout check comes before every start of a dispatcher and
+  every restore of one (the restore bullet, continue step 6), because
+  a dispatcher stands in its feature worktree and runs none. Run
+  `git status --porcelain` in the main checkout, as a plain command.
+  Nothing printed: go on. Otherwise give the output and the epic id to
+  a scout, which returns the changed paths inside the directories the
+  project's instructions map the epic's open stories' areas to, when
+  they keep such a map (without one: the directories of the files the
+  open stories' beads name), and the other changed paths. A change
+  inside those directories is put to the human with your
+  recommendation, as "Decisions" says, and the start or restore, with
+  any message that follows it, waits for the answer. Any other change is
+  reported in one line, with no recommendation, and the start or
+  restore goes on. You commit, stash or discard none of them. A
+  dispatch run in this session keeps dispatch's per-story check.
 - For any other request, load `workflow:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out
   are yours, so the implementer's and reviewers' reports reach you
@@ -343,13 +367,16 @@ notice makes you read no file and send no message.
   in continue step 1.
 - Restoring a stopped dispatcher comes before any message the
   answer, landing or continue bullet sends it, whenever `dispatch-status`
-  (run before sending) shows it `dispatcher:stopped`. Run
+  (run before sending) shows it `dispatcher:stopped`. Run the
+  main-checkout check, then
   `claude respawn <session-id>`, with the session id in its `status`.
   The sandbox may block it, as it blocks `claude --bg`: then it costs
   the human one permission prompt, which is recorded, not worked
-  around. When it exits 0, the dispatcher is back with its
-  conversation under the same session id: send the message to it at
-  once, and end the turn's last message with the line
+  around. `claude respawn` takes no settings, so the restored
+  dispatcher has no `worktree.baseRef`; its stories' Base lines keep
+  their bases right. When it exits 0, the dispatcher is back with its
+  conversation under the same session id and goes on in its feature
+  worktree: send the message to it at once, and end the turn's last message with the line
   `Note: dispatcher-<epic-id> had stopped; restored with its conversation.`
   If that send fails, say so in one sentence and stop, with no second
   fallback. When `claude respawn` exits non-zero or its prompt is
@@ -483,7 +510,8 @@ notice makes you read no file and send no message.
      no dispatcher: go to step 6.
   6. When there is no `status` or it has no `session` line, or `claude respawn` exits
      non-zero or its prompt is refused, a new dispatcher is started as the first bullet says, the
-     start prompt unchanged and after the same one permission prompt,
+     launch command unchanged, `--settings` included, after the
+     main-checkout check and the same one permission prompt,
      and its opening message carries the line "continue <epic-id> from
      <ledger path>". When `state` is `landed`, the start prompt is
      instead `/workflow:dispatch <epic-id> as dispatcher, close out

@@ -60,15 +60,22 @@ Answering a status question about a dispatcher-run epic, routing the
 human's answer to one of its listed questions, landing one and resuming
 one run the skill's `script/dispatch-status` and, for landing and
 resume, read the ledger at the path it prints, the same way; answering, landing and resuming also run
-`claude respawn` to restore a stopped dispatcher.
+`claude respawn` to restore a stopped dispatcher. Before a start or a
+restore of a dispatcher the session runs `git status --porcelain` in
+the main checkout (wf-r03q.4).
 Everything else goes to a scout or a worker.
 
 **A request to dispatch an epic runs in a dispatcher session.** For
 it the session does not load `workflow:dispatch` and does not
 coordinate it. It starts a background Claude session per epic, named
 `dispatcher-<epic-id>` (a display name only), with
-`cd <project> && claude --bg -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
-and addresses it by the session id `claude --bg` prints. The dispatcher
+`cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
+and addresses it by the session id `claude --bg` prints. The setting
+makes the worktree of each story's isolated implementer start at the
+dispatcher's feature worktree head (wf-r03q.4); a launch that exits
+non-zero or refuses `--settings` starts nothing else and is not retried
+without it, since a retry would run a dispatcher whose stories start at
+the remote's main. The dispatcher
 holds the ledger, briefs, pacing, spawns and merges, so this
 context carries none of the dispatch's bookkeeping. An opening
 cross-session message gives the dispatcher its own session id and
@@ -81,6 +88,19 @@ start; dispatch's own checks run in the dispatcher. Routing keys on the
 type the readiness worker reports (epic or not), not on the session's
 own reading of the bead. The start prompt
 carries the dispatcher marker (dispatch's DESIGN.md holds the rule).
+
+**Majordomo checks the main checkout before it starts or restores a
+dispatcher (wf-r03q.4).** A dispatcher stands in its feature worktree,
+and the harness refuses its `git -C <main checkout> status`, so
+dispatch's per-story check of the user's uncommitted changes cannot run
+there; the user: "majordomo does checks on main". The check runs once,
+before a start or a restore, with `git status --porcelain`. A scout
+decides which changed paths lie in the directories of the epic's open
+stories (the project's area map, else the directories of the files the
+stories' beads name), so this session reads no project file. A change
+there goes to the human with a recommendation and the start or restore
+waits; any other is one line. It commits, stashes or discards nothing.
+A dispatch run in this session keeps the per-story check.
 
 **Dispatch is coordinated from this session for any request other than
 dispatching an epic (decision wf-jdc).** The
@@ -1286,5 +1306,9 @@ see past a readiness worker the session waits on.
   real use, as `claude --bg` cannot start in the sandbox and a stop
   cannot be staged. Whether the sandbox blocks `claude respawn` is
   untested.
+- Untested, checked by review only (wf-r03q.4): the launch with
+  `--settings` and its failure line, the main-checkout check with a
+  scout, and a restored dispatcher (no `worktree.baseRef`) going on in
+  its feature worktree. The first real run shows them.
 - Whether the six-run and three-worker thresholds are the right
   numbers.

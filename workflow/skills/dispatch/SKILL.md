@@ -64,9 +64,12 @@ epics, or several stories with no epic), do not send them back: tell the
 user each feature is its own dispatch and ask which to run first. The
 chain's stories land on its feature branch, not on main, and each story
 branches from that branch, so it starts from the code it needs. The
-branch, `<feature-branch>` below, is named
+feature's name, `<feature-name>` below, is
 `<epic-id>-<short-summary-slug>` (e.g. `wf-5xw-epic-review`); a story
-with no epic uses its own id the same way. Main takes the feature only
+with no epic uses its own id the same way. The branch,
+`<feature-branch>` below, is `<feature-name>` in the user's own
+session, and `worktree-<feature-name>` in a dispatcher (Running as a
+dispatcher), where Claude Code adds the prefix. Main takes the feature only
 after its feature review, which waits until the epic has no open story
 left (see Feature review). A story is open while the project's tracker
 lists it under the epic as open or claimed (in progress) and the
@@ -75,7 +78,8 @@ epic.
 
 An epic may be dispatched over several chains. A dispatch of an epic
 that already has an open feature branch and ledger, found by the epic id
-as `.dispatch/<epic-id>-*/`, continues them: read its ledger, add the
+as `.dispatch/<epic-id>-*/` (a dispatcher also looks where Running as a
+dispatcher says), continues them: read its ledger, add the
 requested stories to its chain, and start no new branch or ledger. The
 name is kept; a slug is chosen only when none exists. A chain whose
 stories have all landed while its epic still has open stories is not the
@@ -117,7 +121,73 @@ majordomo, one per epic, and the human is not in it. The trailing
 story argument. Every other
 dispatch is unchanged.
 
-Two files go in `.dispatch/<feature-branch>/`, beside the ledger.
+Feature worktree. A dispatcher works in its feature worktree and never
+in the main checkout, so its merges, rebases and cleanups pass inside
+the sandbox. The worktree is `.claude/worktrees/<feature-name>` on
+branch `worktree-<feature-name>`, and its ledger directory is
+`.dispatch/<feature-name>/` inside it. Every `.dispatch/` path in this
+skill is relative to where you stand, which for a dispatcher is that
+worktree, and "your own checkout" and "the feature branch's worktree"
+are the same place. Run every `git` command as one plain command per
+Bash call, in that worktree only: no `cd`, `;`, `&&` or `-C`, which the
+harness refuses from a pinned session. The worktree is entered before
+any file is written, Set up step 1 included, in this order:
+
+1. Note the working directory you start in: it is the project root,
+   `<repo>` below. Until you have entered the worktree, read there and
+   write nothing.
+2. Choose the worktree. When the opening message carries "continue
+   <epic-id> from <ledger path>" and `<ledger path>` lies in
+   `<repo>/.claude/worktrees/<name>/`, that worktree is the one. When it
+   lies outside `.claude/worktrees/`, the dispatch started before
+   dispatchers had worktrees: enter none, work from the project root as
+   the user's own session does (Set up and Build, except Build step 2),
+   and skip steps 3 and 4 and the restore paragraph below (not the
+   ledger-path paragraph after it); the rest of
+   this section (`status`, `questions.md`, `calls.md`, Notice, Answer,
+   Land request, Main landed, Continue, Re-address) applies as written,
+   with `.dispatch/` at the project root. With no such line, search from
+   `<repo>` with the Glob tool for
+   `.claude/worktrees/<epic-id>-*/.dispatch/<epic-id>-*/ledger.md` and
+   for `.dispatch/<epic-id>-*/ledger.md`. The continue line is a
+   separate message and may not have arrived yet, so this search is also
+   the way when it has not: a later Continue line whose ledger path
+   disagrees with the worktree chosen "does not match" (Continue). Exactly
+   one match in a worktree is the one. A match only at `.dispatch/` is a
+   dispatch started before dispatchers had worktrees, handled as above.
+   More than one match in all: stop and say so in one clause, with
+   nothing written. No match: the epic has no feature yet, except for a
+   close-out start (Close-out start), which enters no worktree and
+   creates nothing, as the "stop before Set up" case says.
+3. Adopt the worktree found by entering it: `EnterWorktree` with its
+   `path`. It starts no new feature branch or ledger, and Set up adds
+   to the ledger it holds (Chains).
+4. For a feature with none, the first write is `EnterWorktree` with
+   `name` `<feature-name>`, the slug chosen by you. Its next steps are
+   plain commands, each its own: `git rev-parse main` prints M, the
+   local main's head; `git rev-parse HEAD` prints the worktree's head;
+   only when they differ (`EnterWorktree` may not honour
+   `worktree.baseRef`), `git reset --hard <M>`. When git refuses the
+   reset, create the ledger directory and exclude line as Set up step 1
+   does, write `status` with state `failed` and a `questions.md` entry
+   holding git's message, then stop.
+
+Set up step 1 then creates the ledger directory in the worktree, and
+Build step 1 only records the worktree in the chain ledger, with M and
+the branch `worktree-<feature-name>`.
+
+A restore does not start a new worktree. `claude respawn` takes no
+settings and a respawned session looks continuous, so you cannot see
+that a stop happened, and any message may find the session outside the
+worktree. Before acting on every answer, land request, Continue,
+Re-address or pause's wake-up, run `pwd`; when it does not print the
+worktree's path, run `EnterWorktree` with that `path`.
+
+Your ledger path, the one Continue and Re-address compare, is the
+absolute path of `ledger.md` in `.dispatch/<feature-name>/` of that
+worktree, or at the project root for an old-style dispatch.
+
+Two files go in `.dispatch/<feature-name>/`, beside the ledger.
 
 `status` is small and rewritten whole on every change to any field
 (state, story, questions), so it never shows a state the chain has
@@ -366,10 +436,13 @@ id>: implementer replaced after a restart`. Otherwise, and for any
 other error, it is a failed resume as above.
 
 Close-out start. A prompt ending `as dispatcher, close out after main
-landed at <head>` is a start for a feature that has already landed:
-continue no story, run no feature review and no landing step; write
+landed at <head>` is a start for a feature that has already landed
+and carries no continue line, so it finds its ledger by the search in
+step 2 of the worktree steps; when that finds none, it enters no
+worktree, creates nothing and stops as a stop before Set up does. It
+continues no story, runs no feature review and no landing step, writes
 state `landed`, and when majordomo's "main landed at <head>, close out"
-arrives, run Main landed.
+arrives, runs Main landed.
 
 Re-address. A message "re-address wf-X from <ledger path>" from
 majordomo, sent to a live dispatcher whose human's session restarted:
@@ -385,13 +458,19 @@ with the ledger.
 
 ## Set up
 
-1. Create the ledger directory: `.dispatch/<feature-branch>/` at the
-   repo root, with `.dispatch/` added to `.git/info/exclude`, which
-   every worktree shares, so it also covers the `.dispatch/` an
-   implementer writes in its worktree. It holds `ledger.md` for the
+1. Create the ledger directory: `.dispatch/<feature-name>/` at the
+   repo root, or for a dispatcher in its feature worktree, entered
+   first (Running as a dispatcher), with `.dispatch/` added to
+   `.git/info/exclude`, which every worktree shares, so it also covers
+   the `.dispatch/` an implementer writes in its worktree. A
+   dispatcher reads `<repo>/.git/info/exclude` with the Read tool and,
+   when it lacks the line, appends it with one plain
+   `echo '.dispatch/' >> <repo>/.git/info/exclude`: that is its one
+   write outside its worktree, and it writes nothing else at the
+   project root. The directory holds `ledger.md` for the
    chain, `feature/` for the feature review, and one subdirectory per
    story; a story slug is never `feature` or the
-   feature branch's name. A single story is a chain of one. When the
+   feature's name. A single story is a chain of one. When the
    epic's ledger already exists (see Chains), add to it instead. The
    ledger exists so you can lose this session's context to compaction
    and pick up where you were; everything you would otherwise have to
@@ -443,7 +522,8 @@ pacing off. The script prints one line:
   <HH:MM>` to the chain ledger, tell the user the same line, then
   schedule one wake-up: a one-shot `CronCreate` at the reset plus one
   minute, with the prompt "dispatch: usage window reset, re-read
-  .dispatch/<feature-branch>/ledger.md and continue the chain". If cron
+  <ledger path> and continue the chain", the ledger's absolute path,
+  which for a dispatcher is the one in its feature worktree. If cron
   tools are unavailable, run `sleep <seconds until then>` in the
   background instead. On waking, re-read the ledger and the usage
   file and continue from the recorded state.
@@ -460,23 +540,35 @@ because of usage; the threshold is their answer.
 
 ## Build
 
-You make the feature's worktree; a story's implementer gets its own,
+In the user's own session you make the feature's worktree; a
+dispatcher stands in the one it entered (Running as a dispatcher). A
+story's implementer gets its own,
 made by Claude Code when you spawn it with worktree isolation. The
 harness's worktrees branch from the remote's main, not from a feature
 branch, so the implementer moves its worktree onto the Base commit
-your brief names. Run each `git` command below from the coordinator's
-own checkout as a plain command, without `-C`, and put the feature's worktree under
+your brief names; that is a no-op for a dispatcher launched with
+`worktree.baseRef` `head`. Run each `git` command below from the coordinator's
+own checkout as a plain command, without `-C`, and in the user's own
+session put the feature's worktree under
 `.claude/worktrees/` in the repo. You run no git command inside a story
 worktree: no `cd` into it and no `git -C` at it. You read its report and
 ledger there with the Read tool.
 
-1. If the chain has no feature branch yet, create it from main in its
+1. In the user's own session, if the chain has no feature branch yet,
+   create it from main in its
    own worktree: `git worktree add -b <feature-branch>
    .claude/worktrees/feature-<feature-branch> main`. Never check the
    feature branch out in the main checkout. Record its branch and
-   worktree in the chain ledger, with main's head at that moment.
-2. Before each story starts, list the uncommitted changes, tracked or
-   untracked, in the main checkout with `git status --porcelain`. The
+   worktree in the chain ledger, with main's head at that moment. A
+   dispatcher has entered its worktree already; for a new one it
+   records in the chain ledger the branch `worktree-<feature-name>`,
+   the worktree's path and M, and for an adopted one it records
+   nothing.
+2. In the user's own session, before each story starts, list the
+   uncommitted changes, tracked or
+   untracked, in the main checkout with `git status --porcelain`. A
+   dispatcher runs no check on the main checkout: majordomo ran it
+   before it started or restored the dispatcher. The
    story's directories are those the project's instructions map the
    story's areas to, when they keep such a map; else the directories
    of the paths on its brief's Entry point and Existing patterns
@@ -868,13 +960,13 @@ the main head the chain ledger recorded; main may have moved since,
 and the branch is rebased onto it only when the feature lands. Spawn
 `workflow:reviewer-quality` and `workflow:reviewer-security` in
 parallel, one run each, with every story's brief and the copy of its
-report in `.dispatch/<feature-branch>/<story-slug>/`, and
+report in `.dispatch/<feature-name>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. Triage their
 findings as in Review, security before quality.
 
 Selected findings are a fix round on the feature branch; no story or
 ticket is added. Write the fix round's brief at
-`.dispatch/<feature-branch>/feature/brief.md` from the brief template:
+`.dispatch/<feature-name>/feature/brief.md` from the brief template:
 the selected findings verbatim in place of the story, the epic context,
 the test command, the feature's worktree, its branch
 `<feature-branch>`, and main with the recorded head as the branch
@@ -966,7 +1058,12 @@ in the human's session after the human's yes.
    when that line is already there. Then, from the main checkout,
    without `-C`, remove the feature's worktree with
    `git worktree remove` and its branch with `git branch -d`; a denial
-   is handled as Cleanup the sandbox denies says. Record main's new head in the chain ledger.
+   is handled as Cleanup the sandbox denies says. A dispatcher in a feature
+   worktree stands in it and runs no git in the main checkout, so it
+   removes nothing: it writes these cleanup lines to the chain ledger,
+   in order, `git worktree unlock <feature worktree>` (Claude Code
+   locks it), `git worktree remove <feature worktree>` and
+   `git branch -d <feature branch>`. Record main's new head in the chain ledger.
 9. Close out.
 
 Pushing and opening a pull request are the project's business and
@@ -1011,7 +1108,8 @@ more. A story branch's line names its feature branch and waits,
 untried and in the trimmed ledger, while that feature has not reached
 main: from main, `git branch -d` refuses a branch merged only into
 the feature branch. Skip only a line whose own worktree or branch is
-already gone. Any other refusal from git goes to the user, never to a
+already gone; an unlock line the user said yes to that git answers
+with "is not locked" counts as passed too. Any other refusal from git goes to the user, never to a
 force. Remove each line that ran from any ledger that still holds it.
 
 ## Closing out
@@ -1123,7 +1221,7 @@ project's instructions, a missed convention at the conventions file,
 a missing brief field at this skill. Put the suggestions in the final
 report for the user to act on; do not apply them.
 
-**Delete `.dispatch/<feature-branch>/`.** Spawns, models, statuses,
+**Delete `.dispatch/<feature-name>/`.** Spawns, models, statuses,
 paths, rounds, and findings that were fixed die with it. While the
 feature has not reached main, delete everything in it except
 `ledger.md`, trimmed to the feature branch, its worktree, the
@@ -1152,9 +1250,10 @@ is recommended, then the alternatives with their pros and cons
 - A selected finding or a call that contradicts a decision or tenet
   (see Fix rounds).
 - A failing suite on main after merge.
-- An uncommitted change in the main checkout under a starting story's
-  directories, and the one line, with no recommendation, for any
-  other (see Build).
+- In the user's own session, an uncommitted change in the main
+  checkout under a starting story's directories, and the one line, with
+  no recommendation, for any other (see Build). A dispatcher is asked
+  none: majordomo asks before it starts or restores one.
 - A claim the tracker refuses, with its message (see Build).
 - A story added to the chain, before its implementer is spawned.
 - A pause line.

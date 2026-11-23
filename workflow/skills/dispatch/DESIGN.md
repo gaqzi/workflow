@@ -284,12 +284,13 @@ early is left to the user's hand. wf-5xw.
 
 **The chain's stories land on a feature branch; main takes the finished
 feature.** The branch, `<feature-branch>`, is made from main in its own
-worktree, never checked out in the main checkout. Each story's branch
+worktree (a dispatcher's is the one it enters, see "A dispatcher works
+in its own feature worktree"), never checked out in the main checkout. Each story's branch
 starts from it and lands on it by fast-forward, so main does not move
 until the feature is reviewed. Once every story of the epic has landed,
 the feature review runs. Selected findings are a fix round on that
 branch, given to one implementer spawned with a fix-round brief in
-`.dispatch/<feature-branch>/feature/` (the findings in place of the
+`.dispatch/<feature-name>/feature/` (the findings in place of the
 story, the feature's worktree and branch `<feature-branch>`); its
 `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, later rounds
 resume it, and a failed resume follows wf-yiz. Each correction is `git
@@ -350,8 +351,8 @@ replaces leaving ticket closing to the user, under which landed
 stories stayed open after the feature reached main. The human's
 ruling, 2026-11-03. wf-e4h.
 
-**A story's implementer gets its own isolated worktree; the coordinator
-makes the feature's (wf-r03q.2).** The coordinator spawns each story's
+**A story's implementer gets its own isolated worktree (wf-r03q.2).**
+The coordinator spawns each story's
 implementer with worktree isolation, so Claude Code makes a worktree
 (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`) for it,
 and the commits of the implementer, its test-writer and its green agent
@@ -369,11 +370,50 @@ The coordinator runs no git inside a story worktree (no `cd`, no `git
 -C`, which the harness refuses from an isolated session); it reads the
 report and ledger there with the Read tool and cleans up with plain
 `git worktree remove` and `git branch -d` that name the worktree or
-branch (Land a story). The feature's worktree stays the coordinator's,
-made from main with `git worktree add` under `.claude/worktrees/`
-(`feature-<feature-branch>`), until wf-r03q.4 changes it. Evidence:
+branch (Land a story). In the user's own session the feature's
+worktree stays the coordinator's, made from main with `git worktree
+add` under `.claude/worktrees/` (`feature-<feature-branch>`); a
+dispatcher's is its own (next entry). Evidence:
 spike notes in tmp/judgement-review-2026-11/ (spike-worktree-flow.md,
 spike2-part1.md), inferred from them, not run from a dispatcher.
+
+**A dispatcher works in its own feature worktree (wf-r03q.4).** Its
+merges, rebases and cleanups pass inside the sandbox only in a worktree
+that its own session made or entered through Claude Code, so it
+enters one instead of making a plain `git worktree add` one: `EnterWorktree` with `name` `<feature-name>` for a new
+feature (`.claude/worktrees/<feature-name>`, branch
+`worktree-<feature-name>`, the prefix Claude Code adds and wf-yhv
+keeps), and with `path` to adopt the one its ledger names or the one it
+finds by the epic id. The user: "I do want this built because I want to
+remove the retries so things run smoother. I want the process to be
+made clear and explicit."; "ok" that a dispatcher's files live in its
+feature worktree, read through the status script; "ok" to keep Claude
+Code's branch names; on restarts, approvals should be clear "so I don't
+get asked to re-approve this when we come back to work later". The
+worktree is entered before any file is written, so Set up step 1 and
+Build step 1 swap order for a dispatcher: the ledger directory is made
+in the worktree, and the one write outside it is the `.dispatch/` line
+appended to `.git/info/exclude`. Majordomo launches with `--settings
+'{"worktree":{"baseRef":"head"}}'` so a story's isolated worktree
+starts at the feature worktree's head; `claude respawn` takes no
+settings, so a restored dispatcher has none, and the Base line's
+compare-and-reset keeps the base right. A new worktree's head is
+compared with local main (M) and reset only when they differ, in case
+`EnterWorktree` does not honour the setting; a refused reset is
+`failed` with git's message. A ledger path outside `.claude/worktrees/`
+is a dispatch started before this rule and is continued from the main
+checkout as before. A dispatcher runs every git command as one plain
+command in its own worktree, since the harness refuses `cd ...; git`
+and `git -C <main checkout>` from a pinned session; so Build step 2's
+main-checkout check is majordomo's, run before it starts or restores a
+dispatcher (user: "majordomo does checks on main"), and the user's own
+session keeps the per-story check ("dispatch in main session stays on
+main is good and then worktrees that merge to main, push as before
+where I approve"). The feature worktree's removal after main landed is
+wf-r03q.5's; until it lands, a dispatcher writes it as cleanup lines.
+Evidence: spike2-part1.md steps 1, 2, 5
+and 6, spike2-part2.md steps 2 to 7, inferred from them, not run
+through a real dispatch.
 
 **A denied permission-list widening goes up, never around
 (wf-0hw; wf-r03q.2).** The auto-mode classifier judges an agent's own
@@ -400,7 +440,10 @@ the user, and the story waits as a parked one does while independent
 stories run. Any other is told in one line and the story starts. The
 coordinator never commits, stashes or discards them: they are the
 user's work. An overlap found only at review or landing costs a
-rebase: in wf-jd3 uncommitted eval edits overlapped a bulk reformat.
+rebase: in wf-jd3 uncommitted eval edits overlapped a bulk reformat. A
+dispatcher runs none of this: the harness refuses its `git status` in
+the main checkout, so majordomo runs it before it starts or restores a
+dispatcher (wf-r03q.4).
 
 **The coordinator claims a story when its brief is ready, and holds
 all tracker state (wf-qxy).** Right before spawning the story's
@@ -605,19 +648,22 @@ count is by status line, not ledger entries or tool counts, because
 the coordinator sees the status line directly and writes to the
 story ledger itself.
 
-**Ledger at `.dispatch/<feature-branch>/`, one subdirectory per story
+**Ledger at `.dispatch/<feature-name>/`, one subdirectory per story
 and `feature/` for the feature review, excluded via
 `.git/info/exclude`.** A single story is a chain of one. `feature/` has
 a fixed name because a ledger has one feature; a story slug is never
-`feature` or the feature branch's name, so neither the ledger
-directory nor the story's branch collides.
+`feature` or the feature's name, so neither the ledger
+directory nor the story's branch collides. The directory is at the
+project root in the user's own session and in the feature worktree for
+a dispatcher, which cannot write the project root.
 The ledger survives compaction and is readable from the worktree by
-absolute path. Not under `.claude/` because that directory may be
-tracked.
+absolute path. A dispatcher's ledger sits under
+`.claude/worktrees/<name>/`; the `.dispatch/` exclude line keeps it out
+of git.
 
 **An implementer writes its report and ledger in its worktree's
-`.dispatch/`; the coordinator carries them into the main checkout's
-ledger before removing the worktree.** The implementer works only in
+`.dispatch/`; the coordinator carries them into its own feature ledger before
+removing the worktree.** The implementer works only in
 its worktree, and the harness refuses its writes into the main
 checkout: in wf-ht0 the Write to the main checkout's report.md was
 refused at the story and again in the feature fix round, and the
@@ -1054,8 +1100,13 @@ defects that the close-out rules answer.
 
 ## Open questions
 
-- Untested: that the dispatcher's cwd is the main checkout, which step 8's
-  worktree removal needs.
+- Untested, checked by review only (wf-r03q.4): a dispatcher entering
+  its feature worktree, adopting one by path after a stop, a respawned
+  session going on in it, and the launch with `--settings`. The first
+  real run checks them, among them the new-dispatcher adoption (its
+  black-box scenario), whether `EnterWorktree` honours
+  `worktree.baseRef`, and whether a restored dispatcher is still pinned
+  to its worktree; the spikes covered each step, not the whole flow.
 - Untested: the landing round trip with majordomo (land request, reply,
   "main landed", the close-out reply) is likewise checked only by real use.
 - Untested: the dispatcher mode is checked only by real use, since the
