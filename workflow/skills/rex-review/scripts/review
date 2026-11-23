@@ -433,10 +433,6 @@ def is_review_label(label, project):
     return label.startswith(f"{REVIEW_PREFIX}{project} (")
 
 
-def needs_abort_notice(state, abort_sent, tab_found):
-    return state == "open" and not abort_sent and not tab_found
-
-
 def parse_window_list(stdout, session=""):
     try:
         data = json.loads(stdout)
@@ -886,6 +882,12 @@ def open_refusal(args, env, project):
     return None, (file, thread, checkout)
 
 
+def needs_settling(item, tab_found):
+    return (item["state"] == "aborted" and not item["abort_sent"]) or (
+        item["state"] == "open" and not tab_found
+    )
+
+
 def settle_earlier_reviews(terminal, queue, project, err):
     """Send the abort notice of each open review whose tab is gone.
 
@@ -894,12 +896,7 @@ def settle_earlier_reviews(terminal, queue, project, err):
     """
     tab = terminal.find_review_tab(project)
     for directory, item in queue_items(queue):
-        if (
-            item["state"] == "aborted"
-            and not item["abort_sent"]
-            or item["state"] == "open"
-            and tab is None
-        ):
+        if needs_settling(item, tab is not None):
             settle_item(terminal, directory, item, err)
     return tab
 

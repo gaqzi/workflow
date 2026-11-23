@@ -15,7 +15,7 @@ Names the helper must export (the design these tests pin):
   item_path_is_valid(resolved, resolved_root) -> bool   an item directory directly inside a queue directory directly inside the root; "unsent" is no queue
   queue_path_is_valid(resolved, resolved_root) -> bool  a directory directly inside the root; "unsent" is no queue
   is_review_label(label, project) -> bool         the label starts with "review: <project> ("
-  needs_abort_notice(state=, abort_sent=, tab_found=) -> bool
+  needs_settling(item, tab_found) -> bool         the item is aborted and unsent, or open with no review tab
   parse_window_list(stdout) -> list[Tab]          Tab has .id and .label
   parse_new_window(stdout) -> str                 the new tab's id
   parse_active_window(stdout) -> str              the session's active tab id (key active_window_id)
@@ -217,38 +217,54 @@ def test_review_label_is_the_prefix_for_the_project(helper, label, project, want
 
 
 @pytest.mark.parametrize(
-    "state, abort_sent, tab_found, want",
+    "overrides, tab_found, want",
     [
         pytest.param(
-            "open",
-            False,
+            {"state": "aborted"},
             False,
             True,
-            id="an_open_review_without_a_tab_needs_the_notice",
+            id="an_aborted_review_not_yet_told_is_settled",
         ),
         pytest.param(
-            "open", True, False, False, id="an_already_sent_notice_is_not_sent_again"
+            {"state": "aborted"},
+            True,
+            True,
+            id="an_aborted_review_not_yet_told_is_settled_with_a_tab",
         ),
         pytest.param(
-            "open", False, True, False, id="a_review_with_a_tab_needs_no_notice"
+            {"state": "aborted", "abort_sent": True},
+            False,
+            False,
+            id="an_aborted_review_already_told_is_not_settled",
         ),
         pytest.param(
-            "submitted", False, False, False, id="a_submitted_review_needs_no_notice"
+            {"state": "open"}, False, True, id="an_open_review_without_a_tab_is_settled"
         ),
         pytest.param(
-            "aborted", False, False, False, id="an_aborted_review_needs_no_notice"
+            {"state": "open"},
+            True,
+            False,
+            id="an_open_review_with_a_tab_is_not_settled",
+        ),
+        pytest.param(
+            {"state": "open", "abort_sent": True},
+            False,
+            True,
+            id="an_open_review_without_a_tab_is_settled_even_if_told",
+        ),
+        pytest.param(
+            {"state": "queued"}, False, False, id="a_queued_item_is_not_settled"
+        ),
+        pytest.param({"state": "held"}, False, False, id="a_held_item_is_not_settled"),
+        pytest.param(
+            {"state": "submitted"}, False, False, id="a_submitted_item_is_not_settled"
         ),
     ],
 )
-def test_needs_abort_notice_only_for_an_open_unnoticed_review_without_a_tab(
-    helper, state, abort_sent, tab_found, want
+def test_needs_settling_for_an_unsent_abort_or_an_open_review_without_a_tab(
+    helper, overrides, tab_found, want
 ):
-    assert (
-        helper.needs_abort_notice(
-            state=state, abort_sent=abort_sent, tab_found=tab_found
-        )
-        is want
-    )
+    assert helper.needs_settling(project_item(**overrides), tab_found) is want
 
 
 def test_parse_window_list_reads_a_json_list_of_windows(helper):
