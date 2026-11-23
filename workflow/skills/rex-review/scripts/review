@@ -3,13 +3,23 @@
 
 usage: review open <file> --thread <text>
 
-Opens a tab that shows <file> read-only above a notes window headed by
-"# <text>". When the human saves the notes and quits, they reach the asking
-pane as a bracketed paste followed by Enter; when they quit without saving,
-or the tab is closed by hand, the asking pane gets "review: aborted, no
-notes" under the same header. `open` never waits for the review.
+Queues a review of <file> for the human, one at a time. The first request
+opens a tab that shows <file> read-only above a notes window headed by
+"# <text>"; a request made while a review is open waits, and prints
+"review: queued <text> (<n> in queue)". When the human saves the notes and
+quits, they reach the asking pane as a bracketed paste followed by Enter;
+when they quit without saving, or the tab is closed by hand, the asking pane
+gets "review: aborted, no notes" under the same header. Either way the same
+tab then shows the next waiting review, in arrival order, and closes when
+none is left. `open` never waits for a review.
 
-Internal, run by the tab and by review.vim: `review edit <item-dir>` and
+Each queue is a directory of items (state under queued, open, submitted,
+aborted, unsent, skipped; order by seq). Commands that change it hold an
+exclusive lock on <queue>.lock, beside the queue, so two helpers at once queue in arrival
+order and create one tab.
+
+Internal, run by the tab and by review.vim: `review edit <item-dir>` (runs
+vim on that item, then on each next waiting item) and
 `review end <item-dir> saved|discarded|abandoned`. The human's typed
 quit ends as saved or discarded; abandoned is vim gone without a quit typed
 (hung up or killed). A failed abort notice is shown in the tab and final for
@@ -20,13 +30,16 @@ Every message printed starts with "review: ". Only RexTerminal names rex.
 Python 3.9, standard library only.
 """
 
+import fcntl
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import uuid
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +50,7 @@ REVIEW_PREFIX = "review: "
 PASTE_START = "\x1b[200~"
 PASTE_END = "\x1b[201~"
 ABORT_LINE = "review: aborted, no notes"
+STATES = ("queued", "open", "submitted", "aborted", "unsent", "skipped")
 
 
 class TerminalError(Exception):
@@ -149,6 +163,44 @@ def could_not_send_notice(block):
     return f"review: could not send to pane {block}"
 
 
+def waiting(items):
+    return sorted((i for i in items if i["state"] == "queued"), key=lambda i: i["seq"])
+
+
+def queue_count(items):
+    return sum(1 for i in items if i["state"] in ("open", "queued"))
+
+
+def next_seq(items):
+    return max((i["seq"] for i in items), default=0) + 1
+
+
+def queued_message(thread, count):
+    return f"review: queued {thread} ({count} in queue)"
+
+
+def no_such_file_message(path):
+    return f"review: no such file: {path}"
+
+
+def queue_unreadable_refusal(queue_path):
+    return Refusal(f"review: cannot read queue {queue_path}", 2)
+
+
+def vim_environment(item, directory, helper_path):
+    return {
+        "REVIEW_HELPER": helper_path,
+        "REVIEW_ITEM": str(directory),
+        "REVIEW_FILE": item["file"],
+        "REVIEW_NOTES": str(directory / "notes.md"),
+        "REVIEW_THREAD": item["thread"],
+    }
+
+
+def vim_argv(item, vim_script):
+    return ["vim", "-S", vim_script, "--", item["file"]]
+
+
 def is_review_label(label):
     return label.startswith(REVIEW_PREFIX)
 
@@ -231,12 +283,28 @@ class RexTerminal:
         return result
 
 
+def item_is_valid(item):
+    return (
+        isinstance(item, dict)
+        and all(
+            isinstance(item.get(k), str) for k in ("file", "thread", "session", "block")
+        )
+        and item.get("state") in STATES
+        and isinstance(item.get("abort_sent"), bool)
+        and isinstance(item.get("seq"), int)
+        and not isinstance(item.get("seq"), bool)
+    )
+
+
 def read_item(directory):
     path = directory / "item.json"
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        item = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
         raise StateError(f"cannot read {path}: {err}") from err
+    if not item_is_valid(item):
+        raise StateError(f"cannot read {path}: unknown item shape: {item!r}")
+    return item
 
 
 def write_item(directory, item):
@@ -253,6 +321,24 @@ def queue_items(queue):
     if not queue.exists():
         return []
     return [(d, read_item(d)) for d in sorted(queue.iterdir()) if d.is_dir()]
+
+
+@contextmanager
+def locked(queue):
+    """Hold the queue's exclusive lock, the file <queue>.lock beside the queue.
+
+    The lock is not inside the queue directory, which holds only items. Its
+    parent is created if absent.
+    """
+    lock = queue.parent / f"{queue.name}.lock"
+    with ExitStack() as stack:
+        try:
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            handle = stack.enter_context(open(lock, "w"))
+        except OSError as err:
+            raise StateError(f"cannot lock {queue}: {err}") from err
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
 
 
 def try_send(terminal, item, message):
@@ -387,6 +473,38 @@ def settle_earlier_reviews(terminal, queue, session, err):
     return tab is not None
 
 
+def first_waiting(entries):
+    """(directory, item) of the first waiting item, or None."""
+    queued = [(d, i) for d, i in entries if i["state"] == "queued"]
+    return min(queued, key=lambda e: e[1]["seq"], default=None)
+
+
+def promote(queue, terminal, session, helper_path):
+    """Open the tab for the first waiting item whose file exists.
+
+    Returns that item's directory, or None when every waiting item was skipped.
+    Call it under the queue lock. On a terminal failure the item goes back to
+    queued and the error is raised.
+    """
+    directory = take_next_item(queue, terminal)
+    if directory is None:
+        return None
+    item = read_item(directory)
+    try:
+        terminal.open_review_tab(
+            session, REVIEW_LABEL, [helper_path, "edit", str(directory)]
+        )
+    except TerminalError:
+        write_item(directory, {**item, "state": "queued"})
+        raise
+    return directory
+
+
+def closing_marker(queue):
+    """The file <queue>.closing, beside the queue: the review tab is closing."""
+    return queue.parent / f"{queue.name}.closing"
+
+
 def open_review(args, env, terminal, helper_path, out, err):
     refusal, parsed = open_refusal(args, env)
     if refusal:
@@ -394,54 +512,121 @@ def open_review(args, env, terminal, helper_path, out, err):
     file, thread = parsed
     session, block = env["REX_SESSION"], env["REX_BLOCK"]
     queue = state_root(env) / session_key(session)
-    if settle_earlier_reviews(terminal, queue, session, err):
-        return refuse(Refusal("review: a review is already open", 1), err)
-    directory = queue / uuid.uuid4().hex[:12]
-    directory.mkdir(parents=True)
-    write_item(
-        directory,
-        {
-            "id": directory.name,
-            "file": os.path.abspath(file),
-            "thread": thread,
-            "session": session,
-            "block": block,
-            "state": "open",
-            "abort_sent": False,
-        },
-    )
-    try:
-        terminal.open_review_tab(
-            session, REVIEW_LABEL, [helper_path, "edit", str(directory)]
+    with locked(queue):
+        try:
+            queue_items(queue)
+        except StateError:
+            return refuse(queue_unreadable_refusal(queue), err)
+        tab_found = settle_earlier_reviews(terminal, queue, session, err)
+        seq = next_seq([i for _, i in queue_items(queue)])
+        directory = queue / uuid.uuid4().hex[:12]
+        directory.mkdir(parents=True)
+        write_item(
+            directory,
+            {
+                "id": directory.name,
+                "file": os.path.abspath(file),
+                "thread": thread,
+                "session": session,
+                "block": block,
+                "state": "queued",
+                "abort_sent": False,
+                "seq": seq,
+            },
         )
-    except TerminalError as error:
-        shutil.rmtree(directory)
-        print(f"review: cannot open the review tab: {error}", file=err)
-        return 1
-    print(f"review: opened {thread}", file=out)
+        marker = closing_marker(queue)
+        if marker.exists():
+            tab_found = False
+            marker.unlink()
+        opened = None
+        if not tab_found:
+            try:
+                opened = promote(queue, terminal, session, helper_path)
+            except TerminalError as error:
+                shutil.rmtree(directory)
+                print(f"review: cannot open the review tab: {error}", file=err)
+                return 1
+            if opened is None:
+                shutil.rmtree(directory)
+                print(no_such_file_message(file), file=err)
+                return 2
+        if opened == directory:
+            print(f"review: opened {thread}", file=out)
+        else:
+            count = queue_count([i for _, i in queue_items(queue)])
+            print(queued_message(thread, count), file=out)
     return 0
 
 
-def edit_review(directory, terminal, helper_path, unsent, now, err):
-    item = read_item(directory)
-    os.environ.update(
-        {
-            "REVIEW_HELPER": helper_path,
-            "REVIEW_ITEM": str(directory),
-            "REVIEW_FILE": item["file"],
-            "REVIEW_NOTES": str(directory / "notes.md"),
-            "REVIEW_THREAD": item["thread"],
-        }
-    )
-    vim_script = str(Path(__file__).resolve().parent / "review.vim")
+def run_vim(argv, env):
+    """Run vim and wait. True when the tab was hung up (SIGHUP) meanwhile."""
+    child = subprocess.Popen(argv, env=env)
+    hung_up = []
+
+    def forward(signum, frame):
+        hung_up.append(signum)
+        child.send_signal(signal.SIGHUP)
+
+    previous = signal.signal(signal.SIGHUP, forward)
     try:
-        os.execvp("vim", ["vim", "-S", vim_script, "--", item["file"]])
-    except OSError as error:
-        print(f"review: cannot run vim: {error}", file=err)
-        failure = end_item(terminal, directory, "discarded", unsent, now)
-        if failure:
-            print(failure, file=err)
-        return 1
+        while True:
+            try:
+                child.wait()
+                break
+            except InterruptedError:
+                continue
+    finally:
+        signal.signal(signal.SIGHUP, previous)
+    return bool(hung_up)
+
+
+def take_next_item(queue, terminal):
+    """Mark the first waiting item whose file exists open and return its directory.
+
+    An item whose file is gone is told to its asker and skipped. Call it under
+    the queue lock.
+    """
+    while True:
+        found = first_waiting(queue_items(queue))
+        if found is None:
+            return None
+        directory, first = found
+        if os.path.exists(first["file"]):
+            write_item(directory, {**first, "state": "open"})
+            return directory
+        try_send(terminal, first, no_such_file_message(first["file"]))
+        write_item(directory, {**first, "state": "skipped"})
+
+
+def open_next_item(queue, terminal):
+    """take_next_item under the lock; when nothing waits, record the tab as closing."""
+    with locked(queue):
+        directory = take_next_item(queue, terminal)
+        if directory is None:
+            closing_marker(queue).touch()
+        return directory
+
+
+def edit_review(directory, env, terminal, helper_path, unsent, now, err, vim):
+    queue = directory.parent
+    vim_script = str(Path(__file__).resolve().parent / "review.vim")
+    while directory is not None:
+        item = read_item(directory)
+        try:
+            hung_up = vim(
+                vim_argv(item, vim_script),
+                {**env, **vim_environment(item, directory, helper_path)},
+            )
+        except OSError as error:
+            print(f"review: cannot run vim: {error}", file=err)
+            failure = end_item(terminal, directory, "discarded", unsent, now)
+            if failure:
+                print(failure, file=err)
+            return 1
+        if hung_up:
+            return 0
+        end_item(terminal, directory, "abandoned", unsent, now)
+        directory = open_next_item(queue, terminal)
     return 0
 
 
@@ -449,15 +634,18 @@ def real_now():
     return datetime.now(timezone.utc)
 
 
-def main(argv, env, terminal, helper_path, out, err, now=None):
+def main(argv, env, terminal, helper_path, out, err, now=None, vim=None):
     now = now or real_now
+    vim = vim or run_vim
     unsent = state_root(env) / "unsent"
     command = argv[0] if argv else None
     try:
         if command == "open":
             return open_review(argv[1:], env, terminal, helper_path, out, err)
         if command == "edit" and len(argv) == 2:
-            return edit_review(Path(argv[1]), terminal, helper_path, unsent, now, err)
+            return edit_review(
+                Path(argv[1]), env, terminal, helper_path, unsent, now, err, vim
+            )
         if (
             command == "end"
             and len(argv) == 3

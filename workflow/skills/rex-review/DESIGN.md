@@ -43,10 +43,37 @@ the asking pane.
   not send to pane P` on stderr (without resending) and does its own job.
   A vim dying from a signal (`v:dying`) never prompts: the failure is already
   recorded for the next command. The pane in these messages is always the item's recorded block. Saved files are never deleted.
-- Every `review open` looks for the review tab first, before creating
-  anything. A review tab present, with or without an open item, refuses
-  with `review: a review is already open`. Open items with no tab get their
-  abort notice.
+- Reviews queue, one at a time. Every `review open` takes an exclusive
+  flock on `<queue>.lock` (a file beside the queue directory, so the queue
+  holds only items), reads the queue, then looks for the review tab, and
+  stores the new item as `queued` with the next `seq`. Two helpers at once
+  queue in arrival order and create one tab. A request made while a tab
+  exists, with or without an open item, only queues and prints `review:
+  queued <thread> (<n> in queue)` (n counts the open item and those
+  waiting). With no tab, the first waiting item becomes `open` and gets a
+  new tab, and an item that was open in a tab closed by hand is aborted
+  (its notice sent once). The promoted item is chosen as the edit loop
+  chooses: a waiting item whose file is gone is skipped and its asker told;
+  if every waiting item is skipped, nothing opens: stderr `review: no such
+  file: <path as given>`, exit 2, no tab. If the tab cannot be opened, that item goes back
+  to `queued`, the new item is removed and the command exits 1.
+- Item states: `queued`, `open`, `submitted`, `aborted`, `unsent`,
+  `skipped` (its file was gone when its turn came). Order is by `seq`
+  (arrival), never by directory name. An item that does not have the known
+  shape makes the queue unreadable: `review: cannot read queue <path>`,
+  exit 2, no terminal call.
+- The tab runs `review edit <item-dir>` as a loop: run vim on the item;
+  when vim returns with the item still open (killed), end it as abandoned;
+  then, under the queue lock, open the first waiting item, or return so the
+  tab closes when none is left, and then record that the tab is closing in
+  `<queue>.closing` (beside the queue, like the lock). `review open` still
+  looks for the tab first, but treats a tab it finds as gone while that
+  marker exists: it opens a new tab and clears the marker. The lock is not
+  reentrant, so the unlocked take-next is shared by the edit loop and
+  `open`'s promote. A waiting item whose file is gone is
+  skipped and its asker gets `review: no such file: <path>`. A hangup
+  returns at once: vim's own `end abandoned` handled the item. The tab
+  gets no new terminal action.
 - Notes are sent as written; only trailing blank lines are dropped.
 - The skill's settings snippet needs an absolute path: a `~` exclusion
   does not match an absolute-path call (wf-yji0).
@@ -56,7 +83,4 @@ the asking pane.
 - rex's JSON shapes for `window ls --json` and `window new --json`
   (`window_id`, `label`), and `rex send` reading the paste from stdin. The
   real-rex run is wf-61gh / wf-cj8y.
-- A second `review open` while a review tab exists is refused with
-  `review: a review is already open`. That is a loud placeholder until
-  wf-dylq.3.
 - Whether the auto-mode classifier lets the helper's calls through.

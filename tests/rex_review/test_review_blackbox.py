@@ -1,15 +1,23 @@
-"""Black-box: the real helper, real vim, a fake terminal. The story's pair.
+"""Black-box: the real helper, real vim, a fake terminal. The stories' pairs.
 
 Why the file is small: the epic's pair is ":wq submits the notes" end to end
 and the REX_SESSION refusal. The refusal table, the message building, the
-state and the quit table are proven in the layers beneath (unit, sociable and
-the vim script tests); one more end-to-end case, ":q! then the next open
-sends the abort notice exactly once", covers the wiring those cannot: vim's
-own call to the helper reaching the same state the next command reads.
+state, the queue order and rules, the edit loop's decisions and the quit
+table are proven in the layers beneath (unit, sociable and the vim script
+tests). The cases here cover the wiring those cannot:
+  - ":q! then the next open sends the abort notice exactly once": vim's own
+    call to the helper reaching the same state the next command reads;
+  - the queue story's pair: a second request queues without a second tab,
+    then :wq on the first shows the second in the same tab process, whose
+    notes go to its own pane, and the tab process exits after the last;
+  - two helpers started at the same moment create one tab and both queue
+    (the queue lock, which no fake of the lock could prove).
+The hang-up tests send SIGHUP to the tab's process, the helper's edit loop,
+which forwards it to vim.
 
 What is real: the helper's code (run through tests/rex_review/run_helper.py,
-which only swaps RexTerminal for the fake), the `review edit` that execs vim,
-review.vim, and vim in a pseudo-terminal that the test types into.
+which only swaps RexTerminal for the fake), the `review edit` loop that runs
+vim, review.vim, and vim in a pseudo-terminal that the test types into.
 What is faked: only the terminal port, whose state file all processes share.
 
 The `vim` on PATH is a shim: the helper runs plain `vim`, and the shim adds
@@ -103,6 +111,50 @@ def abort(**overrides):
     clean = Abort(
         received=ABORT_PASTE,
         next_open=run(stdout="review: opened wf-B: next\n"),
+    )
+    return replace(clean, **overrides)
+
+
+@dataclass(frozen=True)
+class Queueing:
+    second_request: Run
+    tabs_while_queued: list
+    received_when_b_shows: dict
+    tab_running_when_b_shows: bool
+    received_at_the_end: dict
+    tab_exit_code: int
+
+
+def queueing(**overrides):
+    clean = Queueing(
+        second_request=run(stdout="review: queued wf-B: second (2 in queue)\n"),
+        tabs_while_queued=["Terminal", "review: open"],
+        received_when_b_shows={
+            "P": "\x1b[200~# wf-A: first\nA1\x1b[201~\r",
+            "Q": "",
+        },
+        tab_running_when_b_shows=True,
+        received_at_the_end={
+            "P": "\x1b[200~# wf-A: first\nA1\x1b[201~\r",
+            "Q": "\x1b[200~# wf-B: second\nB1\x1b[201~\r",
+        },
+        tab_exit_code=0,
+    )
+    return replace(clean, **overrides)
+
+
+@dataclass(frozen=True)
+class Race:
+    stdouts: list
+    exit_codes: list
+    review_tabs: int
+
+
+def race(**overrides):
+    clean = Race(
+        stdouts=["review: opened\n", "review: queued (2 in queue)\n"],
+        exit_codes=[0, 0],
+        review_tabs=1,
     )
     return replace(clean, **overrides)
 
@@ -295,7 +347,7 @@ def test_a_vim_hung_up_after_saving_counts_as_an_abort_sent_once(sandbox):
         terminal.wait_for(NOTES_TYPED)
         terminal.send("\x1b:w\r")
         terminal.wait_for("written")
-        # what closing the tab sends to the process; the session's process is vim itself
+        # what closing the tab sends to the process: the helper's edit loop, which forwards it to vim
         terminal._process.send_signal(signal.SIGHUP)
         terminal.wait_exit()
     finally:
@@ -352,3 +404,71 @@ def test_q_bang_for_a_closed_pane_saves_nothing_and_shows_the_abort_failed(sandb
         saved={},
         shown="review: could not send to pane P. Enter to close.",
     )
+
+
+def test_a_queued_request_shows_in_the_same_tab_after_the_first_review_ends(sandbox):
+    review_cli(sandbox, "open", "plan.md", "--thread", "wf-A: first")
+    second_request = review_cli(
+        sandbox, "open", "b.md", "--thread", "wf-B: second", REX_BLOCK="Q"
+    )
+    tabs_while_queued = labels(sandbox)
+    tab = review_tab(sandbox)
+    terminal = TtySession(tab["argv"], sandbox.env(REX_BLOCK="TAB"), sandbox.root)
+    try:
+        terminal.wait_for("# wf-A: first")
+        terminal.send("iA1")
+        terminal.wait_for("A1")
+        terminal.send("\x1b:wq\r")
+        terminal.wait_for("# wf-B: second")
+        received_when_b_shows = {
+            "P": sandbox.fake.received(SESSION, "P"),
+            "Q": sandbox.fake.received(SESSION, "Q"),
+        }
+        tab_running = terminal.running()
+        terminal.send("iB1")
+        terminal.wait_for("B1")
+        terminal.send("\x1b:wq\r")
+        tab_exit_code = terminal.wait_exit()
+    finally:
+        terminal.close()
+
+    got = Queueing(
+        second_request=second_request,
+        tabs_while_queued=tabs_while_queued,
+        received_when_b_shows=received_when_b_shows,
+        tab_running_when_b_shows=tab_running,
+        received_at_the_end={
+            "P": sandbox.fake.received(SESSION, "P"),
+            "Q": sandbox.fake.received(SESSION, "Q"),
+        },
+        tab_exit_code=tab_exit_code,
+    )
+    assert got == queueing()
+
+
+def test_two_helpers_started_at_the_same_moment_create_one_tab_and_both_queue(sandbox):
+    def start(file, thread, block):
+        return subprocess.Popen(
+            [str(LAUNCHER), "open", file, "--thread", thread],
+            cwd=sandbox.root,
+            env=sandbox.env(REX_BLOCK=block),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+    processes = [
+        start("plan.md", "wf-A: first", "P"),
+        start("b.md", "wf-B: second", "Q"),
+    ]
+    results = [process.communicate(timeout=20) for process in processes]
+
+    got = Race(
+        stdouts=sorted(
+            re.sub(r"review: (opened|queued) wf-\w: \w+", r"review: \1", out)
+            for out, _ in results
+        ),
+        exit_codes=[process.returncode for process in processes],
+        review_tabs=len([t for t in labels(sandbox) if t.startswith("review: ")]),
+    )
+    assert got == race()

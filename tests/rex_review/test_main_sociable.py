@@ -1,29 +1,34 @@
 """Sociable tests of the helper's coordinators: open, end, edit, through main.
 
-main(argv, env, terminal, helper_path, out, err, now=None) -> exit code.
+main(argv, env, terminal, helper_path, out, err, now=None, vim=None) -> exit code.
 now is a callable returning an aware UTC datetime; these tests pass a fixed one. argv has no
 program name. The Terminal port is a scripted fake: it answers only what a
-test scripted and fails the test on any other call. The state directory and
+test scripted and fails the test on any other call. So is vim, the injected
+`vim(argv, env) -> bool` that `edit` runs: each call runs the next scripted
+step, which may change state the way vim's own `end` call would (by calling
+the helper's end through main), return True for "the tab was hung up", or be an
+OSError raised because vim cannot run. The state directory and
 the files are real (tmp_path), since they are not collaborators.
 
 The state of a run is one Outcome: exit code, stdout, stderr, the terminal
-calls, the item.json of every item in the queue, and the files under
+calls, the vim calls (argv and the REVIEW_* variables), the item.json of every
+item in the queue, and the files under
 <state>/unsent/ (None while that directory does not exist). Item ids are not
 predictable, so the observer shows an id equal to its directory name as
 "<id>", and a directory under the queue in an argv as "<item>".
 
-Terminal calls are read back from the fake. Reason: the coordinator's effects
-on the terminal (open a tab, paste notes) leave no return value, and the
-effects are what the story is about.
+Terminal and vim calls are read back from the fakes. Reason: the coordinator's
+effects on the terminal (open a tab, paste notes) and on vim (which file, which
+environment) leave no return value, and the effects are what the story is about.
 
 Item files follow the design: queue key dir = <XDG_STATE_HOME>/rex-review/<session>,
 item dir inside it, item.json {id, file, thread, session, block, state,
-abort_sent}, notes.md beside it.
+abort_sent, seq}, notes.md beside it. Items are ordered by seq, never by the
+directory name: the ids below are chosen so the two orders differ.
 """
 
 import io
 import json
-import os
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,13 +46,6 @@ NOW = datetime(2026, 11, 23, 9, 5, 7, tzinfo=timezone.utc)
 STAMP = "20261123T090507Z"
 
 
-class Exec(BaseException):
-    """What the faked os.execvp raises: a real exec never returns."""
-
-    def __init__(self, file, args, env):
-        self.file, self.argv, self.env = file, args, env
-
-
 class ScriptedTerminal:
     """Answers only what the test scripted; any other call fails the test."""
 
@@ -60,6 +58,8 @@ class ScriptedTerminal:
         if call[0] not in self.scripted:
             raise AssertionError(f"unscripted terminal call: {call}")
         answer = self.scripted[call[0]]
+        if isinstance(answer, list):
+            answer = answer.pop(0)
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -74,19 +74,49 @@ class ScriptedTerminal:
         return self._answer(("send_notes_to_asker", session, block, text))
 
 
+class ScriptedVim:
+    """Runs the next scripted step on each call; any call beyond them fails the test.
+
+    A step is a callable returning True when the tab was hung up, or an
+    exception to raise.
+    """
+
+    def __init__(self, *steps):
+        self.steps = list(steps)
+        self.calls = []
+
+    def __call__(self, argv, env):
+        self.calls.append(
+            (list(argv), {k: v for k, v in env.items() if k.startswith("REVIEW_")})
+        )
+        if not self.steps:
+            raise AssertionError(f"unscripted vim call: {argv}")
+        step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        return step()
+
+
 @dataclass(frozen=True)
 class Outcome:
     exit_code: int
     stdout: str
     stderr: str
     terminal_calls: list = field(default_factory=list)
+    vim_calls: list = field(default_factory=list)
     items: list = field(default_factory=list)
     unsent: object = None
 
 
 def outcome(**overrides):
     clean = Outcome(
-        exit_code=0, stdout="", stderr="", terminal_calls=[], items=[], unsent=None
+        exit_code=0,
+        stdout="",
+        stderr="",
+        terminal_calls=[],
+        vim_calls=[],
+        items=[],
+        unsent=None,
     )
     return replace(clean, **overrides)
 
@@ -100,6 +130,7 @@ def item(**overrides):
         "block": "B1",
         "state": "open",
         "abort_sent": False,
+        "seq": 1,
         **overrides,
     }
 
@@ -114,6 +145,66 @@ def send_call(text, block="B1"):
 
 def new_item(root, **overrides):
     return item(**{"file": str(root / "plan.md"), **overrides})
+
+
+def first(root, **overrides):
+    """a.md's review, queued by pane B7: the one the human is in."""
+    return item(
+        **{
+            "thread": "wf-A: first",
+            "file": str(root / "plan.md"),
+            "block": "B7",
+            **overrides,
+        }
+    )
+
+
+def second(root, **overrides):
+    """b.md's review, queued by pane B8 after the first and still waiting."""
+    return item(
+        **{
+            "thread": "wf-B: second",
+            "file": str(root / "b.md"),
+            "block": "B8",
+            "state": "queued",
+            "seq": 2,
+            **overrides,
+        }
+    )
+
+
+def third(root, **overrides):
+    """c.md's review, queued by pane B9 after the second and still waiting."""
+    return second(
+        root,
+        **{
+            "thread": "wf-C: third",
+            "file": str(root / "c.md"),
+            "block": "B9",
+            "seq": 3,
+            **overrides,
+        },
+    )
+
+
+def queued_now(root, **overrides):
+    """What `review open b.md --thread "wf-B: second"` from pane B1 stores when it must wait."""
+    return new_item(
+        root,
+        **{
+            "file": str(root / "b.md"),
+            "thread": "wf-B: second",
+            "state": "queued",
+            "seq": 2,
+            **overrides,
+        },
+    )
+
+
+FIRST_NOTES = "# wf-A: first\nT1\n"
+SECOND_NOTES = "# wf-B: second\nT2\n"
+THIRD_NOTES = "# wf-C: third\nT3\n"
+FIRST_ABORT = "# wf-A: first\nreview: aborted, no notes"
 
 
 def opened(root, **overrides):
@@ -163,11 +254,11 @@ def queue_dir(env):
     return Path(env["XDG_STATE_HOME"]) / "rex-review" / "S1"
 
 
-def store(env, stored, notes=None):
-    """Write an item as an earlier command left it, under the id i1."""
-    directory = queue_dir(env) / ITEM_ID
+def store(env, stored, notes=None, item_id=ITEM_ID):
+    """Write an item as an earlier command left it, under the id i1 unless told."""
+    directory = queue_dir(env) / item_id
     directory.mkdir(parents=True)
-    (directory / "item.json").write_text(json.dumps({**stored, "id": ITEM_ID}))
+    (directory / "item.json").write_text(json.dumps({**stored, "id": item_id}))
     if notes is not None:
         (directory / "notes.md").write_text(notes)
     return directory
@@ -178,12 +269,13 @@ def workdir(tmp_path, monkeypatch):
     root = tmp_path.resolve()
     (root / "plan.md").write_text("plan\n")
     (root / "b.md").write_text("b\n")
+    (root / "c.md").write_text("c\n")
     (root / "somedir").mkdir()
     monkeypatch.chdir(root)
     return root
 
 
-def observe(code, out, err, terminal, env):
+def observe(code, out, err, terminal, env, vim=None):
     queue = queue_dir(env)
     directories = sorted(queue.iterdir()) if queue.exists() else []
     items = []
@@ -204,6 +296,7 @@ def observe(code, out, err, terminal, env):
         stdout=out.getvalue(),
         stderr=err.getvalue(),
         terminal_calls=calls,
+        vim_calls=vim.calls if vim else [],
         items=sorted(items, key=lambda i: i["thread"]),
         unsent=(
             {f.name: f.read_text() for f in sorted(saved.iterdir())}
@@ -213,10 +306,13 @@ def observe(code, out, err, terminal, env):
     )
 
 
-def run(helper, argv, env, terminal):
+def run(helper, argv, env, terminal, vim=None):
     out, err = io.StringIO(), io.StringIO()
-    code = helper.main(argv, env, terminal, HELPER, out, err, now=lambda: NOW)
-    return observe(code, out, err, terminal, env)
+    injected = {"vim": vim} if vim else {}
+    code = helper.main(
+        argv, env, terminal, HELPER, out, err, now=lambda: NOW, **injected
+    )
+    return observe(code, out, err, terminal, env, vim)
 
 
 def open_argv(file="plan.md", thread=THREAD):
@@ -366,38 +462,148 @@ def test_open_refuses_before_any_terminal_action_and_prints_nothing_on_stdout(
     assert got == refused(stderr, code)
 
 
-def test_a_second_open_while_a_review_tab_exists_is_refused(helper, tmp_path, workdir):
+def test_a_second_request_waits_while_a_review_tab_is_open(helper, tmp_path, workdir):
     env = environment(tmp_path)
-    store(env, item())
+    store(env, first(workdir))
     terminal = ScriptedTerminal(
         find_review_tab=helper.Tab(id="w3", label="review: open")
     )
 
-    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
+    got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
 
-    assert got == refused(
-        "review: a review is already open\n",
-        1,
+    assert got == outcome(
+        stdout="review: queued wf-B: second (2 in queue)\n",
         terminal_calls=[FIND_CALL],
-        items=[item()],
+        items=[first(workdir), queued_now(workdir)],
     )
 
 
-def test_a_review_tab_with_no_earlier_item_also_refuses_the_open(
+def test_a_third_request_counts_the_open_review_and_both_waiting(
     helper, tmp_path, workdir
 ):
     env = environment(tmp_path)
+    store(env, first(workdir))
+    store(env, second(workdir), item_id="i2")
     terminal = ScriptedTerminal(
         find_review_tab=helper.Tab(id="w3", label="review: open")
     )
+
+    got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-C: third (3 in queue)\n",
+        terminal_calls=[FIND_CALL],
+        items=[
+            first(workdir),
+            second(workdir),
+            queued_now(
+                workdir, file=str(workdir / "c.md"), thread="wf-C: third", seq=3
+            ),
+        ],
+    )
+
+
+def test_a_request_queues_when_a_tab_is_found_but_no_item_is_open(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir, state="submitted"))
+    terminal = ScriptedTerminal(
+        find_review_tab=helper.Tab(id="w3", label="review: open")
+    )
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-B: second (1 in queue)\n",
+        terminal_calls=[FIND_CALL],
+        items=[first(workdir, state="submitted"), queued_now(workdir)],
+    )
+
+
+def test_a_tab_closed_by_hand_opens_the_first_waiting_item_in_a_new_tab_and_queues_the_new_one(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir))
+    store(env, second(workdir), item_id="i3")
+    terminal = ScriptedTerminal(
+        find_review_tab=None, send_notes_to_asker=None, open_review_tab="w9"
+    )
+
+    got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-C: third (2 in queue)\n",
+        terminal_calls=[
+            FIND_CALL,
+            send_call(FIRST_ABORT, block="B7"),
+            OPEN_CALL,
+        ],
+        items=[
+            first(workdir, state="aborted", abort_sent=True),
+            second(workdir, state="open"),
+            queued_now(
+                workdir, file=str(workdir / "c.md"), thread="wf-C: third", seq=3
+            ),
+        ],
+    )
+
+
+def test_open_refuses_a_queue_it_cannot_read_before_any_terminal_action(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(state="sleeping"))
+    terminal = ScriptedTerminal()
 
     got = run(helper, open_argv(), env, terminal)
 
     assert got == refused(
-        "review: a review is already open\n",
+        f"review: cannot read queue {queue_dir(env)}\n",
+        2,
+        items=[item(state="sleeping")],
+    )
+
+
+def test_open_puts_a_promoted_item_back_in_the_queue_when_the_tab_cannot_be_opened(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, second(workdir, seq=1))
+    terminal = ScriptedTerminal(
+        find_review_tab=None, open_review_tab=helper.TerminalError("boom")
+    )
+
+    got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
+
+    assert got == refused(
+        "review: cannot open the review tab: boom\n",
         1,
+        terminal_calls=[FIND_CALL, OPEN_CALL],
+        items=[second(workdir, seq=1)],
+    )
+
+
+def test_open_prints_the_notice_of_a_failed_discard_before_it_queues(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, item(block="B7", state="aborted", abort_sent=False))
+    terminal = ScriptedTerminal(
+        find_review_tab=helper.Tab(id="w3", label="review: open")
+    )
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-B: second (1 in queue)\n",
+        stderr="review: could not send to pane B7\n",
         terminal_calls=[FIND_CALL],
-        items=[],
+        items=[
+            queued_now(workdir),
+            item(block="B7", state="aborted", abort_sent=True),
+        ],
     )
 
 
@@ -435,7 +641,7 @@ def test_open_sends_the_abort_notice_of_a_review_closed_by_hand_then_opens(
         stdout="review: opened wf-B: next\n",
         terminal_calls=[FIND_CALL, send_call(ABORT, block="B7"), OPEN_CALL],
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(block="B7", state="aborted", abort_sent=True),
         ],
     )
@@ -454,7 +660,7 @@ def test_open_does_not_resend_an_abort_notice_the_ending_vim_already_sent(
         workdir,
         stdout="review: opened wf-B: next\n",
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(state="aborted", abort_sent=True),
         ],
     )
@@ -472,7 +678,7 @@ def test_open_records_a_sent_notice_without_sending_it_again(helper, tmp_path, w
         stdout="review: opened wf-B: next\n",
         terminal_calls=[FIND_CALL, OPEN_CALL],
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(state="aborted", abort_sent=True),
         ],
     )
@@ -497,7 +703,7 @@ def test_open_prints_the_notice_on_stderr_when_the_abort_cannot_be_sent_then_ope
         stderr="review: could not send to pane B7\n",
         terminal_calls=[FIND_CALL, send_call(ABORT, block="B7"), OPEN_CALL],
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(block="B7", state="aborted", abort_sent=True),
         ],
     )
@@ -517,28 +723,9 @@ def test_open_does_not_retry_the_notice_of_a_failed_discard_it_prints_it_once(
         stdout="review: opened wf-B: next\n",
         stderr="review: could not send to pane B7\n",
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(block="B7", state="aborted", abort_sent=True),
         ],
-    )
-
-
-def test_open_prints_the_notice_of_a_failed_discard_before_the_already_open_refusal(
-    helper, tmp_path, workdir
-):
-    env = environment(tmp_path)
-    store(env, item(block="B7", state="aborted", abort_sent=False))
-    terminal = ScriptedTerminal(
-        find_review_tab=helper.Tab(id="w3", label="review: open")
-    )
-
-    got = run(helper, open_argv(file="b.md", thread="wf-B: next"), env, terminal)
-
-    assert got == refused(
-        "review: could not send to pane B7\nreview: a review is already open\n",
-        1,
-        terminal_calls=[FIND_CALL],
-        items=[item(block="B7", state="aborted", abort_sent=True)],
     )
 
 
@@ -796,7 +983,7 @@ def test_a_failed_discard_was_shown_in_the_tab_so_the_next_open_prints_nothing_f
         workdir,
         stdout="review: opened wf-B: next\n",
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(block="B7", state="aborted", abort_sent=True),
         ],
     )
@@ -822,7 +1009,7 @@ def test_a_failed_abandon_is_reported_on_stderr_by_the_next_open_without_a_resen
         stdout="review: opened wf-B: next\n",
         stderr="review: could not send to pane B7\n",
         items=[
-            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: next", seq=2),
             item(block="B7", state="aborted", abort_sent=True),
         ],
     )
@@ -839,79 +1026,247 @@ def test_end_with_any_other_word_is_the_usage_line(helper, tmp_path, word):
     assert got == refused(USAGE + "\n", 2, items=[item()])
 
 
-def exec_edit(helper, tmp_path, monkeypatch, fake_execvp):
-    """Run `edit` with os.execvp replaced and os.environ the env main is given."""
+def edit_argv(env, item_id=ITEM_ID):
+    return ["edit", str(queue_dir(env) / item_id)]
+
+
+def ending(helper, env, terminal, item_id, word):
+    """A vim step that ends the item the way vim's own `end` call does."""
+
+    def end():
+        helper.main(
+            ["end", str(queue_dir(env) / item_id), word],
+            env,
+            terminal,
+            HELPER,
+            io.StringIO(),
+            io.StringIO(),
+            now=lambda: NOW,
+        )
+        return False
+
+    return end
+
+
+def quitting():
+    return False
+
+
+def hung_up():
+    return True
+
+
+def vim_call(env, item_id, shown):
+    """One vim run: its argv and the REVIEW_* variables for the item `shown`."""
+    directory = queue_dir(env) / item_id
+    return (
+        ["vim", "-S", str(VIM_SCRIPT_PATH), "--", shown["file"]],
+        {
+            "REVIEW_HELPER": HELPER,
+            "REVIEW_ITEM": str(directory),
+            "REVIEW_FILE": shown["file"],
+            "REVIEW_NOTES": str(directory / "notes.md"),
+            "REVIEW_THREAD": shown["thread"],
+        },
+    )
+
+
+def test_edit_runs_vim_on_the_item_and_returns_when_nothing_is_queued(
+    helper, tmp_path, workdir
+):
     env = environment(tmp_path)
-    directory = store(env, item(file="/work/plan.md", block="B7"))
-    monkeypatch.setattr(os, "environ", env)
-    monkeypatch.setattr(os, "execvp", fake_execvp)
-    out, err = io.StringIO(), io.StringIO()
+    store(env, first(workdir), notes=FIRST_NOTES)
     terminal = ScriptedTerminal(send_notes_to_asker=None)
-    return env, directory, terminal, out, err
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[send_call("# wf-A: first\nT1", block="B7")],
+        vim_calls=[vim_call(env, ITEM_ID, first(workdir))],
+        items=[first(workdir, state="submitted")],
+    )
 
 
-def recording_execvp(file, args):
-    keys = [
-        "REVIEW_HELPER",
-        "REVIEW_ITEM",
-        "REVIEW_FILE",
-        "REVIEW_NOTES",
-        "REVIEW_THREAD",
-    ]
-    raise Exec(file, list(args), {k: os.environ.get(k) for k in keys})
-
-
-def test_edit_runs_vim_with_the_review_script_on_the_file(
-    helper, tmp_path, monkeypatch
+def test_edit_opens_the_next_queued_items_in_arrival_order_each_notes_to_its_own_pane(
+    helper, tmp_path, workdir
 ):
-    env, directory, terminal, out, err = exec_edit(
-        helper, tmp_path, monkeypatch, recording_execvp
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, third(workdir), notes=THIRD_NOTES, item_id="i2")
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "saved"),
+        ending(helper, env, terminal, "i3", "saved"),
+        ending(helper, env, terminal, "i2", "saved"),
     )
 
-    with pytest.raises(Exec) as ran:
-        helper.main(["edit", str(directory)], env, terminal, HELPER, out, err)
+    got = run(helper, edit_argv(env), env, terminal, vim)
 
-    assert (ran.value.file, ran.value.argv) == (
-        "vim",
-        ["vim", "-S", str(VIM_SCRIPT_PATH), "--", "/work/plan.md"],
+    assert got == outcome(
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            send_call("# wf-B: second\nT2", block="B8"),
+            send_call("# wf-C: third\nT3", block="B9"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i3", second(workdir)),
+            vim_call(env, "i2", third(workdir)),
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            second(workdir, state="submitted"),
+            third(workdir, state="submitted"),
+        ],
     )
 
 
-def test_edit_hands_the_item_to_vim_through_the_environment(
-    helper, tmp_path, monkeypatch
+def test_edit_skips_an_item_whose_file_is_gone_tells_its_asker_and_opens_the_next(
+    helper, tmp_path, workdir
 ):
-    env, directory, terminal, out, err = exec_edit(
-        helper, tmp_path, monkeypatch, recording_execvp
+    env = environment(tmp_path)
+    gone = str(workdir / "gone.md")
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir, file=gone), item_id="i3")
+    store(env, third(workdir), notes=THIRD_NOTES, item_id="i2")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "saved"),
+        ending(helper, env, terminal, "i2", "saved"),
     )
 
-    with pytest.raises(Exec) as ran:
-        helper.main(["edit", str(directory)], env, terminal, HELPER, out, err)
+    got = run(helper, edit_argv(env), env, terminal, vim)
 
-    assert ran.value.env == {
-        "REVIEW_HELPER": HELPER,
-        "REVIEW_ITEM": str(directory),
-        "REVIEW_FILE": "/work/plan.md",
-        "REVIEW_NOTES": str(directory / "notes.md"),
-        "REVIEW_THREAD": THREAD,
-    }
+    assert got == outcome(
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            send_call(f"review: no such file: {gone}", block="B8"),
+            send_call("# wf-C: third\nT3", block="B9"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i2", third(workdir)),
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            second(workdir, file=gone, state="skipped"),
+            third(workdir, state="submitted"),
+        ],
+    )
 
 
-def test_edit_ends_the_review_as_aborted_when_vim_cannot_run(
-    helper, tmp_path, monkeypatch
+def test_edit_ignores_a_failed_no_such_file_message_and_still_opens_the_next(
+    helper, tmp_path, workdir
 ):
-    def vim_missing(file, args):
-        raise FileNotFoundError("no vim here")
-
-    env, directory, terminal, out, err = exec_edit(
-        helper, tmp_path, monkeypatch, vim_missing
+    env = environment(tmp_path)
+    gone = str(workdir / "gone.md")
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir, file=gone), item_id="i3")
+    store(env, third(workdir), notes=THIRD_NOTES, item_id="i2")
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=[None, helper.TerminalError("boom"), None]
+    )
+    vim = ScriptedVim(
+        ending(helper, env, terminal, ITEM_ID, "saved"),
+        ending(helper, env, terminal, "i2", "saved"),
     )
 
-    code = helper.main(["edit", str(directory)], env, terminal, HELPER, out, err)
+    got = run(helper, edit_argv(env), env, terminal, vim)
 
-    assert observe(code, out, err, terminal, env) == refused(
+    assert got == outcome(
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            send_call(f"review: no such file: {gone}", block="B8"),
+            send_call("# wf-C: third\nT3", block="B9"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i2", third(workdir)),
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            second(workdir, file=gone, state="skipped"),
+            third(workdir, state="submitted"),
+        ],
+    )
+
+
+def test_edit_ends_the_open_item_as_abandoned_when_vim_returns_without_ending_it(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim(quitting)
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[send_call(FIRST_ABORT, block="B7")],
+        vim_calls=[vim_call(env, ITEM_ID, first(workdir))],
+        items=[first(workdir, state="aborted", abort_sent=True)],
+    )
+
+
+def test_edit_opens_the_next_item_after_one_ended_as_abandoned(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim(quitting, ending(helper, env, terminal, "i3", "saved"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[
+            send_call(FIRST_ABORT, block="B7"),
+            send_call("# wf-B: second\nT2", block="B8"),
+        ],
+        vim_calls=[
+            vim_call(env, ITEM_ID, first(workdir)),
+            vim_call(env, "i3", second(workdir)),
+        ],
+        items=[
+            first(workdir, state="aborted", abort_sent=True),
+            second(workdir, state="submitted"),
+        ],
+    )
+
+
+def test_edit_returns_at_a_hangup_without_looking_at_the_queue(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, second(workdir), notes=SECOND_NOTES, item_id="i3")
+    terminal = ScriptedTerminal()
+    vim = ScriptedVim(hung_up)
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        vim_calls=[vim_call(env, ITEM_ID, first(workdir))],
+        items=[first(workdir), second(workdir)],
+    )
+
+
+def test_edit_ends_the_review_as_aborted_when_vim_cannot_run(helper, tmp_path):
+    env = environment(tmp_path)
+    store(env, item(file="/work/plan.md", block="B7"))
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim(FileNotFoundError("no vim here"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == refused(
         "review: cannot run vim: no vim here\n",
         1,
         terminal_calls=[send_call(ABORT, block="B7")],
+        vim_calls=[vim_call(env, ITEM_ID, item(file="/work/plan.md"))],
         items=[
             item(file="/work/plan.md", block="B7", state="aborted", abort_sent=True)
         ],
@@ -919,24 +1274,116 @@ def test_edit_ends_the_review_as_aborted_when_vim_cannot_run(
 
 
 def test_edit_says_on_stderr_that_the_abort_could_not_be_sent_when_vim_cannot_run(
-    helper, tmp_path, monkeypatch
+    helper, tmp_path
 ):
-    def vim_missing(file, args):
-        raise FileNotFoundError("no vim here")
-
-    env, directory, _, out, err = exec_edit(helper, tmp_path, monkeypatch, vim_missing)
+    env = environment(tmp_path)
+    store(env, item(file="/work/plan.md", block="B7"))
     terminal = ScriptedTerminal(send_notes_to_asker=helper.TerminalError("boom"))
+    vim = ScriptedVim(FileNotFoundError("no vim here"))
 
-    code = helper.main(
-        ["edit", str(directory)], env, terminal, HELPER, out, err, now=lambda: NOW
-    )
+    got = run(helper, edit_argv(env), env, terminal, vim)
 
-    assert observe(code, out, err, terminal, env) == refused(
+    assert got == refused(
         "review: cannot run vim: no vim here\n"
         "review: could not send to pane B7. Enter to close.\n",
         1,
         terminal_calls=[send_call(ABORT, block="B7")],
+        vim_calls=[vim_call(env, ITEM_ID, item(file="/work/plan.md"))],
         items=[
             item(file="/work/plan.md", block="B7", state="aborted", abort_sent=True)
+        ],
+    )
+
+
+def test_a_tab_closed_by_hand_skips_a_waiting_item_whose_file_is_gone_and_opens_the_new_one(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    gone = str(workdir / "gone.md")
+    store(env, first(workdir, state="submitted"))
+    store(env, second(workdir, file=gone), item_id="i3")
+    terminal = ScriptedTerminal(
+        find_review_tab=None, send_notes_to_asker=None, open_review_tab="w9"
+    )
+
+    got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: opened wf-C: third\n",
+        terminal_calls=[
+            FIND_CALL,
+            send_call(f"review: no such file: {gone}", block="B8"),
+            OPEN_CALL,
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            second(workdir, file=gone, state="skipped"),
+            new_item(workdir, file=str(workdir / "c.md"), thread="wf-C: third", seq=3),
+        ],
+    )
+
+
+def test_a_tab_still_found_after_edit_found_nothing_waiting_is_treated_as_gone_and_a_new_one_opens(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=helper.Tab(id="w3", label="review: open"),
+        open_review_tab="w9",
+    )
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+    run(helper, edit_argv(env), env, terminal, vim)
+
+    got = run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: opened wf-B: second\n",
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            FIND_CALL,
+            OPEN_CALL,
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: second", seq=2),
+        ],
+    )
+
+
+def test_a_request_queues_again_once_the_closing_tab_was_replaced(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal(
+        send_notes_to_asker=None,
+        find_review_tab=[
+            helper.Tab(id="w3", label="review: open"),
+            helper.Tab(id="w9", label="review: open"),
+        ],
+        open_review_tab="w9",
+    )
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+    run(helper, edit_argv(env), env, terminal, vim)
+    run(helper, open_argv(file="b.md", thread="wf-B: second"), env, terminal)
+
+    got = run(helper, open_argv(file="c.md", thread="wf-C: third"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: queued wf-C: third (2 in queue)\n",
+        terminal_calls=[
+            send_call("# wf-A: first\nT1", block="B7"),
+            FIND_CALL,
+            OPEN_CALL,
+            FIND_CALL,
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            new_item(workdir, file=str(workdir / "b.md"), thread="wf-B: second", seq=2),
+            queued_now(
+                workdir, file=str(workdir / "c.md"), thread="wf-C: third", seq=3
+            ),
         ],
     )

@@ -21,6 +21,14 @@ Names the helper must export (the design these tests pin):
   could_not_send_saved(block, path) -> str
   could_not_send_aborted(block) -> str
   could_not_send_notice(block) -> str
+  waiting(items) -> list[dict]                    "queued" items, sorted by seq
+  queue_count(items) -> int                       items "open" plus items "queued"
+  next_seq(items) -> int                          1 for none, else the highest seq + 1
+  queued_message(thread, count) -> str
+  no_such_file_message(path) -> str
+  queue_unreadable_refusal(queue_path) -> Refusal
+  vim_environment(item, directory, helper_path) -> dict   the five REVIEW_* variables
+  vim_argv(item, vim_script) -> list
 Both parsers raise TerminalError on anything that is not the shape they know.
 
 The refusal texts are literals from the brief's table. Each row is one case.
@@ -434,3 +442,128 @@ def test_real_now_is_utc_whatever_the_process_timezone(helper, monkeypatch):
         timedelta(0),
         True,
     )
+
+
+def entry(state, seq, id="i"):
+    return {"id": id, "state": state, "seq": seq}
+
+
+@pytest.mark.parametrize(
+    "items, want",
+    [
+        pytest.param([], [], id="no_items_wait_for_nothing"),
+        pytest.param(
+            [entry("open", 1), entry("submitted", 2), entry("aborted", 3)],
+            [],
+            id="items_that_are_not_queued_do_not_wait",
+        ),
+        pytest.param(
+            [entry("skipped", 1), entry("unsent", 2), entry("queued", 3)],
+            [entry("queued", 3)],
+            id="a_skipped_or_unsent_item_does_not_wait",
+        ),
+        pytest.param(
+            [entry("queued", 3, id="a"), entry("queued", 2, id="z")],
+            [entry("queued", 2, id="z"), entry("queued", 3, id="a")],
+            id="waiting_items_come_in_seq_order_not_id_order",
+        ),
+    ],
+)
+def test_waiting_is_the_queued_items_in_arrival_order(helper, items, want):
+    assert helper.waiting(items) == want
+
+
+@pytest.mark.parametrize(
+    "items, want",
+    [
+        pytest.param([], 0, id="an_empty_queue_counts_zero"),
+        pytest.param([entry("open", 1)], 1, id="the_open_review_counts"),
+        pytest.param([entry("queued", 1)], 1, id="a_waiting_review_counts"),
+        pytest.param(
+            [entry("open", 1), entry("queued", 2), entry("queued", 3)],
+            3,
+            id="the_open_review_and_those_waiting_count",
+        ),
+        pytest.param(
+            [
+                entry("open", 4),
+                entry("submitted", 1),
+                entry("aborted", 2),
+                entry("unsent", 3),
+                entry("skipped", 5),
+            ],
+            1,
+            id="finished_items_do_not_count",
+        ),
+    ],
+)
+def test_queue_count_is_the_open_review_plus_those_waiting(helper, items, want):
+    assert helper.queue_count(items) == want
+
+
+@pytest.mark.parametrize(
+    "items, want",
+    [
+        pytest.param([], 1, id="the_first_item_is_1"),
+        pytest.param([entry("open", 1)], 2, id="one_item_makes_the_next_2"),
+        pytest.param(
+            [entry("submitted", 1), entry("queued", 5), entry("aborted", 3)],
+            6,
+            id="the_highest_seq_wins_whatever_the_order",
+        ),
+        pytest.param(
+            [entry("submitted", 1), entry("skipped", 4)],
+            5,
+            id="finished_items_still_count_for_the_seq",
+        ),
+    ],
+)
+def test_next_seq_is_one_after_the_highest_seq(helper, items, want):
+    assert helper.next_seq(items) == want
+
+
+def test_queued_message_names_the_thread_and_the_count(helper):
+    got = helper.queued_message("wf-B: second", 3)
+
+    assert got == "review: queued wf-B: second (3 in queue)"
+
+
+def test_no_such_file_message_names_the_path(helper):
+    assert (
+        helper.no_such_file_message("/work/gone.md")
+        == "review: no such file: /work/gone.md"
+    )
+
+
+def test_queue_unreadable_refusal_names_the_queue_with_exit_two(helper):
+    got = helper.queue_unreadable_refusal(Path("/s/rex-review/S1"))
+
+    assert shape(got) == ("review: cannot read queue /s/rex-review/S1", 2)
+
+
+def test_vim_environment_is_the_five_review_variables(helper):
+    item = {"file": "/work/plan.md", "thread": THREAD}
+
+    got = helper.vim_environment(
+        item, Path("/s/rex-review/S1/i1"), "/plugins/rex-review/scripts/review"
+    )
+
+    assert got == {
+        "REVIEW_HELPER": "/plugins/rex-review/scripts/review",
+        "REVIEW_ITEM": "/s/rex-review/S1/i1",
+        "REVIEW_FILE": "/work/plan.md",
+        "REVIEW_NOTES": "/s/rex-review/S1/i1/notes.md",
+        "REVIEW_THREAD": THREAD,
+    }
+
+
+def test_vim_argv_loads_the_review_script_and_opens_the_items_file(helper):
+    item = {"file": "/work/plan.md", "thread": THREAD}
+
+    assert helper.vim_argv(item, "/p/review.vim") == [
+        "vim",
+        "-S",
+        "/p/review.vim",
+        "--",
+        "/work/plan.md",
+    ]
