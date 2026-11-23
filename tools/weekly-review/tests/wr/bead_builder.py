@@ -38,6 +38,12 @@ class BeadBuilder:
     def with_updated_at(self, updated_at):
         return self._set("updated_at", updated_at)
 
+    def with_closed_at(self, closed_at):
+        return self._set("closed_at", closed_at)
+
+    def with_issue_type(self, issue_type):
+        return self._set("issue_type", issue_type)
+
     def with_labels(self, *labels):
         if not labels:
             # bd export omits the field for a bead with no labels

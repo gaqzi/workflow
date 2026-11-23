@@ -8,13 +8,30 @@ Named `wr`, not `a`, because tools/session-cost/tests already owns the package
     wr.area_row()      one feedback row of the pile
     wr.awaiting_row()  one awaiting-use row of the pile
     wr.args()          parsed command-line arguments
-    wr.utc(...)        an aware UTC datetime
+    wr.point()         a decision point as transcripts.number returns it
+    wr.answer()        one label as the model answers it
+    wr.sidecar_row()   one row of the labels sidecar
+    wr.unlabelled_row()  a sidecar row the model did not label
+    wr.utc(...)       an aware UTC datetime
     wr.NOW             2026-11-23 07:00 UTC, the story's background time
 """
 
 from .args_state import args
 from .bead_builder import bead
 from .clock import NOW, utc
+from .label_state import answer, point, sidecar_row, unlabelled_row
 from .pile_state import area_row, awaiting_row, pile
 
-__all__ = ["NOW", "area_row", "args", "awaiting_row", "bead", "pile", "utc"]
+__all__ = [
+    "NOW",
+    "answer",
+    "area_row",
+    "args",
+    "awaiting_row",
+    "bead",
+    "pile",
+    "point",
+    "sidecar_row",
+    "unlabelled_row",
+    "utc",
+]

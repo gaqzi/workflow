@@ -3,8 +3,8 @@
 Four cases, each driven through the real entry point, with bd the fake from
 tests/project_setup/fake_bd.py (its covered `bd export` call):
 
-- "a period is reviewed": the page exists, "## Your decisions" is last, exit 0
-  (the invariant test);
+- "a period is reviewed": the page and its labels sidecar (empty with no
+  transcripts) exist, "## Your decisions" is last, exit 0 (the invariant test);
 - "bd cannot be read": the refusal line, exit 1, and the pages directory
   exactly as it was;
 - "the feedback pile is listed by area", run with --from and --to;
@@ -36,6 +36,7 @@ pytestmark = pytest.mark.slow
 
 PERIOD_ARGS = ("--from", "2026-11-09", "--to", "2026-11-15")
 PAGE = "2026-11-09T0000Z_2026-11-16T0000Z.md"
+SIDECAR = "2026-11-09T0000Z_2026-11-16T0000Z.labels.jsonl"
 
 
 def observed_review(project, done):
@@ -51,7 +52,7 @@ def observed_review(project, done):
 
 def waiting_section(page):
     start = page.index("## Waiting on you\n") + len("## Waiting on you\n")
-    return page[start : page.index("## Your decisions")].strip()
+    return page[start : page.index("\n## ", start)].strip()
 
 
 def test_a_period_is_reviewed(tmp_path):
@@ -63,7 +64,7 @@ def test_a_period_is_reviewed(tmp_path):
     assert observed_review(project, done) == {
         "exit_code": 0,
         "stderr": "",
-        "page_names": [PAGE],
+        "page_names": [SIDECAR, PAGE],
         "last_section": "## Your decisions",
     }
 

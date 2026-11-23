@@ -1,27 +1,48 @@
-"""Sociable: cli.main with bd and the page store replaced by hand-written fakes.
+"""Sociable: cli.main with bd, the page store, the transcripts and the model replaced by hand-written fakes.
 
 main parses the arguments, resolves the period from the store's page names,
-reads bd, builds the pile, renders the page and writes ONE page. Every
-answer comes from the test: the fakes have no defaults, and a collaborator the
-case never reaches raises when it is touched (`unreachable`).
+reads bd, builds the pile, reads the period's decision points, has the model
+label them, reads the previous run's labels, renders the page and writes the
+page and the labels sidecar TOGETHER. Every answer comes from the test: the
+fakes have no defaults, and a collaborator the case never reaches raises when
+it is touched (`unreachable`).
 
-The one read-back of a collaborator: the written page is read from the fake
-store's files. The page is main's only effect and main returns just an exit
-status, so no output carries it; the store's files are that effect's record.
+The one read-back of a collaborator: the written files are read from the fake
+store's files. They are main's only effect and main returns just an exit
+status, so no output carries them; the store's files are that effect's record.
 """
 
 import io
+import json
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
 import wr
 from weekly_review.cli import main
-from wr_resources import FakeBd, FakeStore, refusal
+from wr_resources import FakeBd, FakeModel, FakeStore, FakeTranscripts, refusal
 
 ROOT = Path("/srv/weekly")
+OWN = "-srv-weekly"
 EARLIER = "2026-11-16T0700Z_2026-11-23T0500Z.md"
 NOV9_WEEK = "2026-11-09T0000Z_2026-11-16T0000Z.md"
+NOV9_LABELS = "2026-11-09T0000Z_2026-11-16T0000Z.labels.jsonl"
+NOV2_WEEK = "2026-11-02T0000Z_2026-11-09T0000Z.md"
+NOV2_LABELS = "2026-11-02T0000Z_2026-11-09T0000Z.labels.jsonl"
+FIRST_RUN_PAGE = "2026-11-16T0700Z_2026-11-23T0700Z.md"
+FIRST_RUN_LABELS = "2026-11-16T0700Z_2026-11-23T0700Z.labels.jsonl"
+EXPLICIT_WEEK = ["--from", "2026-11-09", "--to", "2026-11-15"]
+
+NO_ASKS = (
+    "## Asks\n"
+    "\n"
+    "category | asks | with rec | accepted | changed | share\n"
+    "--- | --- | --- | --- | --- | ---\n"
+    "all | 0 | 0 | 0 | 0 | –\n"
+    "\n"
+    "changed: – this run\n"
+    "asks per landed story: – (0 asks in this repo, 0 stories)\n"
+)
 
 DEFAULT_PAGE = (
     "# Review 2026-11-16T0700Z to 2026-11-23T0700Z\n"
@@ -34,6 +55,8 @@ DEFAULT_PAGE = (
     "### Awaiting use\n"
     "none\n"
     "\n"
+    f"{NO_ASKS}"
+    "\n"
     "## Your decisions\n"
     "\n"
     "Nothing to decide.\n"
@@ -41,6 +64,49 @@ DEFAULT_PAGE = (
 
 NOV9_PAGE = DEFAULT_PAGE.replace(
     "2026-11-16T0700Z to 2026-11-23T0700Z", "2026-11-09T0000Z to 2026-11-16T0000Z"
+)
+
+WEEK_ASKS = (
+    "## Asks\n"
+    "\n"
+    "category | asks | with rec | accepted | changed | share\n"
+    "--- | --- | --- | --- | --- | ---\n"
+    "technical | 2 | 2 | 2 | 0 | 0%\n"
+    "scope | 1 | 1 | 0 | 1 | 100%\n"
+    "all | 3 | 3 | 2 | 1 | 33%\n"
+    "\n"
+    "changed: 33% this run\n"
+    "asks per landed story: 1.0 (2 asks in this repo, 2 stories)\n"
+)
+
+WEEK_LABELS = (
+    '{"id": "H0001", "sub": 1, "asked": "technical", "rec": "yes", '
+    '"outcome": "accepted", "mechanism": "other", '
+    '"ts": "2026-11-18T10:00:00.000Z", "project": "-srv-weekly", '
+    '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
+    '"question": "Which db?"}\n'
+    '{"id": "H0002", "sub": 1, "asked": "scope", "rec": "yes", '
+    '"outcome": "rejected_redirected", "mechanism": "other", '
+    '"ts": "2026-11-18T10:00:00.000Z", "project": "-srv-weekly", '
+    '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
+    '"question": "Which db?"}\n'
+    '{"id": "H0003", "sub": 1, "asked": "technical", "rec": "yes", '
+    '"outcome": "accepted", "mechanism": "other", '
+    '"ts": "2026-11-18T10:00:00.000Z", "project": "-other", '
+    '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
+    '"question": "Which db?"}\n'
+)
+
+UNLABELLED_ASKS = NO_ASKS + "unlabelled: 1\n"
+FAILED_ASKS = (
+    UNLABELLED_ASKS + "labelling failed for 1 rows: claude failed with exit code 1\n"
+)
+UNLABELLED_LABELS = (
+    '{"id": "H0001", "sub": 1, "asked": null, "rec": null, "outcome": null, '
+    '"mechanism": null, "ts": "2026-11-18T10:00:00.000Z", '
+    '"project": "-srv-weekly", '
+    '"path": "/home/u/.claude/projects/p/s.jsonl", "line": 3, '
+    '"question": "Which db?"}\n'
 )
 
 
@@ -53,16 +119,25 @@ class Run:
 
 
 def run(**overrides):
-    """What main leaves behind by default: the first run's page, nothing said."""
+    """What main leaves behind by default: the first run's page and an empty sidecar."""
     return replace(
         Run(
             exit_code=0,
             stdout="",
             stderr="",
-            pages={"2026-11-16T0700Z_2026-11-23T0700Z.md": DEFAULT_PAGE},
+            pages={FIRST_RUN_PAGE: DEFAULT_PAGE, FIRST_RUN_LABELS: ""},
         ),
         **overrides,
     )
+
+
+def week_run():
+    """The explicit week 2026-11-09 to 2026-11-15 with the week's points labelled."""
+    return run(pages={NOV9_WEEK: week_page(), NOV9_LABELS: WEEK_LABELS})
+
+
+def week_page():
+    return NOV9_PAGE.replace(NO_ASKS, WEEK_ASKS)
 
 
 def zebra_bead():
@@ -75,12 +150,56 @@ def zebra_bead():
     )
 
 
+def landed(id):
+    return (
+        wr.bead()
+        .with_id(id)
+        .with_labels("area:repo-tooling")
+        .closed()
+        .with_closed_at("2026-11-11T10:00:00Z")
+    )
+
+
+def jsonl(*objects):
+    return "".join(json.dumps(o) + "\n" for o in objects)
+
+
+def week_points():
+    return [
+        wr.point(id="H0001", project=OWN),
+        wr.point(id="H0002", project=OWN),
+        wr.point(id="H0003", project="-other"),
+    ]
+
+
+def week_answers():
+    return jsonl(
+        wr.answer(id="H0001", asked="technical", outcome="accepted"),
+        wr.answer(id="H0002", asked="scope", outcome="rejected_redirected"),
+        wr.answer(id="H0003", asked="technical", outcome="accepted"),
+    )
+
+
+def week_invocation(**overrides):
+    return {
+        "argv": EXPLICIT_WEEK,
+        "bd": FakeBd.answering(
+            [zebra_bead().build(), landed("wf-c1").build(), landed("wf-c2").build()]
+        ),
+        "transcripts": FakeTranscripts.answering(week_points()),
+        "model": FakeModel.answering(week_answers()),
+        **overrides,
+    }
+
+
 def invocation(**overrides):
     return {
         "argv": [],
         "now": wr.NOW,
         "bd": FakeBd.answering([zebra_bead().build()]),
         "store": FakeStore.holding({}),
+        "transcripts": FakeTranscripts.answering([]),
+        "model": FakeModel.unreachable(),
         "root": ROOT,
         **overrides,
     }
@@ -94,6 +213,8 @@ def observed(**overrides):
         now=call["now"],
         bd=call["bd"],
         store=call["store"],
+        transcripts=call["transcripts"],
+        model=call["model"],
         out=out,
         err=err,
         root=call["root"],
@@ -102,11 +223,112 @@ def observed(**overrides):
 
 
 def written_names(done):
-    return sorted(n for n, text in done.pages.items() if text != "earlier")
+    return sorted(
+        n for n, text in done.pages.items() if n.endswith(".md") and text != "earlier"
+    )
+
+
+def changed_line(done):
+    return [
+        line
+        for line in done.pages[NOV9_WEEK].splitlines()
+        if line.startswith("changed:")
+    ]
 
 
 def test_a_run_with_every_collaborator_answering_writes_the_page_and_says_nothing():
     assert observed() == run()
+
+
+def test_the_points_the_model_labels_become_the_asks_section_and_the_sidecar():
+    done = observed(**week_invocation())
+
+    assert done == week_run()
+
+
+def test_a_point_the_model_does_not_label_is_unlabelled_and_written_with_nulls():
+    done = observed(
+        argv=EXPLICIT_WEEK,
+        transcripts=FakeTranscripts.answering([wr.point(project=OWN)]),
+        model=FakeModel.answering(""),
+    )
+
+    assert done == run(
+        pages={
+            NOV9_WEEK: NOV9_PAGE.replace(NO_ASKS, UNLABELLED_ASKS),
+            NOV9_LABELS: UNLABELLED_LABELS,
+        }
+    )
+
+
+def test_the_previous_runs_readable_labels_give_its_share_beside_this_runs():
+    previous = jsonl(
+        wr.sidecar_row(rec="yes", outcome="accepted"),
+        wr.sidecar_row(id="H0002", rec="yes", outcome="rejected_redirected"),
+    )
+    done = observed(
+        **week_invocation(
+            store=FakeStore.holding({NOV2_WEEK: "earlier", NOV2_LABELS: previous})
+        )
+    )
+
+    assert changed_line(done) == [
+        "changed: 33% this run, 50% previous run (2026-11-02T0000Z to 2026-11-09T0000Z)"
+    ]
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        pytest.param({NOV2_WEEK: "earlier"}, id="the labels file is missing"),
+        pytest.param(
+            {NOV2_WEEK: "earlier", NOV2_LABELS: "not json"},
+            id="a line that is not JSON",
+        ),
+        pytest.param(
+            {NOV2_WEEK: "earlier", NOV2_LABELS: "[1, 2]\n"},
+            id="a line that is not a JSON object",
+        ),
+        pytest.param(
+            {NOV2_WEEK: "earlier", NOV2_LABELS: b"\xff\xfe\x00"},
+            id="a file that is not UTF-8",
+        ),
+    ],
+)
+def test_previous_labels_that_cannot_be_read_name_their_file_on_the_changed_line(files):
+    done = observed(**week_invocation(store=FakeStore.holding(files)))
+
+    assert changed_line(done) == [
+        (
+            "changed: 33% this run; previous run's labels unreadable: "
+            "tmp/weekly-review/2026-11-02T0000Z_2026-11-09T0000Z.labels.jsonl"
+        )
+    ]
+
+
+def test_previous_labels_that_cannot_be_read_are_left_as_they_were():
+    done = observed(
+        **week_invocation(
+            store=FakeStore.holding({NOV2_WEEK: "earlier", NOV2_LABELS: "not json"})
+        )
+    )
+
+    assert done.pages[NOV2_LABELS] == "not json"
+
+
+def test_a_model_that_fails_still_writes_the_page_and_the_unlabelled_rows():
+    done = observed(
+        argv=EXPLICIT_WEEK,
+        transcripts=FakeTranscripts.answering([wr.point(project=OWN)]),
+        model=FakeModel.failing("claude failed with exit code 1"),
+    )
+
+    assert done == run(
+        pages={
+            NOV9_WEEK: NOV9_PAGE.replace(NO_ASKS, FAILED_ASKS),
+            NOV9_LABELS: UNLABELLED_LABELS,
+        }
+    )
 
 
 @pytest.mark.parametrize(
@@ -125,7 +347,7 @@ def test_a_run_with_every_collaborator_answering_writes_the_page_and_says_nothin
             id="the first run covers the last 7 days",
         ),
         pytest.param(
-            ["--from", "2026-11-09", "--to", "2026-11-15"],
+            EXPLICIT_WEEK,
             {},
             NOV9_WEEK,
             id="an explicit range",
@@ -148,11 +370,11 @@ def test_one_page_is_written_named_for_the_period_the_store_and_the_arguments_gi
 
 def test_a_second_run_over_the_same_range_replaces_the_page():
     done = observed(
-        argv=["--from", "2026-11-09", "--to", "2026-11-15"],
+        argv=EXPLICIT_WEEK,
         store=FakeStore.holding({NOV9_WEEK: "old"}),
     )
 
-    assert done == run(pages={NOV9_WEEK: NOV9_PAGE})
+    assert done == run(pages={NOV9_WEEK: NOV9_PAGE, NOV9_LABELS: ""})
 
 
 @pytest.mark.parametrize(
@@ -182,6 +404,8 @@ def test_a_range_that_cannot_be_reviewed_is_refused_and_nothing_is_written(
     done = observed(
         argv=argv,
         bd=FakeBd.unreachable(),
+        transcripts=FakeTranscripts.unreachable(),
+        model=FakeModel.unreachable(),
         store=FakeStore.holding({EARLIER: "earlier"}),
     )
 
@@ -193,6 +417,8 @@ def test_a_range_that_cannot_be_reviewed_is_refused_and_nothing_is_written(
 def test_a_bd_that_cannot_be_read_is_refused_and_nothing_is_written():
     done = observed(
         bd=FakeBd.refusing(refusal("bd export failed with exit code 1", 1)),
+        transcripts=FakeTranscripts.unreachable(),
+        model=FakeModel.unreachable(),
         store=FakeStore.holding({EARLIER: "earlier"}),
     )
 
@@ -206,6 +432,8 @@ def test_a_bd_that_cannot_be_read_is_refused_and_nothing_is_written():
 def test_a_bead_without_a_usable_time_is_refused_and_nothing_is_written():
     done = observed(
         bd=FakeBd.answering([zebra_bead().without("created_at").build()]),
+        transcripts=FakeTranscripts.unreachable(),
+        model=FakeModel.unreachable(),
         store=FakeStore.holding({EARLIER: "earlier"}),
     )
 
@@ -218,18 +446,27 @@ def test_a_bead_without_a_usable_time_is_refused_and_nothing_is_written():
 
 def test_the_waiting_pile_is_the_state_at_the_run_whatever_the_period():
     done = observed(
-        argv=["--from", "2026-11-09", "--to", "2026-11-15"],
+        argv=EXPLICIT_WEEK,
         bd=FakeBd.answering(
             [zebra_bead().with_created_at("2026-11-20T09:00:00Z").build()]
         ),
     )
 
-    assert done == run(pages={NOV9_WEEK: NOV9_PAGE.replace("2026-11-04", "2026-11-20")})
+    assert done == run(
+        pages={
+            NOV9_WEEK: NOV9_PAGE.replace("2026-11-04", "2026-11-20"),
+            NOV9_LABELS: "",
+        }
+    )
 
 
 def test_help_prints_the_crontab_line_with_the_repo_root_and_does_nothing_else():
     done = observed(
-        argv=["--help"], bd=FakeBd.unreachable(), store=FakeStore.unreachable()
+        argv=["--help"],
+        bd=FakeBd.unreachable(),
+        store=FakeStore.unreachable(),
+        transcripts=FakeTranscripts.unreachable(),
+        model=FakeModel.unreachable(),
     )
 
     assert done == run(

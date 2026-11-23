@@ -84,3 +84,20 @@ def resolve_period(args, now, names):
 
 def page_name(start, end):
     return f"{start.strftime(TIME_FORMAT)}_{end.strftime(TIME_FORMAT)}.md"
+
+
+def labels_name(start, end):
+    return f"{start.strftime(TIME_FORMAT)}_{end.strftime(TIME_FORMAT)}.labels.jsonl"
+
+
+def previous_run(names, start):
+    """The (start, end) texts of the page ending latest at or before `start`."""
+    ended = [
+        (end, begin)
+        for begin, end in (m.groups() for m in map(PAGE_NAME.fullmatch, names) if m)
+        if datetime.strptime(end, TIME_FORMAT).replace(tzinfo=timezone.utc) <= start
+    ]
+    if not ended:
+        return None
+    end, begin = max(ended)
+    return begin, end

@@ -8,7 +8,13 @@ from datetime import date
 
 import pytest
 import wr
-from weekly_review.period import page_name, parse_args, resolve_period
+from weekly_review.period import (
+    labels_name,
+    page_name,
+    parse_args,
+    previous_run,
+    resolve_period,
+)
 from weekly_review.shape import Refusal
 
 EARLIER = "2026-11-16T0700Z_2026-11-23T0500Z.md"
@@ -183,3 +189,59 @@ def test_a_page_is_named_by_its_start_and_end():
     got = page_name(wr.utc(2026, 11, 16, 7, 0), wr.utc(2026, 11, 23, 7, 0))
 
     assert got == "2026-11-16T0700Z_2026-11-23T0700Z.md"
+
+
+def test_the_labels_sidecar_is_named_by_the_pages_start_and_end():
+    got = labels_name(wr.utc(2026, 11, 9), wr.utc(2026, 11, 16))
+
+    assert got == "2026-11-09T0000Z_2026-11-16T0000Z.labels.jsonl"
+
+
+NOV2_WEEK = "2026-11-02T0000Z_2026-11-09T0000Z.md"
+OCT26_WEEK = "2026-10-26T0000Z_2026-11-02T0000Z.md"
+NOV9_WEEK = "2026-11-09T0000Z_2026-11-16T0000Z.md"
+
+
+def test_the_previous_run_is_the_page_that_ends_latest_before_the_start():
+    got = previous_run([OCT26_WEEK, NOV2_WEEK], wr.utc(2026, 11, 16))
+
+    assert got == ("2026-11-02T0000Z", "2026-11-09T0000Z")
+
+
+@pytest.mark.parametrize(
+    "names, start",
+    [
+        pytest.param([], wr.utc(2026, 11, 9), id="no page at all"),
+        pytest.param(
+            [NOV2_WEEK], wr.utc(2026, 11, 8), id="no page ends at or before the start"
+        ),
+        pytest.param(
+            [NOV2_WEEK.replace(".md", ".labels.jsonl"), "notes.md"],
+            wr.utc(2026, 11, 9),
+            id="sidecars and other files are not pages",
+        ),
+    ],
+)
+def test_there_is_no_previous_run_when_no_page_qualifies(names, start):
+    assert previous_run(names, start) is None
+
+
+def test_a_page_ending_exactly_at_the_start_is_the_previous_run():
+    got = previous_run([NOV2_WEEK], wr.utc(2026, 11, 9))
+
+    assert got == ("2026-11-02T0000Z", "2026-11-09T0000Z")
+
+
+def test_a_page_ending_after_the_start_is_not_the_previous_run():
+    got = previous_run([OCT26_WEEK, NOV9_WEEK], wr.utc(2026, 11, 9))
+
+    assert got == ("2026-10-26T0000Z", "2026-11-02T0000Z")
+
+
+def test_pages_with_the_same_end_give_the_one_with_the_later_start():
+    names = ["2026-10-26T0000Z_2026-11-09T0000Z.md", NOV2_WEEK]
+
+    assert previous_run(names, wr.utc(2026, 11, 9)) == (
+        "2026-11-02T0000Z",
+        "2026-11-09T0000Z",
+    )

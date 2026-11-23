@@ -1,0 +1,124 @@
+{"id": "H0302", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T12:18:45.516Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0315", "sub": 1, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "other", "ts": "2026-11-13T13:20:22.883Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0315", "sub": 2, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T13:20:22.883Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0319", "sub": 1, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:47:56.857Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0319", "sub": 2, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T13:47:56.857Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0547", "sub": 1, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-14T11:47:12.547Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0547", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "no", "outcome": "rejected_redirected", "mechanism": "skill_message", "ts": "2026-11-14T11:47:12.547Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0547", "sub": 3, "turn_type": "decision", "asked": "technical", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-14T11:47:12.547Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0547", "sub": 4, "turn_type": "pushback", "ts": "2026-11-14T11:47:12.547Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0547", "sub": 5, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T11:47:12.547Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0548", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-14T11:49:07.426Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0612", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-14T09:43:05.294Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H1220", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T12:06:51.789Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1220", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T12:06:51.789Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1220", "sub": 3, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T12:06:51.789Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1220", "sub": 4, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T12:06:51.789Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1220", "sub": 5, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T12:06:51.789Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1220", "sub": 6, "turn_type": "new_intent", "ts": "2026-11-13T12:06:51.789Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H0368", "sub": 1, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 2, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 3, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 5, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 6, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 4, "turn_type": "decision", "asked": "other", "rec": "no", "outcome": "unclear", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 7, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 8, "turn_type": "decision", "asked": "process", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 9, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 10, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0368", "sub": 11, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "rejected_redirected", "mechanism": "skill_message", "ts": "2026-11-13T11:56:17.627Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0321", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T15:04:04.843Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0538", "sub": 1, "turn_type": "decision", "asked": "other", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-14T09:39:20.662Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0538", "sub": 2, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-14T09:39:20.662Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0538", "sub": 3, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-14T09:39:20.662Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0538", "sub": 4, "turn_type": "new_intent", "ts": "2026-11-14T09:39:20.662Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H1242", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-11T11:00:17.229Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1242", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-11T11:00:17.229Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1242", "sub": 3, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-11T11:00:17.229Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H0006", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-14T10:17:59.207Z", "project": "-Users-ba-code-conf"}
+{"id": "H0295", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-11T10:09:16.481Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0297", "sub": 1, "turn_type": "decision", "asked": "other", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-13T12:03:52.795Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0297", "sub": 2, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:03:52.795Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0313", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T12:17:48.484Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0316", "sub": 1, "turn_type": "decision", "asked": "scope", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:24:58.940Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0542", "sub": 1, "turn_type": "decision", "asked": "cost_gate", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:12:03.103Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0542", "sub": 2, "turn_type": "status_question", "ts": "2026-11-14T10:12:03.103Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0545", "sub": 1, "turn_type": "decision", "asked": "commit_land", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:14:54.945Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0549", "sub": 1, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "rejected_redirected", "mechanism": "skill_message", "ts": "2026-11-14T11:51:09.628Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H1224", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T15:29:50.447Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H0300", "sub": 1, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "bare_proceed", "ts": "2026-11-13T12:12:45.172Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0303", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-11T09:49:23.235Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0366", "sub": 1, "turn_type": "decision", "asked": "commit_land", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-11T11:00:37.523Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0550", "sub": 1, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T11:53:35.318Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0819", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-14T11:55:00.372Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0009", "sub": 1, "turn_type": "preference", "ts": "2026-11-14T10:26:52.993Z", "project": "-Users-ba-code-conf"}
+{"id": "H0296", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T12:03:01.743Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0299", "sub": 1, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "rejected_redirected", "mechanism": "bare_proceed", "ts": "2026-11-13T12:11:44.231Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0341", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T21:32:34.738Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0369", "sub": 1, "turn_type": "decision", "asked": "other", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:02:16.111Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0369", "sub": 2, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-13T12:02:16.111Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0369", "sub": 3, "turn_type": "preference", "ts": "2026-11-13T12:02:16.111Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0369", "sub": 4, "turn_type": "status_question", "ts": "2026-11-13T12:02:16.111Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0543", "sub": 1, "turn_type": "status_question", "ts": "2026-11-14T10:12:40.494Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H1218", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T11:57:12.978Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H0007", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-14T10:24:24.342Z", "project": "-Users-ba-code-conf"}
+{"id": "H0007", "sub": 2, "turn_type": "decision", "asked": "undefined_behaviour", "rec": "yes", "outcome": "accepted_amended", "mechanism": "other", "ts": "2026-11-14T10:24:24.342Z", "project": "-Users-ba-code-conf"}
+{"id": "H0007", "sub": 3, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "other", "ts": "2026-11-14T10:24:24.342Z", "project": "-Users-ba-code-conf"}
+{"id": "H0298", "sub": 1, "turn_type": "pushback", "ts": "2026-11-13T12:07:23.112Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0301", "sub": 1, "turn_type": "decision", "asked": "commit_land", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T12:18:05.237Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0304", "sub": 1, "turn_type": "status_question", "ts": "2026-11-11T10:06:58.822Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0314", "sub": 1, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted_amended", "mechanism": "other", "ts": "2026-11-13T13:18:05.577Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0314", "sub": 2, "turn_type": "status_question", "ts": "2026-11-13T13:18:05.577Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0317", "sub": 1, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:36:39.026Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0317", "sub": 2, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:36:39.026Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0317", "sub": 3, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:36:39.026Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0317", "sub": 4, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:36:39.026Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0317", "sub": 5, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T13:36:39.026Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0318", "sub": 1, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:45:36.182Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0318", "sub": 2, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:45:36.182Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0318", "sub": 3, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "open_answered", "mechanism": "other", "ts": "2026-11-13T13:45:36.182Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0318", "sub": 4, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted_amended", "mechanism": "other", "ts": "2026-11-13T13:45:36.182Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0318", "sub": 5, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted", "mechanism": "other", "ts": "2026-11-13T13:45:36.182Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0322", "sub": 1, "turn_type": "pushback", "ts": "2026-11-13T15:10:48.683Z", "project": "-Users-ba-workspace-inbox"}
+{"id": "H0533", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-11T10:13:24.293Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0534", "sub": 1, "turn_type": "other", "ts": "2026-11-13T21:32:38.455Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0535", "sub": 1, "turn_type": "new_intent", "ts": "2026-11-13T21:36:50.200Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0536", "sub": 1, "turn_type": "status_question", "ts": "2026-11-13T21:44:34.339Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0536", "sub": 2, "turn_type": "preference", "ts": "2026-11-13T21:44:34.339Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0537", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "no", "outcome": "rejected_redirected", "mechanism": "skill_message", "ts": "2026-11-14T09:23:49.699Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0537", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-14T09:23:49.699Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0537", "sub": 3, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:23:49.699Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0539", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "rejected_redirected", "mechanism": "skill_message", "ts": "2026-11-14T09:50:42.207Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0539", "sub": 2, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:50:42.207Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0539", "sub": 3, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-14T09:50:42.207Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0539", "sub": 4, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:50:42.207Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0539", "sub": 5, "turn_type": "decision", "asked": "process", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:50:42.207Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 1, "turn_type": "pushback", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 2, "turn_type": "preference", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 3, "turn_type": "decision", "asked": "scope", "rec": "no", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 4, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 5, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 6, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0540", "sub": 7, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "unclear", "mechanism": "skill_message", "ts": "2026-11-14T09:58:41.110Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0541", "sub": 1, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted_amended", "mechanism": "skill_message", "ts": "2026-11-14T10:03:30.262Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0541", "sub": 2, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:03:30.262Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0541", "sub": 3, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:03:30.262Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0544", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "no", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:14:43.929Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0544", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "no", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:14:43.929Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0544", "sub": 3, "turn_type": "decision", "asked": "freeze_text", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T10:14:43.929Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0546", "sub": 1, "turn_type": "decision", "asked": "commit_land", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T11:42:40.163Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0546", "sub": 2, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T11:42:40.163Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0820", "sub": 1, "turn_type": "decision", "asked": "scope", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-14T11:55:53.436Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0821", "sub": 1, "turn_type": "decision", "asked": "taste_wording", "rec": "yes", "outcome": "rejected_redirected", "mechanism": "skill_message", "ts": "2026-11-14T11:59:13.642Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0821", "sub": 2, "turn_type": "decision", "asked": "scope", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-14T11:59:13.642Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0821", "sub": 3, "turn_type": "decision", "asked": "technical", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-14T11:59:13.642Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H0821", "sub": 4, "turn_type": "decision", "asked": "intent_why", "rec": "no", "outcome": "unclear", "mechanism": "skill_message", "ts": "2026-11-14T11:59:13.642Z", "project": "-Users-ba-workspace-skills--private"}
+{"id": "H1219", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:06:42.763Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1219", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:06:42.763Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1219", "sub": 3, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:06:42.763Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1219", "sub": 4, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:06:42.763Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1219", "sub": 5, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T12:06:42.763Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1221", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T13:23:24.367Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1221", "sub": 2, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "accepted", "mechanism": "skill_message", "ts": "2026-11-13T13:23:24.367Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1222", "sub": 1, "turn_type": "decision", "asked": "technical", "rec": "yes", "outcome": "other_option", "mechanism": "skill_message", "ts": "2026-11-13T15:20:32.273Z", "project": "-Users-ba-workspace-zeigarnik"}
+{"id": "H1223", "sub": 1, "turn_type": "decision", "asked": "cost_gate", "rec": "no", "outcome": "open_answered", "mechanism": "skill_message", "ts": "2026-11-13T15:29:23.153Z", "project": "-Users-ba-workspace-zeigarnik"}
