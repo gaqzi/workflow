@@ -462,3 +462,33 @@ def test_show_pane_raises_the_error_its_failure_means_and_makes_no_later_call(
         helper.RexTerminal(runner).show_pane("S1", "B1")
 
     assert (caught.type, len(runner.calls)) == (getattr(helper, raised), calls_made)
+
+
+def test_pane_exists_is_true_when_inspecting_the_block_succeeds(helper):
+    runner = ScriptedRunner(ok(helper, INSPECT))
+
+    got = helper.RexTerminal(runner).pane_exists("S1", "B1")
+
+    assert (got, runner.calls) == (True, [INSPECT_CALL])
+
+
+def test_pane_exists_is_false_when_inspecting_says_the_block_is_not_found(helper):
+    runner = ScriptedRunner(failed(helper, NOT_FOUND))
+
+    got = helper.RexTerminal(runner).pane_exists("S1", "B1")
+
+    assert got is False
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        pytest.param("boom", id="another failure"),
+        pytest.param(NOT_ACCEPTING, id="remote control off"),
+    ],
+)
+def test_pane_exists_raises_terminal_error_on_any_other_failure(helper, stderr):
+    runner = ScriptedRunner(failed(helper, stderr))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).pane_exists("S1", "B1")

@@ -18,6 +18,10 @@ tests). The cases here cover the wiring those cannot:
     `git rev-parse` can prove. Cross-session finding, the label's session
     suffix and other projects are proven in the unit, sociable and contract
     layers.
+  - the hold story's pair: after :wq the asking pane's other queued items are
+    held, the tab shows the waiting screen and stays running, and the key r
+    on it opens the held items in the same tab process. Which items are held,
+    the other-pane, release and replace cases are proven in the layers beneath.
 The hang-up tests send SIGHUP to the tab's process, the helper's edit loop,
 which forwards it to vim.
 
@@ -146,6 +150,31 @@ def queueing(**overrides):
             "Q": "\x1b[200~# wf-B: second\nB1\x1b[201~\r",
         },
         tab_exit_code=0,
+    )
+    return replace(clean, **overrides)
+
+
+@dataclass(frozen=True)
+class Hold:
+    received_by_asker: str
+    waiting_screen: list
+    tab_running_while_waiting: bool
+    held_listing: Run
+    held_listing_after_r: Run
+    tab_running_after_r: bool
+
+
+def hold(**overrides):
+    clean = Hold(
+        received_by_asker=(
+            "\x1b[200~# wf-A: first\nA1\n"
+            "review: held 2 items for recheck; run review held\x1b[201~\r"
+        ),
+        waiting_screen=["waiting: wf-A: first rechecking 2 items (r releases all)"],
+        tab_running_while_waiting=True,
+        held_listing=run(stdout="", stderr=""),
+        held_listing_after_r=run(stdout="", stderr=""),
+        tab_running_after_r=True,
     )
     return replace(clean, **overrides)
 
@@ -588,3 +617,45 @@ def test_a_request_from_a_worktree_queues_behind_the_review_open_from_the_main_c
         review_tabs=[t for t in labels(sandbox) if t.startswith("review: ")],
     )
     assert got == worktree_request()
+
+
+def test_the_release_key_on_the_waiting_screen_opens_the_held_items(sandbox):
+    first = str(sandbox.root / "a.md")
+    second = str(sandbox.root / "b.md")
+    third = str(sandbox.root / "c.md")
+    (sandbox.root / "a.md").write_text("the first plan\n")
+    (sandbox.root / "c.md").write_text("the third plan\n")
+    review_cli(sandbox, "open", first, "--thread", "wf-A: first")
+    review_cli(sandbox, "open", second, "--thread", "wf-B: second")
+    review_cli(sandbox, "open", third, "--thread", "wf-C: third")
+    tab = review_tab(sandbox)
+    terminal = TtySession(tab["argv"], sandbox.env(REX_BLOCK="TAB"), sandbox.root)
+    try:
+        terminal.wait_for("# wf-A: first")
+        terminal.send("iA1")
+        terminal.wait_for("A1")
+        terminal.send("\x1b:wq\r")
+        terminal.wait_for("(r releases all)")
+        waiting_screen = sorted(
+            set(re.findall(r"waiting: .*?\(r releases all\)", terminal.seen()))
+        )
+        running_while_waiting = terminal.running()
+        held_listing = review_cli(sandbox, "held")
+        terminal.send("r")
+        terminal.wait_for("# wf-B: second")
+        running_after_r = terminal.running()
+        held_after_r = review_cli(sandbox, "held")
+    finally:
+        terminal.close()
+
+    got = Hold(
+        received_by_asker=sandbox.fake.received(SESSION, "P"),
+        waiting_screen=waiting_screen,
+        tab_running_while_waiting=running_while_waiting,
+        held_listing=held_listing,
+        held_listing_after_r=held_after_r,
+        tab_running_after_r=running_after_r,
+    )
+    assert got == hold(
+        held_listing=run(stdout=f"2\twf-B: second\t{second}\n3\twf-C: third\t{third}\n")
+    )

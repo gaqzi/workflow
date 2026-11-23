@@ -33,7 +33,29 @@ out of your context. Their notes come back as their next message.
 - Notes: act on them. When they give no clear answer to a question in the
   reviewed text, ask the human again instead of guessing.
 - The notice `review: aborted, no notes`: stop. Ask the human what to do
-  next before you act on the reviewed text.
+  next before you act on the reviewed text. When the notice also ends with
+  a held line (next bullet), ask first as well: run
+  `<absolute path>/scripts/review held`,
+  `<absolute path>/scripts/review release` and
+  `<absolute path>/scripts/review replace` only after the human answers,
+  and their answer decides which.
+- Notes, or the abort notice, that end with a line starting `review: held`
+  (`review: held <n> items for recheck; run review held`, or `held 1 item`
+  for one): your other queued reviews are held until you recheck them
+  against the notes. For the abort notice, the bullet above comes first.
+  Run `<absolute path>/scripts/review held`. It prints one line per held
+  item, `<id><TAB><thread><TAB><absolute file path>`, in queue order; an
+  empty result ends the recheck. For each item do one of these:
+  - The notes change nothing in it:
+    `<absolute path>/scripts/review release <id>`.
+  - The notes change it: write the rewritten text to a file (new or the
+    same path), then
+    `<absolute path>/scripts/review replace <id> <file>`. The thread stays
+    the same.
+
+  A released or replaced item opens at once when no review is open, else
+  it waits its turn. End the turn after the last one, as when you open a
+  review. These commands act only on items you queued.
 
 ## Settings, once
 

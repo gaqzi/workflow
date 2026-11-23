@@ -107,6 +107,23 @@ the asking pane.
   inspect or focus step is PaneGone (on select it is a plain error). Both
   print a `review: ` message to stdout and exit 1; vim shows it as an error
   message. Any other failure is reported on stderr, exit 1.
+- Holding (wf-dylq.9): ending an open item (saved, discarded or abandoned,
+  a hand-closed tab included) holds the other queued items of the same pane
+  (session and block), but only when the send reached the pane; the paste
+  then ends with `review: held <n> item(s) for recheck; run review held`.
+  Held is an item state, counted in the tab label, never opened by the
+  queue. An item queued after the hold is not held. The id the agent uses
+  is the item's seq. When nothing else waits and items are held, the tab
+  shows `waiting: <thread of the ended review> rechecking <n> item(s) (r
+  releases all)` (the earliest-held group's thread, the count of all held
+  items) instead of closing, polls the queue state and reads `r`, which
+  releases every held item. An item that appears queued (another pane's,
+  or a `release`/`replace`) opens in that tab. `review held`, `release`
+  and `replace` act only on the calling pane's items; Every review command
+  (`open`, `held`, `release`, `replace`) releases held items whose pane
+  `pane_exists` says is gone, the caller's own pane included, and `held`
+  opens a new tab (`review wait <queue>`, the waiting screen) when none
+  exists.
 
 ## Not verified
 

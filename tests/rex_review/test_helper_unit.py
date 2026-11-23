@@ -36,6 +36,18 @@ Names the helper must export (the design these tests pin):
   tab_label(project, count, from_session=None) -> str   "review: <project> (<count>)", plus " from <from_session>" when given
   open_session_name(items) -> str | None          the session_name of the "open" item, else None
   not_in_git_refusal() -> Refusal
+  items_noun(count) -> str                        "1 item", else "<n> items"
+  held_line(count) -> str                         "review: held <n item(s)> for recheck; run review held"
+  with_held_line(message, count) -> str           the message alone for 0, else it and a newline and the held line
+  waiting_screen_text(thread, count) -> str       "waiting: <thread> rechecking <n item(s)> (r releases all)"
+  items_to_hold(items, session, block) -> list    the "queued" items of that pane, by seq
+  held_items(items) -> list                       the "held" items, by seq
+  held_listing_line(item) -> str                  "<seq>\t<thread>\t<file>"
+  parse_release_args(args) -> int | None          the one all-digit argument as an int, else None
+  parse_replace_args(args) -> (int, str) | None   an all-digit id and a file, nothing else, else None
+  held_item_refusal(items, session, block, seq) -> Refusal | None
+      no "held" item with that seq: "review: no held item <seq>", 2; held but not
+      queued by the pane (session, block): "review: item <seq> was queued by another pane", 2
 Both parsers raise TerminalError on anything that is not the shape they know.
 
 The refusal texts are literals from the brief's table. Each row is one case.
@@ -808,3 +820,225 @@ def test_not_in_git_refusal_names_git_with_exit_two(helper):
         "review: not in a git repository",
         2,
     )
+
+
+@pytest.mark.parametrize(
+    "count, want",
+    [
+        pytest.param(0, "0 items", id="none"),
+        pytest.param(1, "1 item", id="one"),
+        pytest.param(2, "2 items", id="two"),
+        pytest.param(12, "12 items", id="many"),
+    ],
+)
+def test_items_noun_is_singular_only_for_one(helper, count, want):
+    assert helper.items_noun(count) == want
+
+
+@pytest.mark.parametrize(
+    "count, want",
+    [
+        pytest.param(1, "review: held 1 item for recheck; run review held", id="one"),
+        pytest.param(2, "review: held 2 items for recheck; run review held", id="two"),
+    ],
+)
+def test_held_line_counts_the_items_and_says_how_to_list_them(helper, count, want):
+    assert helper.held_line(count) == want
+
+
+@pytest.mark.parametrize(
+    "count, want",
+    [
+        pytest.param(0, "# wf-A: first\nT1", id="nothing_held_adds_no_line"),
+        pytest.param(
+            2,
+            "# wf-A: first\nT1\nreview: held 2 items for recheck; run review held",
+            id="held_adds_the_line_on_its_own_row",
+        ),
+    ],
+)
+def test_with_held_line_adds_the_line_only_when_something_is_held(helper, count, want):
+    assert helper.with_held_line("# wf-A: first\nT1", count) == want
+
+
+@pytest.mark.parametrize(
+    "count, want",
+    [
+        pytest.param(
+            1, "waiting: wf-A: first rechecking 1 item (r releases all)", id="one"
+        ),
+        pytest.param(
+            3, "waiting: wf-A: first rechecking 3 items (r releases all)", id="three"
+        ),
+    ],
+)
+def test_waiting_screen_text_names_the_thread_and_the_held_count(helper, count, want):
+    assert helper.waiting_screen_text("wf-A: first", count) == want
+
+
+def pane_entry(state, seq, session="S1", block="B1", id="i"):
+    return {"id": id, "state": state, "seq": seq, "session": session, "block": block}
+
+
+@pytest.mark.parametrize(
+    "items, want",
+    [
+        pytest.param([], [], id="no_items"),
+        pytest.param(
+            [pane_entry("queued", 3, id="c"), pane_entry("queued", 2, id="b")],
+            ["b", "c"],
+            id="the_pane_queued_items_in_seq_order",
+        ),
+        pytest.param(
+            [pane_entry("queued", 2, block="B2", id="b")], [], id="another_block"
+        ),
+        pytest.param(
+            [pane_entry("queued", 2, session="S2", id="b")], [], id="another_session"
+        ),
+        pytest.param(
+            [
+                pane_entry("open", 1, id="a"),
+                pane_entry("held", 2, id="b"),
+                pane_entry("submitted", 3, id="c"),
+                pane_entry("queued", 4, id="d"),
+            ],
+            ["d"],
+            id="only_queued_items",
+        ),
+    ],
+)
+def test_items_to_hold_is_the_pane_queued_items_in_arrival_order(helper, items, want):
+    got = [i["id"] for i in helper.items_to_hold(items, "S1", "B1")]
+
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "items, want",
+    [
+        pytest.param([], [], id="no_items"),
+        pytest.param(
+            [
+                entry("held", 3, id="c"),
+                entry("queued", 2, id="b"),
+                entry("held", 1, id="a"),
+            ],
+            ["a", "c"],
+            id="the_held_items_in_seq_order",
+        ),
+    ],
+)
+def test_held_items_are_the_held_ones_in_arrival_order(helper, items, want):
+    assert [i["id"] for i in helper.held_items(items)] == want
+
+
+def test_held_listing_line_is_seq_thread_and_file_separated_by_tabs(helper):
+    line = helper.held_listing_line(
+        {"seq": 2, "thread": "wf-B: second", "file": "/work/b.md"}
+    )
+
+    assert line == "2\twf-B: second\t/work/b.md"
+
+
+def test_queue_count_counts_held_items_with_the_open_and_waiting_ones(helper):
+    items = [entry("open", 1), entry("queued", 2), entry("held", 3), entry("held", 4)]
+
+    assert helper.queue_count(items) == 4
+
+
+def test_waiting_leaves_out_held_items(helper):
+    items = [entry("held", 1, id="a"), entry("queued", 2, id="b")]
+
+    assert [i["id"] for i in helper.waiting(items)] == ["b"]
+
+
+@pytest.mark.parametrize(
+    "args, want",
+    [
+        pytest.param(["2"], 2, id="an_id"),
+        pytest.param(["12"], 12, id="two_digits"),
+        pytest.param([], None, id="no_id"),
+        pytest.param([""], None, id="empty"),
+        pytest.param(["x"], None, id="not_a_number"),
+        pytest.param(["2x"], None, id="digits_then_text"),
+        pytest.param(["-2"], None, id="negative"),
+        pytest.param(["1.5"], None, id="decimal"),
+        pytest.param(["2", "3"], None, id="two_ids"),
+    ],
+)
+def test_parse_release_args_takes_exactly_one_numeric_id(helper, args, want):
+    assert helper.parse_release_args(args) == want
+
+
+@pytest.mark.parametrize(
+    "args, want",
+    [
+        pytest.param(["2", "b2.md"], (2, "b2.md"), id="an_id_and_a_file"),
+        pytest.param([], None, id="nothing"),
+        pytest.param(["2"], None, id="no_file"),
+        pytest.param(["b2.md"], None, id="no_id"),
+        pytest.param(["x", "b2.md"], None, id="id_not_a_number"),
+        pytest.param(["-2", "b2.md"], None, id="negative_id"),
+        pytest.param(["2", "b2.md", "c.md"], None, id="two_files"),
+    ],
+)
+def test_parse_replace_args_takes_a_numeric_id_and_a_file_and_nothing_else(
+    helper, args, want
+):
+    assert helper.parse_replace_args(args) == want
+
+
+def held_entry(seq, state="held", session="S1", block="B1"):
+    return {
+        "id": f"i{seq}",
+        "state": state,
+        "seq": seq,
+        "session": session,
+        "block": block,
+    }
+
+
+@pytest.mark.parametrize(
+    "items, seq, want",
+    [
+        pytest.param([held_entry(2)], 2, None, id="a_held_item_of_the_calling_pane"),
+        pytest.param(
+            [held_entry(2)],
+            9,
+            ("review: no held item 9", 2),
+            id="an_id_not_in_the_queue",
+        ),
+        pytest.param(
+            [held_entry(2, state="queued")],
+            2,
+            ("review: no held item 2", 2),
+            id="an_item_that_is_queued_not_held",
+        ),
+        pytest.param(
+            [held_entry(2, state="open")],
+            2,
+            ("review: no held item 2", 2),
+            id="an_item_that_is_open",
+        ),
+        pytest.param(
+            [held_entry(2, block="B2")],
+            2,
+            ("review: item 2 was queued by another pane", 2),
+            id="held_by_another_block",
+        ),
+        pytest.param(
+            [held_entry(2, session="S2")],
+            2,
+            ("review: item 2 was queued by another pane", 2),
+            id="held_by_another_session",
+        ),
+        pytest.param(
+            [held_entry(2, state="queued", block="B2")],
+            2,
+            ("review: no held item 2", 2),
+            id="not_held_wins_over_another_pane",
+        ),
+    ],
+)
+def test_held_item_refusal_names_the_missing_or_foreign_item(helper, items, seq, want):
+    assert shape(helper.held_item_refusal(items, "S1", "B1", seq)) == want

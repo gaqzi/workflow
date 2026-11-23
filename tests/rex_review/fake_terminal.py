@@ -14,6 +14,8 @@ tab. A block that is closed or in no tab raises PaneGone and changes nothing;
 that check comes first. Then, when Remote Control has been turned off, it
 raises RemoteControlOff and changes nothing. Both are subclasses of the
 helper's TerminalError.
+Asking whether a pane exists is True when the block is in a tab of the
+session and not closed, and False otherwise, an unknown session included.
 Every session has a name, the one `rex ls` shows, and it can be asked for by
 session id; an unknown session id raises the same error. Finding a review
 tab looks through the tabs of every session, in the order the sessions were
@@ -170,6 +172,14 @@ class FakeTerminal:
                     "rex do failed: Rex.app is not accepting actions"
                 )
             known["active"] = tab_id
+
+    def pane_exists(self, session, block):
+        known = self._read()["sessions"].get(session)
+        return (
+            known is not None
+            and block in known["panes"]
+            and block not in known["closed"]
+        )
 
     def turn_remote_control_off(self):
         """Test setup: showing a pane fails (after the pane check) and changes nothing."""

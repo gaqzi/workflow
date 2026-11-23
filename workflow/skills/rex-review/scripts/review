@@ -2,6 +2,9 @@
 """Review a long text in a terminal tab beside the session that asked.
 
 usage: review open <file> --thread <text>
+       review held
+       review release <id>
+       review replace <id> <file>
 
 Queues a review of <file> for the human, one at a time. The first request
 opens a tab, placed right of the asking pane's tab, that shows <file> read-only above a notes window headed by
@@ -12,6 +15,23 @@ when they quit without saving, or the tab is closed by hand, the asking pane
 gets "review: aborted, no notes" under the same header. Either way the same
 tab then shows the next waiting review, in arrival order, and closes when
 none is left. `open` never waits for a review.
+
+Ending a review (saved, discarded or abandoned) holds the other queued
+items of the asking pane (REX_SESSION, REX_BLOCK): their state becomes held,
+and the notes sent carry a final line "review: held <n item(s)> for recheck;
+run review held" (no line when nothing is held). An item the pane queues
+later is not held. While items are held and no review is waiting, the tab
+shows "waiting: <thread> rechecking <n item(s)> (r releases all)"; the key r
+releases every held item to queued. A review from another pane opens at once
+and the waiting screen returns after it. Held items of a pane that no longer
+exists are released at the next command. `review held` lists the calling
+pane's held items, one per line as "<id>\t<thread>\t<file>", in queue order,
+and brings back a closed waiting tab. `review release <id>` queues one held
+item unchanged; `review replace <id> <file>` points it at <file> and queues
+it. Both act only on held items of the calling pane, print "review: released
+<id>" or "review: replaced <id>", and open the item in a new tab at once when
+no review tab exists; otherwise it waits its turn. Refusals exit 2 and
+touch nothing.
 
 Each queue is a directory of items (state under queued, open, submitted,
 aborted, unsent, skipped; order by seq), one per main checkout, shared by every
@@ -50,10 +70,12 @@ import hashlib
 import json
 import os
 import re
+import select
 import shutil
 import signal
 import subprocess
 import sys
+import time
 import uuid
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -61,11 +83,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 USAGE = "usage: review open <file> --thread <text>"
+DISPATCH_USAGE = "usage: review open|held|release|replace ..."
+POLL_SECONDS = 0.2
+RELEASE_KEY = "r"
 REVIEW_PREFIX = "review: "
 PASTE_START = "\x1b[200~"
 PASTE_END = "\x1b[201~"
 ABORT_LINE = "review: aborted, no notes"
-STATES = ("queued", "open", "submitted", "aborted", "unsent", "skipped")
+STATES = ("queued", "open", "submitted", "aborted", "unsent", "skipped", "held")
 
 
 class TerminalError(Exception):
@@ -142,6 +167,70 @@ def notes_message(notes_text, thread):
 
 def abort_message(thread):
     return f"{open_header(thread)}\n{ABORT_LINE}"
+
+
+def items_noun(count):
+    return f"{count} item" if count == 1 else f"{count} items"
+
+
+def held_line(count):
+    return f"review: held {items_noun(count)} for recheck; run review held"
+
+
+def with_held_line(message, count):
+    if count == 0:
+        return message
+    return f"{message}\n{held_line(count)}"
+
+
+def waiting_screen_text(thread, count):
+    return f"waiting: {thread} rechecking {items_noun(count)} (r releases all)"
+
+
+def items_to_hold(items, session, block):
+    """The queued items of the pane (session, block), in seq order."""
+    return sorted(
+        (
+            i
+            for i in items
+            if i["state"] == "queued"
+            and i["session"] == session
+            and i["block"] == block
+        ),
+        key=lambda i: i["seq"],
+    )
+
+
+def held_items(items):
+    return sorted((i for i in items if i["state"] == "held"), key=lambda i: i["seq"])
+
+
+def held_listing_line(item):
+    return f"{item['seq']}\t{item['thread']}\t{item['file']}"
+
+
+def parse_release_args(args):
+    """The id from the arguments after `release`, or None when they are malformed."""
+    if len(args) == 1 and re.fullmatch(r"[0-9]+", args[0]):
+        return int(args[0])
+    return None
+
+
+def parse_replace_args(args):
+    """(id, file) from the arguments after `replace`, or None when they are malformed."""
+    if len(args) == 2 and re.fullmatch(r"[0-9]+", args[0]):
+        return int(args[0]), args[1]
+    return None
+
+
+def held_item_refusal(items, session, block, seq):
+    """Why the pane (session, block) cannot release or replace item seq, or None."""
+    held = [i for i in items if i["state"] == "held" and i["seq"] == seq]
+    if not held:
+        return Refusal(f"review: no held item {seq}", 2)
+    if (held[0]["session"], held[0]["block"]) != (session, block):
+        return Refusal(f"review: item {seq} was queued by another pane", 2)
+    return None
 
 
 def paste_payload(message):
@@ -228,7 +317,7 @@ def not_in_git_refusal():
 
 
 def queue_count(items):
-    return sum(1 for i in items if i["state"] in ("open", "queued"))
+    return sum(1 for i in items if i["state"] in ("open", "queued", "held"))
 
 
 def next_seq(items):
@@ -391,6 +480,17 @@ class RexTerminal:
         self._checked(["rex", "send", "-s", session, "-b", block], paste_payload(text))
         self._checked(["rex", "send-key", "-s", session, "-b", block, "enter"])
 
+    def pane_exists(self, session, block):
+        """False when rex says the block is not found; any other failure raises."""
+        try:
+            self._shown(
+                ["rex", "block", "inspect", "-s", session, block, "--json"],
+                pane_may_be_gone=True,
+            )
+        except PaneGone:
+            return False
+        return True
+
     def show_pane(self, session, block):
         inspected = self._shown(
             ["rex", "block", "inspect", "-s", session, block, "--json"],
@@ -442,6 +542,7 @@ def item_is_valid(item):
             )
         )
         and item.get("state") in STATES
+        and isinstance(item.get("held_for", ""), str)
         and isinstance(item.get("abort_sent"), bool)
         and isinstance(item.get("seq"), int)
         and not isinstance(item.get("seq"), bool)
@@ -521,11 +622,34 @@ def save_unsent(unsent, thread, message, now):
         raise StateError(f"cannot save the notes under {unsent}: {err}") from err
 
 
+def send_and_hold(terminal, queue, item, message):
+    """Send the message with the held line, then hold the pane's queued items.
+
+    True when the message reached the asking pane; a failed send holds nothing.
+    Call it under the queue lock.
+    """
+    to_hold = items_to_hold(
+        [i for _, i in queue_items(queue)], item["session"], item["block"]
+    )
+    if not try_send(terminal, item, with_held_line(message, len(to_hold))):
+        return False
+    wanted = {i["id"] for i in to_hold}
+    for directory, queued in queue_items(queue):
+        if queued["id"] in wanted:
+            write_item(
+                directory, {**queued, "state": "held", "held_for": item["thread"]}
+            )
+    return True
+
+
 def settle_item(terminal, directory, item, err):
-    """Send the abort notice of an item the tab left behind, once; no retry."""
+    """Send the abort notice of an item the tab left behind, once; no retry.
+
+    Call it under the queue lock.
+    """
     if not item["abort_sent"]:
-        sent = item["state"] == "open" and try_send(
-            terminal, item, abort_message(item["thread"])
+        sent = item["state"] == "open" and send_and_hold(
+            terminal, directory.parent, item, abort_message(item["thread"])
         )
         if not sent:
             print(could_not_send_notice(item["block"]), file=err)
@@ -534,6 +658,12 @@ def settle_item(terminal, directory, item, err):
 
 def end_item(terminal, directory, outcome, unsent, now):
     """Returns the message to show when the send failed, else None."""
+    with locked(directory.parent):
+        return end_item_locked(terminal, directory, outcome, unsent, now)
+
+
+def end_item_locked(terminal, directory, outcome, unsent, now):
+    queue = directory.parent
     item = read_item(directory)
     if item["state"] != "open":
         return None
@@ -544,13 +674,13 @@ def end_item(terminal, directory, outcome, unsent, now):
         except OSError as err:
             raise StateError(f"cannot read {notes}: {err}") from err
         message = notes_message(text, item["thread"])
-        if try_send(terminal, item, message):
+        if send_and_hold(terminal, queue, item, message):
             write_item(directory, {**item, "state": "submitted"})
             return None
         path = save_unsent(unsent, item["thread"], message, now)
         write_item(directory, {**item, "state": "unsent"})
         return could_not_send_saved(item["block"], path)
-    sent = try_send(terminal, item, abort_message(item["thread"]))
+    sent = send_and_hold(terminal, queue, item, abort_message(item["thread"]))
     shown_in_tab = outcome == "discarded"
     write_item(
         directory, {**item, "state": "aborted", "abort_sent": sent or shown_in_tab}
@@ -645,6 +775,20 @@ def settle_earlier_reviews(terminal, queue, project, err):
     return tab
 
 
+def release_held_of_gone_panes(terminal, queue):
+    """Put the held items of a pane that no longer exists back to queued.
+
+    Call it under the queue lock.
+    """
+    held = [(d, i) for d, i in queue_items(queue) if i["state"] == "held"]
+    gone = {}
+    for pane in sorted({(i["session"], i["block"]) for _, i in held}):
+        gone[pane] = not terminal.pane_exists(*pane)
+    for directory, item in held:
+        if gone[(item["session"], item["block"])]:
+            write_item(directory, {**item, "state": "queued"})
+
+
 def label_review_tab(terminal, queue, tab, project, err):
     """Name the tab for the project, the queue length and the open review's session.
 
@@ -662,6 +806,13 @@ def first_waiting(entries):
     """(directory, item) of the first waiting item, or None."""
     queued = [(d, i) for d, i in entries if i["state"] == "queued"]
     return min(queued, key=lambda e: e[1]["seq"], default=None)
+
+
+def place_after_asker(terminal, session, block, tab_id, err):
+    try:
+        terminal.place_tab_after_asker(session, block, tab_id)
+    except TerminalError as error:
+        print(f"review: could not place the review tab: {error}", file=err)
 
 
 def promote(queue, terminal, session, block, helper_path, err):
@@ -686,10 +837,7 @@ def promote(queue, terminal, session, block, helper_path, err):
     except TerminalError:
         write_item(directory, {**item, "state": "queued"})
         raise
-    try:
-        terminal.place_tab_after_asker(session, block, tab_id)
-    except TerminalError as error:
-        print(f"review: could not place the review tab: {error}", file=err)
+    place_after_asker(terminal, session, block, tab_id, err)
     return directory
 
 
@@ -713,6 +861,7 @@ def open_review(args, env, terminal, helper_path, out, err, project):
         except StateError:
             return refuse(queue_unreadable_refusal(queue), err)
         tab = settle_earlier_reviews(terminal, queue, project_of_asker, err)
+        release_held_of_gone_panes(terminal, queue)
         seq = next_seq([i for _, i in queue_items(queue)])
         directory = queue / uuid.uuid4().hex[:12]
         directory.mkdir(parents=True)
@@ -798,17 +947,16 @@ def take_next_item(queue, terminal):
 
 
 def open_next_item(queue, terminal):
-    """take_next_item under the lock; when nothing waits, record the tab as closing."""
+    """take_next_item under the lock; when nothing waits and none is held, record the tab as closing."""
     with locked(queue):
         directory = take_next_item(queue, terminal)
-        if directory is None:
+        if directory is None and not held_items([i for _, i in queue_items(queue)]):
             closing_marker(queue).touch()
         return directory
 
 
-def relabel_for_next(terminal, queue, directory, err):
-    """Name the tab for the review just promoted; a tab not found is left as it is."""
-    project = read_item(directory)["project"]
+def relabel_for_project(terminal, queue, project, err):
+    """Name the tab for the project; a tab not found is left as it is."""
     try:
         tab = terminal.find_review_tab(project)
     except TerminalError as error:
@@ -818,9 +966,81 @@ def relabel_for_next(terminal, queue, directory, err):
         label_review_tab(terminal, queue, tab, project, err)
 
 
-def edit_review(directory, env, terminal, helper_path, unsent, now, err, vim):
-    queue = directory.parent
+def relabel_for_next(terminal, queue, directory, err):
+    """Name the tab for the review just promoted."""
+    relabel_for_project(terminal, queue, read_item(directory)["project"], err)
+
+
+def read_key(timeout):
+    """One key from stdin within timeout seconds, else None; None when stdin is no tty."""
+    if not sys.stdin.isatty():
+        time.sleep(timeout)
+        return None
+    import termios
+    import tty
+
+    descriptor = sys.stdin.fileno()
+    saved = termios.tcgetattr(descriptor)
+    try:
+        tty.setcbreak(descriptor)
+        ready, _, _ = select.select([sys.stdin], [], [], timeout)
+        return sys.stdin.read(1) if ready else None
+    finally:
+        termios.tcsetattr(descriptor, termios.TCSADRAIN, saved)
+
+
+def release_held(queue):
+    """Set every held item to queued. Call it under the queue lock."""
+    for directory, item in queue_items(queue):
+        if item["state"] == "held":
+            write_item(directory, {**item, "state": "queued"})
+
+
+def draw_waiting_screen(out, text):
+    out.write(f"\x1b[2J\x1b[H{text}\n")
+    out.flush()
+
+
+def wait_for_release(queue, terminal, out, err, wait_key):
+    """Show the waiting screen until an item can open; return its directory.
+
+    Returns None, with the closing marker touched, when nothing is queued or
+    held any more.
+    """
+    shown = None
+    labeled = False
+    while True:
+        with locked(queue):
+            directory = take_next_item(queue, terminal)
+            held = held_items([i for _, i in queue_items(queue)])
+            if directory is None and not held:
+                closing_marker(queue).touch()
+                return None
+        if directory is not None:
+            relabel_for_next(terminal, queue, directory, err)
+            return directory
+        if not labeled:
+            relabel_for_project(terminal, queue, held[0]["project"], err)
+            labeled = True
+        text = waiting_screen_text(held[0].get("held_for", ""), len(held))
+        if text != shown:
+            draw_waiting_screen(out, text)
+            shown = text
+        if wait_key(POLL_SECONDS) == RELEASE_KEY:
+            with locked(queue):
+                release_held(queue)
+
+
+def run_tab(
+    queue, directory, env, terminal, helper_path, unsent, now, out, err, vim, wait_key
+):
+    """Run vim on each item in turn, the waiting screen between, until none is left.
+
+    directory is the first item, or None to start at the waiting screen.
+    """
     vim_script = str(Path(__file__).resolve().parent / "review.vim")
+    if directory is None:
+        directory = wait_for_release(queue, terminal, out, err, wait_key)
     while directory is not None:
         item = read_item(directory)
         try:
@@ -840,7 +1060,129 @@ def edit_review(directory, env, terminal, helper_path, unsent, now, err, vim):
         directory = open_next_item(queue, terminal)
         if directory is not None:
             relabel_for_next(terminal, queue, directory, err)
+        elif held_items([i for _, i in queue_items(queue)]):
+            directory = wait_for_release(queue, terminal, out, err, wait_key)
     return 0
+
+
+def open_waiting_tab(queue, terminal, helper_path, project, session, block, err):
+    items = [i for _, i in queue_items(queue)]
+    label = tab_label(project, queue_count(items))
+    tab_id = terminal.open_review_tab(session, label, [helper_path, "wait", str(queue)])
+    place_after_asker(terminal, session, block, tab_id, err)
+
+
+def held_review(args, env, terminal, helper_path, out, err, project):
+    refusal = environment_refusal(env)
+    if refusal:
+        return refuse(refusal, err)
+    if args:
+        return refuse(Refusal(DISPATCH_USAGE, 2), err)
+    checkout = project()
+    if checkout is None:
+        return refuse(not_in_git_refusal(), err)
+    project_of_asker = Path(checkout).name
+    session, block = env["REX_SESSION"], env["REX_BLOCK"]
+    queue = state_root(env) / queue_key(checkout)
+    with locked(queue):
+        try:
+            queue_items(queue)
+        except StateError:
+            return refuse(queue_unreadable_refusal(queue), err)
+        tab = settle_earlier_reviews(terminal, queue, project_of_asker, err)
+        release_held_of_gone_panes(terminal, queue)
+        items = [i for _, i in queue_items(queue)]
+        for item in held_items(items):
+            if item["session"] == session and item["block"] == block:
+                print(held_listing_line(item), file=out)
+        marker = closing_marker(queue)
+        if tab is not None and not marker.exists():
+            return 0
+        if not any(i["state"] in ("queued", "held") for i in items):
+            return 0
+        marker.unlink(missing_ok=True)
+        try:
+            opened = promote(queue, terminal, session, block, helper_path, err)
+            if opened is None and held_items([i for _, i in queue_items(queue)]):
+                open_waiting_tab(
+                    queue, terminal, helper_path, project_of_asker, session, block, err
+                )
+        except TerminalError as error:
+            print(f"review: cannot open the review tab: {error}", file=err)
+            return 1
+    return 0
+
+
+def release_or_replace(
+    parsed, new_file, env, terminal, helper_path, out, err, project, done
+):
+    """Queue the held item `parsed` (its id), pointing it at new_file when not None.
+
+    Prints "review: <done> <id>". The item opens at once when no review tab
+    exists; otherwise it waits its turn behind the open review.
+    """
+    checkout = project()
+    if checkout is None:
+        return refuse(not_in_git_refusal(), err)
+    project_of_asker = Path(checkout).name
+    session, block = env["REX_SESSION"], env["REX_BLOCK"]
+    queue = state_root(env) / queue_key(checkout)
+    with locked(queue):
+        try:
+            entries = queue_items(queue)
+        except StateError:
+            return refuse(queue_unreadable_refusal(queue), err)
+        refusal = held_item_refusal([i for _, i in entries], session, block, parsed)
+        if refusal:
+            return refuse(refusal, err)
+        if new_file is not None:
+            problem = file_problem(new_file)
+            if problem:
+                return refuse(file_refusal(new_file, problem), err)
+        tab = settle_earlier_reviews(terminal, queue, project_of_asker, err)
+        release_held_of_gone_panes(terminal, queue)
+        directory, item = next(
+            (d, i) for d, i in queue_items(queue) if i["seq"] == parsed
+        )
+        changes = {} if new_file is None else {"file": os.path.abspath(new_file)}
+        write_item(directory, {**item, **changes, "state": "queued"})
+        marker = closing_marker(queue)
+        if marker.exists():
+            tab = None
+            marker.unlink()
+        if tab is None:
+            try:
+                promote(queue, terminal, session, block, helper_path, err)
+            except TerminalError as error:
+                print(f"review: cannot open the review tab: {error}", file=err)
+                return 1
+    print(f"review: {done} {parsed}", file=out)
+    return 0
+
+
+def release_review(args, env, terminal, helper_path, out, err, project):
+    refusal = environment_refusal(env)
+    if refusal:
+        return refuse(refusal, err)
+    seq = parse_release_args(args)
+    if seq is None:
+        return refuse(Refusal("usage: review release <id>", 2), err)
+    return release_or_replace(
+        seq, None, env, terminal, helper_path, out, err, project, "released"
+    )
+
+
+def replace_review(args, env, terminal, helper_path, out, err, project):
+    refusal = environment_refusal(env)
+    if refusal:
+        return refuse(refusal, err)
+    parsed = parse_replace_args(args)
+    if parsed is None:
+        return refuse(Refusal("usage: review replace <id> <file>", 2), err)
+    seq, file = parsed
+    return release_or_replace(
+        seq, file, env, terminal, helper_path, out, err, project, "replaced"
+    )
 
 
 def show_pane_of_item(terminal, directory, out):
@@ -860,8 +1202,20 @@ def real_now():
     return datetime.now(timezone.utc)
 
 
-def main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project=None):
+def main(
+    argv,
+    env,
+    terminal,
+    helper_path,
+    out,
+    err,
+    now=None,
+    vim=None,
+    project=None,
+    wait_key=None,
+):
     now = now or real_now
+    wait_key = wait_key or read_key
     vim = vim or run_vim
     project = project or git_project
     unsent = state_root(env) / "unsent"
@@ -870,8 +1224,43 @@ def main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project
         if command == "open":
             return open_review(argv[1:], env, terminal, helper_path, out, err, project)
         if command == "edit" and len(argv) == 2:
-            return edit_review(
-                Path(argv[1]), env, terminal, helper_path, unsent, now, err, vim
+            directory = Path(argv[1])
+            return run_tab(
+                directory.parent,
+                directory,
+                env,
+                terminal,
+                helper_path,
+                unsent,
+                now,
+                out,
+                err,
+                vim,
+                wait_key,
+            )
+        if command == "wait" and len(argv) == 2:
+            return run_tab(
+                Path(argv[1]),
+                None,
+                env,
+                terminal,
+                helper_path,
+                unsent,
+                now,
+                out,
+                err,
+                vim,
+                wait_key,
+            )
+        if command == "held":
+            return held_review(argv[1:], env, terminal, helper_path, out, err, project)
+        if command == "release":
+            return release_review(
+                argv[1:], env, terminal, helper_path, out, err, project
+            )
+        if command == "replace":
+            return replace_review(
+                argv[1:], env, terminal, helper_path, out, err, project
             )
         if command == "show" and len(argv) == 2:
             return show_pane_of_item(terminal, Path(argv[1]), out)
@@ -893,7 +1282,9 @@ def main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project
     except (TerminalError, StateError) as error:
         print(f"review: {error}", file=err)
         return 1
-    return refuse(usage_refusal(), err)
+    if command in ("edit", "show", "end"):
+        return refuse(usage_refusal(), err)
+    return refuse(Refusal(DISPATCH_USAGE, 2), err)
 
 
 if __name__ == "__main__":

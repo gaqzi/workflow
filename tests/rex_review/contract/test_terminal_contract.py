@@ -329,3 +329,25 @@ def test_a_failed_show_with_remote_control_off_leaves_the_active_tab_unchanged(w
         world.terminal.show_pane(world.session, world.asker)
 
     assert world.active_tab(world.session) == before
+
+
+def test_a_pane_in_a_tab_of_the_session_exists(world):
+    got = world.terminal.pane_exists(world.session, world.asker)
+
+    assert got is True
+
+
+@pytest.mark.parametrize(
+    "block_after",
+    [
+        pytest.param("unknown", id="a block that never existed"),
+        pytest.param("closed", id="a block that was closed"),
+    ],
+)
+def test_a_pane_that_is_unknown_or_closed_does_not_exist(world, block_after):
+    world.close_block(world.asker)
+    block = {"unknown": world.unknown_block, "closed": world.asker}[block_after]
+
+    got = world.terminal.pane_exists(world.session, block)
+
+    assert got is False
