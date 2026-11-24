@@ -42,6 +42,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-f8qc | A cost hit in the work is filed only when it will come back after the session; a one-off is fixed now or passed in the handoff | beads-workflow, feedback, project-setup |
 | wf-n0xk | A memory settles only a question of fact; a call that is the user's is never settled by a memory | dispatch, majordomo |
 | wf-mfkq | A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it | dispatch, majordomo |
+| wf-sutk | A story or feature that touches rex-review runs its tests outside the sandbox before it lands | rex-review |
 
 ## Accepted
 
@@ -848,6 +849,39 @@ The user, on the number: "40 is a wild stab in the dark as a number so it's not 
 #### How it was decided
 
 Raised as a question on wf-z6wn.4 during the wf-z6wn dispatch; the user answered and approved this text on 2026-11-20. The skill text landed on main in 66effe0 (majordomo "Commits", the dispatcher landing bullet, majordomo DESIGN.md).
+
+### wf-sutk: A story or feature that touches rex-review runs its tests outside the sandbox before it lands
+
+Areas: rex-review
+
+\## Context
+
+The rex-review black-box tests (tests/rex_review/test_review_blackbox.py) drive real vim in a pseudo-terminal. The agent sandbox allows no pseudo-terminal, so 9 of these tests cannot run there. Commit 7f4ad3a makes them skip in the sandbox with a reason, instead of failing on every `script/test --full`. A skip proves nothing: a sandbox-only run of a rex-review change never checks that the review tab works end to end. The contract tests against the real rex also skip unless REX_REVIEW_REAL_REX=1 is set.
+
+\## Decision
+
+1\. Run the area's tests outside the sandbox at these points:
+\- before a story whose diff touches rex-review (workflow/skills/rex-review/ or tests/rex_review/) is merged;
+\- once per feature that touches it, before the feature lands on main.
+2\. The implementer, or the coordinator for a feature, runs `script/test --include=rex_review` with the sandbox off. That needs one retry through the user's permission prompt, as tenet 6 says. If the prompt is refused, the agent gives the user the command and does not merge until the user reports the result.
+3\. The run passes only if the output shows no `cannot open a pseudo-terminal` skip.
+4\. The report names the exit code and the pass, skip and fail counts.
+5\. No story or feature that does not touch the area runs it.
+
+\## Rationale
+
+\- The pty tests are the only check that the helper, vim and the tab work together. A sandboxed run skips them silently, so without this rule a broken rex-review could land with a green run.
+\- Tying the run to the diff keeps the cost on rex-review work only. That matches the user's "I don't want to get these rex failures unless we're working on rex", tenet 3, and wf-38x's marker pattern.
+
+\## Alternatives Considered
+
+\- **Gate `--full` by diff, so rex tests run only when rex changes.** The user picked skip-on-pty-failure over this. A gate still fails in the sandbox when rex changes, and it does not get the tests run for real.
+\- **Run outside the sandbox only once per feature.** A story that breaks the wiring is found late, after other commits.
+\- **Rely on the skip reason alone.** Nothing makes anyone act on a skip line.
+
+#### How it was decided
+
+Decided by the user, 2026-11-24. Their words: "something to add is a decision for the rex_review area to always run tests outside the sandbox so we can verify it works as intended". The same session gave the why for skipping in the sandbox: "I don't want to get these rex failures unless we're working on rex." The trigger and the command were the worker's draft; the user approved the draft as written: "yes, the draft is good, change the areas to add it. verify the command as written in the decision so we're sure it works".
 
 ## To decide
 
