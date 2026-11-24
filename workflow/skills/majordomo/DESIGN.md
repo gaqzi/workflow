@@ -149,7 +149,13 @@ answer is recorded, a pick of the suggested option included, since
 that is the case the user wanted searchable; never a call, a landing
 yes with or without an amendment (feedback's capture files the
 amendment), or an agent's ruling the user agreed to in reply to a
-final report. The search before an options message is a listed
+final report. A pick is recorded only when it would settle a later
+question that no story acceptance, decision or CLAUDE.md will hold,
+and a pick that becomes a standing rule is put to the user as text
+for where agents load it: the user found the recorded rulings
+spurious and wanted them folded where they are read (wf-zeiu; user
+approved 2026-11-24, ruling wf-axbw). The search before an options
+message is a listed
 exception too, since the session decides from it whether to ask. The
 label is trusted by convention.
 
@@ -245,15 +251,18 @@ why somewhere". No agent records a why the human has not given or
 confirmed, since an invented one records nothing. Each committing
 brief, a worker's or dispatch's implementer's, carries the why so it
 reaches every commit message; with the why required before work
-starts, no gate at landing is needed. A read-only `workflow:worker` makes the
+starts, no gate at landing is needed. A `workflow:worker` makes the
 check, not a scout and not the session: judging whether acceptance
 leaves behaviour open is judgment, the scout is a haiku lookup that
 quotes at most a line, and the session reads no contents (the human's
 ruling, 2026-11-03). If the bead is not ready that same worker loads
 story-definition and returns what is missing with its suggested
 questions and acceptance in one report; the session keeps it
-(SendMessage) for the rest of the definition and it edits nothing until
-the human approves, then writes the acceptance and removes `triage` in
+(SendMessage) for the rest of the definition. Its first brief already
+says it edits nothing until the human approves the acceptance or why,
+then writes exactly that, since a worker first briefed read-only
+refused the approved write (wf-w40t; user approved 2026-11-24, ruling
+wf-axbw). It writes the acceptance and removes `triage` in
 the same `bd update` (wf-7ad Q1); no agent removes it on its own
 judgment. The reply names what is missing and offers the interview.
 "Build" on a named ready standalone skill-text story is the go: the
@@ -317,7 +326,13 @@ hand-off message names the ledger's path so the fresh session loads
 dispatch and continues the chain. An epic dispatched over
 several chains (dispatch, wf-5xw) would otherwise keep one session past
 its budget. Forced by wf-5gs (wf-nhv) and wf-5xw. Untested: no eval
-drives a session past the budget mid-chain.
+drives a session past the budget mid-chain. At "land the plane" the
+hand-off comes last: every open ask is put in full, self-contained,
+and answered or parked by the user, and the
+landing finished first, then the hand-off is given once in the closing
+message, because a hand-off drafted mid-close left the user lost about
+what still needed them (wf-knrm; user approved 2026-11-24, ruling
+wf-axbw). Untested by eval.
 
 **One worker per thread, reused with SendMessage.** A worker that
 keeps its context does not re-read the files for each follow-up. A
@@ -400,6 +415,20 @@ three parallel agents of the session's own waits for the user,
 because bursts above that are spend the user should see first.
 Agents inside a dispatch run are counted by the dispatch skill, not
 here. Under the unattended grant nothing stops for cost or confirmation.
+
+**A pick, approval or standing OK covers what it implies.** Work the
+user's yes implies starts at once and is not asked again; a
+dispatch's questions the OK covers are answered by the session and
+reported after ("Decisions" yields for them, as for the grant), each
+marked as taken under the user's OK so it is recorded as a call, never
+as the user's ruling, and kept out of the Rulings later briefs copy; text
+the user settled and said yes to is filed without a second round. The
+user repeatedly had to say "don't ask me again" and "get the work
+done" (wf-3khj, wf-tpuc, wf-wpse; user approved 2026-11-24, ruling
+wf-axbw). The always-asked group is still asked beyond what the yes
+named, a landing yes covers what the project's instructions let it,
+and no OK replaces a sandbox or harness permission prompt (ruling
+wf-3pbo). A failing suite on main is still asked. Untested by eval.
 
 **One unattended grant, defined once.** "Cost and confirmation"
 defines it and every other mention points there, except two copies of
@@ -684,9 +713,12 @@ counted by what someone would actually pick, not by the question's
 phrasing: "shall I add X?" is add X or don't, two real options with
 pros and cons, as keep or drop is, unless nobody would actually pick
 one of them. An alternative nobody would actually pick is fabricated,
-and only a decision with no real alternative besides the suggested one
-gets the suggestion and why nothing else was worth considering, with
-no options list. The message is the session's own text, never an
+and a point with no real alternative is not asked, unless it is a text
+to approve or freeze, an acceptance, a question dispatch sends up or a
+kept kind, since those asks have one option by design: the session
+decides it and reports it in one line with its why. A confirmation ask begs the question why it was raised
+(wf-5t4u, wf-bmqh; user picked this over a concrete-case ask,
+ruling wf-cj8d). The message is the session's own text, never an
 AskUserQuestion dialog: the dialog's one-line options with a
 "(Recommended)" label dropped the pros and cons, the example and the
 why, and the user could not choose from them without asking for the
@@ -714,10 +746,24 @@ mean agreement or rejection (user ruling).
 
 **Every message that leaves something waiting ends with an "Open for
 you:" list.** Each open ask, earlier ones included, gets one line with
-how to answer it, after everything else (the options message's
+what it decides, in a few words, and how to answer it, after everything else (the options message's
 example included) and before the clear line when the project uses
 one. It is the only line allowed after an options message. The user asked for it so every open ask is in
-one place to answer (user ruling).
+one place to answer (user ruling). What it decides is named so the line
+reads without the message that first put the ask: the user, given a
+bare "T220", could not tell what it asked (wf-rjw6, wf-c5w; user
+approved 2026-11-24, ruling wf-axbw).
+
+**An ask carries only what the user needs to answer it.** Detail they
+did not ask for (open-behaviour lists, clash analyses, row-level
+review findings) waits until they ask, and findings from many reviews
+reach them as counts plus those that would change a rule or tenet; the
+grouped findings relay gives such findings as counts per group.
+The user found long asks hard to go through and did not care about
+detail such as who squashes (wf-mlwn, wf-eptk). What "Decisions"
+requires stays: a text to approve and a passage in question are still
+quoted, and a finding put up for a ruling keeps its own message (user
+approved this exception with the rule, ruling wf-axbw).
 
 **Relayed review findings and eval failures come grouped behind a
 plan (wf-bgj).** The human's review of worker results is mostly how to

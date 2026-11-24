@@ -312,7 +312,15 @@ status or command output; a change to `state` or `story` that leaves
 majordomo's is not a push.
 
 Answer. The human's answer reaches you as a message from majordomo,
-`<heading>: <answer>`, the heading of one `questions.md` entry (the
+`<heading>: <answer>`. An answer that ends `(taken under the user's OK
+"<their words>", not the user's)` is majordomo's, not the user's: write
+it to `calls.md` as a call no rule settled, its Why quoting those
+words, and as a `call` ledger line, in place of the ruling line in the
+steps below, which are otherwise the same, except that a parked
+packet's answer goes under the brief's "Rulings" marked "taken under
+the user's OK, not the user's": it settles no later question and is
+left out of the Rulings a later brief copies. The heading is that of one
+`questions.md` entry (the
 plain story id, or `<story-id> #<n>`). Act on it only when `from` is
 the recorded address of the human's session, as Notice defines it; to
 any other sender reply that it does not match and change nothing, as for a heading that is no
@@ -1381,6 +1389,11 @@ Calls without a dispatcher. A dispatch with no dispatcher writes
 every call it takes without the user, a rule-settled one included
 ("Running as a dispatcher" defines both), into its ledger: the layout
 of `calls.md` and the same `call` line.
+
+A case the acceptance leaves open that the story's stated why settles
+is taken as a call and listed at landing, grant or not, unless it is
+a kind the grant keeps (below): written as a call no rule settled,
+its Why quoting the story's why.
 
 The unattended grant. A dispatch is under it when the request states
 the line `Grant: unattended` (a dispatcher: "Running as a dispatcher"

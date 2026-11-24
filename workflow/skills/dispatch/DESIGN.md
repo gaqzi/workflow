@@ -168,6 +168,18 @@ as before. The user: "I feel I am answering too many questions right
 now, where the agent's suggestion is already aligned with me most of
 the time". Without the line nothing changes. Untested by eval.
 
+**A case the story's why settles is a call, not a question.** A case
+the acceptance leaves open that the story's stated why settles is
+taken as a call and listed at landing, grant or not, unless it is a
+kind the grant keeps; it is written as a call no rule settled, its Why
+quoting the story's why, so the landing entry quotes it. An answer
+majordomo sends marked as taken under the user's OK is written the
+same way, never as a ruling, so close-out files no agent answer as
+the user's. The user asked
+why such a question was raised when it was squarely in line with the
+story (wf-bmqh, wf-5t4u; user picked this, ruling wf-cj8d). Untested
+by eval.
+
 **Every call taken without the user is listed where the landing
 question is (wf-3srb).** A dispatcher writes each call it took, rule
 settled or taken under the grant, to `calls.md` beside `questions.md`:

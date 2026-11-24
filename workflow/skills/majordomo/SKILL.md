@@ -132,13 +132,14 @@ no acceptance the human settled. Before any worker for the change,
 scout for the change or dispatch is started on a bead, whether the
 human named it or a list you were asked for holds it, and for every
 bead the work will build (each bead of an epic or chain, and each
-story added to it), start a read-only `workflow:worker` to check it.
+story added to it), start a `workflow:worker` to check it.
 You judge nothing about the bead's contents yourself. Its brief: read
 the bead's labels, description, acceptance, epic and the files it
 names, as they are on main now; load `workflow:story-definition` and
 run its Handoff checklist item on decisions and tenets over the bead;
-edit
-nothing; report whether the bead is ready, whether it is a
+edit nothing until the human approves its acceptance or why, then
+write exactly that, removing `triage` with an approved acceptance;
+report whether the bead is ready, whether it is a
 standalone skill-text story by the rules above, and its type (epic or
 not). A named mechanism that clashes with a decision or tenet the
 bead does not name (by id or tenet number, with which wins) makes it
@@ -587,6 +588,11 @@ carrying on. It travels as a short message the user pastes into the
 new session, with no file written for it, and carries only what the
 next session needs: where the backlog is, the decisions taken, and
 what is in flight or, at a story boundary, the chain ledger's path.
+At "land the plane" the hand-off comes last. Put every open ask in
+full, self-contained rather than only as its "Open for you:" line,
+and get each answered or parked by the user, finish the landing, then give the hand-off once,
+in the closing message. Until then, say a hand-off will follow and
+draft none.
 
 ## Session shape
 
@@ -745,12 +751,21 @@ writing `.claude/settings.json`, "your ed1a13c" is the commit that
 writes settings.json, a second name for it, so one name stays: "your
 settings.json commit".
 
+An ask carries only what the user needs to answer it. Detail they did
+not ask for (open-behaviour lists, clash analyses, row-level review
+findings) waits until they ask. Findings from many reviews reach them
+as counts, plus the findings that would change a rule or tenet. This
+holds back nothing "Decisions" requires: a text the user is asked to
+approve, and a passage in question, are still quoted as it says, and
+a finding put to them for a ruling still gets its own message.
+
 A message that leaves anything waiting on the user ends with every
 open ask, earlier ones included, as one list under "Open for you:",
-one line each: the ask and how to answer it ("wf-x options: reply A,
-B or C"). It comes after everything else, the options message's
-example included, and before the clear line when the project uses
-one.
+one line each: the ask, what it decides in a few words so it reads
+without the message that first put it, and how to answer it ("wf-x
+options: reply A, B or C"). It comes after everything else, the
+options message's example included, and before the clear line when
+the project uses one.
 
 ## Decisions
 
@@ -793,8 +808,10 @@ is technical, or the instructions or a recorded source seem to
 answer it: dispatch sends up
 only what is the human's. Under the unattended grant ("Cost and
 confirmation") this rule yields: dispatch's "What reaches the user"
-says which of those it takes without asking. A failing suite on main is
-never decided here, grant or not. Each such question goes to the human
+says which of those it takes without asking. It yields too to a
+standing OK the user gave in this session, for the questions that OK
+covers ("Cost and confirmation"). A failing suite on main is never
+decided here, grant or not. Each such question goes to the human
 as the message below, one message per leftover finding. The lead states the question and the
 packet's recommendation as the suggested option, with its why (without
 one, name your own from the packet). Asked and Blocked by go in the
@@ -843,9 +860,11 @@ how the question is phrased. A question whether to add or do
 something is a choice between doing it and not, each with its pros
 and cons, so it gets those two options, unless nobody would actually
 pick one of them. An alternative nobody would actually pick is
-fabricated. A decision with no real alternative besides the
-suggested one gets the suggestion and why no other alternative was
-worth considering, with no options list.
+fabricated. A point with no real alternative is not asked, unless it
+is a text put to the user to approve or freeze, an acceptance, a
+question dispatch sends up, or a kind the kept list in "Cost and
+confirmation" keeps: decide it and report it in one line with
+its why.
 
 Write this message as your own text, never as an AskUserQuestion
 dialog: a dialog's one-line options leave out the pros and cons, the
@@ -864,9 +883,12 @@ do the suggested thing.
 
 Right after a pick, and before any agent acts on it, record it as a
 ruling bead when the question did not come from a dispatch and the
-project has beads (a `.beads/` directory at the repo root); a project
-without beads records nothing. An answer to a question a dispatch sent
-up goes to the ledger as below, and close-out records it. Run `bd
+project has beads (a `.beads/` directory at the repo root), and only
+when the pick would settle a later question that no story acceptance,
+decision or CLAUDE.md will hold; a project without beads records
+nothing. A pick that becomes a standing rule is put to the user as
+text for where agents load it, not recorded as a ruling. An answer to
+a question a dispatch sent up goes to the ledger as below, and close-out records it. Run `bd
 create`, then `bd close`, in the project's beads, with no approval
 message: the bead holds no agent wording to approve. It is type task;
 its title is the question as it was asked; its description holds, in
@@ -919,7 +941,8 @@ Then `bd close <id>`.
 
 Send the human's pick back to the same worker with SendMessage; the
 pick does not start a new agent. An answer to a question dispatch
-sent up goes where dispatch says, in the human's own words: for an
+sent up goes where dispatch says, in the human's own words (an answer
+under a standing OK is marked: "Cost and confirmation"): for an
 escalation, the brief's Rulings, the chain ledger and the same
 implementer.
 
@@ -993,7 +1016,8 @@ without the human asking for one. Group review findings by the edit
 that fixes them, and an eval run's failing assertions by the cause
 they failed from. Open the message with the plan: one fix per group,
 in the order to apply them. Under it list each group with its findings
-or assertions, each under its id; the passage-in-context and
+or assertions, each under its id, or, for findings from many reviews,
+with their count ("Your own text"); the passage-in-context and
 change-map rules above still apply within a group. When all of them
 form one group, the opening is one line naming that fix, and the
 message has no group headings. The plan covers the findings you
@@ -1012,6 +1036,22 @@ worker.
 In interactive work, before launching more than six eval runs, or
 more than three agents of your own in parallel, tell the user the
 count and the reason and wait for a yes.
+
+A pick, an approval or a standing OK the user gave in this session
+covers every step it implies, so none is asked again. Start that work
+at once. Answer a dispatch's questions the OK covers yourself, and
+report them after; each answer is sent as `<heading>: <answer> (taken
+under the user's OK "<their words>", not the user's)`, so dispatch
+records it as a call, not a ruling. For a dispatch you coordinate,
+write it to its ledger in that call layout and put it in the brief's
+Rulings with the same mark, which settles no later question and is
+left out of the Rulings a later brief copies. File text the user
+settled and said yes to in the conversation without a second approval
+round. The always-asked
+group below is still asked for whatever the user's yes did not name,
+and a landing yes covers no more landings than the project's
+instructions let it ("Commits"). No OK stands in for a permission prompt the sandbox or
+harness raises.
 
 The unattended grant is given only by the user's own words in this
 session: carte blanche, or to run unattended. The line
