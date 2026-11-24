@@ -409,6 +409,8 @@ wf-jdc removed the runner, and wf-jyb's rule covered resuming the runner. The se
 
 When the SendMessage that resumes an implementer fails, the session spawns no replacement. It tells the human in one sentence which story could not be resumed, and that story waits for the human's answer. Stories that don't depend on it keep running. One exception: a dispatcher restarted after its session stopped, whose one resume of an implementer fails with an error containing "No transcript found", spawns a fresh implementer on a fix brief when the story's worktree has no uncommitted changes and its story ledger has a line for the step in flight, and records that in one ledger line. Any other failed resume, and every failed resume in a dispatch run in the human's own session, waits for the human as above.
 
+A second exception: an implementer that returned NEEDS_DECISION or BLOCKED before its first commit, whose worktree is no longer in `git worktree list`, is not resumed. The session spawns a fresh isolated implementer on its brief, with the ruling under Rulings, and records one ledger line `&lt;story> fresh implementer: worktree gone`.
+
 \## Rationale
 
 A replacement starts without the old agent's context and may silently redo or contradict half-done work. The human knows whether a restart is safe. In the exception the agent was lost with the session, not cut off mid-step: with a clean worktree and a ledger line for the step, the fresh agent starts from a complete record, as at a round boundary (wf-dkf). The user approved the exception on 2026-11-20 ("t22: yes", wf-poqt rule 3).

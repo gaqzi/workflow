@@ -668,9 +668,28 @@ it.
 **A failed resume is stated once, in Fix rounds.** The coordinator
 spawns no replacement, tells the user which story or the feature's
 fix round could not be resumed, and that story or the feature waits
-(decision wf-yiz). Feature review refers to it. Its one exception, an
-implementer lost when a dispatcher's session stopped, is stated in
-Running as a dispatcher and pointed to from Fix rounds.
+(decision wf-yiz). Feature review refers to it. Its two exceptions,
+an implementer lost when a dispatcher's session stopped and one whose
+worktree is gone before its first commit, are stated in Running as a
+dispatcher and in Build, and pointed to from Fix rounds.
+
+**An implementer whose worktree is gone before its first commit is
+replaced, not resumed.** Claude Code deletes an isolated worktree and
+its branch when the agent ends with no changes, so an implementer that
+stops at `NEEDS_DECISION` or `BLOCKED` before committing loses both. A
+resume then runs in the coordinator's worktree and comes back
+`BLOCKED` (wf-sbia, seen in the wf-5ljr dispatch). So before such a
+resume the coordinator looks for the worktree in `git worktree list`;
+when it is gone and the story branch is gone or has no commit past the
+base, it runs Build steps 3 and 4 again on the same `brief.md` with
+its Rulings, and writes one chain-ledger line. Nothing is lost: there
+was no commit and nothing uncommitted to keep. A branch that still has
+a commit is a failed resume, since its work would be dropped. This is
+decision wf-yiz's second exception, in a dispatcher and in the user's
+own session alike, and it is the second way, beside Fork a fresh
+implementer, that a story gets a fresh implementer. A missing branch
+counts as no commit because the harness removes the branch with the
+worktree; the observed run had no branch left to read.
 
 **An agent past 200,000 tokens is replaced at the round boundary, not
 resumed.** Before a fix round or a re-review, the coordinator reads the
@@ -693,10 +712,12 @@ worktree of its own.** A non-isolated agent from a worktree-pinned
 dispatcher is refused git in another worktree, so the old design (a
 fresh implementer working in the old worktree) cannot run in the sandbox
 (wf-r03q.3 spike). The fork is one procedure, Fork a fresh implementer,
-for all three ways a story gets a fresh implementer: past 200,000
+for three ways a story gets a fresh implementer: past 200,000
 tokens at a fix round, past 200,000 tokens at a land, and a dispatcher's
-lost implementer. The coordinator copies the old worktree's ledger and
-report into the story's directory, removes the worktree with a plain
+lost implementer. A worktree gone before the first commit has nothing
+to fork and reruns Build instead. The coordinator copies the old
+worktree's ledger and report into the story's directory, removes the
+worktree with a plain
 `git worktree remove` and no `--force`, and spawns the fresh implementer
 with isolation and `Base: <old head>`; the existing Base rule is the
 fork step, so there is no separate reset. Git's refusal to remove a
@@ -1161,6 +1182,11 @@ defects that the close-out rules answer.
 
 ## Lessons
 
+- Untested, checked by review only: replacing an implementer whose
+  worktree was deleted before its first commit (wf-sbia). It shows
+  only over several turns of a dispatch (a return, a ruling, a
+  resume), so no single prompt reproduces it and no eval run was made.
+  Real use checks it.
 - Untested, checked by review only: replacing an implementer lost on a
   dispatcher's restart (wf-poqt). No single prompt reproduces a stopped
   dispatcher session, so no eval run was made. Whether `claude respawn`

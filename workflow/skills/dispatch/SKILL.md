@@ -334,7 +334,8 @@ count, and with state `running` once the ruling lets a story run
 (`ready to land` is left as it is, except by Land request), send the notice the count change
 calls for, then act on the ruling as the section on the kind of
 question says (a parked packet's ruling is appended to the brief under
-"Rulings" and resumes its implementer, and a resume that fails is
+"Rulings" and resumes its implementer, or spawns a fresh one as
+Build's Worktree gone says, and a resume that fails is
 handled as Continue says, Lost implementer included; that act step
 does not log it to the ledger again). If the heading is no entry's, or a plain story id heads
 several, change nothing and reply that it does not match one entry. Every other entry stays.
@@ -433,7 +434,7 @@ with that story id saying its implementer could not be resumed (a
 failed resume is an entry, as the `questions.md` paragraph says), send
 the notice, and let the other stories run.
 
-Lost implementer. The one exception to that rule (decision wf-yiz)
+Lost implementer. One exception to that rule (decision wf-yiz)
 holds in a dispatcher session only. There, a resume that fails with
 an error containing "No transcript found" means the implementer was
 lost when this session stopped and was restarted, by a Continue or by
@@ -640,10 +641,11 @@ Reviewers' reports carry no such section.
   a packet, at once for a single story or at the chain stop for a
   parked one, append the ruling to the brief under "Rulings", write
   it to the chain ledger (see What reaches the user), and resume the
-  same implementer with it.
+  same implementer with it, unless its worktree is gone (below).
 - `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
   tell the user what it is, and the story waits for them as a parked
-  story does (see Chains). Do not re-spawn hoping it goes away. A
+  story does (see Chains). Do not re-spawn hoping it goes away; a
+  fresh spawn when the worktree is gone (below) is not that. A
   denied permission-list widening, whether the brief or the user's
   rulings allow it or not, goes to the user with what was denied, the
   exact change and why; the user applies it. A dispatcher writes it to
@@ -653,6 +655,28 @@ Reviewers' reports carry no such section.
   implementer to commit it. A `git reset --hard` onto the Base that
   git refused comes back as `BLOCKED` with git's message: it waits for
   the user the same way.
+- Worktree gone (decision wf-yiz's second exception). Claude Code
+  deletes an isolated worktree and its branch when its agent ends with
+  no changes, so an implementer that returned `NEEDS_DECISION` or
+  `BLOCKED` before its first commit may have lost both. Before
+  resuming any implementer whose last return was `NEEDS_DECISION` or
+  `BLOCKED`, with a ruling or once its problem is fixed, look for its
+  worktree W1, the last the story ledger records, in `git worktree
+  list`. Listed: resume it as above. Not listed: read its branch B1
+  and the story's base H, the last the story ledger records of each.
+  Run `git rev-parse --verify --quiet refs/heads/<B1>`; when it prints
+  a sha, run `git rev-list <H>..<B1>`. B1 has no commit when the first
+  prints nothing (B1 is gone), or when the second prints nothing and
+  exits 0; a `rev-list` error is a failed resume. Then send the old
+  implementer nothing; run Build steps 3 and 4 again on the same
+  `brief.md`, its Rulings kept; step 3 refills the Base line with the
+  feature branch's current head and step 4 spawns a fresh isolated
+  implementer. Write one chain-ledger line, `<time> <story id> fresh
+  implementer: worktree gone`. The fresh spawn's worktree, branch,
+  agent id and H are the story's from then on. A B1 with a commit past
+  H is a failed resume (Fix rounds; a dispatcher writes the
+  `questions.md` entry). This holds in a dispatcher and in the user's
+  own session.
 - No status line, such as a hand-back saying it waits on its own
   agents: it has not finished. Resume it, telling it to rebuild its
   state from its ledger and from `git log` and `git status` in its own
@@ -776,9 +800,9 @@ one, and at round four it starts on the raised model.
 If a resume fails, by an error or by a second hand-back in a row with
 no status line (see Build), spawn no replacement: tell the user which
 story, or the feature's fix round, could not be resumed, and that
-story or the feature waits for their answer (decision wf-yiz). Its one
-exception, a dispatcher's implementer lost on a restart, is Running as
-a dispatcher's Lost implementer.
+story or the feature waits for their answer (decision wf-yiz). Its
+exceptions are Running as a dispatcher's Lost implementer and Build's
+Worktree gone.
 
 When the user's pushback is about an implementer's or a reviewer's
 work ("it keeps lumping commits together"), at any stage and Build
@@ -806,7 +830,10 @@ it to the user with both texts.
 
 ## Fork a fresh implementer
 
-This is the one way a story gets a fresh implementer: a fix round past
+This section and Build's Worktree gone are the only ways a story gets
+a fresh implementer. Worktree gone, an implementer that lost its
+worktree before its first commit, runs Build steps 3 and 4 again, not
+this section. This section covers a fix round past
 200,000 tokens (Fix rounds), a land the old implementer cannot take
 (Land a story, the same 200,000 tokens), and, in a dispatcher, an
 implementer lost on a restart (Running as a dispatcher). The old
