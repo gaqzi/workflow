@@ -7,6 +7,8 @@ Finds the main checkout from the current directory (any worktree works), then
 reads each dispatch's status file and questions.md wherever the ledger sits:
 .dispatch/<name>/ at the project root, or
 .claude/worktrees/<name>/.dispatch/<name>/ in a worktree.
+
+The list needs pids from `claude agents`; a listing with none (sandboxed) fails.
 """
 
 import json
@@ -223,6 +225,10 @@ def list_agents():
     return json.loads(result.stdout)
 
 
+def listing_is_blind(agents):
+    return not any(agent.get("pid") for agent in agents)
+
+
 def main(argv):
     root = main_checkout()
     entries = discover(root)
@@ -238,6 +244,11 @@ def main(argv):
         fail("\n".join(duplicates))
     if not argv:
         agents = list_agents()
+        if listing_is_blind(agents):
+            fail(
+                "dispatch-status: the claude agents listing carries no pids "
+                "(sandboxed?); run it outside the sandbox"
+            )
         for entry in sort_dispatches(entries):
             print(list_line(entry, agents))
     elif argv[0] == "show" and len(argv) == 2:

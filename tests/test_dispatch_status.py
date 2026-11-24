@@ -232,6 +232,29 @@ def test_is_alive_is_decided_by_the_pid_not_the_state(session, entries, want):
     assert ds.is_alive(session, entries) is want
 
 
+# listing_is_blind
+
+
+@pytest.mark.parametrize(
+    "entries, want",
+    [
+        pytest.param(
+            [agent_entry(pid=None), agent_entry(id="s2", pid=None)],
+            True,
+            id="no entry has a pid",
+        ),
+        pytest.param([], True, id="an empty listing"),
+        pytest.param(
+            [agent_entry(pid=None), agent_entry(id="s2", pid=4242)],
+            False,
+            id="one entry with a pid among others without",
+        ),
+    ],
+)
+def test_a_listing_is_blind_when_no_entry_has_a_pid(entries, want):
+    assert ds.listing_is_blind(entries) is want
+
+
 # count_questions, split_questions
 
 

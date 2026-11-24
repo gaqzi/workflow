@@ -9,9 +9,16 @@ The recording in tests/fixtures/claude_agents.json has no `pid` key on any
 entry: no listed agent was running when it was taken, and the real tool leaves
 pid out for an agent that is not. So the shape of pid is checked here, when a
 real entry has one, and not by the fixture.
+
+The last test also checks that a real listing carries a pid on at least one
+entry, which dispatch-status relies on to tell a sandboxed (blind) listing
+from a real one. It runs only inside a Claude Code session (CLAUDECODE set)
+and outside the sandbox (SANDBOX_RUNTIME unset), where a live agent, the
+session itself, is listed; anywhere else it skips.
 """
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -68,3 +75,13 @@ def test_a_pid_in_a_real_entry_is_an_int_under_the_fixture_field_name(real_listi
         [type(pid).__name__ for pid in pids] == ["int"] * len(pids),
         "pid" in real_keys,
     ) == (True, True)
+
+
+def test_a_real_listing_in_a_claude_code_session_has_an_entry_with_a_pid(real_listing):
+    if "CLAUDECODE" not in os.environ or "SANDBOX_RUNTIME" in os.environ:
+        pytest.skip(
+            "needs a live Claude Code session outside the sandbox: CLAUDECODE "
+            "unset or SANDBOX_RUNTIME set, so the listing may carry no pid"
+        )
+
+    assert any("pid" in entry for entry in real_listing)

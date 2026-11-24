@@ -15,7 +15,9 @@ matches either id field, hyphenated states, a status with no session and a
 dispatch with no status file are rules of pure functions, pinned in
 tests/test_dispatch_status.py. This file keeps the wiring: the first
 scenario (the one black-box row), the same answer from any checkout, show,
-questions, the refusals and the failing listing.
+questions, the refusals, the failing listing and the blind listing (no pid
+on any entry, which is how a sandboxed `claude agents` answers; the rule that
+decides blindness is pinned in tests/test_dispatch_status.py).
 """
 
 import json
@@ -224,6 +226,37 @@ def test_a_listing_that_fails_stops_the_command_before_any_epic_line(tmp_path, r
         1,
         "unable to list agents\n",
     )
+
+
+BLIND_MESSAGE = (
+    "dispatch-status: the claude agents listing carries no pids (sandboxed?); "
+    "run it outside the sandbox\n"
+)
+
+
+def blind_listing():
+    return agents_listing(
+        {"id": "aaaa0001", "sessionId": "aaaa0001", "state": "running", "pid": None},
+        {"id": "bbbb0002", "sessionId": "bbbb0002", "state": "waiting", "pid": None},
+    )
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [blind_listing(), []],
+    ids=["no entry has a pid", "an empty listing"],
+)
+def test_a_blind_listing_stops_the_list_with_no_epic_line(tmp_path, repo, listing):
+    assert run_script(tmp_path, repo, listing=listing) == (1, "", BLIND_MESSAGE)
+
+
+@pytest.mark.parametrize(
+    "args", [["show", "B"], ["questions"]], ids=["show", "questions"]
+)
+def test_a_blind_listing_does_not_stop_show_or_questions(tmp_path, repo, args):
+    code, _, stderr = run_script(tmp_path, repo, args, listing=blind_listing())
+
+    assert (code, stderr) == (0, "")
 
 
 def test_show_of_an_epic_with_a_status_ledger_and_a_no_status_ledger_is_refused(
