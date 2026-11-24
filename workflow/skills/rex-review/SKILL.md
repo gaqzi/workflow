@@ -26,6 +26,10 @@ out of your context. Their notes come back as their next message.
 
    To open a review, call only this helper; never call rex
    yourself.
+   Run every helper command (open, held, release, replace) as the whole
+   Bash call, with nothing chained to it (no `; echo`, `&&`, pipe,
+   redirect, `cd` or `$(...)`): the sandbox exclusion matches only when
+   every part of the call matches.
 3. Exit 0: end the turn with no further tool calls, because the human's
    notes are submitted as your next prompt and must meet an idle prompt.
    Do not wait or poll. The notes arrive as the human's next message,

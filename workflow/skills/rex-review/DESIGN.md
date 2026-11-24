@@ -15,7 +15,11 @@ the asking pane.
 - Only `RexTerminal` in `scripts/review` names or runs rex. review.vim
   calls the helper through `$REVIEW_HELPER`, never rex (a test checks the
   script never names it). SKILL.md tells agents to call only the
-  helper to open a review.
+  helper to open a review. Every helper command runs as the whole Bash
+  call, nothing chained (`; echo`, `&&`, pipe, redirect, `cd`, `$(...)`):
+  Claude Code keeps a call sandboxed unless every part matches an
+  exclusion, so a chained `; echo EXIT=$?` failed on Rex's socket. A bare
+  call shows a non-zero exit in the tool result anyway.
 - The helper is Python 3.9, standard library only, no jq; it parses rex's
   `--json` itself.
 - State is under the real home's `.local/state/rex-review/<queue key>/<item>/`
@@ -186,3 +190,9 @@ the asking pane.
 - Whether the auto-mode classifier lets the helper's calls through.
 - OSC 7501's on-screen look, and that Rex clears the record when the view
   reaches the tab; the contract run reads only the record.
+
+## Lessons
+
+- The chained-call defect (a call with `; echo EXIT=$?` stayed sandboxed)
+  needs real Rex and a later turn, so no eval reproduces it. The rule was
+  checked by review only. Do not add an eval for it.
