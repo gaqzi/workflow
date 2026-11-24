@@ -682,7 +682,15 @@ the finding or the code it points at shows it occurs in normal use or
 abuse, is a security issue, or shows a run or real data hitting it;
 otherwise it is deferred with a line saying why, in the story ledger
 and, when the project's tracker is beads, on its below-bar collector
-(code-profile, "Below-bar collector"). Do not forward everything:
+(code-profile, "Below-bar collector"). A `should` on a failure the
+project records as accepted (in its design notes or a decision), or
+on one that needs several unlikely things to line up, is deferred the
+same way even when it would occur in normal use or abuse, unless the
+project or story says it cannot accept it. A security `should` is
+deferred only when such a record accepts it, never as unlikely.
+A failure counts as accepted only when such a record says so; the
+unlikely-things test needs no record.
+Do not forward everything:
 rounds converge on edge cases, and an implementer handed twelve
 findings fixes the easy nine.
 

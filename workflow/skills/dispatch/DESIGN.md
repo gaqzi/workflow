@@ -254,7 +254,21 @@ the code, since the reviewer prompts do not ask for it. The
 coordinator triages because findings are short and the judgement is
 the coordinator's job. The user's CLAUDE.md says select findings,
 because rounds converge on edge cases and an implementer handed twelve
-findings fixes the easy nine.
+findings fixes the easy nine. A `should` on a failure the project
+records as accepted, or one needing several unlikely things to line up,
+is deferred even when it would occur in normal use or abuse, unless
+the project or story says it cannot accept it
+(wf-vfoz, wf-mc0; ruling wf-4nid). Selection is by cost: the user said
+"failures I've accepted are okay to be left out", on the understanding
+that they are marked "in case that has to change later", so only a
+recorded acceptance counts; the unlikely-things half needs none. A
+security `should` is deferred only on a recorded acceptance, never as
+unlikely, so a deferred security finding always has a record behind
+it (user's pick, ruling wf-tk6f). There is no abuse carve-out. A
+`must` is untouched. The
+collector comment names the accepting record or the unlikely things, and
+promotes the finding when that record changes (accepted) or a run or
+data shows the things lining up (unlikely).
 
 **Per story, spec review; per feature, quality and security once.**
 A story gets code checks and `workflow:reviewer-spec`, which asks

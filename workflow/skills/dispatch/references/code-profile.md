@@ -202,6 +202,16 @@ Reviewer: <the reviewer that raised it>
 Promote when: <the run or data that would show it>
 ```
 
+A finding deferred because its failure is recorded as accepted, or
+needs several unlikely things to line up (SKILL.md, Review), replaces
+the "Below bar" line with `Accepted: <the record: a design-notes
+section or decision id>` or `Unlikely: <the things that must line
+up>`. An `Accepted:` line ends `Security? yes|no`; an `Unlikely:`
+line always ends `Security? no`, since a security finding is never
+deferred as unlikely. Its "Promote when" names that record changing
+(Accepted) or a run or data showing the things lining up (Unlikely),
+or the project saying it cannot accept the failure.
+
 For example: "Finding: a latin1-encoded file crashes the parser.
 Where: wf-abc.2, parse/reader.py:41. Below bar: normal use? No, the
 world uses UTF-8. Abuse? No. Security? No. Run or data? None.
