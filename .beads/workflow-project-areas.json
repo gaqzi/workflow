@@ -98,7 +98,8 @@
       ],
       "rules": [],
       "dirs": [
-        "workflow/skills/rex-review/"
+        "workflow/skills/rex-review/",
+        "tests/rex_review/"
       ]
     },
     "repo": {
