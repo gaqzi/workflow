@@ -66,6 +66,15 @@ decide case by case.
    that bar as a comment on the project's below-bar collector bead (see `review:below-bar` in
    LABELS), the one exception to tenet 5, so a periodic triage can
    sluice the tailings for gold.
+
+   A `should` or lesser finding on a failure a DESIGN.md or a decision
+   bead records as accepted, or on one that needs several unlikely
+   things to line up, is not fixed even when it would occur in normal
+   use or abuse, unless the project or story says it cannot accept
+   it; it goes to the collector. A security finding is deferred only
+   when such a record accepts it, never as unlikely. A failure
+   counts as accepted only when such a record says so; one claimed as
+   accepted with no record gets this tenet as written.
    - Bad: fixing "a latin1-encoded file crashes the parser".
      Derivation: normal use? No, the world uses UTF-8. Abuse? No.
      Security? No. A run or real data? None. So it goes to the
