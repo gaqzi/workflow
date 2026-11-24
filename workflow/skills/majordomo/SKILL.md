@@ -243,8 +243,8 @@ notice makes you read no file and send no message.
 - A request to dispatch an epic by its id, which the readiness worker
   reported as an epic (a story id is the next bullet but one), runs in a dispatcher
   session: a background Claude session you start, one per epic, named
-  `dispatcher-<epic-id>` (a display name only) and addressed by the
-  session id `claude --bg` prints. For it, do not load
+  `dispatcher-<epic-id>` (a display name only, never an address) and
+  reached by the socket address the next bullet gives. For it, do not load
   `workflow:dispatch`, coordinate it, or spawn a `workflow:worker` to
   run it. The start: from your own working directory run
   `cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
@@ -260,8 +260,8 @@ notice makes you read no file and send no message.
   last message and no "dispatcher started" line is written; start
   nothing else, and do not retry without `--settings`. Take the
   session id from what `claude --bg` printed.
-  Then send the dispatcher an opening cross-session SendMessage to that
-  session id, carrying its own session id and saying the sender is the
+  Then send the dispatcher an opening cross-session SendMessage to its
+  address (next bullet), carrying its own session id and saying the sender is the
   human's session, the address for its notices and replies; the
   dispatcher writes its id to `status`. When the unattended grant is in
   force, the message also carries the line `Grant: unattended`
@@ -269,6 +269,26 @@ notice makes you read no file and send no message.
   no grant. If that SendMessage fails, say
   so in one sentence and stop; build no workaround. The turn's last
   message is the line `<epic-id>: dispatcher started.`
+- A dispatcher is addressed by its socket, not by its short id or its
+  name: SendMessage cannot resolve the short id, and a name is shared
+  with every stopped, done or failed session that kept it. Just before
+  every SendMessage to a dispatcher (the opening message, an answer, a
+  land request, a re-address, a continue), run
+  `dispatch-status address <session-id>`, the session id being the one
+  `claude --bg` printed or the `session` field of `dispatch-status show
+  <epic-id>`, and send to the one line it prints, `uds:<socket path>`.
+  Run no `claude agents` or ListAgents for it. When it exits non-zero,
+  say so in one sentence with its message and send nothing; for the
+  opening message and for the send right after a `claude respawn`
+  restore, run `dispatch-status address <session-id> --wait 10`
+  instead, which retries once a second for up to 10 s, since the
+  socket may not exist yet. When that still fails, the turn stops
+  there: its last message is that one sentence, with no `<epic-id>:
+  dispatcher started.` line (after a restore, the one sentence is
+  the last message and nothing is sent). A restore, a restart or a
+  continue changes the pid, so after one the address is taken again.
+  A reply counts as the dispatcher's only when its `from` equals the
+  address the send it replies to used; `from-name` is never the check.
 - The main-checkout check comes before every start of a dispatcher and
   every restore of one (the restore bullet, continue step 6), because
   a dispatcher stands in its feature worktree and runs none. Run
@@ -378,14 +398,16 @@ notice makes you read no file and send no message.
   dispatcher has no `worktree.baseRef`; its stories' Base lines keep
   their bases right. When it exits 0, the dispatcher is back with its
   conversation under the same session id and goes on in its feature
-  worktree: send the message to it at once, and end the turn's last message with the line
+  worktree: take its address with `dispatch-status address <session-id>
+  --wait 10`, since the new process may not have its socket yet, send the
+  message to it, and end the turn's last message with the line
   `Note: dispatcher-<epic-id> had stopped; restored with its conversation.`
-  If that send fails, say so in one sentence and stop, with no second
-  fallback. When `claude respawn` exits non-zero or its prompt is
+  If that address or the send fails, say so in one sentence and stop,
+  with nothing sent and no second fallback. When `claude respawn` exits non-zero or its prompt is
   refused, start a new dispatcher as the continue bullet's step 6 does,
   its opening message carrying "continue <epic-id> from <ledger
   path>" (the continue bullet's step 1 finds the ledger), then send the
-  message to the new session id, and end the last message with the
+  message to the new dispatcher's address, and end the last message with the
   line `Note: dispatcher-<epic-id> had stopped; a new one continues from the ledger.`
   If that start is refused or fails, the last message is one sentence
   saying dispatcher-<epic-id> could not be restored; nothing is sent
@@ -409,8 +431,8 @@ notice makes you read no file and send no message.
   that several entries carry as `<story-id> #<n>` matches none. Otherwise it is not
   an answer: ask which question it answers, quoting every open ask
   under its thread id, an entry with its heading, and send nothing, as the rule on a reply that is not
-  a pick says. Send the dispatcher by the session id in its `status`,
-  not by name, one SendMessage `<heading>: <answer>`, with the
+  a pick says. Send the dispatcher, at its address as the
+  addressing bullet says, one SendMessage `<heading>: <answer>`, with the
   entry's heading as `dispatch-status questions` shows it now, never a
   thread id, and the human's words after their own heading; one
   SendMessage per entry answered. Send no other dispatcher anything, and change no
@@ -447,10 +469,10 @@ notice makes you read no file and send no message.
   ledger, landing does. When `show` exits non-zero, stop as the
   non-zero exit bullet above says. For each epic in turn, with main checked out in
   your own working directory (if not, stop and tell the human): send
-  the dispatcher, by the session id in its `status`, "land requested,
+  the dispatcher, at its address, "land requested,
   main is at <head>, redo steps 1-4", `<head>` being main's head now,
   and wait for its reply "ready to land at <rebased head>". Act only on
-  a reply whose `from` is the dispatcher's session id in `status`; any
+  a reply whose `from` equals the address the send used; any
   other sender's is not the dispatcher's, so change nothing. Then check
   main still points at `<head>`; if it moved, send the request again
   with its new head. Then check the feature branch's head is
@@ -511,8 +533,8 @@ notice makes you read no file and send no message.
      send nothing in those four. `landed`: send it "main landed at
      <head>, close out", `<head>` being main's head now.
      A dispatcher `dispatch-status` shows stopped
-     is restored as the restore bullet says and then sent, by the
-     session id in `status`, "continue <epic-id> from <ledger path>",
+     is restored as the restore bullet says and then sent, at its
+     address, "continue <epic-id> from <ledger path>",
      whatever its `state`: in `landed` its continue checks main and
      closes out itself. Its entries stay. A `<dir> no-status` line has
      no dispatcher: go to step 6.
@@ -535,8 +557,8 @@ notice makes you read no file and send no message.
   answer, a land request or "main landed" only from that address, and
   replies "sender mismatch" to any other sender, as a live dispatcher
   does to a restarted session's message. Act on a "sender mismatch"
-  only when its `from` is the dispatcher's session id in `status`, as
-  for "ready to land"; any other sender's is ignored with one line.
+  only when its `from` equals the address the rejected send used, as
+  for "ready to land"; the resend takes the address again first; any other sender's is ignored with one line.
   Then send the live dispatcher, which needs no restart, `re-address
   <epic-id> from <ledger path>` (step 1 finds the ledger), wait for its
   reply `re-addressed`, and send the original message once more; a

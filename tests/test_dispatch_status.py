@@ -794,3 +794,137 @@ def test_unsafe_ids_only_checks_the_branch_of_the_entrys_own_worktree():
     assert ds.unsafe_ids([dispatch(), dispatch_b()], {B_WORKTREE: "x;id"}) == [
         f"{B_WORKTREE}/.dispatch/B-beta: unsafe branch 'x;id'"
     ]
+
+
+# session_pid
+
+
+@pytest.mark.parametrize(
+    "session, entries, want",
+    [
+        pytest.param(
+            "9f3c6478",
+            [agent_entry(id="9f3c6478", sessionId="9f3c6478", pid=83892)],
+            83892,
+            id="the entry whose id is the session gives its pid",
+        ),
+        pytest.param(
+            "9f3c6478-8492-44d0-9c80-ff9de4ed69c5",
+            [
+                agent_entry(
+                    id="9f3c6478",
+                    sessionId="9f3c6478-8492-44d0-9c80-ff9de4ed69c5",
+                    pid=83892,
+                )
+            ],
+            83892,
+            id="the entry whose sessionId is the session gives its pid",
+        ),
+        pytest.param(
+            "9f3c6478",
+            [agent_entry(id="9f3c6478", sessionId="9f3c6478", pid=None)],
+            None,
+            id="a stopped entry has no pid",
+        ),
+        pytest.param("9f3c6478", [], None, id="no entry for the session has no pid"),
+        pytest.param(
+            "9f3c6478",
+            [
+                agent_entry(id="aaaa0001", sessionId="aaaa0001", pid=4242),
+                agent_entry(id="9f3c6478", sessionId="9f3c6478", pid=83892),
+            ],
+            83892,
+            id="another session's pid is never taken",
+        ),
+    ],
+)
+def test_session_pid_is_the_pid_of_the_entry_matching_the_session(
+    session, entries, want
+):
+    assert ds.session_pid(session, entries) == want
+
+
+# socket_path, address_text
+
+
+def test_socket_path_is_the_pid_under_the_socket_directory():
+    assert ds.socket_path(83892, "/tmp/cc-socks") == "/tmp/cc-socks/83892.sock"
+
+
+def test_address_text_prefixes_the_path_with_the_uds_scheme():
+    assert ds.address_text("/tmp/cc-socks/83892.sock") == "uds:/tmp/cc-socks/83892.sock"
+
+
+# address_error
+
+SOCKET = "/tmp/cc-socks/83892.sock"
+
+
+@pytest.mark.parametrize(
+    "pid, path, exists, want",
+    [
+        pytest.param(83892, SOCKET, True, None, id="a pid and its socket is no error"),
+        pytest.param(
+            None,
+            None,
+            False,
+            "9f3c6478 is not running",
+            id="no pid says the session is not running",
+        ),
+        pytest.param(
+            83892,
+            SOCKET,
+            False,
+            f"9f3c6478 has no socket {SOCKET}",
+            id="a pid with no socket file names the path",
+        ),
+    ],
+)
+def test_address_error(pid, path, exists, want):
+    assert ds.address_error("9f3c6478", pid, path, exists) == want
+
+
+# parse_address_args: argv is what follows the word `address`.
+
+
+@pytest.mark.parametrize(
+    "argv, want",
+    [
+        pytest.param(
+            ["9f3c6478"], ("9f3c6478", 0), id="session alone waits for nothing"
+        ),
+        pytest.param(
+            ["9f3c6478", "--wait", "5"], ("9f3c6478", 5), id="wait gives its seconds"
+        ),
+        pytest.param(
+            ["9f3c6478", "--wait", "0"], ("9f3c6478", 0), id="wait of zero is no wait"
+        ),
+        pytest.param([], None, id="no session is invalid"),
+        pytest.param(["--wait", "5"], None, id="wait without a session is invalid"),
+        pytest.param(
+            ["9f3c6478", "--wait"], None, id="wait without a number is invalid"
+        ),
+        pytest.param(
+            ["9f3c6478", "--wait", "soon"], None, id="wait with a word is invalid"
+        ),
+        pytest.param(["9f3c6478", "--wait", "-3"], None, id="negative wait is invalid"),
+        pytest.param(
+            ["9f3c6478", "--wait", "1.5"], None, id="fractional wait is invalid"
+        ),
+        pytest.param(
+            ["9f3c6478", "--wait", "5", "extra"],
+            None,
+            id="extra argument after wait is invalid",
+        ),
+        pytest.param(
+            ["9f3c6478", "extra"], None, id="extra argument without wait is invalid"
+        ),
+    ],
+)
+def test_parse_address_args(argv, want):
+    assert ds.parse_address_args(argv) == want
+
+
+@pytest.mark.parametrize("wait, want", [(0, 1), (1, 2), (2, 3), (10, 11)])
+def test_attempts_is_one_try_plus_one_per_second_waited(wait, want):
+    assert ds.attempts(wait) == want

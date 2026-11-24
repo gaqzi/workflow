@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """Reads every dispatch's state and open questions; writes nothing.
 
-Usage: dispatch-status [show <epic> | questions]
+Usage: dispatch-status [show <epic> | questions | address <session-id> [--wait <seconds>]]
 
 Finds the main checkout from the current directory (any worktree works), then
 reads each dispatch's status file and questions.md wherever the ledger sits:
 .dispatch/<name>/ at the project root, or
 .claude/worktrees/<name>/.dispatch/<name>/ in a worktree.
 
+`address <session-id>` prints uds:<socket-dir>/<pid>.sock for a running session;
+the socket dir is /tmp/cc-socks unless DISPATCH_STATUS_SOCKET_DIR names another.
+`--wait <seconds>` retries the whole lookup once a second for that long.
+
 The list needs pids from `claude agents`; a listing with none (sandboxed) fails.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -38,6 +44,29 @@ def is_alive(session, agents):
         session in (agent.get("id"), agent.get("sessionId")) and agent.get("pid")
         for agent in agents
     )
+
+
+def session_pid(session, agents):
+    for agent in agents:
+        if session in (agent.get("id"), agent.get("sessionId")) and agent.get("pid"):
+            return agent["pid"]
+    return None
+
+
+def socket_path(pid, socket_dir):
+    return f"{socket_dir}/{pid}.sock"
+
+
+def address_text(path):
+    return f"uds:{path}"
+
+
+def address_error(session, pid, path, exists):
+    if pid is None:
+        return f"{session} is not running"
+    if not exists:
+        return f"{session} has no socket {path}"
+    return None
 
 
 def count_questions(text):
@@ -225,11 +254,61 @@ def list_agents():
     return json.loads(result.stdout)
 
 
+USAGE = "usage: dispatch-status [show <epic> | questions | address <session-id> [--wait <seconds>]]"
+BLIND_MESSAGE = (
+    "dispatch-status: the claude agents listing carries no pids "
+    "(sandboxed?); run it outside the sandbox"
+)
+
+
 def listing_is_blind(agents):
     return not any(agent.get("pid") for agent in agents)
 
 
+def parse_address_args(argv):
+    if len(argv) == 1:
+        return argv[0], 0
+    if len(argv) == 3 and argv[1] == "--wait" and argv[2].isascii() and argv[2].isdigit():
+        return argv[0], int(argv[2])
+    return None
+
+
+def attempts(wait_seconds):
+    return wait_seconds + 1
+
+
+def look_up_address(session):
+    agents = list_agents()
+    if listing_is_blind(agents):
+        return None, BLIND_MESSAGE
+    pid = session_pid(session, agents)
+    socket_dir = os.environ.get("DISPATCH_STATUS_SOCKET_DIR", "/tmp/cc-socks")
+    path = socket_path(pid, socket_dir) if pid else None
+    error = address_error(session, pid, path, path is not None and Path(path).exists())
+    return path, error
+
+
+def print_address(session, wait_seconds):
+    if not SAFE_SESSION.fullmatch(session):
+        fail(f"dispatch-status: unsafe session id {session}")
+    total = attempts(wait_seconds)
+    for attempt in range(total):
+        path, error = look_up_address(session)
+        if not error:
+            print(address_text(path))
+            return
+        if attempt < total - 1:
+            time.sleep(1)
+    fail(error)
+
+
 def main(argv):
+    if argv and argv[0] == "address":
+        parsed = parse_address_args(argv[1:])
+        if parsed is None:
+            fail(USAGE)
+        print_address(*parsed)
+        return
     root = main_checkout()
     entries = discover(root)
     porcelain = run(["git", "worktree", "list", "--porcelain"], cwd=root)
@@ -245,10 +324,7 @@ def main(argv):
     if not argv:
         agents = list_agents()
         if listing_is_blind(agents):
-            fail(
-                "dispatch-status: the claude agents listing carries no pids "
-                "(sandboxed?); run it outside the sandbox"
-            )
+            fail(BLIND_MESSAGE)
         for entry in sort_dispatches(entries):
             print(list_line(entry, agents))
     elif argv[0] == "show" and len(argv) == 2:
@@ -264,7 +340,7 @@ def main(argv):
         if text:
             print(text)
     else:
-        fail("usage: dispatch-status [show <epic> | questions]")
+        fail(USAGE)
 
 
 if __name__ == "__main__":

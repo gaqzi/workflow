@@ -18,6 +18,12 @@ scenario (the one black-box row), the same answer from any checkout, show,
 questions, the refusals, the failing listing and the blind listing (no pid
 on any entry, which is how a sandboxed `claude agents` answers; the rule that
 decides blindness is pinned in tests/test_dispatch_status.py).
+
+The `address` command: which pid a session has, the socket path, the address
+text and the two failure messages are pure functions pinned in
+tests/test_dispatch_status.py. This file keeps the three brief scenarios (a
+live dispatcher, a stopped one, a pid with no socket file), each against a
+real socket directory given through DISPATCH_STATUS_SOCKET_DIR.
 """
 
 import json
@@ -25,6 +31,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -125,7 +133,7 @@ def dispatch_status(tmp_path, cwd, args=(), listing=None, claude_error=None):
     return code, stdout + stderr
 
 
-def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None):
+def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None, env=None):
     """Run the script with a fake claude first on PATH; code, stdout, stderr."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -145,7 +153,11 @@ def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None):
     result = subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
-        env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            **(env or {}),
+        },
         capture_output=True,
         text=True,
         check=False,
@@ -382,3 +394,143 @@ def test_a_failing_worktree_listing_stops_the_command_with_gits_message(
         "",
         True,
     )
+
+
+def address_listing(pid):
+    return agents_listing(
+        {"id": "aaaa0001", "sessionId": "aaaa0001", "state": "running", "pid": 4242},
+        {"id": "9f3c6478", "sessionId": "9f3c6478", "state": "running", "pid": pid},
+    )
+
+
+def run_address(tmp_path, cwd, listing, socket_dir, session="9f3c6478"):
+    return run_script(
+        tmp_path,
+        cwd,
+        ["address", session],
+        listing,
+        env={"DISPATCH_STATUS_SOCKET_DIR": str(socket_dir)},
+    )
+
+
+def test_a_live_dispatchers_address_is_its_socket_from_any_directory(tmp_path):
+    socket_dir = tmp_path / "socks"
+    socket_dir.mkdir()
+    (socket_dir / "83892.sock").write_text("")
+
+    assert run_address(tmp_path, tmp_path, address_listing(83892), socket_dir) == (
+        0,
+        f"uds:{socket_dir}/83892.sock\n",
+        "",
+    )
+
+
+def test_a_stopped_dispatcher_has_no_address(tmp_path):
+    socket_dir = tmp_path / "socks"
+    socket_dir.mkdir()
+    (socket_dir / "83892.sock").write_text("")
+
+    assert run_address(tmp_path, tmp_path, address_listing(None), socket_dir) == (
+        1,
+        "",
+        "9f3c6478 is not running\n",
+    )
+
+
+def test_a_pid_with_no_socket_file_fails_naming_the_path(tmp_path):
+    socket_dir = tmp_path / "socks"
+    socket_dir.mkdir()
+
+    code, stdout, stderr = run_address(
+        tmp_path, tmp_path, address_listing(83892), socket_dir
+    )
+
+    assert (code != 0, stdout, str(socket_dir / "83892.sock") in stderr) == (
+        True,
+        "",
+        True,
+    )
+
+
+def test_an_unsafe_session_is_refused_naming_it_with_nothing_printed(tmp_path):
+    code, stdout, stderr = run_address(
+        tmp_path, tmp_path, address_listing(83892), tmp_path, session="x;id"
+    )
+
+    assert (code != 0, stdout, "x;id" in stderr) == (True, "", True)
+
+
+def test_address_without_a_session_is_a_usage_error_listing_the_command(tmp_path):
+    code, stdout, stderr = run_script(tmp_path, tmp_path, ["address"])
+
+    assert (code, stdout, "address <session-id>" in stderr) == (1, "", True)
+
+
+def test_wait_retries_until_the_socket_appears(tmp_path):
+    socket_dir = tmp_path / "socks"
+    socket_dir.mkdir()
+    timer = threading.Timer(1.0, (socket_dir / "83892.sock").write_text, [""])
+    timer.start()
+
+    code, stdout, stderr = run_script(
+        tmp_path,
+        tmp_path,
+        ["address", "9f3c6478", "--wait", "2"],
+        address_listing(83892),
+        env={"DISPATCH_STATUS_SOCKET_DIR": str(socket_dir)},
+    )
+    timer.join()
+
+    assert (code, stdout, stderr) == (0, f"uds:{socket_dir}/83892.sock\n", "")
+
+
+def test_wait_that_runs_out_fails_with_the_last_failure_after_the_wait(tmp_path):
+    socket_dir = tmp_path / "socks"
+    socket_dir.mkdir()
+    started = time.monotonic()
+
+    code, stdout, stderr = run_script(
+        tmp_path,
+        tmp_path,
+        ["address", "9f3c6478", "--wait", "1"],
+        address_listing(83892),
+        env={"DISPATCH_STATUS_SOCKET_DIR": str(socket_dir)},
+    )
+    elapsed = time.monotonic() - started
+
+    assert (
+        code != 0,
+        stdout,
+        str(socket_dir / "83892.sock") in stderr,
+        elapsed >= 1.0,
+    ) == (True, "", True, True)
+
+
+def test_the_default_socket_directory_is_tmp_cc_socks(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k != "DISPATCH_STATUS_SOCKET_DIR"}
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    listing = tmp_path / "listing.json"
+    listing.write_text(json.dumps(address_listing(999999)))
+    fake = bin_dir / "claude"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"sys.stdout.write(open({str(listing)!r}).read())\n"
+    )
+    fake.chmod(0o755)
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "address", "9f3c6478"],
+        cwd=tmp_path,
+        env={**env, "PATH": os.pathsep.join([str(bin_dir), env["PATH"]])},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (
+        result.returncode != 0,
+        result.stdout,
+        "/tmp/cc-socks/999999.sock" in result.stderr,
+    ) == (True, "", True)

@@ -70,7 +70,8 @@ it the session does not load `workflow:dispatch` and does not
 coordinate it. It starts a background Claude session per epic, named
 `dispatcher-<epic-id>` (a display name only), with
 `cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
-and addresses it by the session id `claude --bg` prints. The setting
+and addresses it by its socket, `dispatch-status address <session-id>`
+(wf-zv2z), the session id being the one `claude --bg` prints. The setting
 makes the worktree of each story's isolated implementer start at the
 dispatcher's feature worktree head (wf-r03q.4); a launch that exits
 non-zero or refuses `--settings` starts nothing else and is not retried
@@ -80,7 +81,11 @@ holds the ledger, briefs, pacing, spawns and merges, so this
 context carries none of the dispatch's bookkeeping. An opening
 cross-session message gives the dispatcher its own session id and
 names this session as the address for its notices and replies; the
-dispatcher records the id in `status`. The start costs the human one
+dispatcher records the id in `status`. The address is separate:
+`dispatch-status address <session-id> --wait 10` gives the target of
+the opening message and of the send right after a `claude respawn`
+restore (the socket may not exist yet); a failure ends the turn with
+one sentence, nothing sent, and no "dispatcher started" line. The start costs the human one
 permission prompt because the sandbox blocks `claude --bg`; that is
 accepted and recorded, not worked around, and a refusal ends the start
 with one sentence. Only the readiness worker (wf-7ad) precedes the
@@ -867,9 +872,10 @@ epic from `script/dispatch-status`, never a ledger; a notice from a dispatcher g
 text beyond the "Open for you:" list, so the human sees results and
 decisions, not the coordination.**
 
-**An answer to a listed question goes to its dispatcher by session id,
+**An answer to a listed question goes to its dispatcher by its socket address,
 and majordomo changes no file.** The answer is sent as
-`<heading>: <answer>` to the session id in the epic's `status`, not the
+`<heading>: <answer>` to the epic's socket address, taken from
+`dispatch-status address` just before the send, not the session id or the
 display name. A bare answer is matched only when one entry is open across
 all epics; with several, majordomo asks which one, quoting them, and sends
 nothing (the "not a pick" rule). No bead label or tracker record marks an
@@ -889,13 +895,14 @@ at <head>, redo steps 1-4" (not "wf-X: yes": the landing entry is carved
 out of the answer bullet), waits for "ready to land at <rebased head>",
 checks main did not move, checks the feature branch's head is the rebased
 head, fast-forwards that exact commit, and sends "main landed at <head>,
-close out". Only a reply from the dispatcher's session id counts, and a
+close out". Only a reply whose `from` is the dispatcher's socket address counts
+(`from-name` never does), and a
 branch moved after the reply, or a ledger glob matching two directories,
 stops the landing before main moves: the yes covers the commit the
 dispatcher reviewed, not whatever the branch holds later. A restarted
 human session has a new address, which the dispatcher rejects with a
 "sender mismatch" reply; majordomo acts on it only from the dispatcher's
-session id, sends a `re-address` message (not Continue, which is for a
+socket address, sends a `re-address` message (not Continue, which is for a
 stopped chain) and resends the message once, so a resent "main landed"
 reaches only a live dispatcher. A stopped dispatcher is restored before
 any message, so a resent message only ever reaches a live one. A yes before the redo still covers the landing, as a rebase
@@ -929,7 +936,7 @@ the project root (`.dispatch/<name>/`) or in a worktree
 (`.claude/worktrees/<name>/.dispatch/<name>/`), since a dispatcher in
 its feature worktree cannot write the project root, so a status answer
 is true wherever a dispatch keeps its files. It reads only; the rules on
-what to do with an answer (send by session id, stop on a failed send,
+what to do with an answer (send to the socket address, stop on a failed send,
 restore a stopped dispatcher first) stay in the skill text. Any
 non-zero exit is one sentence with the script's message and ends the
 turn, never a hand read in its place; only `show`'s `no dispatch for
@@ -946,8 +953,8 @@ dispatcher waiting on a question is exactly that, so a stop is normal,
 not rare; a reboot stops them too. No setting prevents it, and keeping
 one alive with a scheduled wake-up spends tokens on every wake. The
 restore is `claude respawn <session-id>`: it keeps the session id, the
-name and the conversation, so the message goes at once to the same
-address. Only if it exits non-zero or its prompt is refused does a new
+name and the conversation, but the process is new, so its pid and
+socket change and the address is taken again before the message. Only if it exits non-zero or its prompt is refused does a new
 dispatcher start from the ledger, as "continue" step 6 does; a refused
 start is one sentence and nothing is sent. The human learns of a
 restore on the turn's one `Note:` line. A status question restores
@@ -1065,6 +1072,14 @@ sentence names no target and no individual agent. (wf-b6o)
   stopped dispatcher with the same session id, name and conversation,
   reachable by SendMessage within seconds; it was run outside the
   sandbox, so whether the sandbox blocks it is untested.
+- Probed on CLI 2.1.331: `claude --bg` prints the first 8 hex digits
+  of the session UUID, which `claude attach/logs/stop/respawn` and
+  `claude agents --json` (`id`) take and SendMessage does not; finished
+  sessions keep their names, so a name is not unique; an incoming
+  cross-session message carries `from="uds:/tmp/cc-socks/<pid>.sock"`
+  and `from-name="<session name>"`. That the socket number equals the
+  session's `pid` is unconfirmed; `dispatch-status address` fails
+  loudly when the socket file is missing.
 
 ## Acceptance (how we judge it)
 
@@ -1189,6 +1204,10 @@ see past a readiness worker the session waits on.
 
 ## Lessons
 
+- Do not address a dispatcher by its short session id or by its name,
+  or check a reply's `from-name`: SendMessage cannot resolve the short
+  id, a name is shared with finished sessions, and `from` is a socket
+  path. Use the socket address from `dispatch-status address`.
 - Do not add how to answer to an "Open for you:" line ("reply `t1: yes`
   or `t1: no`"): the user called it noise, since the thread id makes the
   reply plain. Thread-id replies are reviewed only; real use checks them.
@@ -1358,8 +1377,8 @@ see past a readiness worker the session waits on.
   and similar) describe a dispatch that still holds for every request
   but an epic start. The answer-from-status path and the notice turn (only the "Open for
   you:" list) are likewise checked only by real use.
-  So is the answer path: that a SendMessage by session id reaches a
-  `--bg` dispatcher, and that the dispatcher acts on the message.
+  So is the answer path: that a SendMessage to a socket address
+  reaches a `--bg` dispatcher, and that the dispatcher acts on the message.
 - Untested: the land request round trip (the reply to it, the
   fast-forward between the two messages, "land both" ordering, the
   escalation path) is checked only by real use, as `claude --bg`
