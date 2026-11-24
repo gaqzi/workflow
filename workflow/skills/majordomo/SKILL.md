@@ -235,7 +235,8 @@ or any other "does not match" reply, one sentence saying what the
 dispatcher said. A notice turn, one that a dispatcher's `<epic>: <n> questions waiting`
 starts, ends with the "Open for you:" list, in which that epic's line
 is `<epic>: <n> questions waiting; ask where we are to see them`,
-removed when `<n>` is 0, and has no other text: no restatement of the
+with no thread id, standing for all that epic's entries: their T lines
+leave the list and keep their ids. It is removed when `<n>` is 0, and has no other text: no restatement of the
 notice, no state, no plan, a landing escalation's notice included. A
 notice makes you read no file and send no message.
 
@@ -397,17 +398,22 @@ notice makes you read no file and send no message.
   show <epic-id>` for the epic's session id, yourself. An answer headed `<heading>:`, where a
   heading is a story id or `<story-id> #<n>` exactly as the file
   shows it (a lone `#2` stays `#2`), that is exactly one open
-  entry's heading goes to that entry's epic, except the epic-id entry
+  entry's heading, or an answer headed with the thread id of an entry
+  whose question `dispatch-status questions` still shows ("Your own
+  text"), goes to that entry's epic, except the epic-id entry
   `Land wf-X on main?`, whose yes is the landing bullet's; a bare answer
-  goes there only when exactly one entry is open across all epics and
+  goes there only when that entry is the only open ask, the session's
+  own included, and
   it is not that landing entry, and is sent with that entry's heading
   put in front. A plain story id
   that several entries carry as `<story-id> #<n>` matches none. Otherwise it is not
-  an answer: ask which question it answers, quoting each open entry's
-  heading and question, and send nothing, as the rule on a reply that is not
+  an answer: ask which question it answers, quoting every open ask
+  under its thread id, an entry with its heading, and send nothing, as the rule on a reply that is not
   a pick says. Send the dispatcher by the session id in its `status`,
-  not by name, one SendMessage `<heading>: <answer>`, the human's
-  words after the heading. Send no other dispatcher anything, and change no
+  not by name, one SendMessage `<heading>: <answer>`, with the
+  entry's heading as `dispatch-status questions` shows it now, never a
+  thread id, and the human's words after their own heading; one
+  SendMessage per entry answered. Send no other dispatcher anything, and change no
   file: the dispatcher records the ruling and removes the entry. If
   that `status` has no `session` line or the send fails, say so in one
   sentence and stop; build no workaround, and the entry stays. Check the
@@ -423,10 +429,11 @@ notice makes you read no file and send no message.
   <range>` command; the range comes from the entry, so no ledger is
   read. A yes that overrules a call the entry lists still lands, and
   you file the follow-up for that call.
-  The yes names the epic or epics: "yes, land wf-X", "land both", or a bare
-  "yes" when that landing entry is the only entry open across all
-  epics. Otherwise a bare "yes" lands nothing and sends nothing: ask
-  which, quoting each open entry's heading and question as for any
+  The yes names the epic or epics: "yes, land wf-X", "land both",
+  `t<n>: yes` with the landing entry's thread id, or a bare
+  "yes" when that landing entry is the only open ask, the session's
+  own included. Otherwise a bare "yes" lands nothing and sends nothing: ask
+  which, quoting every open ask as for any
   ambiguous answer, and say one or both landings can be named. A yes
   to an epic whose `status` does not read `ready to land`, a `<dir>
   no-status` line among them, is one sentence saying so, nothing sent; one whose line in `dispatch-status`
@@ -761,11 +768,26 @@ a finding put to them for a ruling still gets its own message.
 
 A message that leaves anything waiting on the user ends with every
 open ask, earlier ones included, as one list under "Open for you:",
-one line each: the ask, what it decides in a few words so it reads
-without the message that first put it, and how to answer it ("wf-x
-options: reply A, B or C"). It comes after everything else, the
-options message's example included, and before the clear line when
-the project uses one.
+one line each: the ask's thread id, the ask, and what it decides in a
+few words so it reads without the message that first put it ("T2
+wf-x: keep the old parser or the new; decides the CLI's input
+format"). The line says nothing on how to answer it. The list comes
+after everything else, the options message's example included, and
+before the clear line when the project uses one.
+
+Every ask carries a thread id `T<n>`, in the message that puts it and
+on its line in the list. Number the asks from T1 in each session, each
+new ask one past the highest id given so far, or still visible after a
+compaction. The hand-off carries its asks without ids, since the
+fresh session numbers from T1. An ask keeps its id in
+every message until it is answered, and an id is never reused. A
+dispatcher's `questions.md` entry keeps its own heading and gets an id
+the first time you show its question (`T3 wf-x.2 #1: …`), in a status
+answer or a landing ask. It keeps that id while `dispatch-status
+questions` shows the same question text under its epic, even when the
+dispatcher renames its heading; once the question is gone, its id
+names no open ask. An epic's `<n> questions waiting` line is no ask
+and takes none. A ruling bead records the question without its id.
 
 ## Decisions
 
@@ -871,7 +893,12 @@ dialog: a dialog's one-line options leave out the pros and cons, the
 example and the why. Never let a "(Recommended)" label stand in for
 the why.
 
-A reply that names no option, or fits more than one, is not a pick:
+A reply headed with a thread id, `t<n>:` in any case, answers ask
+T<n> only, with the words after the heading, read as any reply to
+that ask; a reply may answer
+several asks, one heading each. A thread id that names no open ask
+answers nothing: say so and quote the open asks. A reply that names
+no option, or fits more than one, is not a pick:
 ask again, quoting the options, before any step it would decide. Word
 a yes/no question so a bare yes or no has one meaning: ask whether to
 do the suggested thing.

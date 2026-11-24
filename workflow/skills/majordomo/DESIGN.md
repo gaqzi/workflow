@@ -746,13 +746,28 @@ mean agreement or rejection (user ruling).
 
 **Every message that leaves something waiting ends with an "Open for
 you:" list.** Each open ask, earlier ones included, gets one line with
-what it decides, in a few words, and how to answer it, after everything else (the options message's
+its thread id and what it decides, in a few words, and no hint on how to
+answer ("adding reply tn with what to type is noise, it's clear from
+context what to write"), after everything else (the options message's
 example included) and before the clear line when the project uses
 one. It is the only line allowed after an options message. The user asked for it so every open ask is in
 one place to answer (user ruling). What it decides is named so the line
 reads without the message that first put the ask: the user, given a
 bare "T220", could not tell what it asked (wf-rjw6, wf-c5w; user
 approved 2026-11-24, ruling wf-axbw).
+
+**Every ask carries a thread id `T<n>`, and a reply headed `t<n>:`
+answers that ask only.** The user: "replying by copying text is really
+annoying ... we need to make it simpler for me to respond to things."
+Ids count from T1 per session and are never reused; an ask keeps its id
+until answered, and a hand-off carries asks without ids. A dispatcher's
+`questions.md` entry keeps its heading, which the dispatcher matches
+on, so dispatch is unchanged. Its T id follows the question, not the
+heading, because the dispatcher renames headings (`wf-x.2` becomes
+`wf-x.2 #1`) and reuses numbers: majordomo sends under the heading
+`dispatch-status questions` shows now for that question, so a stale id
+misses and never hits another question. A
+`t<n>` of no open ask answers nothing and the open asks are quoted.
 
 **An ask carries only what the user needs to answer it.** Detail they
 did not ask for (open-behaviour lists, clash analyses, row-level
@@ -1174,6 +1189,9 @@ see past a readiness worker the session waits on.
 
 ## Lessons
 
+- Do not add how to answer to an "Open for you:" line ("reply `t1: yes`
+  or `t1: no`"): the user called it noise, since the thread id makes the
+  reply plain. Thread-id replies are reviewed only; real use checks them.
 - Loading dispatch after a passed readiness check is checked by review,
   not by `dispatch-from-session`: the session waits on the readiness
   worker, the turn's result arrives first, and the eval ends there, so
