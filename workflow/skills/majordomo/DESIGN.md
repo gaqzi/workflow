@@ -428,6 +428,18 @@ because bursts above that are spend the user should see first.
 Agents inside a dispatch run are counted by the dispatch skill, not
 here. Under the unattended grant nothing stops for cost or confirmation.
 
+**Checks are justified before they are proposed (wf-h752.7).** The
+rule is scoped per check, not per project: any check the session
+proposes that the project's instructions, dispatch or the user do not
+require (including one they only permit or suggest, such as a
+whole-skill eval loop) gets a one-line "what it is likely to find"
+before it is proposed. Required checks run as written. A defect fix
+keeps the landing rule's "no run beyond what is required". Review
+rounds stop once only findings dispatch's triage leaves out remain,
+unless the project or dispatch sets its own re-review rule, which
+governs. A finding with no severity is judged by the triage test.
+Untested by eval.
+
 **A pick, approval or standing OK covers what it implies.** Work the
 user's yes implies starts at once and is not asked again; a
 dispatch's questions the OK covers are answered by the session and

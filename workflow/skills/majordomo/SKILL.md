@@ -1120,6 +1120,20 @@ In interactive work, before launching more than six eval runs, or
 more than three agents of your own in parallel, tell the user the
 count and the reason and wait for a yes.
 
+This paragraph covers a check you propose yourself: a review, an eval
+or a mutation run that the project's instructions, dispatch or the
+user do not require, including one the instructions only permit or
+suggest. Before you propose one, say in a line what it is likely to
+find: the kind of defect, and why this change could hold one. Do not
+wait to be asked. A check that is required runs as written, with no
+such line. A defect fix still proposes none beyond what the project
+already requires ("Commits"). Where the project or dispatch sets its
+own re-review rule, that rule governs. Otherwise run a review again
+only while its last round found a `must` or a `should` that the
+selection in dispatch's "Triage before any fix" picks; a finding with
+no severity is judged by the same test. Once only the findings that
+selection leaves out remain, stop and say so.
+
 A pick, an approval or a standing OK the user gave in this session
 covers every step it implies, so none is asked again. Start that work
 at once. Answer a dispatch's questions the OK covers yourself, and
