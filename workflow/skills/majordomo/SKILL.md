@@ -816,12 +816,32 @@ holds back nothing "Decisions" requires: a text the user is asked to
 approve, and a passage in question, are still quoted as it says, and
 a finding put to them for a ruling still gets its own message.
 
+Every bead id in a message to the user carries the bead's title, in
+parentheses after the id, at its first mention in the body and on each
+"Open for you:" line, since the user cannot place a bare id; later
+mentions in the body take the id alone, as the rule to say each fact
+once has it. An id stays bare where a title would break or alter the
+text around it:
+
+- in a quoted command
+- in a record field (a ruling bead's `Story:`)
+- in a path or a branch name
+- in a text quoted as it says
+- in a string whose wording this skill fixes (the `Land wf-X on main?`
+  entry, the `wf-X: <n> questions waiting` notice, a `questions.md`
+  entry's `T3 wf-x.2 #1:` heading)
+
+The title goes in the sentence around such a string, when there is
+one; the notice turn's "Open for you:" line has none and takes no
+title. An id is always written in full, never as a shortened suffix
+such as "5.3", in a message and in record text alike.
+
 A message that leaves anything waiting on the user ends with every
 open ask, earlier ones included, as one list under "Open for you:",
 one line each: the ask's thread id, the ask, and what it decides in a
 few words so it reads without the message that first put it ("T2
-wf-x: keep the old parser or the new; decides the CLI's input
-format"). The line says nothing on how to answer it. The list comes
+wf-x (Swap the parser): keep the old parser or the new; decides the
+CLI's input format"). The line says nothing on how to answer it. The list comes
 after everything else, the options message's example included, and
 before the clear line when the project uses one.
 
@@ -857,7 +877,7 @@ question's. A ruling bead is trusted by convention only: any agent can add
 the label, and nothing marks a bead as unfakeably the user's. Only two writers create one: dispatch's close-out and majordomo right after the user's pick; no worker, implementer or feedback creates one. A ruling
 is a bead, never a `bd remember`. When two ruling beads found for a
 question disagree, neither settles it: ask the user, naming both beads
-by id and quoting each one's `Answer:` line; the answer is recorded as a
+by id and title and quoting each one's `Answer:` line; the answer is recorded as a
 new ruling bead and the two old ones are left as they are. A question one of them settles is decided and reported, naming the
 source. A memory settles only a question of fact (where something
 lives, how a tool behaves), never one that is the user's call (scope,
@@ -913,7 +933,7 @@ as a message built in this order:
    matching. Run the check before the
    message is built, so the lead never suggests what exists. The scout
    returns candidates; you decide whether one is a match. A match is
-   named by its bead id or commit, in the place the proposal would have
+   named by its bead id and title, or its commit, in the place the proposal would have
    stood, saying it exists, and is not proposed. When that leaves no
    real alternative, the point follows the rule for a point with no real
    alternative, below. When the scout finds nothing, propose the item as

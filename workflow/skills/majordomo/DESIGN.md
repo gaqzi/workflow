@@ -835,6 +835,26 @@ reads without the message that first put the ask: the user, given a
 bare "T220", could not tell what it asked (wf-rjw6, wf-c5w; user
 approved 2026-11-24, ruling wf-axbw).
 
+**Every bead id in a message to the user carries its title**, in
+parentheses after the id, at its first mention in the body and on each
+"Open for you:" line; later mentions take the id alone (say each fact
+once). An id stays bare in a quoted command, a record field (a ruling
+bead's `Story:`), a path or branch name, text quoted as it says, and
+the fixed-wording strings (the `Land wf-X on main?` entry, the
+`wf-X: <n> questions waiting` notice, the `questions.md` heading with
+its thread id), since a title there breaks the command, alters the
+record or breaks the matching of the user's yes; the title goes in the
+sentence around them. An id is always written in full, never a
+shortened suffix such as "5.3", in messages and record text alike (a ruling
+taken under the user's OK). The title goes in the sentence around a
+fixed string when there is one; the notice turn's line has none and
+takes no title. Naming both beads of a ruling conflict, and a
+match found by the scout, carry id and title. Consistent with the
+hand-off, which names a bead by id and title. Evidence: rule F5 of the
+judgement review (rules-crosscheck.md, count 6, mostly about what a
+title states); the case at zeigarnik 387a0923 line 454 corrects a
+shortened id. Untested by eval.
+
 **Every ask carries a thread id `T<n>`, and a reply headed `t<n>:`
 answers that ask only.** The user: "replying by copying text is really
 annoying ... we need to make it simpler for me to respond to things."
