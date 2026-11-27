@@ -313,8 +313,15 @@ past it, also whenever the next work is not closely related to the
 current. Relatedness is the criterion because unrelated detail is pure
 cost to the next task. Every suggestion prefers a fresh session over
 compacting or carrying on, and the hand-off is a short pasted message
-carrying only the backlog location, the decisions taken, and what is in
-flight. While a story of a dispatch chain is in flight no hand-off is
+carrying only what the next session cannot load itself: the backlog
+location, the decisions taken that no bead records, and what is in
+flight. It leaves out the PRIME block that bd prime injects, CLAUDE.md
+and what a bead records, names a bead by its id and title (the user
+reads the pasted message), keeps what no bead records of what is in
+flight (a worktree path, a parked ask), and is drafted
+with the suggestion, without asking first (wf-h752.4, evidence: a
+reference bd prime injects anyway was carried over). Untested by eval.
+While a story of a dispatch chain is in flight no hand-off is
 suggested and the session does not stop for the context budget, however
 far past it, because a hand-off then restarts work the user wants
 finished; that also holds while the story is parked, since its

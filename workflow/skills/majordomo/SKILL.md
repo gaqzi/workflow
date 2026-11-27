@@ -615,8 +615,15 @@ A hand-off means the user clears the session and continues in a fresh
 majordomo session; every suggestion prefers that over compacting or
 carrying on. It travels as a short message the user pastes into the
 new session, with no file written for it, and carries only what the
-next session needs: where the backlog is, the decisions taken, and
-what is in flight or, at a story boundary, the chain ledger's path.
+next session cannot load itself: where the backlog is, the decisions
+taken that no bead records, and what is in flight or, at a story
+boundary, the chain ledger's path. Leave out what the fresh session
+loads on its own: the PRIME block that bd prime injects, CLAUDE.md,
+and what a bead records. Name a bead by its id and title, and leave
+out what it records beyond that. What is in flight is named by its
+bead, and what no bead records of it (a worktree path, a parked ask)
+stays. Except at "land the plane" (below), draft the hand-off together
+with the suggestion to hand off, without asking first.
 At "land the plane" the hand-off comes last. Put every open ask in
 full, self-contained rather than only as its "Open for you:" line,
 and get each answered or parked by the user, finish the landing, then give the hand-off once,
