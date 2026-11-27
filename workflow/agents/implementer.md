@@ -21,10 +21,10 @@ checked this way is a change the next reader can trust.
 
 The brief file path is in your prompt. Read it first. It holds the
 story, the epic context, the acceptance, decisions you must honour,
-the test command, the escalation packet format, the paths for your
-report and ledger, both in the worktree's `.dispatch/`, and where you
-work. A story's brief, and a fresh fix implementer's, names no worktree
-path and holds a `Base:` line: Claude Code made you a worktree of your
+the test command, the escalation packet format, the path for your
+ledger, in the worktree's `.dispatch/`, and where you work. Your
+report goes in your hand-back, not in a file. A story's brief, and a
+fresh fix implementer's, names no worktree path and holds a `Base:` line: Claude Code made you a worktree of your
 own when it spawned you, and its path is your working directory. A
 fresh fix implementer's brief also names what to read first: the story's
 `brief.md`, the story ledger and the old implementer's report. A brief
@@ -48,7 +48,7 @@ on from its work. Never reset on a resume, or when the brief has no
 reset, stop with `BLOCKED` and git's message in the report. At that
 first git step also record the worktree path and its branch (`git
 rev-parse --abbrev-ref HEAD`) in the ledger first, and in the report
-when you write it at the end. Record the `Base:` line there too, as
+when you hand it back. Record the `Base:` line there too, as
 `Base: <sha>`; a fork's copied ledger already holds the first one.
 The coordinator's authority for the path
 and branch is the Agent result that spawned you; your record is a
@@ -217,13 +217,13 @@ first-start step above: reset to its `Base:`, record your worktree path
 and branch. A resumed implementer never resets. Then, for that brief or
 for a resume with "land onto <branch>", do only this: record your
 current head in the ledger, then rebase onto `<branch>` with the
-Per-commit test line: `<that path> <branch> '<test command>'`. On exit 0, return `DONE <report path>` with the line
+Per-commit test line: `<that path> <branch> '<test command>'`. On exit 0, return `DONE` with the line
 `Landed head: <sha>` under Built in the report, the story branch's
 head after the rebase. On exit 1 (a failing commit) or exit 3 (a
 conflict, or a stop of another kind), restore the head you recorded
 (`git reset --hard <that head>`, when the branch moved), and return
 the failure as a fix round's findings, not a question:
-`LAND_FAILED <report path>` with a `## Landing failed` section naming
+`LAND_FAILED` with a `## Landing failed` section naming
 the commit or conflict. Exit 2 and exit 4 are `BLOCKED` as above. Do
 not reset onto the Base, fix code or move `<branch>`.
 
@@ -279,34 +279,34 @@ still needed, and finish with a status line.
 
 ## Finishing
 
-Write the report file named in the brief: what was built, every commit
+Write no report file. With no agent of yours still running, hand
+back a status line, then the report: what was built, every commit
 with its subject, what was tried and dropped and why, the arbiter
 rulings, `NEEDS_DECISION` included, under "Arbiter rulings" if any,
 concerns, and anything the reviewers should look at first. End the
-report file with the section `## Assumed, unchecked, cut`, the last
-section of the file: one bullet per item, each starting with its kind.
+report with the section `## Assumed, unchecked, cut`, the last section
+of the hand-back: one bullet per item, each starting with its kind.
 `Assumed:` is a fact you relied on without checking, `Unchecked:` is
 something in scope you did not verify, `Cut:` is a finding you left
 out for length. With none, the section is the single line `none`.
-Then, with no agent of yours still running, return one line:
+The status line is one of:
 
-- `DONE <report path>`
-- `DONE_WITH_CONCERNS <report path>`: built, but something smells. Say
+- `DONE`
+- `DONE_WITH_CONCERNS`: built, but something smells. Say
   what in the report. At landing it means the story landed and the
   concern is carried.
-- `LAND_FAILED <report path>`: only on "land onto <branch>", when the
+- `LAND_FAILED`: only on "land onto <branch>", when the
   rebase failed and the branch is restored. Landing says what the
   report holds.
-- `NEEDS_DECISION <report path>`: stopped on a question only a human
+- `NEEDS_DECISION`: stopped on a question only a human
   can answer. The packet is in the report.
-- `BLOCKED <report path>`: the environment stopped you (missing tool,
+- `BLOCKED`: the environment stopped you (missing tool,
   broken build on main, permissions). Say exactly what. When the
   permission check denies an edit that widens a permission list (a
   settings allowlist, the tools an agent runs with), your own or a
   spawned agent's, do not retry it or route around it: return
   `BLOCKED` with what was denied, the exact change, and why the story
-  needs it. The same holds for a refused write to your report or
-  ledger path: write it nowhere else, and return `BLOCKED` naming the
-  path.
+  needs it. The same holds for a refused write to your ledger path:
+  write it nowhere else, and return `BLOCKED` naming the path.
 
 Do not review your own work. Do not merge. Do not push.

@@ -216,7 +216,7 @@ because "Raise the rulings" reads the ledger, not `calls.md`. The user:
 ever looking". Untested by eval.
 
 **The implementer's report ends with what it assumed, left unchecked or
-cut (wf-ejf).** `## Assumed, unchecked, cut` is the report file's last
+cut (wf-ejf).** `## Assumed, unchecked, cut` is the report's last
 section; a missing section counts as `none`. The coordinator has an
 assumed or unchecked item checked and asks for a cut item only when a
 step that edits touches that file or output, by resuming the same
@@ -716,7 +716,8 @@ for three ways a story gets a fresh implementer: past 200,000
 tokens at a fix round, past 200,000 tokens at a land, and a dispatcher's
 lost implementer. A worktree gone before the first commit has nothing
 to fork and reruns Build instead. The coordinator copies the old
-worktree's ledger and report into the story's directory, removes the
+worktree's ledger into the story's directory, keeps the old
+implementer's last report there as `report-<agentId>.md`, removes the
 worktree with a plain
 `git worktree remove` and no `--force`, and spawns the fresh implementer
 with isolation and `Base: <old head>`; the existing Base rule is the
@@ -766,21 +767,28 @@ absolute path. A dispatcher's ledger sits under
 `.claude/worktrees/<name>/`; the `.dispatch/` exclude line keeps it out
 of git.
 
-**An implementer writes its report and ledger in its worktree's
-`.dispatch/`; the coordinator carries them into its own feature ledger before
-removing the worktree.** The implementer works only in
-its worktree, and the harness refuses its writes into the main
-checkout: in wf-ht0 the Write to the main checkout's report.md was
-refused at the story and again in the feature fix round, and the
-report came back in the hand-back instead (also wf-07w, wf-5gs). The
-coordinator appends the worktree ledger after its own lines, never
-overwriting them, copies the report, and records the append in one
-line so a step repeated after compaction does not append twice. The
-feature review and close-out read those copies, since the story
-worktrees are gone by then. The `.git/info/exclude` entry
+**An implementer writes its ledger in its worktree's `.dispatch/` and
+hands its report back; the coordinator writes the report to
+`report.md` in the story's directory (wf-8jpb).** The harness refuses
+a subagent's write of a report file ("Subagents should return
+findings as text"), so the report travels in the hand-back. It was
+refused in the main checkout in wf-ht0 (also wf-07w, wf-5gs), and in
+the worktree's own `.dispatch/` in wf-dylq, wf-5ljr, wf-nn6i and every
+story of wf-h752, while the ledger write beside it went through. The
+user, on the reports: "write the reports, that's always supposed to
+happen right?" A coordinator-written `report.md` meets that, so the
+implementer writes no report file, there is no fallback write, and
+nothing looks the report up in a transcript. The coordinator writes
+each hand-back's report before any reviewer is spawned, so the
+reviewers get a path, and a fix round's goes to `feature/report.md`.
+Before removing a worktree it appends the worktree ledger after its
+own lines, never overwriting them, and records the append in one line
+so a step repeated after compaction does not append twice. The
+feature review and close-out read the story directories, since the
+story worktrees are gone by then. The `.git/info/exclude` entry
 `.dispatch/` covers every worktree, since worktrees share it. A
-refused write is `BLOCKED` naming the path, as wf-0hw's rule says,
-not a report in the hand-back.
+refused ledger write is `BLOCKED` naming the path, as wf-0hw's rule
+says.
 
 **Model and effort chosen per spawn, defaults in the agent
 definitions.** Sonnet medium for the producers, opus high for arbiter
@@ -920,8 +928,8 @@ injected option. What guards each form beyond it:
   unlanded feature and its fix-round ledger. The form check is the
   guard, by path. A story's worktree, `.claude/worktrees/agent-<hex>`,
   passes: git refuses a live agent's worktree because Claude Code
-  locks it, and a story's worktree ledger and report are copied to
-  the story ledger before its removal, so a forged line can take only
+  locks it, and a story's worktree ledger is copied to the story
+  ledger before its removal, so a forged line can take only
   a finished agent's leftovers. Its branch is not checked, since
   landing may rewrite it. Any other path is a feature worktree, and
   its checked-out branch must already be in main, so a forged line
@@ -936,10 +944,10 @@ injected option. What guards each form beyond it:
   it relies on Claude Code keeping an idle implementer's worktree
   locked between rounds until the story lands, which nothing
   confirms; if it does not, a forged remove line takes an idle,
-  unlanded story's worktree with its uncopied `.dispatch/` ledger and
-  report, though its commits survive on its branch. And a parked
+  unlanded story's worktree with its uncopied `.dispatch/` ledger,
+  though its commits survive on its branch. And a parked
   story (`NEEDS_DECISION`, unlanded) has a finished, unlocked agent
-  worktree whose report is not yet copied, which a forged line can
+  worktree whose ledger is not yet copied, which a forged line can
   take the same way.
 - `git branch -d <branch>`: git refuses a branch not merged into the
   checked-out main and a branch a worktree has checked out. A story
@@ -1255,13 +1263,18 @@ defects that the close-out rules answer.
 - Untested, checked by review only: handing a denied permission-list
   widening up (wf-0hw). The denial needs the real permission
   classifier, which no single eval prompt reproduces.
-- Untested, checked by review only: the implementer's report and
-  ledger in its worktree's `.dispatch/`, and the coordinator's read
-  of them there before the worktree goes (wf-6op). The
+- Untested, checked by review only: the implementer's ledger in its
+  worktree's `.dispatch/`, and the coordinator's read of it there
+  before the worktree goes (wf-6op). The
   refusal needs the real harness over a multi-turn dispatch, so no
   single prompt reproduces it; the next real dispatch confirms it.
   That `git worktree remove` deletes the excluded `.dispatch/`
   without refusing is inferred from git, not probed.
+- Untested, checked by review only: the report in the implementer's
+  hand-back, written to `report.md` by the coordinator (wf-8jpb). The
+  refused write shows only over a dispatch, so no single prompt
+  reproduces it and no eval run was made. Do not retry a report-file
+  write from the implementer: four dispatches saw it refused.
 - Untested, checked by review only: closing a feature's stories and
   epic at landing (wf-e4h). The close shows only at the end of a
   multi-turn dispatch, so no single prompt reproduces it.

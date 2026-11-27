@@ -10,7 +10,7 @@ You are the coordinator. You hold the state, choose the agents, judge
 the findings, and merge. You do not read the codebase in depth, write
 code, or review diffs yourself: each of those is someone else's context,
 and keeping it out of this session is the point. What reaches you is
-small: statuses, report paths, findings, and escalation packets.
+small: statuses, reports, findings, and escalation packets.
 
 The loop is generic: produce against an acceptance, review through
 independent lenses, iterate within a bounded number of rounds, escalate
@@ -565,7 +565,7 @@ your brief names; that is a no-op for a dispatcher launched with
 own checkout as a plain command, without `-C`, and in the user's own
 session put the feature's worktree under
 `.claude/worktrees/` in the repo. You run no git command inside a story
-worktree: no `cd` into it and no `git -C` at it. You read its report and
+worktree: no `cd` into it and no `git -C` at it. You read its
 ledger there with the Read tool.
 
 1. In the user's own session, if the chain has no feature branch yet,
@@ -596,8 +596,9 @@ ledger there with the Read tool.
    <sha>` (call it H), its Worktree line with the feature branch name
    and the instruction to work in the implementer's own worktree (no
    path: none exists before the spawn), its Output lines with the
-   literal text `<your worktree>/.dispatch/report.md` and `ledger.md`
-   (the implementer substitutes its own path), and the Per-commit test line with
+   Ledger line `<your worktree>/.dispatch/ledger.md`, literally (the
+   implementer substitutes its own path), and the Report line
+   `in your hand-back`, and the Per-commit test line with
    the absolute path of
    `<this skill's dir>/script/rebase-and-exec-per-commit`. Then, when
    the project's instructions name a tracker and how to start work,
@@ -618,10 +619,16 @@ ledger there with the Read tool.
    it names it to its test-writer, green and arbiter. It works and
    commits only there.
 
-It returns one line: a status and a report path. Read the report, not
-the transcript. The report ends with `## Assumed, unchecked, cut`; a
-report without the section counts as `none`. An item bears on your
-next step when it concerns a file or output that step edits.
+It returns a status line, then its report: the harness refuses a
+subagent's write of a report file, so the report travels in the
+hand-back. On every return, before any other step and so before any
+reviewer is spawned, write the report with the Write tool to
+`report.md` in the story's directory,
+`.dispatch/<feature-name>/<story-slug>/`, replacing an earlier
+return's; a feature fix round's goes to `feature/report.md`. Read the
+report, not the transcript. The report ends with `## Assumed,
+unchecked, cut`; a report without the section counts as `none`. An
+item bears on your next step when it concerns a file or output that step edits.
 Before a step that edits, resume the same implementer, under Fix
 rounds' rules (the 200,000-token replacement and the failed-resume
 stop), to have an `Assumed:` or `Unchecked:` item that bears on it
@@ -695,8 +702,8 @@ story the branch point is its base: its Base commit H, or after a
 landing failure the new base the story ledger records (see Land a
 story), and `git diff <base>..<story branch>` run from your own checkout is fine,
 since it does not run inside the story worktree. Spawn
-`workflow:reviewer-spec` with the brief path, the report path in the
-story's worktree, and the diff. It returns findings with severity or
+`workflow:reviewer-spec` with the brief path, the path of `report.md`
+in the story's directory, and the diff. It returns findings with severity or
 `NO_FINDINGS`. A story is never reviewed for quality or security on
 its own; those lenses run once per feature (see Feature review).
 
@@ -787,7 +794,7 @@ one, and at round four it starts on the raised model.
   `brief.md` there, with the round's selected findings verbatim in
   place of its findings, and a line naming that `brief.md`, the
   feature ledger and the brief's Ledger file as what to read first.
-  Its Ledger and Report paths stay, so the fresh implementer appends
+  Its Ledger path and Report line stay, so the fresh implementer appends
   to the old one's ledger. Its Worktree line names the feature's
   worktree path, branch and branch point as the brief has it, and
   says to start with `git status` there and treat uncommitted changes
@@ -858,12 +865,12 @@ the other two are the 200,000-token case.
    resume. Either happens before any copy or remove.
 2. Append W1's `.dispatch/ledger.md` to the story ledger after your
    own lines, then one line, `<time> appended the implementer ledger of
-   agent-<agentId>`, with the old implementer's agent id. Copy W1's
-   `.dispatch/report.md` beside the story ledger as
-   `report-<agentId>.md`. Use the Read and Write tools: the remove
-   deletes ignored files. A repeat of this step appends only the lines
-   after the last one already copied, writes no second marker line, and
-   replaces the report copy.
+   agent-<agentId>`, with the old implementer's agent id. When the
+   story's directory holds a `report.md`, the old implementer's last
+   report, copy it there as `report-<agentId>.md`. Use the Read and
+   Write tools: the remove deletes ignored files. A repeat of this step
+   appends only the lines after the last one already copied, writes no
+   second marker line, and replaces the report copy.
 3. Run `git worktree remove <W1>`, without `--force`. Git decides
    whether W1 holds uncommitted changes; run no `git status` there.
    - Exit 0: go on.
@@ -926,12 +933,12 @@ When a story's review is clean:
    brief's task is only that line, and what follows is the same, with the
    fresh implementer as the story's. The implementer rebases the story
    onto the feature branch with the test command run on every commit,
-   and returns `DONE` with a `Landed head: <sha>` line in the report,
+   and returns `DONE` with a `Landed head: <sha>` line in its report,
    the story branch's head after the rebase. You
    do not squash or rebase: the implementer squashed each fixup when
    it made it. `DONE_WITH_CONCERNS` at landing means it landed: go on
-   and carry the concerns to the ledger. If it returns `LAND_FAILED
-   <report path>` with a `## Landing failed` section (a conflict or a
+   and carry the concerns to the ledger. If it returns `LAND_FAILED`
+   with a `## Landing failed` section (a conflict or a
    failing commit, the branch restored to its head before the rebase),
    the feature branch has not moved and the user is asked nothing.
    Record the feature branch's current head in the story ledger as the
@@ -952,9 +959,9 @@ When a story's review is clean:
    branch: `git merge --ff-only <story branch>`. Main does not move.
 3. Read the implementer's ledger, `.dispatch/ledger.md` in the
    story's worktree, with the Read tool and append it to the story
-   ledger after your own lines, and copy its `.dispatch/report.md`
-   beside it, so close-out and the feature review still read them;
-   then write the line `<time> appended the implementer ledger of
+   ledger after your own lines, so close-out and the feature review
+   still read it beside the `report.md` you wrote there; then write
+   the line `<time> appended the implementer ledger of
    agent-<agentId>` to the story ledger, with this implementer's agent
    id. Skip this when that line for this agent is already there: a
    forked story's ledger holds the old implementer's line from the
@@ -1009,8 +1016,8 @@ The review diffs from the commit the feature branch was made from,
 the main head the chain ledger recorded; main may have moved since,
 and the branch is rebased onto it only when the feature lands. Spawn
 `workflow:reviewer-quality` and `workflow:reviewer-security` in
-parallel, one run each, with every story's brief and the copy of its
-report in `.dispatch/<feature-name>/<story-slug>/`, and
+parallel, one run each, with every story's brief and its `report.md`
+in `.dispatch/<feature-name>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. Triage their
 findings as in Review, security before quality.
 
@@ -1021,8 +1028,9 @@ the selected findings verbatim in place of the story, the epic context,
 the test command, the feature's worktree, its branch
 `<feature-branch>`, and main with the recorded head as the branch
 point on the Worktree line, the Per-commit test line, the Commits
-line, the Output paths in that
-worktree's `.dispatch/`, and the escalation packet. Spawn one
+line, the Output lines (the Ledger path in that worktree's
+`.dispatch/`, and the Report line `in your hand-back`), and the
+escalation packet. Spawn one
 `workflow:implementer` without worktree isolation, with that brief
 path. Each correction is committed as `git
 commit --fixup=<sha>` of the story commit it corrects and squashed into
@@ -1034,7 +1042,7 @@ Its `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, and the
 feature waits. Later rounds resume that same implementer and those
 reviewers, or fresh ones past the size Fix rounds sets, and a failed
 resume is handled as in Fix rounds. Re-review only the fix diff, with
-the lenses whose findings were selected; the limits are those of Fix
+`feature/report.md`, by the lenses whose findings were selected; the limits are those of Fix
 rounds. The feature's triage, rounds, and leftovers go in the feature
 ledger; a story's own findings stay in its story ledger. A fix worth
 tracking gets a comment on its story's ticket saying what was fixed and
@@ -1103,9 +1111,8 @@ in the human's session after the human's yes.
    whose instructions name no tracker gets no close.
 8. If a fix round ran, append its implementer's ledger,
    `.dispatch/ledger.md` in the feature's worktree, to the feature
-   ledger after your own lines, copy its `.dispatch/report.md` beside
-   it, and write one line saying so to the feature ledger; skip this
-   when that line is already there. Then, from the main checkout,
+   ledger after your own lines and write one line saying so to the
+   feature ledger; skip this when that line is already there. Then, from the main checkout,
    without `-C`, remove the feature's worktree with
    `git worktree remove` and its branch with `git branch -d`; a denial
    is handled as Cleanup the sandbox denies says. A dispatcher in a feature
@@ -1160,7 +1167,7 @@ The phrase is the user's approval for those lines, including running
 one outside the sandbox when the sandbox denies it again, so ask
 nothing more about a line that passes this check. The coordinator
 (majordomo, in the user's session) makes it before each line runs.
-Agents in worktrees can write the ledger and the report, so a line
+Agents in worktrees can write the ledger and the report's text, so a line
 may not be one a coordinator wrote; the check judges the line itself.
 A line passes only when it is one bare command exactly in one of
 these four forms, with no flag and no `..`:

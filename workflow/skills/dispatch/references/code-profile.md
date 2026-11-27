@@ -100,15 +100,15 @@ only, and two that disagree settle nothing (the implementer asks).
 Pacing: <threshold 0-100, only when it differs from the dispatch default>
 
 ## Output
-Report: <a story or a fresh fix implementer: the literal text
-`<your worktree>/.dispatch/report.md`,
+Ledger: <a story or a fresh fix implementer: the literal text
+`<your worktree>/.dispatch/ledger.md`,
 which you replace with your own worktree's path, recorded at your first
 git step; a feature fix round: the Worktree
-line's path>/.dispatch/report.md
-Ledger: <the same, ending in ledger.md>
+line's path>/.dispatch/ledger.md
+Report: in your hand-back
 
 ## Escalation packet
-When you stop with NEEDS_DECISION, write this into the report:
+When you stop with NEEDS_DECISION, put this in the report:
   Asked: <what the story requires, one sentence>
   Blocked by: <the fact or conflict, one sentence>
   Options:
@@ -120,8 +120,11 @@ When you stop with NEEDS_DECISION, write this into the report:
 
 ## Report format
 
-Written by the implementer to the report path, in its worktree, with
-the worktree path and branch it recorded. When it has landed, a line
+Handed back by the implementer after its status line, with the
+worktree path and branch it recorded; it writes no report file. The
+coordinator writes it with the Write tool to `report.md` in the
+story's directory, or `feature/report.md` for a feature fix round,
+before any reviewer is spawned. When it has landed, a line
 `Landed head: <sha>` under Built: the story branch's head after the
 rebase onto the feature branch.
 
@@ -154,14 +157,14 @@ Status: DONE | DONE_WITH_CONCERNS | LAND_FAILED | NEEDS_DECISION | BLOCKED
 
 ## Reviewer prompt
 
-A story's reviewer-spec gets the brief path, the report path in the
-story's worktree, the branch point and head commits, and the diff. A
+A story's reviewer-spec gets the brief path, the path of `report.md`
+in the story's directory, the branch point and head commits, and the diff. A
 story's branch point is its Base commit H, its head is
 `git rev-parse <story branch>`, and the diff is
 `git diff <H>..<story branch>`, both run from the coordinator's own
 checkout, not inside the story worktree.
 The feature review's two reviewers get every story's brief and its
-report's copy in `.dispatch/<feature-name>/<story-slug>/`, and
+`report.md` in `.dispatch/<feature-name>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. On a fix round
 they get the fix diff and the findings it fixes. Add the implementer's
 concerns verbatim when there are any. Do not add your own reading of
@@ -251,16 +254,17 @@ as a dispatcher); `<feature-name>` is `<epic-id>-<short-summary-slug>`.
                      feature branch
 ```
 
-An implementer writes its report and ledger in its worktree's
-`.dispatch/`, never here; the coordinator reads them there with the
-Read tool. Before that worktree is removed, the coordinator appends the
+An implementer writes its ledger in its worktree's `.dispatch/`, never
+here, and hands its report back; the coordinator writes each report
+here as `report.md` and reads the ledger in the worktree with the Read
+tool. Before that worktree is removed, the coordinator appends the
 implementer's ledger to the story ledger, or the feature ledger for a
-feature fix round, after its own lines, copies the report beside it,
-and records the append there in one line, `appended the implementer
-ledger of agent-<agentId>`. A story with a fresh implementer holds two
-ledgers, appended in order: the old implementer's when its worktree is
-removed at the fork, with its report as `report-<agentId>.md`, then the
-new one's at landing.
+feature fix round, after its own lines, and records the append there
+in one line, `appended the implementer ledger of agent-<agentId>`. A
+story with a fresh implementer holds two ledgers, appended in order:
+the old implementer's when its worktree is removed at the fork, with
+its last report copied to `report-<agentId>.md`, then the new one's at
+landing.
 
 Append-only, one dated line per event. The coordinator reads it back
 after compaction instead of asking the user what happened, and reads
