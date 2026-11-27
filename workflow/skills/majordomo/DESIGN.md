@@ -498,6 +498,12 @@ Where the project's instructions speak to commits, even branch
 commits, they win, and the brief then tells the worker to stop before
 each commit until the user's yes is relayed; the project's
 instructions are its CLAUDE.md files and the user's own words.
+The commit brief also tells the worker to commit each piece as soon
+as it is done (the checks the brief names pass), once any
+required yes is relayed, on its own, never held for unrelated work or
+folded into another piece's commit (wf-h752.1; the user: "feel free
+to commit 2.12 when it's done"). A half-done piece is not committed
+as done, and a required yes still comes first. Untested by eval.
 Landing on main and pushing, main or any other branch,
 follow the project's instructions
 (its CLAUDE.md and the user's own words); where they say nothing,

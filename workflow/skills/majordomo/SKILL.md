@@ -1242,10 +1242,15 @@ these steps and nothing more: main is not pushed.
 A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where the project's instructions require
 a yes for such commits, to stop before each commit and report it
-ready, and commit only once the user's yes is relayed. It also names
-`workflow:commit-style`, the change's why for every commit message
-(the user's, in their words, from their request or the recorded
-story; where they gave none, get it first as for a story, "A story
+ready, and commit only once the user's yes is relayed. The brief also
+tells the worker to commit each piece on its branch as soon as that
+piece is done, once any required yes is relayed, in a commit of its
+own, and not to hold a finished piece for unrelated work or fold it
+into another piece's commit. A piece is done only once the checks the
+brief names pass; a half-done piece is not committed as done. The
+brief also names `workflow:commit-style`, the change's why for every
+commit message (the user's, in their words, from their request or the
+recorded story; where they gave none, get it first as for a story, "A story
 without a why" above), and the paths to stage, since the tree may
 hold changes that are not this thread's.
 
