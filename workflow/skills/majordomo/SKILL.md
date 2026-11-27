@@ -1097,6 +1097,19 @@ permission or a hook: that goes through the frozen-text message and waits for
 the user's go. Leftover findings and any other question that is the human's call stay
 one decision message each, as above, and are not grouped.
 
+A permission (an allowlist line or a sandbox entry) is proposed only
+after a run showed the step blocked. Have the step run first: by a
+worker when it writes or changes state (a file, git state), by a scout
+only when it only reads, or by you only for a step the boundary above
+lets you run; a run earlier in this session that showed it blocked counts. The
+proposal goes through the frozen-text message: the entry is its one
+text, as narrow as that step, and the message names that run. A design
+change that avoids the permission comes first: the message recommends
+it as the change its closing ask offers, ahead of the go on the entry.
+Picking the design change changes no permission. The retry outside the
+sandbox when a step the user asked for is blocked is not a permission
+change and needs none of this.
+
 A scout that reports a question needs judgment is never asked to
 decide it: decide from what it returned, or hand the question to a
 worker.

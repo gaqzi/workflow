@@ -835,6 +835,19 @@ review items in aggregate and suggest how to address when you show it to
 me. I don't want to have to ask you to suggest what we'll do and how."
 Untested by eval.
 
+**A permission is proposed only after a run shows the step blocked
+(wf-h752.6).** The proposal, an allowlist line or a sandbox entry,
+names that run and is as narrow as that step, and goes through the
+frozen-text message: the entry is its one text, and a design change
+that avoids it is recommended first, as the change the closing ask
+offers. Picking the design change changes no permission. A worker
+(a step that writes or changes state), a scout (only a step that
+reads), or the session for a step its boundary allows runs the step
+first; an earlier run this session that showed it blocked counts. The retry outside the sandbox when a
+step is blocked is not a permission change and needs no proof. Why, in
+the user's words: "I'd rather you prove that it's needed instead of
+just optimistically adding." Untested by eval.
+
 **A worker's return ends with what it assumed, left unchecked or cut
 (wf-ejf).** The section `## Assumed, unchecked, cut` sits outside the
 brief's line cap; a return without it counts as `none`. The session
