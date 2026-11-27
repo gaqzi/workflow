@@ -37,6 +37,14 @@ decide case by case.
    per feature, and on a story whose diff touches an area they cover
    (areas and their dirs: .beads/workflow-project-areas.json). Small
    commits keep a late regression cheap to find with git bisect.
+   The default script/test uses no network and no shared bd or dolt
+   server. A test that needs bd uses a fake bd there. A test that runs
+   real bd, or needs the network or a shared server, is slow: it runs
+   only under --full or its area's marker (wf-38x), as the contract
+   tests against real bd in tests/project_setup/contract/ do. Real bd
+   in such a test works on its own embedded database in its own folder
+   (a copy of the template, or its own `bd init`), never on the shared
+   server.
 4. Decide what follows from the repo's rules and these tenets, do it,
    and report it in one line. Only scope, behaviour, taste, cost past
    the six-run gate below and permission changes go to the user, plus
