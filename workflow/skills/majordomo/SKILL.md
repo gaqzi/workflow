@@ -730,8 +730,23 @@ The brief is the worker's only context. Every brief states:
   `bd list --type decision --label area:<area> --status closed` lists
   for those areas. It also says to run `bd memories <keyword>`, with
   the keyword for the work's subject written in by you.
+- A worker's brief that has it propose a memory or a CLAUDE.md line
+  says to return the line and file nothing; the check below is yours.
 - A worker's brief carries any ruling the user gave earlier in the
   session on the same thread, verbatim.
+
+Before a memory (`bd remember`, or the harness's auto-memory) or a new
+CLAUDE.md line, check CLAUDE.md, the PRIME block (its memories
+included) and the loaded skills. A hit counts only when the text that
+holds it loads wherever the new line would: a loaded skill does not
+stand for a CLAUDE.md line, which loads in every session. On a hit,
+file nothing and name where it is said. With no hit, a CLAUDE.md rule
+is filed as usual and a memory only for an observed fact. You make
+the check, since a worker loads no PRIME block. You write your own
+auto-memory; a `bd remember` or a CLAUDE.md line goes through a
+worker, which you tell to file a `bd remember` or not, and to file a
+CLAUDE.md line only after the user's go on its text through the
+frozen-text message ("Decisions").
 
 Under the unattended grant ("Cost and confirmation"), every brief
 also states that the grant was given and what it covers; it is no yes

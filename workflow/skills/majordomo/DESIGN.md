@@ -440,6 +440,31 @@ made", with a Rulings line carrying the ruling-bead search
 where the agent's suggestion is already aligned with me most of the
 time".
 
+**A memory or a CLAUDE.md line is searched for before it is filed.** The
+rule is a session paragraph after the Briefing list, not a list bullet:
+the list is what a brief states, and the rule binds the session's own
+filing, which is the evidence case. A one-line bullet in the list tells
+a worker to propose and not file. The trigger names both kinds of
+memory, `bd remember` and the harness's auto-memory: the case was
+auto-memory, and a project without beads has only that. The check
+covers CLAUDE.md, the PRIME block with its memories, and the loaded
+skills, so a duplicate memory is a hit too. Decision records are left
+out: they are in no context of the session, which may not run the
+lookup (`script/context`, `bd list`) itself. A hit counts only
+when its text loads wherever the new line would, since a skill loads
+only when triggered and CLAUDE.md in every session. A hit means nothing
+is filed and the message names where it is said. With no hit a
+CLAUDE.md rule is filed as usual and a memory still needs an observed
+fact (wf-n0xk), so a miss is no permission. The session checks, as a
+worker has no PRIME block. It writes its own auto-memory; a `bd
+remember` or a CLAUDE.md line goes through a worker, which it tells to
+file or not, since it runs neither itself; a CLAUDE.md line is filed
+only after the user's go on its text through the frozen-text message.
+Forced by a session
+that filed a memory for a rule CLAUDE.md already held, until the user
+asked why a memory was needed when it was in CLAUDE.md. Untested by
+eval.
+
 **Name the workflow skills in the brief, by prefix.** The workflow
 plugin's skills encode the user's preferences and take priority; a
 worker that skips them produces work the user rejects. They are found
