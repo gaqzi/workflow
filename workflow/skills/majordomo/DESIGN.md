@@ -754,6 +754,27 @@ decision to object. Questions that ask for the user's own words
 (story-definition's intent questions) are not choices and stay outside
 it.
 
+**A fix or a new bead is checked against main and the beads before it
+is proposed, in any message.** The rule sits in step 2 of the options
+message but covers every proposal: the case that forced it was a list of
+suggestions at the end of a landing summary, with no options message,
+and an agent replaying it would never reach step 2 if the rule named
+only offered options. A scout looks at main and the open and closed
+beads and returns candidates; the session decides the match, since a
+scout stops on a question that needs judgment. The check runs before the
+message is built, so the lead does not suggest what exists. A match is
+named by its bead id or commit where the proposal would have stood; when
+it removes the only real alternative, the point follows the rule for a
+point with no real alternative, with its exceptions. Feedback's own
+filing keeps its own matching (open beads only, a match gets a comment
+so a repeat still counts), so the check covers only a feedback item
+suggested to the user. It covers new work (summary suggestions,
+feedback items, new beads, a fix outside the current diff), not a
+fix-round plan for the current diff. When nothing
+matches the item is proposed as usual. Forced by a session that
+suggested feedback items, some of which already existed, until the user
+told it to check whether they did. Untested by eval.
+
 **A reply is a pick only when it names one option; a yes/no question
 asks whether to do the suggestion.** A reply that names no option, or
 fits more than one, is asked again with the options quoted before any

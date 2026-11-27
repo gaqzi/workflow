@@ -882,7 +882,21 @@ as a message built in this order:
    besides the suggested one, but never an option nobody would
    consider. A way of carrying out one choice
    (when, such as now or as a follow-up, or how) goes inside that
-   option, not as an option of its own.
+   option, not as an option of its own. Before any fix or new bead is
+   proposed, in this message or in any other (a list of suggestions at
+   the end of a summary, a feedback item suggested to the user), send a
+   scout to check main and the open and closed beads for it. This
+   covers work put forward as new work, to file or to build (summary
+   suggestions, feedback items, new beads, a fix outside the current
+   diff); a fix-round plan for the current diff is not covered. Feedback's own filing keeps its own
+   matching. Run the check before the
+   message is built, so the lead never suggests what exists. The scout
+   returns candidates; you decide whether one is a match. A match is
+   named by its bead id or commit, in the place the proposal would have
+   stood, saying it exists, and is not proposed. When that leaves no
+   real alternative, the point follows the rule for a point with no real
+   alternative, below. When the scout finds nothing, propose the item as
+   usual.
 3. A small example of how it plays out against the others: one
    concrete case run through the options; for a change to text,
    through the current and the proposed text, marked "not yet
