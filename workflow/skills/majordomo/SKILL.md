@@ -639,6 +639,27 @@ draft none.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
+- New work to be built that the user agreed before the unfinished
+  work began, and that nothing blocks, starts now, beside that work;
+  it does not queue behind it. More than three agents of your own in
+  parallel still needs the yes in "Cost and confirmation".
+- Work is unfinished until everything agreed for it has landed or
+  been handed off: the gaps between the stories of a plan count, and
+  so does a worker's thread while it has a next step or an unreturned
+  task. A thread whose agreed work has landed and whose worker has
+  returned is finished.
+- When a recorded dependency looks like one the work does not really
+  need, say so in one line and propose dropping it, rather than
+  deferring the work without a word; drop it only on the user's yes.
+- New work to be built that is first raised while other work is
+  unfinished is not started, even when the user agrees to it in the
+  same message. This bullet wins over the bullet above that starts
+  agreed work beside unfinished work, and a pick or an
+  approval of such an item does not start it, whatever "Cost and
+  confirmation" says a pick covers. File it, and sequence it after the
+  landing or into the hand-off. Only the user saying to start it now
+  starts it. A question, a status check or a lookup is not such work
+  and is answered at once.
 - An agent outside a dispatch whose notices say, three in a row, that
   it is waiting on its own background work may be stalled. Report it
   to the user as a possible stall, not as progress; what to do about
@@ -1136,7 +1157,8 @@ selection leaves out remain, stop and say so.
 
 A pick, an approval or a standing OK the user gave in this session
 covers every step it implies, so none is asked again. Start that work
-at once. Answer a dispatch's questions the OK covers yourself, and
+at once, except new work first raised while other work is unfinished
+("Session shape"). Answer a dispatch's questions the OK covers yourself, and
 report them after; each answer is sent as `<heading>: <answer> (taken
 under the user's OK "<their words>", not the user's)`, so dispatch
 records it as a call, not a ruling. For a dispatch you coordinate,

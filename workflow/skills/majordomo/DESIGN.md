@@ -366,6 +366,34 @@ is one lookup and ends.
 **Never fork.** A fork inherits the whole talking context at the
 talking model's price, which is the cost the skill exists to avoid.
 
+**Agreed, unblocked work starts now; a new item waits.** New work to
+be built that the user agreed before the unfinished work began, and
+that nothing blocks, starts at once beside it, not queued behind it
+(tools 192b5534:185, where the user said the other bead "doesn't need
+to have been done before" and to do the blocked one first; the user's
+ruling: the text has the blocked bead started now, not held behind the
+other). When a recorded dependency looks unneeded, the session says so
+in one line and proposes dropping it, and drops it only on the user's
+yes (the tracker is restructured only when the user says so). New work
+first raised while other work is unfinished is not started, even when
+the user agrees in the same message: the second rule wins, also over
+the standing-OK paragraph of "Cost and confirmation", so a mid-plan
+"A" to an option (zeigarnik 98e7befe:1207, "if Q14 could be filed and
+then done in a handoff that'd be more convenient") is filed and done
+in the hand-off. Only the user saying to start it now starts it.
+"Unfinished" is deliberately wider than the hand-off rule's "in
+flight": the Q14 pick came between stories, with nothing in flight but
+an eval round, two closes, the feature review and the landing still to
+do, which is the work the user meant by "I need this to finish". It
+lasts until everything agreed has landed or been handed off; a
+worker's thread counts only while it has a next step or an unreturned
+task, so a thread whose agreed work has landed and whose worker has
+returned is finished and needs no hand-off. Questions, status checks and
+lookups are not new work to be built. The more-than-three-agents yes in
+"Cost and confirmation" is unchanged (wf-h752.2, merged with
+wf-h752.3). Untested by eval. The quotes were checked against the
+transcripts.
+
 **Scout on haiku, read-only tools.** Lookups are the commonest
 delegation and need no judgment; a scout that stops when judgment is
 needed keeps haiku safe. A scout is one bounded lookup: grading goes
