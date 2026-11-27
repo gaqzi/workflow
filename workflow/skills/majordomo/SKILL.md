@@ -1343,16 +1343,44 @@ worker reports a conflict or a failure it cannot resolve, or the
 SendMessage that resumes it fails, tell the user the
 branch and the file or failure: main does not move, and the branch
 and its worktree stay, named to the user as open. After the merge,
-remove its worktree with
+ask the worker, by SendMessage, to name each file in its worktree's
+`tmp/` (briefs, reports, notes) that must stay. A file must stay, and
+the worktree with it, for one of these reasons:
+
+- an open bead names the file, or names its folder (a bead that names
+  only `tmp/` itself protects nothing)
+- the project has no beads (`bd`), so every file stays
+- it is a story draft not yet filed, as in "From intent to landed
+  work"
+- the worker is unreachable (the SendMessage fails), so none can be
+  checked
+
+The worktree's `tmp/` is normally gitignored and goes with the
+worktree; a remove that git refuses for untracked files goes to the
+user as it is. When a reason holds, leave the worktree and its
+branch, and name them in the hand-off with the paths; the cleanup
+"land the plane" approves leaves such a worktree alone until its
+reason ends or the user says to remove it. Otherwise remove its
+worktree with
 `git worktree remove <path>` run as the bare command, with no `cd`,
 `&&` or `-C`, because the sandbox exempts only that form, and delete
 its branch with `git branch -d`. If git refuses either because the
 harness has locked the worktree, leave the worktree and its branch,
 without forcing or unlocking, and name them to the user as open
-until "land the plane" cleans them up, and a cleanup line that fails
-dispatch's check (Cleanup the sandbox denies) goes to the user then,
-not to a run. The go-ahead to land covers
+until "land the plane", where dispatch's check (Cleanup the sandbox
+denies) sends the unlock, with the remove and the branch delete after
+it, to the user as one ask. The go-ahead to land covers
 these steps and nothing more: main is not pushed.
+
+A dispatcher-run epic's landing is dispatch's, which removes its
+implementers' worktrees in its own steps; the ask above does not
+cover it.
+
+"Land the plane" approves the cleanup still left, with no separate
+ask: run the cleanup lines as dispatch's "Cleanup the sandbox
+denies" sets out, with its check of main in the main checkout and of
+every line. A line that fails the check, the unlock of a locked
+worktree among them, still goes to the user.
 
 A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where the project's instructions require

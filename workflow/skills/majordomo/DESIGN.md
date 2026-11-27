@@ -650,7 +650,26 @@ the branch delete can fail; the session then leaves both and names
 them to the user as open, and they are cleaned up at "land the
 plane" (wf-zs6, wf-av6). Forcing or unlocking is ruled out (tenet
 6). The go-ahead to land covers the merge and the cleanup and
-nothing more: main is not pushed. Rejected: the isolated worker
+nothing more: main is not pushed. After the merge and before the
+removal, the session asks the worker to name each file in its
+worktree's `tmp/` that must stay (an open bead names it or its folder,
+no beads in the project, an unfiled draft; a bead naming only `tmp/`
+protects nothing); the rest goes with the worktree, normally
+gitignored (a remove git refuses for untracked files goes to the
+user). A named file, or a failed resume, leaves the worktree and
+branch in place, named in the hand-off with the paths, and the
+worktree is not part of the cleanup "land the plane" approves while
+that reason holds: dispatch's check would pass its remove, and the
+remove would delete the file kept. An isolated
+worker writes in its worktree, not the project's `tmp/`, so deleting
+there was never possible. A dispatcher-run epic's landing is
+dispatch's own and not covered. "Land the plane" approves the cleanup lines still
+left without a separate ask, under dispatch's check; the unlock of a
+locked worktree stays dispatch's one ask (wf-h752.11; the user: "worktree
+cleanup should happen during land the plane and that approval is
+implicit from that").
+An unfiled story draft stays (wf-2zs). Untested: no single prompt
+reproduces the case. Rejected: the isolated worker
 landing itself (it cannot reach the main checkout), a second,
 non-isolated worker to land it (a spawn for three git commands), and
 dropping isolation for session-created worktrees.
