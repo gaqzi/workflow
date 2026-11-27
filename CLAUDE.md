@@ -92,6 +92,12 @@ before it is committed. DESIGN.md, README, and plugin manifests are
 exempt. Run script/test before committing skill text; a failing
 check blocks the commit.
 
+Skill text under workflow/ is generic. It names no project, none of
+this repo's conventions, and no specific tracker or language; say
+"story tracker", not "bead list". A skill whose subject is that tool
+or language may name it: beads-workflow names bd. A project's
+specifics go in that project.
+
 Validation decides one thing: commit or not. A wrong commit costs one
 revert and real use exposes a bad rule fast; see tenet 1.
 Pick a model by how underspecified the task is, not how important it
