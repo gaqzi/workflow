@@ -928,7 +928,34 @@ anything acts on it; with no such rule it says so and proposes one. It
 never speaks of the agent's care, effort or ability. Why: a complaint
 is against the machine, a call to fix it (Counting House,
 "Remonstrance, not reprimands"). Lives in Briefing and dispatch's Fix
-rounds only (dispatch carries its own copy), no agent file. Untested by eval.
+rounds only (dispatch carries its own copy, which since wf-h752.9 differs: it lacks the intent, unlike-case and home clauses), no agent file. Untested by eval.
+
+**A suggested rule states its intent, is tried on an unlike case, and
+goes in the narrowest home (wf-h752.9, merged with wf-h752.10).** The
+pushback paragraph has any suggested rule, the agent's or the
+session's own proposal when the brief had no rule behind the
+complaint, state the intent it serves, check it against one case the
+rule covers by its stated intent but unlike the one that prompted it (an unlike case
+outside the rule's scope would let every overfitted rule pass), and
+name the narrowest home. A rule that holds in every project goes in
+the skill; one that does not hold in every project goes in the
+instructions file of the project the rule is about (not the session's
+project when the pushback concerns an agent working elsewhere), not a
+shared skill, which agrees with the repo rule that skill text is
+generic. The agent puts the intent, the unlike case and the check's
+result in its returned suggestion, since the session cannot read
+project files to test a case itself. A hook or a script is not a rule
+and needs no unlike-case check. Evidence: bjornstack fb114c3d:937,
+where the user said the internal observer "isn't *always* the fix,
+it's one of many potential" and "don't overfit": a rule fitted to the
+observer fails on the unlike skeleton (create a user and share it with
+all systems), which the rule covers, so it is restated by its intent,
+a visible outcome. skills--private af7acd09:282, where the user said
+"let's make the worktree ruling CLAUDE.md for now, it doesn't belong
+to all repos": there the session itself proposed the rule (no agent
+suggestion), so the requirement covers the session's own proposal, and
+the narrowest home is that repo's instructions file. Untested by eval. The quotes were checked against the
+transcripts.
 
 **A message about passages of text shows each passage in context
 (wf-lwo).** A decision or a relayed worker's finding about passages
