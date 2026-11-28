@@ -28,6 +28,15 @@
         "workflow/agents/"
       ]
     },
+    "dispatch-scripts": {
+      "loads": [
+        "repo"
+      ],
+      "rules": [],
+      "dirs": [
+        "workflow/skills/dispatch/script/"
+      ]
+    },
     "hear-me-out": {
       "loads": [
         "repo"
