@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, answer, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, notice, answer, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message or an answer from the goals (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -16,7 +16,10 @@ about a dispatcher-run epic: run `<this skill's dir>/script/dispatch-status`
 yourself, by the skill dir's absolute path (see "Running a
 dispatch"). Routing the human's answer to a listed question of such an
 epic is the same: run `dispatch-status questions` and `dispatch-status`
-to check its dispatcher, and send it. Landing such an epic is the same: run
+to check its dispatcher, and send it. A dispatcher's notice is the
+same: run `dispatch-status questions` and `bd show` for the epic and
+each question's story, and the ruling-bead search below, and send the
+answers the goals settle (the notice turn in "Running a dispatch"). Landing such an epic is the same: run
 `dispatch-status show <epic-id>` and `dispatch-status`, read the
 ledger at the path `show` prints, and run the git steps of
 the landing bullet yourself. So is
@@ -38,7 +41,7 @@ the project), because only you hold the session's pushbacks. One more
 is recording the user's pick in an options message as a ruling bead
 (`bd create`, then `bd close`, in the project's beads; see "Decisions"),
 because only you hold the pick. So is searching the ruling beads
-before an options message, with
+before an options message or a notice turn's answer, with
 `bd list --status closed --label ruling --label asked:<category> --limit 0`
 ("Decisions"), because whether you ask at all depends on it.
 Everything else goes to a scout or a worker;
@@ -232,13 +235,25 @@ again.` (the kind is answer, land request or main landed), or, when the
 reply's sender is not the dispatcher, the line `Ignored a "sender
 mismatch" for <epic> from another session.`, or, for a second mismatch
 or any other "does not match" reply, one sentence saying what the
-dispatcher said. A notice turn, one that a dispatcher's `<epic>: <n> questions waiting`
-starts, ends with the "Open for you:" list, in which that epic's line
-is `<epic>: <n> questions waiting; ask where we are to see them`,
-with no thread id, standing for all that epic's entries: their T lines
-leave the list and keep their ids. It is removed when `<n>` is 0, and has no other text: no restatement of the
-notice, no state, no plan, a landing escalation's notice included. A
-notice makes you read no file and send no message.
+dispatcher said. A notice turn is one that a dispatcher's `<epic>: <n> questions waiting`
+starts. When `<n>` is above 0, run `dispatch-status questions` and
+`bd show` for the epic and for the story of each entry not yet shown
+to the human, yourself, and read each such entry against the goals
+("Decisions"). For an entry the goals look to settle, search the
+ruling beads for its category yourself and have a scout check the
+project's decisions and rules for the option, before anything is
+sent. Send each entry the goals settle its answer as the answer
+bullet below sends one; put each other entry to the human as
+"Decisions" says, each as its own options block, the landing entry as
+the landing bullet says. The turn's last message gives each answer
+sent in the call layout ("Commits", Calls taken), then the entries put
+to the human, then the "Open for you:" list, each entry put on its own
+T line. It has no other text: no restatement of the notice, no state,
+no plan, a landing escalation's notice included; a send that fails
+adds the answer bullet's one sentence for it, and that entry is put
+to the human instead. A notice whose `<n>` is 0, or that
+brings no entry not yet shown, reads no file, sends no message and
+ends with the "Open for you:" list alone.
 
 - A request to dispatch an epic by its id, which the readiness worker
   reported as an epic (a story id is the next bullet but one), runs in a dispatcher
@@ -857,8 +872,7 @@ text around it:
   entry's `T3 wf-x.2 #1:` heading)
 
 The title goes in the sentence around such a string, when there is
-one; the notice turn's "Open for you:" line has none and takes no
-title. An id is always written in full, never as a shortened suffix
+one. An id is always written in full, never as a shortened suffix
 such as "5.3", in a message and in record text alike.
 
 A message that leaves anything waiting on the user ends with every
@@ -878,11 +892,10 @@ fresh session numbers from T1. An ask keeps its id in
 every message until it is answered, and an id is never reused. A
 dispatcher's `questions.md` entry keeps its own heading and gets an id
 the first time you show its question (`T3 wf-x.2 #1: …`), in a status
-answer or a landing ask. It keeps that id while `dispatch-status
+answer, a notice turn or a landing ask. It keeps that id while `dispatch-status
 questions` shows the same question text under its epic, even when the
 dispatcher renames its heading; once the question is gone, its id
-names no open ask. An epic's `<n> questions waiting` line is no ask
-and takes none. A ruling bead records the question without its id.
+names no open ask. A ruling bead records the question without its id.
 
 ## Decisions
 
@@ -927,8 +940,35 @@ only what is the human's. Under the unattended grant ("Cost and
 confirmation") this rule yields: dispatch's "What reaches the user"
 says which of those it takes without asking. It yields too to a
 standing OK the user gave in this session, for the questions that OK
-covers ("Cost and confirmation"). A failing suite on main is never
-decided here, grant or not. Each such question goes to the human
+covers ("Cost and confirmation"). It yields too to the goals, grant
+or not, for a dispatcher's questions and for those a dispatch you
+coordinate sends up. The goals settle a question when one option
+follows from a quoted goal sentence ("Commits", Calls taken, defines
+one) and each other option contradicts a quoted goal sentence, a
+tenet, a decision or a ruling. Only those count, with the epic's and
+the story's description and acceptance as the story tracker holds
+them: a recommendation, an agent's note or a comment alone settles
+nothing. Send a settled question's answer as `<heading>: <answer>
+(taken from the goals "<goal sentence>", not the user's)`, followed on
+the next lines by its call entry in the call layout ("Commits", Calls
+taken), its `Why:` naming the goal sentence and you as the one who
+took it; dispatch writes that entry to its calls as sent, and it
+settles no later question. For a dispatch you
+coordinate, write it to its ledger in the call layout and put it in
+the brief's Rulings with the same mark, left out of the Rulings a
+later brief copies. Still put to the human, though the goals settle
+it: a kind the kept list in "Cost and confirmation" keeps, the landing
+question, and a question whose settled option clashes with a project
+rule; so is every question the goals do not settle. For example,
+story wf-X.2's acceptance holds "An interrupted upload never starts
+over", and the dispatcher asks whether a retry resumes from the last
+confirmed chunk or restarts the file: the first follows from the line
+and the second contradicts it, so send `wf-X.2: resume from the last
+confirmed chunk (taken from the goals "An interrupted upload never
+starts over", not the user's)`. Asked whether to keep a retry at 3 or raise it to 5, where
+no goal sentence, tenet, decision or ruling names a count, the goals
+settle nothing, so the question goes to the human. A failing suite on
+main is never decided here, grant or not. Each such question goes to the human
 as the message below, one message per leftover finding. The lead states the question and the
 packet's recommendation as the suggested option, with its why (without
 one, name your own from the packet). Asked and Blocked by go in the
@@ -1094,7 +1134,8 @@ Then `bd close <id>`.
 Send the human's pick back to the same worker with SendMessage; the
 pick does not start a new agent. An answer to a question dispatch
 sent up goes where dispatch says, in the human's own words (an answer
-under a standing OK is marked: "Cost and confirmation"): for an
+under a standing OK or from the goals is marked: "Cost and
+confirmation", "Decisions"): for an
 escalation, the brief's Rulings, the chain ledger and the same
 implementer.
 
@@ -1308,19 +1349,44 @@ follows the paragraph above, a yes or a dispatch request's sign-off.
 Calls taken. A call a rule settled (a question that would otherwise go
 to the human, answered by a tenet, decision, memory or ruling; not
 pacing or ordinary choices), with or without the grant, and a call
-taken under the grant on a recommendation, is written in one layout: a
-heading `## <story id>: <question>`, then for a call no rule settled
-`Taken:`, `Why:` and `Source: no rule`, and for a call a rule settled
-one line, `Source: <the rule's file:line or bead id>`. A dispatcher
-writes them to `calls.md` and its `Land wf-X on main?` entry carries
-the path, the calls no rule settled quoted, and the count of the rest;
-show that entry in full with the landing question. For any other
+taken under the grant on a recommendation, under a standing OK or from
+the goals ("Decisions"), is written in one layout: a heading
+`## <story id>: <the decision taken>`, the decision written as one
+rule that reads on its own, in the form of a decision's title, never
+the question, with its lines as plain text below it and no other
+heading inside it, so a folded view shows one line per call. For a
+call no rule settled, these lines, in this order: `Impact: <what the
+decision is meant to bring about>`, `Rests on: "<the goal sentence,
+verbatim>" (<the story or epic it is quoted from>)` or `Rests on: no
+goal sentence, the recommendation only` when no goal sentence backs
+the call, `Example: <one concrete case and how it goes under the
+decision>`, `Asked: <the question as asked>`, `Why: <the
+recommendation's why and who gave it>` and `Source: no rule`. A goal
+sentence is a sentence of the epic's or the story's description (its
+story sentence or its why) or of its acceptance, as the story tracker
+holds it. For a call a rule settled, one line, `Source: <the rule's
+file:line or bead id>`. For example:
+
+```
+## wf-X.2: A retried upload resumes from its last confirmed chunk
+Impact: a dropped connection costs one chunk, not the whole file
+Rests on: "An interrupted upload never starts over" (wf-X.2)
+Example: a 40-chunk upload drops after chunk 30; the retry sends 31-40
+Asked: on retry, resume from the last chunk or restart the file?
+Why: resume, the implementer's recommendation; a restart breaks the acceptance
+Source: no rule
+```
+
+A dispatcher writes them to `calls.md` and its `Land wf-X on main?`
+entry carries the path, each call no rule settled quoted with all its
+lines, and the count of the rest; show that entry in full with the
+landing question. For any other
 landing there is one record: hand each call you take on a worker's question
 back to that worker, with your why, in the brief or follow-up that
 answers it; its return lists it in that layout, and you write no
 separate copy. A coordinated dispatch's calls are in its ledger. The landing
 summary quotes each call no rule settled from those returns and that
-ledger and gives the count of the rest. The landing yes covers the calls
+ledger, with all its lines, and gives the count of the rest. The landing yes covers the calls
 shown, and still lands when the human overrules one with it: you file
 the follow-up. A call never shown at landing keeps the need for the
 human's agreement at close-out.

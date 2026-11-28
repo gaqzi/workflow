@@ -531,9 +531,17 @@ where the agent's suggestion is already aligned with me most of the
 time". Without the grant nothing changes.
 
 **Calls taken are shown before landing (wf-3srb).** One layout, in
-`calls.md`, a worker's return and a coordinated dispatch's ledger: the
-full three lines for a call no rule settled, one `Source:` line for a
-rule-settled one, with or without the grant. A worker stops and asks as
+`calls.md`, a worker's return and a coordinated dispatch's ledger,
+headed `## <story id>: <the decision taken>`, one rule in a decision
+title's form, never the question: for a call no rule settled,
+`Impact:`, `Rests on:` (a goal sentence verbatim with its story or
+epic, or `no goal sentence, the recommendation only`), `Example:`,
+`Asked:`, `Why:` and `Source: no rule`; one `Source:` line for a
+rule-settled one, with or without the grant. No other heading sits
+inside an entry, so a folded view shows one line per call (wf-cote;
+the user: "The heading should be the outcomes so I can quickly see
+what was decided", "the sentence here should be in the same format as
+the decision bead titles"). A worker stops and asks as
 before; majordomo hands each call it takes back to the worker, with
 its why, in the brief or follow-up that answers the question, the
 worker's return lists it with the rule-settled calls, and majordomo keeps no separate copy, so a call is quoted once. The landing
@@ -542,6 +550,27 @@ covers only calls so shown, and majordomo files a follow-up for one the
 user overrules with it. The user: "my fear
 overall is that I just accept what the agents say without ever
 looking". Untested by eval.
+
+**A question the goals settle is answered, not asked (wf-egv1,
+wf-cote).** A dispatcher's question, or one a coordinated dispatch
+sends up, is answered by the session, grant or not, when one option
+follows from a quoted goal sentence (the epic's or story's description
+or acceptance) and each other option contradicts a quoted goal
+sentence, a tenet, a decision or a ruling. A recommendation, a note or
+a comment alone settles nothing, so the answer can be checked at
+landing against the sentence it quotes. It is sent marked `(taken from
+the goals "<goal sentence>", not the user's)`, with its call entry on
+the lines after so the dispatcher records what the user was shown, and
+recorded as a call, never a ruling. The ruling-bead search runs before
+the answer, and a scout checks the project's decisions and rules, so
+the clash check needs no read the session's boundary forbids. Kept-list kinds, the landing question and an option
+that clashes with a project rule are still asked. On a notice the
+session reads the new entries and the epic's and stories' text itself
+and ends the turn with the answers in the call layout, the questions
+put, and "Open for you:". The user: "for each question coming in,
+review them, and if the answer is clear from the goals set then answer
+it for me and tell me what you responded. If it's unclear then ask
+me". Untested by eval.
 
 **Agents commit on the branches the workflow creates without asking;
 landing and pushing follow the project (decision wf-lhp).** Commits,
@@ -904,8 +933,7 @@ record or breaks the matching of the user's yes; the title goes in the
 sentence around them. An id is always written in full, never a
 shortened suffix such as "5.3", in messages and record text alike (a ruling
 taken under the user's OK). The title goes in the sentence around a
-fixed string when there is one; the notice turn's line has none and
-takes no title. Naming both beads of a ruling conflict, and a
+fixed string when there is one. Naming both beads of a ruling conflict, and a
 match found by the scout, carry id and title. Consistent with the
 hand-off, which names a bead by id and title. Evidence: rule F5 of the
 judgement review (rules-crosscheck.md, count 6, mostly about what a
@@ -1060,8 +1088,9 @@ the brief fields in order.
 
 **A status question about an epic run by a dispatcher is answered per
 epic from `script/dispatch-status`, never a ledger; a notice from a dispatcher gets no turn
-text beyond the "Open for you:" list, so the human sees results and
-decisions, not the coordination.**
+text beyond the answers taken from the goals, the questions put and the
+"Open for you:" list, so the human sees results and decisions, not the
+coordination.**
 
 **An answer to a listed question goes to its dispatcher by its socket address,
 and majordomo changes no file.** The answer is sent as
@@ -1417,6 +1446,13 @@ see past a readiness worker the session waits on.
   it was wrong both ways (wf-poqt). The restore is reviewed only, since
   no single prompt reproduces a stopped dispatcher; what is untested is
   under Open questions.
+- Answering a dispatcher's question from the goals and the
+  decision-headed call layout (wf-egv1, wf-cote) are reviewed only:
+  they show over several turns (a notice, an answer, a landing), so no
+  single prompt reproduces them. Untested: that the session tells a
+  settled question from one the goals leave open, and writes headings
+  as decisions. Real use confirms it at the next dispatcher notice and
+  landing.
 - The example on an ask away from its context (wf-01ml) is reviewed
   only: the defect shows over several turns, an ask relayed a message
   or hours after its point came up, so no single prompt reproduces it.
@@ -1572,8 +1608,9 @@ see past a readiness worker the session waits on.
   evals that grade a coordinator-in-session dispatch
   (dispatch-pause-wakeup, dispatch-pause-week, dispatch-scope-question
   and similar) describe a dispatch that still holds for every request
-  but an epic start. The answer-from-status path and the notice turn (only the "Open for
-  you:" list) are likewise checked only by real use.
+  but an epic start. The answer-from-status path and the notice turn
+  (answers taken from the goals, questions put, the "Open for you:"
+  list) are likewise checked only by real use.
   So is the answer path: that a SendMessage to a socket address
   reaches a `--bg` dispatcher, and that the dispatcher acts on the message.
 - Untested: the land request round trip (the reply to it, the

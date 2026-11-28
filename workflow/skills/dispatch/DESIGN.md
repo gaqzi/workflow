@@ -171,10 +171,10 @@ the time". Without the line nothing changes. Untested by eval.
 **A case the story's why settles is a call, not a question.** A case
 the acceptance leaves open that the story's stated why settles is
 taken as a call and listed at landing, grant or not, unless it is a
-kind the grant keeps; it is written as a call no rule settled, its Why
-quoting the story's why, so the landing entry quotes it. An answer
-majordomo sends marked as taken under the user's OK is written the
-same way, never as a ruling, so close-out files no agent answer as
+kind the grant keeps; it is written as a call no rule settled, its
+`Rests on:` quoting the story's why, so the landing entry quotes it.
+An answer majordomo sends marked as taken under the user's OK or taken
+from the goals is written the same way, never as a ruling, so close-out files no agent answer as
 the user's. The user asked
 why such a question was raised when it was squarely in line with the
 story (wf-bmqh, wf-5t4u; user picked this, ruling wf-cj8d). Untested
@@ -183,8 +183,9 @@ by eval.
 **Every call taken without the user is listed where the landing
 question is (wf-3srb).** A dispatcher writes each call it took, rule
 settled or taken under the grant, to `calls.md` beside `questions.md`:
-in full (`Taken:`, `Why:`, `Source: no rule`) when no rule settled it,
-one `Source:` line when one did. A dispatch with no dispatcher writes
+in full (`Impact:`, `Rests on:`, `Example:`, `Asked:`, `Why:`,
+`Source: no rule`) when no rule settled it, one `Source:` line when
+one did. A dispatch with no dispatcher writes
 every call, rule-settled ones included, into its ledger in the same
 layout and with the same `call` line, grant or not, so majordomo's
 landing summary has them to quote and count. A rule-settled call is a
@@ -198,8 +199,8 @@ entry not marked as taken under the grant, or a closed bead labelled
 `ruling`, never a `call` line, because
 a dispatcher loads neither majordomo nor worker.md where those
 safeguards otherwise live; pacing and ordinary running are not calls. The `Land wf-X on
-main?` entry names the path, quotes the calls no rule settled and
-counts the rest, so the user sees what was decided for them before the
+main?` entry names the path, quotes the calls no rule settled with all
+their lines and counts the rest, so the user sees what was decided for them before the
 yes. The yes covers only a call so quoted, including one quoted in
 majordomo's landing summary and the rule-settled calls counted there:
 "Raise the rulings" asks no separate agreement for it, and still asks
@@ -214,6 +215,21 @@ rulings so they're clearer", and the answer is a new ruling bead. Each entry has
 because "Raise the rulings" reads the ledger, not `calls.md`. The user:
 "my fear overall is that I just accept what the agents say without
 ever looking". Untested by eval.
+
+**A call is headed with the decision, not the question (wf-cote).**
+A `calls.md` entry's heading is `## <story id>: <the decision taken>`,
+one rule that reads alone, in a decision title's form; under it, for a
+call no rule settled, `Impact:`, `Rests on:` (a goal sentence quoted
+verbatim with its story or epic, or `no goal sentence, the
+recommendation only`), `Example:`, `Asked:`, `Why:` and `Source: no
+rule`. No other heading sits inside an entry, so a folded file shows
+one line per call. A goal sentence is one of the epic's or story's
+description or acceptance. The layout is stated here as well as in
+majordomo and worker.md because a dispatcher loads neither. The user:
+"The heading should be the outcomes so I can quickly see what was
+decided because that's what I care about, and what the impact of that
+decision is intended to be", and "the sentence here should be in the
+same format as the decision bead titles". Untested by eval.
 
 **The implementer's report ends with what it assumed, left unchecked or
 cut (wf-ejf).** `## Assumed, unchecked, cut` is the report's last
@@ -1195,6 +1211,11 @@ defects that the close-out rules answer.
   only over several turns of a dispatch (a return, a ruling, a
   resume), so no single prompt reproduces it and no eval run was made.
   Real use checks it.
+- Untested, checked by review only: the decision-headed `calls.md`
+  layout and recording an answer taken from the goals (wf-cote). They
+  show only over several turns (a question, majordomo's answer, a
+  landing entry), so no single prompt reproduces them and no eval run
+  was made. Real use checks them.
 - Untested, checked by review only: replacing an implementer lost on a
   dispatcher's restart (wf-poqt). No single prompt reproduces a stopped
   dispatcher session, so no eval run was made. Whether `claude respawn`

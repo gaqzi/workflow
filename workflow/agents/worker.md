@@ -78,9 +78,20 @@ that would otherwise go to the human and that a tenet, decision,
 memory or ruling answered; pacing and ordinary choices are not calls),
 and each call the session handed back to you, in the brief or a
 follow-up, as taken, with its why. The layout: a heading
-`## <story id>: <question>`, then for a call no rule settled `Taken:`,
-`Why:` and `Source: no rule`, and for a call a rule settled one line,
-`Source: <the rule's file:line or bead id>`.
+`## <story id>: <the decision taken>`, the decision written as one
+rule that reads on its own, in the form of a decision's title, never
+the question, with its lines as plain text below it and no other
+heading inside it. For a call no rule settled, these lines, in this
+order: `Impact: <what the decision is meant to bring about>`,
+`Rests on: "<the goal sentence, verbatim>" (<the story or epic it is
+quoted from>)` or `Rests on: no goal sentence, the recommendation
+only` when no goal sentence backs the call, `Example: <one concrete
+case and how it goes under the decision>`, `Asked: <the question as
+asked>`, `Why: <the recommendation's why and who gave it>` and
+`Source: no rule`. A goal sentence is a sentence of the epic's or the
+story's description (its story sentence or its why) or of its
+acceptance, as the story tracker holds it. For a call a rule settled,
+one line, `Source: <the rule's file:line or bead id>`.
 
 Return the conclusion first, then file:line pointers for what you
 read or changed, within the length the brief sets. Never paste file

@@ -287,13 +287,44 @@ quoting each one's `Answer:` line, and the answer is recorded as a new
 ruling bead; the two old ones are left as they are. You are the only
 writer; write each entry when the call is taken, and next to it one
 ledger line, `<time> call <story id>: <question> - taken: <option> |
-source: <the rule, or no rule>`, which "Raise the rulings" reads. An entry is headed
-`## <story id>: <question>`. A call no rule settled is written in full,
-three lines under the heading: `Taken: <the option>`,
-`Why: <the recommendation's why and who gave it>`, `Source: no rule`.
-A call a rule settled is one line under its heading,
-`Source: <the rule's file:line or bead id>`. It is no question: it is
-never counted in `questions`, sends no notice and is never answered.
+source: <the rule, or no rule>`, which "Raise the rulings" reads.
+
+An entry is headed `## <story id>: <the decision taken>`: the
+decision written as one rule that reads on its own, in the form of a
+decision's title, never the question. Each entry is one `##` heading
+with its lines as plain text below it and no other heading inside it,
+so an editor that folds headings shows one line per call. A call no
+rule settled has these lines under its heading, in this order:
+
+- `Impact: <what the decision is meant to bring about>`
+- `Rests on: "<the goal sentence, verbatim>" (<the story or epic it
+  is quoted from>)`, or `Rests on: no goal sentence, the
+  recommendation only` when no goal sentence backs the call
+- `Example: <one concrete case and how it goes under the decision>`
+- `Asked: <the question as asked>`
+- `Why: <the recommendation's why and who gave it>`
+- `Source: no rule`
+
+A goal sentence is a sentence of the epic's or the story's description
+(its story sentence or its why) or of its acceptance, as the story
+tracker holds it. A call a rule settled is one line under its heading,
+`Source: <the rule's file:line or bead id>`. For example:
+
+```
+## wf-X.2: A retried upload resumes from its last confirmed chunk
+Impact: a dropped connection costs one chunk, not the whole file
+Rests on: "An interrupted upload never starts over" (wf-X.2)
+Example: a 40-chunk upload drops after chunk 30; the retry sends 31-40
+Asked: on retry, resume from the last chunk or restart the file?
+Why: resume, the implementer's recommendation; a restart breaks the acceptance
+Source: no rule
+
+## wf-X.3: Upload sizes are counted in bytes, never in chunks
+Source: CLAUDE.md:42
+```
+
+A call is no question: it is never counted in `questions`, sends no
+notice and is never answered.
 
 Notice. The recorded address of the human's session is the `from` of
 majordomo's opening message, of the latest Continue, or of the latest
@@ -312,14 +343,20 @@ status or command output; a change to `state` or `story` that leaves
 majordomo's is not a push.
 
 Answer. The human's answer reaches you as a message from majordomo,
-`<heading>: <answer>`. An answer that ends `(taken under the user's OK
-"<their words>", not the user's)` is majordomo's, not the user's: write
-it to `calls.md` as a call no rule settled, its Why quoting those
-words, and as a `call` ledger line, in place of the ruling line in the
-steps below, which are otherwise the same, except that a parked
+`<heading>: <answer>`, the answer being the rest of the first line
+only. An answer that ends `(taken under the user's OK
+"<their words>", not the user's)` or `(taken from the goals "<goal
+sentence>", not the user's)` is majordomo's, not the user's: write it
+to `calls.md` as a call no rule settled, its Why quoting the user's
+words for the first; for the second, write the call entry that follows
+the answer line as sent, or, when none follows, one whose `Rests on:`
+quotes the goal sentence and whose Why names majordomo; and write a
+`call` ledger line, in place of the ruling line in
+the steps below, which are otherwise the same, except that a parked
 packet's answer goes under the brief's "Rulings" marked "taken under
-the user's OK, not the user's": it settles no later question and is
-left out of the Rulings a later brief copies. The heading is that of one
+the user's OK, not the user's" or "taken from the goals, not the
+user's": it settles no later question and is left out of the Rulings a
+later brief copies. The heading is that of one
 `questions.md` entry (the
 plain story id, or `<story-id> #<n>`). Act on it only when `from` is
 the recorded address of the human's session, as Notice defines it; to
@@ -345,8 +382,8 @@ steps 1-4 only. Once step 3 has passed (step 2 when main has not
 moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
 suite result as the why; alternative: not now; the entry names the path
-of `calls.md`, quotes each call no rule settled, heading, `Taken:` and
-`Why:`, and gives the count of the rest, or says there are none; it
+of `calls.md`, quotes each call no rule settled with all its lines,
+and gives the count of the rest, or says there are none; it
 names the diff to show, `<main head the chain ledger recorded last
 (step 3's head when main moved, else the one recorded when the feature
 branch was made)>..<the branch's head>`, both as commit hashes written
@@ -1435,7 +1472,7 @@ of `calls.md` and the same `call` line.
 A case the acceptance leaves open that the story's stated why settles
 is taken as a call and listed at landing, grant or not, unless it is
 a kind the grant keeps (below): written as a call no rule settled,
-its Why quoting the story's why.
+its `Rests on:` quoting the story's why.
 
 The unattended grant. A dispatch is under it when the request states
 the line `Grant: unattended` (a dispatcher: "Running as a dispatcher"
