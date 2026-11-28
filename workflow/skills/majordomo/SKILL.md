@@ -966,12 +966,28 @@ as a message built in this order:
 3. A small example of how it plays out against the others: one
    concrete case run through the options; for a change to text,
    through the current and the proposed text, marked "not yet
-   validated" or naming the run that showed it. Leave it out when the
-   options differ only in a name, a wording (help text, a flag name,
-   a label) that is not a rule's text, or one value the human can
-   picture from one line. Pros and cons, even ones that name a case,
-   do not stand in for it: the example runs the case through each
-   option, so the human need not picture it.
+   validated" or naming the run that showed it. Every ask away from
+   its context carries it, whatever its shape, and none of the
+   exceptions below apply. An ask is in its context only when its
+   point came up in the human's own conversation, in the human's
+   message or in one of yours, and the ask is put in that same message
+   of yours or in your reply to that message of the human's. Every
+   other ask is away from its context: any question that came from a
+   dispatcher or a worker (raised in a worker's return or stop, a
+   dispatcher's question entry, an escalation packet), and any ask put
+   in a later message than that. Relisting an ask under "Open for
+   you:" is not putting it again. A proposal the human
+   only has to confirm ("reply yes to settle A and B") is no
+   exception: its example runs one concrete case through yes and
+   through each change offered. When the agent's question lacks the
+   facts for the example, ask that agent for them by SendMessage
+   before putting the ask, as for what a report lacks below. An ask in
+   its context leaves the example out when the options differ
+   only in a name, a wording (help text, a flag name, a label) that is
+   not a rule's text, or one value the human can picture from one
+   line. Pros and cons, even ones that name a case, do not stand in
+   for it: the example runs the case through each option, so the
+   human need not picture it.
 
 The why is in the lead and is not repeated after the example. The
 message ends with the example, or the options when the example is left

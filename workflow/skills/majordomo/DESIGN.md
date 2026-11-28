@@ -798,10 +798,23 @@ now or as a follow-up is not two options), then a small example of one
 concrete case run through the options. For a change to text the case
 runs through the current and the proposed text, marked "not yet
 validated" or naming the run that showed it: an example the session
-reasoned out reads as tested when it was not (wf-lwo). The example is
-left out when the options differ only in a name, a wording (help text, a flag name, a label) or one value the
-user can picture from one line; a rule's text is never such a wording,
-since a reworded rule changes what an agent does. Pros and cons never
+reasoned out reads as tested when it was not (wf-lwo). Every ask away
+from its context carries the example, whatever its shape, a proposal
+the user only has to confirm included (its case runs through yes and
+each change offered): any question from a dispatcher or a worker, and
+any ask put later than the message its point came up in or the reply
+to it. Relisting under "Open for you:" is not putting it again. The
+user answers while doing several things, or hours after the point came
+up, and cannot tell what a one-line proposal asks without rebuilding
+its context (wf-01ml). When the agent's question lacks the facts, the
+session asks that agent first, as for a report's gaps. Only an ask in
+its context, in the user's own conversation, leaves the example out
+when the options differ only in a name, a wording (help text, a flag
+name, a label) or one value the user can picture from one line: the
+user does not want it every time (wf-01ml). The away-from-context
+rule is untested by eval. A rule's
+text is never such a wording, since a reworded rule changes what an
+agent does. Pros and cons never
 stand in for the example, even when they name a case: a user given
 options without it asked "can you give examples to it?" (H0080,
 bjornstack 2026-11-17). The why leads, in the
@@ -1404,6 +1417,12 @@ see past a readiness worker the session waits on.
   it was wrong both ways (wf-poqt). The restore is reviewed only, since
   no single prompt reproduces a stopped dispatcher; what is untested is
   under Open questions.
+- The example on an ask away from its context (wf-01ml) is reviewed
+  only: the defect shows over several turns, an ask relayed a message
+  or hours after its point came up, so no single prompt reproduces it.
+  Untested: that the session tells in-context asks from away ones and
+  gives the away ones an example. Real use confirms it when the next
+  ask the user gets away from its context carries an example.
 - Do not run a dispatch through a runner worker: it is forced to hand
   back while its children run and its resume by id fails in the
   sandbox, and its reports reach the session anyway (wf-jdc; evidence
