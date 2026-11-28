@@ -410,9 +410,8 @@ first git step compares HEAD with Base and runs `git reset --hard`
 only when they differ; a refused reset is `BLOCKED` with git's message.
 The coordinator runs no git inside a story worktree (no `cd`, no `git
 -C`, which the harness refuses from an isolated session); it reads the
-report and ledger there with the Read tool and cleans up with plain
-`git worktree remove` and `git branch -d` that name the worktree or
-branch (Land a story). In the user's own session the feature's
+report and ledger there with the Read tool and cleans up with the
+script's one call (Land a story). In the user's own session the feature's
 worktree stays the coordinator's, made from main with `git worktree
 add` under `.claude/worktrees/` (`feature-<feature-branch>`); a
 dispatcher's is its own (next entry). Evidence:
@@ -420,7 +419,7 @@ spike notes in tmp/judgement-review-2026-11/ (spike-worktree-flow.md,
 spike2-part1.md), inferred from them, not run from a dispatcher.
 
 **A dispatcher works in its own feature worktree (wf-r03q.4).** Its
-merges, rebases and cleanups pass inside the sandbox only in a worktree
+merges and rebases pass inside the sandbox only in a worktree
 that its own session made or entered through Claude Code, so it
 enters one instead of making a plain `git worktree add` one: `EnterWorktree` with `name` `<feature-name>` for a new
 feature (`.claude/worktrees/<feature-name>`, branch
@@ -457,28 +456,19 @@ Evidence: spike2-part1.md steps 1, 2, 5
 and 6, spike2-part2.md steps 2 to 7, inferred from them, not run
 through a real dispatch.
 
-**A dispatcher removes its own feature worktree once main holds the
-feature (wf-r03q.5).** After Closing out has deleted the ledger
-directory (the removal deletes the directory that holds it), the
-dispatcher runs `ExitWorktree` `keep`, then from the main checkout,
-each as its own call, `git worktree unlock`, `git worktree remove` and
-`git branch -d`, and only then sends the final report, which lists a
-failed command and each after it as cleanup lines. The user: "I do want
-this built because I want to remove the retries so things run
-smoother. I want the process to be made clear and explicit." Choices:
-`ExitWorktree` `remove` is not used, since it refuses a worktree the
-session adopted and one path for both cases is clearer; `-d`, never
-`-D`, so git refuses a branch main does not contain, and no `--force`;
-the unlock is part of this removal because Claude Code locks the
-worktree, so "no unlock" in Cleanup the sandbox denies stands for every
-other worktree. Only a dispatcher in its feature worktree
-does this; an old-style one at the project root removes in step 8. The
-re-entry check covers "main landed" and ends with the removal. Output
-Land a story counts as passed counts here too, and any other refusal is
-a cleanup line, never a question. Land the feature step 8 keeps the plain removal for the
-user's own session, which majordomo's worker landing follows. Evidence:
-spike2-part2.md (keep, then unlock, remove, prune and branch delete
-pass in the sandbox), inferred from it, not run through a real dispatch.
+**A dispatcher leaves its feature worktree's removal to the coordinator
+(wf-r03q.5, wf-ln1x.2).** After Closing out has deleted the ledger
+directory, the dispatcher writes `cleanup-landed worktree-<feature-name>`
+(this skill's script, by absolute path) as a cleanup line in the final
+report, and the coordinator runs it. The user: "I do want this built
+because I want to remove the retries so things run smoother. I want the
+process to be made clear and explicit." The script refuses to remove the
+worktree it runs from (exit 2), and a dispatcher stands in its feature
+worktree, so it cannot remove its own; a line for the coordinator is the
+only way the removal is one call with no ask. Only a dispatcher in its
+feature worktree writes the line; an old-style one at the project root
+cleans up in Land the feature step 8. A feature that has not reached main
+gets no line.
 
 **A denied permission-list widening goes up, never around
 (wf-0hw; wf-r03q.2).** The auto-mode classifier judges an agent's own
@@ -904,114 +894,76 @@ recorded as ruling beads in a project with `.beads/`, so a later
 question can be searched against them. The constant is that decisions
 flow to the human.
 
-**Cleanup the sandbox denies waits for "land the plane".** The sandbox
-can deny removing a worktree or deleting a branch (it blocks deleting
-under `.git/worktrees`). The coordinator builds no workaround (tenet
-6), with one exception: a story worktree that git reports locked (an
-agent worktree may stay locked while its agent can still be resumed)
-is unlocked, only after `git worktree remove` refused with "cannot
-remove a locked working tree", and removed again. Outcomes that are
-not denials: an unlock printing "is not locked", a remove exiting 128
-with "is not a working tree", a `git branch -d` saying "not found" (all
-passed), and a `git branch -d` printing "could not lock config file
-.git/config" while `git branch --list` prints nothing (the branch is
-gone). A remove that deleted the directory but was denied on
-`.git/worktrees/<name>` leaves `git worktree prune` as the one cleanup
-line; an unlock that fails any other way is a cleanup line, with the
-remove and branch delete after it. A dispatcher's run is unattended, so it does not retry outside
-the sandbox itself: no one is at the permission prompt that retry
-would reach. A coordinator in the user's own session retries once
-outside the sandbox through that prompt and writes the line only when
-the user refuses (tenet 6, majordomo). Whenever the line is written,
-the coordinator writes the exact command, bare and run from the main
-checkout, to the chain ledger, and runs it on "land the plane" (decision
-wf-zs6). The human ruled that the phrase is the approval for that
-cleanup, a run outside the sandbox included, so no separate ask
-follows, for a line that passes a check the coordinator makes before
-it runs it. The ledger and the report are written by agents in
-worktrees, and a line in a file does not show who wrote it; no ledger
-or record survives close-out to check a line against. So the check
-judges the line: one bare command in one of four forms, no flag and
-no `..`, every operand matching `[A-Za-z0-9._/-]+` and not starting
-with `-`. That form check keeps a line to one command with no
-injected option. What guards each form beyond it:
-- `git worktree remove <path>`, the path under `.claude/worktrees/`:
-  git refuses a locked worktree and one with modified or untracked
-  files, but removes an unlocked, clean one with its ignored files
-  (`.dispatch/` ledgers and reports, `.env`, `.venv`), which git
-  cannot recover. A feature worktree made with `git worktree add -b`
-  is not locked, so a forged remove could take another epic's
-  unlanded feature and its fix-round ledger. The form check is the
-  guard, by path. A story's worktree, `.claude/worktrees/agent-<hex>`,
-  passes: git refuses a live agent's worktree because Claude Code
-  locks it, and a story's worktree ledger is copied to the story
-  ledger before its removal, so a forged line can take only
-  a finished agent's leftovers. Its branch is not checked, since
-  landing may rewrite it. Any other path is a feature worktree, and
-  its checked-out branch must already be in main, so a forged line
-  cannot touch an unlanded feature; a detached HEAD, with no branch to
-  check, fails. That branch name comes from git, not the line, and git
-  allows `$`, `;` and backticks in one, so it must match the operand
-  rule before it goes into `git merge-base`. A dispatcher removes its
-  feature worktree only once main holds it, and a story's lines wait
-  until its feature reaches main, recorded with the feature when
-  written, so no question reaches the user in the normal case. Open
-  risks of the path carve-out, from the user's guard-by-path ruling:
-  it relies on Claude Code keeping an idle implementer's worktree
-  locked between rounds until the story lands, which nothing
-  confirms; if it does not, a forged remove line takes an idle,
-  unlanded story's worktree with its uncopied `.dispatch/` ledger,
-  though its commits survive on its branch. And a parked
-  story (`NEEDS_DECISION`, unlanded) has a finished, unlocked agent
-  worktree whose ledger is not yet copied, which a forged line can
-  take the same way.
-- `git branch -d <branch>`: git refuses a branch not merged into the
-  checked-out main and a branch a worktree has checked out. A story
-  branch that landing rewrote is refused as not fully merged, and the
-  refusal goes to the user, never to a force.
-- `git worktree prune`: git drops only the records of worktrees whose
-  directories are already gone.
-- `git update-ref -d refs/heads/<B1> <S1>`: git refuses only when B1
-  has moved off S1, and whoever forges the line can read B1's sha, so
-  git guards nothing here. The form check is the guard: `<B1>` must
-  match `worktree-agent-[0-9a-f]+`, the branch Claude Code gives an
-  isolated agent's worktree, so main, feature and story branches
-  never pass; and no worktree in `git worktree list --porcelain` may
-  have B1 checked out, so a live agent's branch does not pass. A
-  prune line a fork left for W1 was written before the update-ref
-  line and runs first, dropping W1's record, so a real line passes.
-  What a forged line can still delete is the branch of an agent
-  worktree already removed, with its reflog; its commits stay as
-  unreachable objects until git's garbage collection prunes them.
-  The delete is update-ref, not a deferred `git branch -D`, which
-  would force-delete unmerged work; at landing it deletes B1 whether
-  or not a worktree still holds it, so it never waits for a prune.
-- `git worktree unlock <path>` never passes. Claude Code locks a live
-  agent's or dispatcher's worktree, and that lock is what makes git
-  refuse to remove it. A forged unlock and remove of the same path
-  would delete another session's live worktree with its ignored files
-  (`.dispatch/`, `.env`, `.venv`), which git cannot recover. An unlock
-  line goes to the user like any failing line, with the remove and
-  branch delete after it for the same worktree: run alone, the remove
-  would meet the lock and ask the user a second time.
-A failing line is shown to the user verbatim with the reason and runs
-only on their yes. A command git refuses only because
-an earlier one was denied (the branch is still checked out) or a harness lock is held is
-written the same way; any other refusal goes to the user, never to a
-force. The lines run with main checked out, so a story branch's line
-waits while its feature is off main: `git branch -d` from main
-refuses a branch merged only into the feature branch. The line's
-`waits on <feature branch>` prefix must pass the operand rule before
-any command uses it, since a forged name such as `x$(cmd)` would run
-in the user's session. Landing usually deletes the feature branch,
-so `git merge-base --is-ancestor` cannot always tell; the final
-report's entry naming the feature under what reached main counts as
-the record, and with neither the line keeps waiting rather than run
-on a guess. The final
-report lists the commands in full, because a landed feature's ledger
-is deleted at close-out and a ledger kept only for them would read as
-an open epic to the next dispatch. Matches majordomo's rule for a
-locked worktree. Forced by wf-07w and wf-r01-bump (wf-av6).
+**Cleanup of landed work is one script, with no ask or prompt
+(wf-ln1x.2).** Every cleanup of work provably landed runs through
+`script/cleanup-landed` (wf-ln1x.1): Land a story step 3 with `--into
+<feature branch> <story branch>`, Land the feature step 8 with the
+feature branch, majordomo's landed worker with its branch, a
+dispatcher's own feature worktree as a cleanup line for the coordinator.
+The user: "my problem is that I keep being asked to repeat that I want
+cleanup to happen, when I give my approval just make it happen instead of
+reasking 3 times", and "*no* git refusals because the cleanup has to run
+outside the sandbox are allowed, I don't want to ever see them again when
+I've said 'land the plane' and cleanup. ... anything that has landed and
+provably is on main can be cleaned up and it will be". Their picks, "t3:
+a, this sounds good" and "t13: sure": a script that runs outside the
+sandbox through an allow entry, with the settings text shown once. This
+overrides tenet 6's retry through the permission prompt for cleanup only.
+
+What guards it is the script's proof, read before any write: the
+branch's head is an ancestor of the target (`--into`), or of main, or
+rebased or squashed onto main; it never forces, deletes with
+`git update-ref -d` on the sha it proved, and unlocks only a lock whose
+pid is gone. So the "land the plane" check weighs neither a worktree
+path nor a branch's name: it checks only the form. A line passes only as the
+script's own absolute path with an optional `--into <branch>` and branch
+operands, the B1 `git update-ref -d` form (B1 matching
+`worktree-agent-[0-9a-f]+`, checked out nowhere, S1 a 40-hex sha), or
+`git worktree prune`; every operand matches `[A-Za-z0-9._/-]+`, does not
+start with `-` and holds no `..`. A forged line can name only a branch the
+script proves landed. Open risk, not accepted: a branch with no commits
+of its own, such as another session's freshly made feature worktree, is
+an ancestor of main and counts as proven, and git does not lock a
+worktree made with `git worktree add -b`, so a forged line could remove
+it with its ignored files. The user, asked about it: "yes to suggestion,
+it's probably someone elses so don't remove it." Follow-up wf-95h7 (keep
+a worktree that holds ignored files out of cleanup-landed unless told to
+remove it) covers it. Accepted risk: the script, run outside the sandbox with no
+prompt, executes what the repo's git config tells git to run (it needs
+write access to `.git/worktrees/<name>/` or the repo config). The user,
+asked about it: "a" (ruling bead wf-orfh). The check names the script's path,
+since a ledger a worktree agent wrote could name another file called
+`cleanup-landed`.
+
+Outcomes: `removed` and `gone` pass silently; `in-use` is a cleanup line
+tried again at "land the plane" and goes to the user once if still in
+use; `unproven`, `refused` and exit 2 go to the user once with the
+script's output and the same call is not retried in the session (a
+retry cannot change the proof). Any version folder of this
+skill's script passes the check, since a line a dispatcher wrote under
+one plugin version is run by a coordinator on another. A `blocked` line
+(the script's own probe found a directory it must write unwritable, as it
+is until the settings are in) is a blocked call: a cleanup line and
+Settings, once, never a question. A call is one `--into` per call: all
+feature branches in one call with none, one call per feature for its
+story branches. At "land the plane" every cleanup line runs without `--into` (the user's
+ruling, wf-pydy), so it is proven against main, the check applies to the
+line as run, and a story not on main comes back `unproven` and is asked
+once. A fork's remove and unlock
+(Fork a fresh implementer) stay out of this: a failed resume, with no
+retry, since the fresh implementer needs W1 gone; so do B1's
+`git update-ref -d` and the bare `git worktree prune` line.
+
+A dispatcher runs the script itself; a coordinator in the user's session
+never retries it outside the sandbox through a prompt. A blocked or
+prompted call is a cleanup line, and the Settings, once section tells the
+user the entries, as rex-review's does: `{"sandbox":{"excludedCommands":
+["P","P *"]},"permissions":{"allow":["Bash(P)","Bash(P *)"]}}`. An
+excluded command matches only when nothing is chained to it, so every
+call is bare. Once the settings are in, the call runs outside the sandbox
+from its first try; until then the script's probe writes nothing and
+prints `blocked`, so a worker's worktree is never half-deleted (wf-ah7). The text
+never edits settings.
 
 **Agents open with the facts of their job.** Each file in
 workflow/agents/ states in its opening paragraph that the agent does
@@ -1273,14 +1225,14 @@ defects that the close-out rules answer.
   dispatch (wf-cqu, wf-49j), so no single prompt reproduces it.
 - Inferred from spikes, untested from a dispatcher that used
   EnterWorktree (wf-r03q.2): the story implementer's isolated worktree,
-  its reset onto Base, the fast-forward of its branch into the feature
-  worktree, the remove, unlock and `git branch -d` cleanup, and the
-  config-lock output that still deletes the branch. A worktree of an
-  agent still resumable was listed locked once; whether the unlock
-  works from a dispatcher is not known.
-- Untested, checked by review only: handing denied worktree and
-  branch cleanup to "land the plane". The denial needs the real
-  sandbox and real git, which no single eval prompt reproduces.
+  its reset onto Base and the fast-forward of its branch into the feature
+  worktree.
+- Untested, checked by review only: cleanup through the script with no
+  ask or prompt (wf-ln1x.2). The defect shows only across a landing and
+  "land the plane" in the real sandbox with the user's settings, so no
+  single prompt reproduces it and no eval ran. The bead stays
+  awaiting-use until the user says a landing ran with no cleanup ask or
+  prompt.
 - Untested, checked by review only: handing a denied permission-list
   widening up (wf-0hw). The denial needs the real permission
   classifier, which no single eval prompt reproduces.
@@ -1319,11 +1271,18 @@ defects that the close-out rules answer.
 
 ## Open questions
 
-- Untested, checked by review only (wf-r03q.5): keep plus plain removal
-  by the session that made the worktree, `git branch -d` printing the
-  config-lock error after it, and the removal by a restored dispatcher
-  that adopted the worktree. A failure leaves a cleanup line, not lost
-  work.
+- Unchecked (wf-ln1x.2): a dispatcher's feature worktree is locked by
+  Claude Code, and the script treats a lock as live unless its reason
+  names a dead pid. The coordinator runs the line after the dispatcher's
+  session ended, so the pid should be dead; if the lock still reads live,
+  every dispatcher-run epic ends `in-use`, a retry and one ask. The first
+  real run checks it. The same risk applies to story worktrees and lands
+  on every story: Land a story step 3 runs while the session that owns
+  Claude Code's agent lock may still be alive, and the script treats a
+  lock whose pid is alive as `in-use`, so step 3 may leave a cleanup line
+  per story. Evidence: in the wf-ln1x dispatch, removing a landed story's
+  worktree was refused as locked with the reason "claude agent
+  agent-a7aa16765ba9e814d (pid 28423 ...)" after its agent had returned.
 - Untested, checked by review only (wf-r03q.4): a dispatcher entering
   its feature worktree, adopting one by path after a stop, a respawned
   session going on in it, and the launch with `--settings`. The first

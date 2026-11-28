@@ -122,7 +122,7 @@ story argument. Every other
 dispatch is unchanged.
 
 Feature worktree. A dispatcher works in its feature worktree and never
-in the main checkout, so its merges, rebases and cleanups pass inside
+in the main checkout, so its merges and rebases pass inside
 the sandbox. The worktree is `.claude/worktrees/<feature-name>` on
 branch `worktree-<feature-name>`, and its ledger directory is
 `.dispatch/<feature-name>/` inside it. Every `.dispatch/` path in this
@@ -130,9 +130,7 @@ skill is relative to where you stand, which for a dispatcher is that
 worktree, and "your own checkout" and "the feature branch's worktree"
 are the same place. Run every `git` command as one plain command per
 Bash call, in that worktree only: no `cd`, `;`, `&&` or `-C`, which the
-harness refuses from a pinned session. The one exception is the
-removal at the end of Closing out, which runs from the main checkout
-once the worktree is left. The worktree is entered before
+harness refuses from a pinned session. The worktree is entered before
 any file is written, Set up step 1 included, in this order:
 
 1. Note the working directory you start in: it is the project root,
@@ -184,8 +182,8 @@ that a stop happened, and any message may find the session outside the
 worktree. Before acting on every answer, land request, "main landed",
 Continue, Re-address or pause's wake-up, run `pwd`; when it does not
 print the worktree's path, run `EnterWorktree` with that `path`. The
-check ends with Closing out's removal of the worktree: a message after
-it gets no `pwd` and no `EnterWorktree`.
+check ends with Closing out's final report: a message after it gets
+no `pwd` and no `EnterWorktree`.
 
 Your ledger path, the one Continue and Re-address compare, is the
 absolute path of `ledger.md` in `.dispatch/<feature-name>/` of that
@@ -430,8 +428,8 @@ last reported ready to land, when the feature ledger records one; if
 not, reply that it does not match and change nothing. Then write state
 `landed`, run Land the feature steps 7-9
 with `<head>` as main's new head, skipping step 6, then close out, which
-ends by removing the feature worktree; the final report is your reply
-to that message, sent after the removal.
+ends with the cleanup line for the feature worktree; the final report is
+your reply to that message.
 
 Continue. A message "continue wf-X from <ledger path>" from majordomo
 (or a start whose opening message carries that line) is a new opening
@@ -913,8 +911,8 @@ the other two are the 200,000-token case.
    - Exit 0: go on.
    - Exit 128 with "is not a working tree": passed.
    - The directory deleted but `.git/worktrees/<name>` denied: passed;
-     write the cleanup line `git worktree prune` (Cleanup the sandbox
-     denies) and go on. B1's delete at landing does not wait for it:
+     write the cleanup line `git worktree prune` (Cleanup of landed
+     work) and go on. B1's delete at landing does not wait for it:
      `git update-ref -d` deletes B1 whether or not a worktree still
      holds it, and the prune line stays open for "land the plane".
    - "cannot remove a locked working tree": in the 200,000-token case
@@ -1002,37 +1000,17 @@ When a story's review is clean:
    agent-<agentId>` to the story ledger, with this implementer's agent
    id. Skip this when that line for this agent is already there: a
    forked story's ledger holds the old implementer's line from the
-   fork, and this one's follows it. Then clean up, each as its own plain
-   command: `git worktree remove <story worktree>` from the coordinator's
-   own checkout, then `git branch -d <story branch>` in the feature
-   branch's worktree, where it is merged. A forked story's old branch
-   B1 goes next: run `git update-ref -d refs/heads/<B1> <S1>` in the
-   feature branch's worktree, with S1 the head the story ledger records
-   for the fork. Git deletes B1 only while it still points at S1, so a
-   B1 that holds other work stays. When git refuses because B1 is not
-   at S1, leave B1 and name it in the final report. A sandbox denial
-   is a cleanup line instead (Cleanup the sandbox denies). These
-   outcomes are not
-   denials and raise nothing:
-   - `git worktree remove` printing "cannot remove a locked working
-     tree": run `git worktree unlock <story worktree>`, then the remove
-     again. An unlock printing "is not locked" counts as passed. An
-     unlock that fails any other way is a cleanup line, and the remove
-     and the branch delete after it are not run and are cleanup lines
-     too. A forked story's `git update-ref -d` of B1 is independent of
-     that worktree and is still run.
-   - `git worktree remove` exiting 128 with "is not a working tree", or
-     `git branch -d` saying "not found": passed. So is `git update-ref
-     -d` of a B1 that is already gone, which exits 1 with "cannot lock
-     ref 'refs/heads/<B1>': unable to resolve reference".
-   - `git branch -d` printing "could not lock config file
-     .git/config" with `git branch --list <that branch>` printing
-     nothing: passed, no cleanup line.
-   - A remove that deleted the directory but was denied on
-     `.git/worktrees/<name>` leaves one cleanup line, `git worktree
-     prune`.
-
-   Any other denial is handled as Cleanup the sandbox denies says.
+   fork, and this one's follows it. Then, right after the fast-forward
+   and that read, clean up with one bare call, `<this skill's
+   dir>/script/cleanup-landed --into <feature branch> <story branch>`,
+   handled as Cleanup of landed work says. It removes the story's
+   worktree and branch, so nothing else is run for them. A forked story's
+   old branch B1 goes next, as its own call: run `git update-ref -d
+   refs/heads/<B1> <S1>` in the feature branch's worktree, with S1 the
+   head the story ledger records for the fork. Git deletes B1 only while
+   it still points at S1, so a B1 that holds other work stays. When git
+   refuses because B1 is not at S1, leave B1 and name it in the final
+   report. A sandbox denial of that call is a cleanup line instead.
    Record in the story ledger the commits it landed on the feature
    branch.
 4. If a runnable story of the chain remains, start it. Else, if every
@@ -1149,108 +1127,118 @@ in the human's session after the human's yes.
 8. If a fix round ran, append its implementer's ledger,
    `.dispatch/ledger.md` in the feature's worktree, to the feature
    ledger after your own lines and write one line saying so to the
-   feature ledger; skip this when that line is already there. Then, from the main checkout,
-   without `-C`, remove the feature's worktree with
-   `git worktree remove` and its branch with `git branch -d`; a denial
-   is handled as Cleanup the sandbox denies says. A dispatcher in a feature
-   worktree stands in it and runs no git in the main checkout until Closing
-   out's removal, so it removes nothing here: Closing out removes the worktree, once its
-   ledger directory is deleted. Record main's new head in the chain ledger.
+   feature ledger; skip this when that line is already there. Then, from the main checkout, remove the
+   feature's worktree and branch with one bare call, `<this skill's
+   dir>/script/cleanup-landed <feature branch>`, handled as Cleanup of
+   landed work says: all the feature branches landed at once in one call. A dispatcher in a feature
+   worktree stands in it, and the script refuses the worktree it runs
+   from, so it runs nothing here: Closing out writes the line. Record
+   main's new head in the chain ledger.
 9. Close out.
 
 Pushing and opening a pull request are the project's business and
 happen on the user's instruction or the project's instructions, not by
 default.
 
-## Cleanup the sandbox denies
+## Cleanup of landed work
 
-A cleanup is a `git worktree remove`, `git branch -d`,
-`git update-ref -d refs/heads/<B1> <S1>`, `git worktree unlock` or
-`git worktree prune` that Land a story, Land
-the feature or a dispatcher's Closing out runs. The remove and the unlock of a fork (Fork a fresh
-implementer) are no cleanups: a refusal or denial there, in a
-dispatcher or in the user's own session, is a failed resume, with no
-retry outside the sandbox, since the fresh implementer needs W1 gone.
-That is deliberate (the fork's step 3 names the one denial that is
-passed, with a prune line). When the sandbox denies one
-("Operation not permitted" or a `sandbox_violations` block), or git
-refuses one because the harness locked the worktree or an earlier
-cleanup was denied, try no other way: no `cd`, `-C`, force or unlock.
-The exceptions are the unlock of a story worktree that git reports
-locked, run only after its `git worktree remove` refused with "cannot
-remove a locked working tree", as Land a story step 3 says, and the
-unlock that is part of a dispatcher's removal of its own feature
-worktree, which Claude Code locks (Closing out).
-A dispatcher also does not run it outside the sandbox, the unlock and
-the prune included. A dispatcher's run is unattended, so no one
-is at the permission prompt that a run outside the sandbox would reach.
-A coordinator in the user's own session instead retries the cleanup,
-an unlock or prune as the others, once outside the sandbox through
-that prompt, and writes the cleanup
-line only when the user refuses it. A cleanup line is written to the
-chain ledger: the exact command, bare (an unlock or prune too), to run
-from the main checkout, a story's line with the feature branch it
-waits on (below). The lines that a dispatcher's removal of its
-feature worktree leaves go straight into the final report, the ledger
-being deleted by then.
-Then carry on. Any other refusal from git goes to the user as it is.
+Work provably on main, or on its feature branch, is removed by one
+script, `<this skill's dir>/script/cleanup-landed [--into <branch>]
+<branch>...`. The user's approval of a landing covers it, so it asks
+nothing and needs no permission prompt: Settings, once makes it run
+outside the sandbox. It proves each branch landed before it writes,
+removes the branch's worktree, deletes the branch, never forces, and runs
+from any worktree. A story's branch is proven against its feature branch
+with `--into <feature branch>`; any other branch against main. Run it as
+one bare Bash call with nothing chained to it, no `cd`, `;`, `&&`, `|` or
+`-C`, since a settings exclusion matches a call only when every part of
+it matches. Never run it from a worktree it removes: it refuses that one
+with exit 2. All feature branches landed at once go in one call, with no
+`--into`; the story branches of one feature go in one call with that
+feature's `--into`, one call per feature.
 
-The final report lists every cleanup line in full, in the order
-written, as open until "land the plane", or, for a line that waits
-(below), until its feature reaches main. When the user says that
-phrase, check that the main checkout has main checked out (if not,
-stop and tell the user), then run the lines in that order from there.
-The phrase is the user's approval for those lines, including running
-one outside the sandbox when the sandbox denies it again, so ask
-nothing more about a line that passes this check. The coordinator
-(majordomo, in the user's session) makes it before each line runs.
+The remove and the unlock of a fork (Fork a fresh implementer) do not go
+through the script: a refusal or denial there, in a dispatcher or in the user's own
+session, is a failed resume, with no retry outside the sandbox, since the
+fresh implementer needs W1 gone. That is deliberate (the fork's step 3
+names the one denial that is passed, with a prune line).
+
+The script prints one line per branch, `<status> <branch>`, with details
+on stderr. It exits 0 when every branch is removed or gone, 1 when any is
+kept, 2 when it refused its input before any write. Handle each line:
+
+- `removed` or `gone`: passes silently. Write nothing and ask nothing.
+- `in-use` (a lock holder may be alive): write the exact call for that
+  branch as a cleanup line and carry on. "Land the plane" tries it again;
+  still `in-use` then, it goes to the user once.
+- `blocked` (a directory the cleanup must write is not writable, nothing
+  written): a blocked call, handled as below.
+- `unproven` or `refused`, or exit 2: carry on, and put the branch to the
+  user once, with the script's output. The same call is not run again in
+  that session.
+
+A dispatcher has no user to put anything to: its `in-use` line, and each
+`unproven`, `refused` or exit 2 branch with the script's output, go into
+its final report.
+
+A dispatcher runs the script itself. A coordinator in the user's own
+session runs it too and never retries it outside the sandbox through a
+permission prompt. A call the harness blocks or prompts for is written as
+a cleanup line, and Settings, once is shown. So is a `blocked` line: the
+call is written as a cleanup line, not put to the user as a refusal. Try no other way: no
+`git worktree remove`, `git branch -d`, unlock, `cd`, `-C` or force.
+
+A cleanup line is written to the chain ledger: the exact call, bare. The
+line that a dispatcher's Closing out leaves goes straight into the final
+report, the ledger being deleted by then.
+
+The final report lists every cleanup line in full, in the order written,
+as open until "land the plane". When the user says that phrase, check that
+the main checkout has main checked out (if not, stop and tell the user),
+then run the lines that pass this check, in that order, from there, with
+no ask. The coordinator
+(majordomo, in the user's session) makes the check before each line runs.
 Agents in worktrees can write the ledger and the report's text, so a line
-may not be one a coordinator wrote; the check judges the line itself.
-A line passes only when it is one bare command exactly in one of
-these four forms, with no flag and no `..`:
-- `git worktree remove <path>`, with `<path>` the full path of a
-  worktree under `.claude/worktrees/`, and either:
-  - `<path>` is a story's worktree, ending
-    `.claude/worktrees/agent-<hex>` (`[0-9a-f]+`, the name Claude Code
-    gives an isolated agent's worktree); or
-  - the branch that `git worktree list --porcelain` shows checked out
-    at `<path>` matches the operand rule below, checked before that
-    branch goes into `git merge-base --is-ancestor <branch> main`,
-    which must exit 0. A worktree with no `branch` line there (a
-    detached HEAD) fails;
-- `git branch -d <branch>`;
+may not be one a coordinator wrote; the check judges the line itself. A
+line passes only when it is one bare command, in one of these forms:
+
+- this skill's `script/cleanup-landed`, by its absolute path, which may
+  differ from the loaded skill's own only in the plugin version folder
+  (a line written under another version still passes; another file of
+  that name does not), then an optional `--into <branch>`, then one or
+  more branch operands, nothing else;
 - `git update-ref -d refs/heads/<B1> <S1>`, with `<B1>` matching
   `worktree-agent-[0-9a-f]+` (the branch Claude Code gives an isolated
-  agent's worktree), no `branch refs/heads/<B1>` line in
-  `git worktree list --porcelain`, and `<S1>` a 40-hex sha;
+  agent's worktree), no `branch refs/heads/<B1>` line in `git worktree
+  list --porcelain`, and `<S1>` a 40-hex sha;
 - `git worktree prune`, with no operand.
-Every operand matches `[A-Za-z0-9._/-]+` and does not start with `-`.
-A `git worktree unlock <path>` line never passes. The lines after it
-for the same worktree, its `git worktree remove <path>` and the
-`git branch -d` of the branch checked out there, are not run either:
-show them to the user with the unlock, as one ask. For a story's
-worktree that ask waits with its lines, as below.
-A line that fails the check is not run: show the user the line verbatim and why it failed,
-and run it only on their yes. A story's lines (the unlock, remove
-and branch delete of its worktree and branch) are written as
-`waits on <feature branch>: <command>`, and the check applies to the
-command. The prefix's branch must match the operand rule above
-before any command uses it; a prefix that fails makes the whole line
-fail, so it goes to the user. Such a line waits, untried, not put to
-the user and in the trimmed ledger, while that feature has not
-reached main: from main, `git branch -d` refuses a branch merged
-only into the feature branch. The feature has reached main when
-`git merge-base --is-ancestor <feature branch> main` exits 0, or when
-the final report that lists the line names the feature under what
-reached main, with main's new head (the coordinator that landed it
-writes that entry at close-out, and the trimmed ledger is deleted
-then); otherwise the line keeps waiting. Once the feature has reached
-main, the check is made and any ask is put. A story branch whose commits landing rewrote (a squash or
-rebase) is still not in main, so git refuses its `git branch -d` as
-not fully merged; that refusal goes to the user with the line. Skip only a line whose own worktree or branch is
-already gone; an unlock line the user said yes to that git answers
-with "is not locked" counts as passed too. Any other refusal from git goes to the user, never to a
-force. Remove each line that ran from any ledger that still holds it.
+
+Every operand matches `[A-Za-z0-9._/-]+`, does not start with `-` and
+holds no `..`. At "land the plane", every cleanup line is run without
+`--into`, so it is proven against main; the check applies to the line as
+run. A story not on main comes back `unproven` and is put to the user
+once. A line that fails the check is
+not run: show the user the line verbatim and why it failed, and run it
+only on their yes. Any other refusal from git goes to the user, never to
+a force. Remove each line that ran from any ledger that still holds it.
+
+## Settings, once
+
+When the cleanup script's call is blocked or asks for permission, tell the
+user, once per session, to add this to their user settings, and write the
+call as a cleanup line. Do not edit settings yourself. A dispatcher,
+which has no one to tell, puts the text in its final report. `P` is the
+script's absolute path with the plugin version folder replaced by a
+literal `*`:
+
+```json
+{"sandbox":{"excludedCommands":["P","P *"]},"permissions":{"allow":["Bash(P)","Bash(P *)"]}}
+```
+
+For example `P` is
+`/Users/<you>/.claude/plugins/cache/<marketplace>/workflow/*/skills/dispatch/script/cleanup-landed`.
+Write it absolute, never with `~`: an exclusion with `~` does not match a
+call by absolute path.
 
 ## Closing out
 
@@ -1369,43 +1357,18 @@ recorded main head and the cleanup lines not yet run, so the dispatch
 that continues the epic finds them. Once the feature has reached
 main, the final report alone carries the cleanup lines.
 
-**Remove the feature worktree (a dispatcher's).** A dispatcher in its
-feature worktree, made or adopted, whose feature has reached main does
-this last. An old-style dispatcher working from the project root
-removes in Land the feature step 8 and does nothing here. It runs once the ledger directory is deleted, since the
-removal deletes the directory that holds it, and before the final report
-is written and sent, since the report lists the cleanup lines this step
-leaves. A feature that has not reached main keeps its worktree and its
-branch (Name the unmerged). Whether the dispatcher made the worktree or
-adopted it after a restore, the steps are the same, each its own Bash
-call, none with `cd`, `;`, `&&`, `-C` or `--force`; `ExitWorktree`
-`remove` is not used, since it refuses an adopted worktree:
-
-1. `ExitWorktree` with action `keep`. It returns the session to the
-   main checkout, `<repo>`, where the next three run. Run no `pwd`
-   check or `EnterWorktree` after it.
-2. `git worktree unlock <repo>/.claude/worktrees/<feature-name>`
-   (Claude Code locks it). Output "is not locked" counts as passed.
-3. `git worktree remove <repo>/.claude/worktrees/<feature-name>`.
-4. `git branch -d worktree-<feature-name>`, never `-D`, so git refuses a
-   branch that main does not contain.
-
-These outputs count as passed, as in Land a story step 3: a remove
-exiting 128 with "is not a working tree"; a `git branch -d` saying "not
-found"; a `git branch -d` printing "could not lock config file
-.git/config" while `git branch --list worktree-<feature-name>` prints
-nothing. Any other nonzero exit or refusal, a denial or not, is a failure,
-and nothing is asked.
-
-A failed command, and each one after it, is a cleanup line in the final
-report, and the commands after it are not run. A remove that deleted
-the directory but was denied on `.git/worktrees/<name>` leaves the line
-`git worktree prune` in place of the remove's, with the branch line
-after it. A failed `ExitWorktree` `keep` leaves the worktree in place
-and the three commands as cleanup lines, none of them run. Cleanup the
-sandbox denies says how a denial is handled: no retry outside the
-sandbox. Its "any other refusal goes to the user" does not apply here:
-every refusal is a cleanup line, and no question reaches the user.
+**Leave the feature worktree to the coordinator (a dispatcher's).** A
+dispatcher in its feature worktree, made or adopted, whose feature has
+reached main does this last. An old-style dispatcher working from the
+project root cleans up in Land the feature step 8 and does nothing
+here. It runs once the ledger directory is deleted, and before the final
+report is written and sent, since the report lists the line this step
+writes. The dispatcher removes nothing: the script refuses the worktree
+it runs from, and the dispatcher stands in that worktree. It writes
+`<this skill's dir>/script/cleanup-landed worktree-<feature-name>` as a
+cleanup line in the final report, for the coordinator to run (Cleanup of
+landed work). A feature that has not reached main keeps its worktree and
+its branch (Name the unmerged) and gets no line.
 
 The final report to the user: what reached main with its commits,
 the feature's branch if it has not reached main, what is parked and

@@ -56,7 +56,8 @@ instead of spawning an agent or asking the user to run it. When the
 sandbox or a permission check blocks a step the user asked for,
 retry it once outside the sandbox, which puts it to the user's
 permission prompt; give the user a command to run only when that is
-refused. Once the user has said to do something, do it and report
+refused. The exception is dispatch's `cleanup-landed` call, which is
+never retried through a prompt (dispatch's "Cleanup of landed work"). Once the user has said to do something, do it and report
 the result; do not ask again for what they already decided.
 
 ## From intent to landed work
@@ -1438,20 +1439,23 @@ the worktree with it, for one of these reasons:
   checked
 
 The worktree's `tmp/` is normally gitignored and goes with the
-worktree; a remove that git refuses for untracked files goes to the
-user as it is. When a reason holds, leave the worktree and its
+worktree; a `refused` from the script, such as for untracked files,
+goes to the user once as it is. When a reason holds, leave the worktree and its
 branch, and name them in the hand-off with the paths; the cleanup
 "land the plane" approves leaves such a worktree alone until its
 reason ends or the user says to remove it. Otherwise remove its
-worktree with
-`git worktree remove <path>` run as the bare command, with no `cd`,
-`&&` or `-C`, because the sandbox exempts only that form, and delete
-its branch with `git branch -d`. If git refuses either because the
-harness has locked the worktree, leave the worktree and its branch,
-without forcing or unlocking, and name them to the user as open
-until "land the plane", where dispatch's check (Cleanup the sandbox
-denies) sends the unlock, with the remove and the branch delete after
-it, to the user as one ask. The go-ahead to land covers
+worktree and delete its branch with one call, `<dispatch skill's
+dir>/script/cleanup-landed <worker branch>`, bare, with nothing chained
+to it, and handle its output as dispatch's "Cleanup of landed work" says:
+`removed` and `gone` pass silently; `in-use` leaves the worktree and
+branch, named to the user as open until "land the plane" with the call
+as a cleanup line; `blocked` is a blocked call, a cleanup line with Settings, once shown;
+`unproven`, `refused` and exit 2 go to the user once, and the same
+call is not run again in that session. Without
+`--into`, the proof is against main, which the merge has just moved.
+A call the harness blocks or prompts for is never retried outside the
+sandbox through a prompt: it is written as a cleanup line, and
+dispatch's "Settings, once" is shown. The go-ahead to land covers
 these steps and nothing more: main is not pushed.
 
 A dispatcher-run epic's landing is dispatch's, which removes its
@@ -1459,10 +1463,9 @@ implementers' worktrees in its own steps; the ask above does not
 cover it.
 
 "Land the plane" approves the cleanup still left, with no separate
-ask: run the cleanup lines as dispatch's "Cleanup the sandbox
-denies" sets out, with its check of main in the main checkout and of
-every line. A line that fails the check, the unlock of a locked
-worktree among them, still goes to the user.
+ask: run the cleanup lines as dispatch's "Cleanup of landed work" sets
+out, with its check of main in the main checkout and of every line. A line that fails the check still
+goes to the user.
 
 A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where the project's instructions require

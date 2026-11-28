@@ -671,14 +671,15 @@ failure the worker cannot resolve, or a failed SendMessage, goes to the
 user, and main, the branch and the worktree stay. The worker rebases
 because the session cannot reach its worktree without `cd` or `-C`,
 and the user is asked nothing about a rebase: an unpushed branch is
-theirs to rewrite (wf-2st). `git worktree remove` is run as the bare command
-(no `cd`, `&&` or `-C`) because the project's sandbox exclusion
-matches only that form. Claude Code locks the worktree of an agent
-it isolated, and the branch is checked out there, so the removal and
-the branch delete can fail; the session then leaves both and names
-them to the user as open, and they are cleaned up at "land the
-plane" (wf-zs6, wf-av6). Forcing or unlocking is ruled out (tenet
-6). The go-ahead to land covers the merge and the cleanup and
+theirs to rewrite (wf-2st). The removal is one bare
+`cleanup-landed <worker branch>` call (no `cd`, `&&` or `-C`), since a
+settings exclusion matches only that form; the script proves the branch
+landed and removes its worktree and branch, so it needs no unlock or
+force (wf-ln1x.2). A worktree whose lock holder may be alive is left,
+and named to the user as open with the call as a cleanup line, for "land
+the plane" (wf-zs6, wf-av6); a blocked or prompted call is never retried
+outside the sandbox through a prompt, and dispatch's Settings, once is
+shown. The go-ahead to land covers the merge and the cleanup and
 nothing more: main is not pushed. After the merge and before the
 removal, the session asks the worker to name each file in its
 worktree's `tmp/` that must stay (an open bead names it or its folder,
@@ -688,13 +689,12 @@ gitignored (a remove git refuses for untracked files goes to the
 user). A named file, or a failed resume, leaves the worktree and
 branch in place, named in the hand-off with the paths, and the
 worktree is not part of the cleanup "land the plane" approves while
-that reason holds: dispatch's check would pass its remove, and the
-remove would delete the file kept. An isolated
+that reason holds: dispatch's check would pass its cleanup line, and
+the removal would delete the file kept. An isolated
 worker writes in its worktree, not the project's `tmp/`, so deleting
 there was never possible. A dispatcher-run epic's landing is
 dispatch's own and not covered. "Land the plane" approves the cleanup lines still
-left without a separate ask, under dispatch's check; the unlock of a
-locked worktree stays dispatch's one ask (wf-h752.11; the user: "worktree
+left without a separate ask, under dispatch's check (wf-h752.11; the user: "worktree
 cleanup should happen during land the plane and that approval is
 implicit from that").
 An unfiled story draft stays (wf-2zs). Untested: no single prompt
@@ -1440,7 +1440,9 @@ see past a readiness worker the session waits on.
   and a cleanup back to the user twice after a sandbox refusal, and the
   user objected: the boundary is about keeping file contents out of the
   session, not about who runs a push. The session runs such steps
-  itself and retries once outside the sandbox before handing over.
+  itself and retries once outside the sandbox before handing over,
+  except the cleanup-landed call, which is never retried through a
+  prompt (wf-ln1x.2).
 
 - Do not read a dispatcher's liveness from the listing's state label:
   it was wrong both ways (wf-poqt). The restore is reviewed only, since
