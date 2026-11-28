@@ -161,6 +161,30 @@ INCLUDE_CASES = [
     ),
     pytest.param(
         False,
+        ["--include=other-group"],
+        outcome(
+            pytest_runs=[MARKERS_QUERY, FAST_RUN, "-m slow and (other_group) -n 2"]
+        ),
+        id="a hyphenated area name selects the slow tests of its underscore marker",
+    ),
+    pytest.param(
+        False,
+        ["--include=no-such-group"],
+        refused(
+            pytest_runs=[MARKERS_QUERY],
+            error_output="script/test: unknown marker: no_such_group"
+            " (register it in pyproject.toml)\n",
+        ),
+        id="a hyphenated name with no registered marker is refused before any test runs",
+    ),
+    pytest.param(
+        False,
+        ["--include=other-group;slow"],
+        refused(error_output=USAGE),
+        id="a hyphenated name carrying a piece of an expression is refused as usage",
+    ),
+    pytest.param(
+        False,
         ["--include=not slow"],
         refused(error_output=USAGE),
         id="an include that is not a marker name is refused as usage",

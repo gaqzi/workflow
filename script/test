@@ -13,6 +13,8 @@
 #            carrying any included marker, as a second stage the way full
 #            mode runs its slow tests (-m "slow and (<m1> or <m2>)" -n 2).
 #            Full mode already runs them, so there it only checks the name.
+#            The name is letters, digits, underscore and hyphen, starting
+#            with a letter; each hyphen is read as an underscore.
 #            A marker pytest does not know is refused with exit 2 before any
 #            test runs: -m alone would select nothing extra and pass.
 # Any other argument, or a second mode, prints a usage line on stderr and
@@ -41,8 +43,10 @@ for arg in "$@"; do
 			name=${arg#--include=}
 			# a marker name only, never a piece of an -m expression
 			case "$name" in
-				"" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) usage ;;
+				"" | [!A-Za-z]* | *[!A-Za-z0-9_-]*) usage ;;
 			esac
+			# markers are registered with underscores
+			name=$(printf '%s' "$name" | tr - _)
 			included="$included $name"
 			;;
 		*) usage ;;
