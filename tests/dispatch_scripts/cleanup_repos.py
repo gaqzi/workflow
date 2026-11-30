@@ -42,6 +42,7 @@ class Outcome:
     worktrees: tuple
     dirs: tuple
     locks: tuple
+    stray_files: tuple
 
 
 def outcome(**overrides):
@@ -55,6 +56,7 @@ def outcome(**overrides):
         worktrees=(),
         dirs=(),
         locks=(),
+        stray_files=(),
     )
     return replace(clean, **overrides)
 
@@ -177,6 +179,15 @@ def lock_that_cannot_be_read(git, root):
     lock_file.chmod(0)
 
 
+def admin_directory_of(root, name="agent-3fa9"):
+    return root / ".git" / "worktrees" / name
+
+
+def read_only_admin_directory(git, root):
+    """The worktree's admin directory can be read but not written. The test restores it."""
+    admin_directory_of(root).chmod(0o555)
+
+
 def unchanged(git, root):
     pass
 
@@ -237,7 +248,7 @@ def agent_3fa9_with_gitdir_through_a_symlink(git, root):
     wt = worktree_of(root)
     (wt / "link").symlink_to(wt)
     (wt / "x").symlink_to(".")
-    (root / ".git" / "worktrees" / "agent-3fa9" / "gitdir").write_text(f"{wt}/link/x\n")
+    (admin_directory_of(root) / "gitdir").write_text(f"{wt}/link/x\n")
 
 
 def agent_7c21_with_gitdir_of_agent_3fa9_pointing_at_it(git, root):
@@ -260,7 +271,7 @@ def forge_admin_of_agent_7c21(git, root, head, gitdir, lock):
     `gitdir` may hold {wt}, AGENT's worktree path.
     """
     add_agent(git, root, "7c21", ("probe c",))
-    admin = root / ".git" / "worktrees" / "agent-7c21"
+    admin = admin_directory_of(root, "agent-7c21")
     (admin / "HEAD").write_text(head, encoding="utf-8")
     (admin / "gitdir").write_text(gitdir.format(wt=worktree_of(root)))
     (admin / "locked").write_text(lock)
@@ -287,13 +298,13 @@ def forged_by_agent_7c21_with_plain_lock(head, gitdir):
 
 def lock_of_agent_7c21_that_cannot_be_read(git, root):
     add_agent(git, root, "7c21", ("probe c",))
-    lock_file = (root / ".git" / "worktrees" / "agent-7c21") / "locked"
+    lock_file = admin_directory_of(root, "agent-7c21") / "locked"
     lock_file.write_text("held by a session")
     lock_file.chmod(0)
 
 
 def head_of_agent_3fa9_written_with_two_spaces(git, root):
-    head = (root / ".git" / "worktrees" / "agent-3fa9") / "HEAD"
+    head = admin_directory_of(root) / "HEAD"
     head.write_text(f"ref:  refs/heads/{AGENT}\n")
 
 
@@ -393,7 +404,23 @@ def snapshot(git, root):
     return heads, tuple(sorted(worktrees)), tuple(sorted(dirs)), tuple(sorted(locks))
 
 
-def observed(before_heads, after, exit_code, captured, needles):
+def written_directory_files(root):
+    """Every file now in the directories the script writes, as paths relative to root."""
+    real = Path(os.path.realpath(root))
+    directories = [real / ".claude" / "worktrees", real / ".git" / "refs" / "heads"]
+    admin_root = real / ".git" / "worktrees"
+    if admin_root.exists():
+        directories += sorted(admin_root.iterdir())
+    return {
+        os.path.relpath(f, real)
+        for d in directories
+        if d.is_dir()
+        for f in d.iterdir()
+        if f.is_file()
+    }
+
+
+def observed(before_heads, after, exit_code, captured, needles, stray_files=()):
     """The Outcome of a run, from the heads before it, the snapshot after and what it printed."""
     heads, worktrees, dirs, locks = after
     return Outcome(
@@ -407,4 +434,5 @@ def observed(before_heads, after, exit_code, captured, needles):
         worktrees=worktrees,
         dirs=dirs,
         locks=locks,
+        stray_files=tuple(sorted(stray_files)),
     )

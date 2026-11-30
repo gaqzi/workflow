@@ -30,6 +30,7 @@ from dispatch_scripts.cleanup_repos import (
     HOLDER_LOCK,
     WT,
     WT_7C21,
+    admin_directory_of,
     agent_3fa9_with_gitdir_through_a_symlink,
     agent_7c21_with_gitdir_of_agent_3fa9_pointing_at_it,
     agent_7c21_with_head_naming_the_branch_of_agent_3fa9,
@@ -57,10 +58,12 @@ from dispatch_scripts.cleanup_repos import (
     move_worktree_outside,
     observed,
     outcome,
+    read_only_admin_directory,
     repo,
     snapshot,
     two_more_agents_one_merged_each,
     worktree_of,
+    written_directory_files,
 )
 
 
@@ -73,10 +76,16 @@ def git(fake_git_driver):
 def run_script(git, cleanup_script_main, capfd, monkeypatch):
     def run(root, args, needles=(), cwd=None):
         before_heads, *_ = snapshot(git, root)
+        files_before = written_directory_files(root)
         monkeypatch.chdir(cwd or root)
         exit_code = cleanup_script_main(args)
         return observed(
-            before_heads, snapshot(git, root), exit_code, capfd.readouterr(), needles
+            before_heads,
+            snapshot(git, root),
+            exit_code,
+            capfd.readouterr(),
+            needles,
+            written_directory_files(root) - files_before,
         )
 
     return run
@@ -104,6 +113,14 @@ def worktree_calls(git_shim, monkeypatch):
 
     monkeypatch.setattr(git_shim, "run", recording)
     return calls
+
+
+@pytest.fixture
+def admin_directory_made_writable_again(base):
+    yield
+    admin = admin_directory_of(base / "repo")
+    if admin.exists():
+        admin.chmod(0o755)
 
 
 def test_branch_merged_into_main_is_removed_with_its_worktree(git, base, run_script):
@@ -409,6 +426,28 @@ def test_branch_checked_out_in_two_worktrees_is_kept_with_both_and_the_live_lock
         dirs=(WT, WT_7C21),
         locks=(HOLDER_LOCK,),
     )
+
+
+def test_cleanup_the_repo_will_not_let_it_write_is_blocked_and_changes_nothing(
+    git, base, run_script, admin_directory_made_writable_again
+):
+    root = repo(git, base)
+    land_by_merge(git, root)
+    read_only_admin_directory(git, root)
+    admin = str(admin_directory_of(root))
+
+    assert run_script(root, [AGENT], (admin,)) == kept(
+        stdout=("blocked " + AGENT,), stderr_found=(admin,)
+    )
+
+
+def test_writable_repo_still_removes_the_branch_and_leaves_no_probe_file(
+    git, base, run_script
+):
+    root = repo(git, base)
+    land_by_merge(git, root)
+
+    assert run_script(root, [AGENT]) == outcome()
 
 
 FORGED_LOCK = (WT, "claude agent agent-7c21 (pid N)")
