@@ -12,7 +12,12 @@ from pathlib import Path
 import pytest
 
 from dispatch_scripts.git_driver import FakeGitDriver, RealGit
-from dispatch_scripts.script_shim import REBASE_SCRIPT, GitOnly, load_script
+from dispatch_scripts.script_shim import (
+    CLEANUP_SCRIPT,
+    REBASE_SCRIPT,
+    GitOnly,
+    load_script,
+)
 
 HERE = Path(__file__).parent
 CONTRACT = HERE / "contract"
@@ -39,7 +44,7 @@ def fake_git_driver(base):
 @pytest.fixture
 def restored_signal_handlers():
     """A script under test installs signal handlers on the process; put the old ones back."""
-    names = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    names = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGPIPE)
     saved = {name: signal.getsignal(name) for name in names}
     yield
     for name, handler in saved.items():
@@ -56,6 +61,14 @@ def git_shim(fake_git_driver):
 def rebase_script_main(git_shim, restored_signal_handlers, monkeypatch):
     """`main` of rebase-and-exec-per-commit, with its git calls answered by the fake_git_driver's fake."""
     script = load_script(REBASE_SCRIPT)
+    monkeypatch.setattr(script, "subprocess", git_shim)
+    return script.main
+
+
+@pytest.fixture
+def cleanup_script_main(git_shim, restored_signal_handlers, monkeypatch):
+    """`main` of cleanup-landed, with its git calls answered by the fake_git_driver's fake."""
+    script = load_script(CLEANUP_SCRIPT)
     monkeypatch.setattr(script, "subprocess", git_shim)
     return script.main
 

@@ -5,13 +5,25 @@ contract/ has checked against real git (decision wf-hvf); any other call
 raises NotImplementedError naming it. Shas are made up (a sha1 of parents,
 subject and tree), so tests normalise them and never compare them.
 
-In memory: the commit graph (linear history, each commit holding a whole-tree
-snapshot), branches, HEAD, the index and the rebase state of each worktree.
+In memory: the commit graph (each commit holding a whole-tree snapshot and
+its parents, merge commits included; "newest first" is the order commits were
+made in), branches, HEAD, the index and the rebase state of each worktree.
+Tree ids are a hash of the tree. A merge is a whole-file three-way merge; a
+file changed differently on both sides is a conflict, which the fake does not
+model for merge, merge-tree or cherry-pick (they raise NotImplementedError).
+`cherry` matches commits by what each changed per file from its first parent.
+
+`worktree list --porcelain` is derived from the admin dirs below, not from the
+registry in memory, so a gitdir file rewritten by a test shows as git shows it.
+
 On the real filesystem, because the script under test reads them itself: the
-.git dir (HEAD, hooks/), the .git file and admin dir of a linked worktree,
-rebase-merge/done, hooks, and the working-tree files. No git is spawned; an
-`--exec` line runs under `sh -c` in the worktree, except a line starting
-`git `, which the fake answers itself.
+.git dir (HEAD, hooks/), the .git file and admin dir of a linked worktree
+(HEAD, gitdir, and locked, which is the reason and a newline, or empty), the
+registry of worktrees (the admin dirs), rebase-merge/done, hooks, and the
+working-tree files. The main checkout's .git/HEAD is written at init, and a
+linked worktree's admin HEAD at worktree add, only: neither follows a later
+checkout. No git is spawned; an `--exec` line runs under `sh -c` in the
+worktree, except a line starting `git `, which the fake answers itself.
 
 Interface:
   FakeGit().run(argv, cwd, env) -> subprocess.CompletedProcess  (argv is after `git`)
@@ -21,6 +33,7 @@ Interface:
 import hashlib
 import os
 import queue
+import re
 import shlex
 import shutil
 import signal
@@ -30,6 +43,7 @@ import types
 from dataclasses import dataclass, field
 from pathlib import Path
 
+ZERO_SHA = "0" * 40
 AMBIGUOUS = (
     "fatal: ambiguous argument '%s': unknown revision or path not in the working tree.\n"
     "Use '--' to separate paths from revisions, like this:\n"
@@ -63,19 +77,54 @@ def commit_id(parents, subject, tree):
     return hashlib.sha1(text.encode()).hexdigest()
 
 
+def tree_id(tree):
+    return hashlib.sha1(repr(sorted(tree.items())).encode()).hexdigest()
+
+
 def chain(commits, sha):
-    """The commits reachable from sha, newest first (history is linear)."""
-    found = []
-    while sha is not None:
-        found.append(sha)
-        parents = commits[sha].parents
-        sha = parents[0] if parents else None
-    return found
+    """The commits reachable from sha, itself included, newest first (a parent is always made before its child)."""
+    seen, pending = set(), [sha] if sha is not None else []
+    while pending:
+        current = pending.pop()
+        if current not in seen:
+            seen.add(current)
+            pending.extend(commits[current].parents)
+    made = {name: position for position, name in enumerate(commits)}
+    return sorted(seen, key=made.get, reverse=True)
 
 
 def merge_base(commits, a, b):
+    """The newest common ancestor; a history with several best ones is not built by any contract case."""
     reachable = set(chain(commits, b))
     return next((sha for sha in chain(commits, a) if sha in reachable), None)
+
+
+def patch_id(commits, sha):
+    """What a commit changed, per file, from its first parent: (name, text before, text after)."""
+    commit = commits[sha]
+    before = commits[commit.parents[0]].tree if commit.parents else {}
+    return frozenset(
+        (name, before.get(name), commit.tree.get(name))
+        for name in set(before) | set(commit.tree)
+        if before.get(name) != commit.tree.get(name)
+    )
+
+
+def cherry_lines(commits, upstream, head, verbose):
+    """`git cherry [-v]`: each commit of head not in upstream, oldest first, `-` when upstream has the same change."""
+    on_upstream = {
+        patch_id(commits, sha)
+        for sha in commits_between(commits, head, upstream)
+        if len(commits[sha].parents) < 2
+    }
+    lines = []
+    for sha in commits_between(commits, upstream, head):
+        if len(commits[sha].parents) > 1:
+            continue
+        mark = "-" if patch_id(commits, sha) in on_upstream else "+"
+        subject = " " + commits[sha].subject if verbose else ""
+        lines.append(f"{mark} {sha}{subject}\n")
+    return "".join(lines)
 
 
 def commits_between(commits, excluded, included):
@@ -377,7 +426,6 @@ class FakeGit:
             "checkout": self._checkout,
             "reset": self._reset,
             "rm": self._rm,
-            "worktree": self._worktree_add,
             "rev-parse": self._rev_parse,
             "symbolic-ref": self._symbolic_ref,
             "status": self._status,
@@ -385,9 +433,17 @@ class FakeGit:
             "rev-list": self._rev_list,
             "log": self._log,
             "diff": self._diff,
+            "for-each-ref": self._for_each_ref,
+            "update-ref": self._update_ref,
+            "cherry": self._cherry,
+            "merge-tree": self._merge_tree,
+            "merge": self._merge,
+            "cherry-pick": self._cherry_pick,
         }
         if name == "rebase":
             return self._rebase(wt, argv[1:], env, control)
+        if name == "worktree":
+            return self._worktree_command(wt, argv[1:], cwd)
         if name not in handlers:
             raise NotImplementedError("git " + " ".join(argv))
         return handlers[name](wt, argv[1:])
@@ -407,12 +463,21 @@ class FakeGit:
         return dict(wt.repo.commits[sha].tree) if sha else {}
 
     def _resolve(self, wt, name):
+        generations = re.fullmatch(r"(.+)~(\d+)", name)
+        if generations:
+            sha = self._resolve(wt, generations[1])
+            for _ in range(int(generations[2])):
+                if sha is None or not wt.repo.commits[sha].parents:
+                    return None
+                sha = wt.repo.commits[sha].parents[0]
+            return sha
         if name == "HEAD":
             return self._head_sha(wt)
         if name == "REBASE_HEAD":
             return wt.rebase.rebase_head if wt.rebase else None
-        if name in wt.repo.branches:
-            return wt.repo.branches[name]
+        branch = name.removeprefix("refs/heads/")
+        if branch in wt.repo.branches:
+            return wt.repo.branches[branch]
         return name if name in wt.repo.commits else None
 
     def _git_path(self, wt, name):
@@ -436,11 +501,19 @@ class FakeGit:
         wt.index = dict(tree)
         wt.conflicts = set()
 
-    def _new_commit(self, wt, parent, subject, tree):
-        parents = (parent,) if parent else ()
+    def _store_commit(self, wt, parents, subject, tree):
         sha = commit_id(parents, subject, tree)
         wt.repo.commits[sha] = Commit(parents, subject, dict(tree))
         return sha
+
+    def _new_commit(self, wt, parent, subject, tree):
+        return self._store_commit(wt, (parent,) if parent else (), subject, tree)
+
+    def _tracked_changes(self, wt):
+        """`status --porcelain --untracked-files=no` of this worktree."""
+        head_tree = self._tree_of(wt, self._head_sha(wt))
+        workdir = self._read_workdir(wt, set(wt.index))
+        return status_lines(head_tree, wt.index, workdir, wt.conflicts)
 
     def _move_head(self, wt, sha):
         kind, value = wt.head
@@ -525,13 +598,43 @@ class FakeGit:
         self._checkout_tree(wt, {})
         return result()
 
-    def _worktree_add(self, wt, args):
-        if len(args) != 4 or args[:2] != ["add", "-q"]:
+    def _worktree_command(self, wt, args, cwd):
+        commands = {
+            "add": self._worktree_add,
+            "lock": self._worktree_lock,
+            "unlock": self._worktree_unlock,
+            "remove": self._worktree_remove,
+            "move": self._worktree_move,
+            "list": self._worktree_list,
+        }
+        if not args or args[0] not in commands:
             raise NotImplementedError("git worktree " + " ".join(args))
-        path, branch = Path(args[2]), args[3]
+        return commands[args[0]](wt, args[1:], cwd)
+
+    def _linked_worktree(self, path, call):
+        found = self.worktrees.get(os.path.realpath(path))
+        if found is None or not found.linked:
+            raise NotImplementedError(
+                f"git worktree {call}: {path} is not a linked worktree"
+            )
+        return found
+
+    def _worktree_add(self, wt, args, cwd):
+        if len(args) == 3 and args[0] == "-q":
+            path, branch = cwd / args[1], args[2]
+        elif len(args) == 4 and args[:2] == ["-q", "-b"]:
+            branch, path = args[2], cwd / args[3]
+            if branch in wt.repo.branches:
+                raise NotImplementedError(f"git worktree add -b of existing {branch}")
+            wt.repo.branches[branch] = self._head_sha(wt)
+        else:
+            raise NotImplementedError("git worktree add " + " ".join(args))
         admin = wt.repo.common_dir / "worktrees" / path.name
+        if admin.exists() or path.exists():
+            raise NotImplementedError(f"git worktree add onto the taken {path}")
         admin.mkdir(parents=True)
         (admin / "HEAD").write_text(f"ref: refs/heads/{branch}\n")
+        (admin / "gitdir").write_text(f"{path}/.git\n")
         path.mkdir(parents=True)
         (path / ".git").write_text(f"gitdir: {admin}\n")
         linked = Worktree(
@@ -540,6 +643,140 @@ class FakeGit:
         self._checkout_tree(linked, self._tree_of(linked, wt.repo.branches[branch]))
         self.worktrees[str(path)] = linked
         return result()
+
+    def _worktree_lock(self, wt, args, cwd):
+        if len(args) == 3 and args[0] == "--reason":
+            reason, given = args[1] + "\n", args[2]
+        elif len(args) == 1 and not args[0].startswith("-"):
+            reason, given = "", args[0]
+        else:
+            raise NotImplementedError("git worktree lock " + " ".join(args))
+        target = self._linked_worktree(cwd / given, "lock")
+        if (target.admin / "locked").exists():
+            raise NotImplementedError(f"git worktree lock of the locked {given}")
+        (target.admin / "locked").write_text(reason)
+        return result()
+
+    def _worktree_unlock(self, wt, args, cwd):
+        if len(args) != 1 or args[0].startswith("-"):
+            raise NotImplementedError("git worktree unlock " + " ".join(args))
+        target = self._linked_worktree(cwd / args[0], "unlock")
+        if not (target.admin / "locked").exists():
+            return result(128, err=f"fatal: '{args[0]}' is not locked\n")
+        (target.admin / "locked").unlink()
+        return result()
+
+    def _worktree_remove(self, wt, args, cwd):
+        if len(args) != 1 or args[0].startswith("-"):
+            raise NotImplementedError("git worktree remove " + " ".join(args))
+        target = self._linked_worktree(cwd / args[0], "remove")
+        if (target.admin / "locked").exists():
+            raise NotImplementedError(f"git worktree remove of the locked {args[0]}")
+        if target.root.exists():
+            if self._tracked_changes(target):
+                return result(
+                    128,
+                    err=f"fatal: '{args[0]}' contains modified or untracked files, use --force to delete it\n",
+                )
+            if any(p.is_symlink() for p in target.root.rglob("*")):
+                return result(
+                    128,
+                    err=f"fatal: '{args[0]}' contains modified or untracked files, use --force to delete it\n",
+                )
+            if self._untracked_files(target):
+                raise NotImplementedError(
+                    f"git worktree remove of {args[0]} holding untracked files"
+                )
+            shutil.rmtree(target.root)
+        shutil.rmtree(target.admin)
+        del self.worktrees[str(target.root)]
+        return result()
+
+    def _untracked_files(self, wt):
+        return [
+            path
+            for path in wt.root.rglob("*")
+            if path.is_file()
+            and path != wt.root / ".git"
+            and path.relative_to(wt.root).as_posix() not in wt.index
+        ]
+
+    def _worktree_move(self, wt, args, cwd):
+        if len(args) != 2 or any(arg.startswith("-") for arg in args):
+            raise NotImplementedError("git worktree move " + " ".join(args))
+        target = self._linked_worktree(cwd / args[0], "move")
+        new_root = cwd / args[1]
+        if (target.admin / "locked").exists() or new_root.exists():
+            raise NotImplementedError(f"git worktree move {args[0]} to {args[1]}")
+        target.root.rename(new_root)
+        (target.admin / "gitdir").write_text(f"{new_root}/.git\n")
+        del self.worktrees[str(target.root)]
+        target.root = new_root
+        self.worktrees[str(new_root)] = target
+        return result()
+
+    def _worktree_list(self, wt, args, cwd):
+        """`worktree list --porcelain`: the main checkout, then a stanza per admin dir, as git reads them.
+
+        Recorded from real git. The path is the admin dir's gitdir text: a
+        relative one is taken from the admin dir, and a trailing "/.git" is
+        dropped, so a gitdir rewritten to another worktree lists that path
+        again and one that does not end in "/.git" lists as written. The
+        branch comes from the HEAD file: whitespace after "ref:" is skipped
+        (two spaces read as one), a ref name git cannot take (a space or tab
+        in it) gives a stanza with a zero HEAD and no branch line, and a name
+        it can take (a trailing no-break space) is listed even with no such
+        branch. An unreadable lock file fails the call, as in git (the message
+        names the path relative to the main checkout, which is where the
+        contract case runs).
+        """
+        if args != ["--porcelain"]:
+            raise NotImplementedError("git worktree list " + " ".join(args))
+        repo = wt.repo
+        main = next(
+            w for w in self.worktrees.values() if w.repo is repo and not w.linked
+        )
+        if main.head[0] != "branch":
+            raise NotImplementedError("git worktree list of a detached main checkout")
+        stanzas = [self._stanza(main.root, main.head[1], repo.branches[main.head[1]])]
+        admin_root = repo.common_dir / "worktrees"
+        for admin in sorted(admin_root.iterdir()) if admin_root.is_dir() else []:
+            gitdir = (admin / "gitdir").read_text().rstrip("\n")
+            if not os.path.isabs(gitdir):
+                gitdir = str(admin / gitdir)
+            head = (admin / "HEAD").read_text().rstrip("\n")
+            if not head.startswith("ref:"):
+                raise NotImplementedError("git worktree list of a detached worktree")
+            ref = head[len("ref:") :].lstrip(" \t")
+            name = ref.removeprefix("refs/heads/")
+            takeable = ref.startswith("refs/heads/") and not re.search(
+                r"[\x00-\x20~^:?*\[\\]", name
+            )
+            extra = ""
+            if (admin / "locked").exists():
+                try:
+                    reason = (admin / "locked").read_text().strip()
+                except PermissionError:
+                    return result(
+                        128,
+                        err=f"fatal: failed to read '.git/worktrees/{admin.name}/locked': Permission denied\n",
+                    )
+                extra = "locked" + (" " + reason if reason else "") + "\n"
+            elif not Path(gitdir).exists():
+                extra = "prunable gitdir file points to non-existent location\n"
+            stanzas.append(
+                self._stanza(
+                    Path(gitdir.removesuffix("/.git")),
+                    name if takeable else None,
+                    repo.branches.get(name, ZERO_SHA) if takeable else ZERO_SHA,
+                    extra,
+                )
+            )
+        return result(out="".join(stanzas))
+
+    def _stanza(self, path, branch, sha, extra=""):
+        listed = f"branch refs/heads/{branch}\n" if branch is not None else ""
+        return f"worktree {path}\nHEAD {sha}\n{listed}{extra}\n"
 
     # ---- read calls ---------------------------------------------------------
 
@@ -556,6 +793,15 @@ class FakeGit:
             return result(out=self._git_path(wt, args[1]) + "\n")
         if args == ["--absolute-git-dir"]:
             return result(out=str(wt.admin) + "\n")
+        if args == ["--path-format=absolute", "--git-common-dir"]:
+            return result(out=str(wt.repo.common_dir) + "\n")
+        if args == ["--show-toplevel"]:
+            return result(out=str(wt.root) + "\n")
+        if len(args) == 1 and args[0].endswith("^{tree}"):
+            sha = self._resolve(wt, args[0][: -len("^{tree}")])
+            if sha is None:
+                raise NotImplementedError("git rev-parse " + args[0])
+            return result(out=tree_id(wt.repo.commits[sha].tree) + "\n")
         if (
             len(args) == 3
             and args[:2] == ["--verify", "--quiet"]
@@ -574,17 +820,19 @@ class FakeGit:
     def _status(self, wt, args):
         if args != ["--porcelain", "--untracked-files=no"]:
             raise NotImplementedError("git status " + " ".join(args))
-        head_tree = self._tree_of(wt, self._head_sha(wt))
-        workdir = self._read_workdir(wt, set(wt.index))
-        return result(out=status_lines(head_tree, wt.index, workdir, wt.conflicts))
+        return result(out=self._tracked_changes(wt))
 
     def _merge_base(self, wt, args):
-        if len(args) != 2:
+        ancestry = args[:1] == ["--is-ancestor"]
+        names = args[1:] if ancestry else args
+        if len(names) != 2:
             raise NotImplementedError("git merge-base " + " ".join(args))
-        shas = [self._resolve(wt, name) for name in args]
-        for name, sha in zip(args, shas):
+        shas = [self._resolve(wt, name) for name in names]
+        for name, sha in zip(names, shas):
             if sha is None:
                 return result(128, err=f"fatal: Not a valid object name {name}\n")
+        if ancestry:
+            return result(0 if shas[0] in chain(wt.repo.commits, shas[1]) else 1)
         base = merge_base(wt.repo.commits, shas[0], shas[1])
         return result(out=base + "\n") if base else result(1)
 
@@ -601,6 +849,14 @@ class FakeGit:
 
     def _log(self, wt, args):
         limit, fmt, reverse, rev = parse_log_args(args)
+        if rev and ".." in rev:
+            shas = list(reversed(self._range(wt, rev)))[:limit]
+            shas = list(reversed(shas)) if reverse else shas
+            return result(
+                out="".join(
+                    format_subject(fmt, wt.repo.commits[s].subject) + "\n" for s in shas
+                )
+            )
         sha = self._resolve(wt, rev or "HEAD")
         if rev and sha is None:
             return result(128, err=AMBIGUOUS % rev)
@@ -616,6 +872,126 @@ class FakeGit:
                 format_subject(fmt, wt.repo.commits[s].subject) + "\n" for s in shas
             )
         )
+
+    def _range(self, wt, text):
+        """The commits of `A..B`, oldest first."""
+        excluded, included = (self._resolve(wt, name) for name in text.split(".."))
+        if excluded is None or included is None:
+            raise NotImplementedError("git log " + text)
+        return commits_between(wt.repo.commits, excluded, included)
+
+    def _for_each_ref(self, wt, args):
+        if (
+            len(args) != 2
+            or not args[0].startswith("--format=")
+            or args[1] != "refs/heads"
+        ):
+            raise NotImplementedError("git for-each-ref " + " ".join(args))
+        lines = ""
+        for name, sha in sorted(wt.repo.branches.items()):
+            if sha is None:
+                continue
+            line = args[0][len("--format=") :]
+            line = (
+                line.replace("%(refname:short)", name)
+                .replace("%(refname)", "refs/heads/" + name)
+                .replace("%(objectname)", sha)
+            )
+            if "%(" in line:
+                raise NotImplementedError("git for-each-ref " + " ".join(args))
+            lines += line + "\n"
+        return result(out=lines)
+
+    def _update_ref(self, wt, args):
+        if len(args) != 3 or args[0] != "-d" or not args[1].startswith("refs/heads/"):
+            raise NotImplementedError("git update-ref " + " ".join(args))
+        name = args[1].removeprefix("refs/heads/")
+        if wt.repo.branches.get(name) != args[2]:
+            raise NotImplementedError(
+                f"git update-ref -d {args[1]}: the branch is not at {args[2]}"
+            )
+        del wt.repo.branches[name]
+        return result()
+
+    def _cherry(self, wt, args):
+        verbose = args[:1] == ["-v"]
+        names = args[1:] if verbose else args
+        if len(names) != 2 or any(name.startswith("-") for name in names):
+            raise NotImplementedError("git cherry " + " ".join(args))
+        upstream, head = (self._resolve(wt, name) for name in names)
+        if upstream is None or head is None:
+            raise NotImplementedError("git cherry " + " ".join(args))
+        return result(out=cherry_lines(wt.repo.commits, upstream, head, verbose))
+
+    def _merge_tree(self, wt, args):
+        if len(args) != 3 or args[0] != "--write-tree":
+            raise NotImplementedError("git merge-tree " + " ".join(args))
+        ours, theirs = (self._resolve(wt, name) for name in args[1:])
+        merged = self._merged_tree(wt, ours, theirs, "git merge-tree " + " ".join(args))
+        return result(out=tree_id(merged) + "\n")
+
+    def _merged_tree(self, wt, ours, theirs, call):
+        """The tree of merging two commits; a conflict or unrelated histories are not modelled."""
+        base = merge_base(wt.repo.commits, ours, theirs) if ours and theirs else None
+        if base is None:
+            raise NotImplementedError(call + " (no common ancestor or unknown rev)")
+        merged, conflicts = three_way(
+            self._tree_of(wt, base), self._tree_of(wt, ours), self._tree_of(wt, theirs)
+        )
+        if conflicts:
+            raise NotImplementedError(f"{call} (conflict in {', '.join(conflicts)})")
+        return merged
+
+    def _merge(self, wt, args):
+        if (
+            len(args) != 3
+            or args[0] != "-q"
+            or args[1] not in ("--no-edit", "--ff-only", "--squash")
+        ):
+            raise NotImplementedError("git merge " + " ".join(args))
+        call = "git merge " + " ".join(args)
+        mode, name = args[1], args[2]
+        head, target = self._head_sha(wt), self._resolve(wt, name)
+        if head is None or target is None or name not in wt.repo.branches:
+            raise NotImplementedError(call)
+        if self._tracked_changes(wt) or target in chain(wt.repo.commits, head):
+            raise NotImplementedError(call + " (dirty tree or already up to date)")
+        if mode == "--squash":
+            self._checkout_tree(wt, self._merged_tree(wt, head, target, call))
+            return result(out="Squash commit -- not updating HEAD\n")
+        if head in chain(wt.repo.commits, target):
+            self._checkout_tree(wt, self._tree_of(wt, target))
+            self._move_head(wt, target)
+        elif mode == "--no-edit":
+            merged = self._merged_tree(wt, head, target, call)
+            self._checkout_tree(wt, merged)
+            subject = f"Merge branch '{name}'"
+            self._move_head(wt, self._store_commit(wt, (head, target), subject, merged))
+        else:
+            raise NotImplementedError(call + " (not a fast-forward)")
+        return result()
+
+    def _cherry_pick(self, wt, args):
+        call = "git cherry-pick " + " ".join(args)
+        shas = [self._resolve(wt, name) for name in args]
+        if not args or any(a.startswith("-") for a in args) or None in shas:
+            raise NotImplementedError(call)
+        if self._tracked_changes(wt):
+            raise NotImplementedError(call + " (dirty tree)")
+        for sha in shas:
+            commit, head = wt.repo.commits[sha], self._head_sha(wt)
+            if len(commit.parents) != 1 or head is None:
+                raise NotImplementedError(call)
+            merged, conflicts = three_way(
+                self._tree_of(wt, commit.parents[0]),
+                self._tree_of(wt, head),
+                commit.tree,
+            )
+            if conflicts or merged == self._tree_of(wt, head):
+                raise NotImplementedError(call + " (conflict or empty pick)")
+            self._checkout_tree(wt, merged)
+            self._move_head(wt, self._new_commit(wt, head, commit.subject, merged))
+        return result()
 
     def _diff(self, wt, args):
         if args != ["--name-only", "--diff-filter=U"]:

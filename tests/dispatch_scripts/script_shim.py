@@ -19,6 +19,7 @@ REBASE_SCRIPT = (
     / "script"
     / "rebase-and-exec-per-commit"
 )
+CLEANUP_SCRIPT = REBASE_SCRIPT.with_name("cleanup-landed")
 
 
 def load_script(path):
