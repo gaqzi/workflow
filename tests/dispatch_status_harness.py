@@ -1,0 +1,64 @@
+"""Shared harness of the dispatch-status and dispatch-watch black-box tests.
+
+Graduated from tests/test_dispatch_status_blackbox.py when the second file
+needed the same nouns: a listing of agents as `claude agents --json --all`
+prints it, a status file, a ledger directory, and a git command with an
+identity.
+"""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+RECORDING = Path(__file__).resolve().parent / "fixtures/claude_agents.json"
+
+GIT_IDENTITY = {
+    "GIT_AUTHOR_NAME": "Quinn",
+    "GIT_AUTHOR_EMAIL": "quinn@example.test",
+    "GIT_COMMITTER_NAME": "Quinn",
+    "GIT_COMMITTER_EMAIL": "quinn@example.test",
+}
+
+
+def agents_listing(*overrides):
+    """A listing from the recorded entries, one override dict per entry.
+
+    Each override sets id, sessionId, state and pid; a pid of None leaves the
+    key out, as the real tool does for a stopped agent.
+    """
+    recorded = json.loads(RECORDING.read_text())
+    listing = []
+    for entry, override in zip(recorded, overrides):
+        merged = {**entry, **override}
+        if merged.get("pid", 0) is None:
+            del merged["pid"]
+        listing.append(merged)
+    return listing
+
+
+def status_file(epic, session, state, story=None):
+    lines = [f"epic: {epic}", f"session: {session}", f"state: {state}"]
+    if story:
+        lines.append(f"story: {story}")
+    lines += ["questions: 0", "written: 2026-11-20T10:00"]
+    return "\n".join(lines) + "\n"
+
+
+def write_ledger(ledger_dir, status=None, questions=None):
+    ledger_dir.mkdir(parents=True)
+    (ledger_dir / "ledger.md").write_text("# ledger\n")
+    if status is not None:
+        (ledger_dir / "status").write_text(status)
+    if questions is not None:
+        (ledger_dir / "questions.md").write_text(questions)
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        env={**os.environ, **GIT_IDENTITY},
+        check=True,
+        capture_output=True,
+    )

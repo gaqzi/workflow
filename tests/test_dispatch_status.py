@@ -105,6 +105,9 @@ def listing(*entries):
     return list(entries)
 
 
+SOCKETS = {"4242.sock"}
+
+
 STATUS_TEXT = (
     "epic: A\nsession: aaaa0001\nstate: running\nstory: A.2\nquestions: 0\n"
     "written: 2026-11-20T10:00\n"
@@ -116,7 +119,7 @@ STATUS_TEXT = (
 
 def test_the_default_dispatch_is_listed_as_the_running_alive_epic_a():
     assert (
-        ds.list_line(dispatch(), listing(agent_entry()))
+        ds.list_line(dispatch(), listing(agent_entry()), SOCKETS)
         == "A running A.2 questions:0 dispatcher:alive"
     )
 
@@ -170,41 +173,52 @@ def test_state_word_hyphenates_spaces(state, want):
 
 
 @pytest.mark.parametrize(
-    "session, entries, want",
+    "session, entries, sockets, want",
     [
         pytest.param(
             "aaaa0001",
             [agent_entry(state="failed", pid=4242)],
+            SOCKETS,
             True,
             id="failed with a pid is alive",
         ),
         pytest.param(
             "aaaa0001",
             [agent_entry(state="stopped", pid=None)],
+            SOCKETS,
             False,
             id="stopped with no pid is stopped",
         ),
         pytest.param(
             "aaaa0001",
             [agent_entry(state="done", pid=4242)],
+            SOCKETS,
             True,
             id="done with a pid is alive",
         ),
         pytest.param(
             "aaaa0001",
             [agent_entry(state="running", pid=None)],
+            SOCKETS,
             False,
             id="running with no pid is stopped",
         ),
-        pytest.param("aaaa0001", [], False, id="no entry for the session is stopped"),
+        pytest.param(
+            "aaaa0001", [], SOCKETS, False, id="no entry for the session is stopped"
+        ),
         pytest.param(
             "aaaa0001",
             [agent_entry(id="other", sessionId="S9")],
+            SOCKETS,
             False,
             id="an entry for another session does not vouch",
         ),
         pytest.param(
-            None, [agent_entry()], False, id="a status with no session is stopped"
+            None,
+            [agent_entry()],
+            SOCKETS,
+            False,
+            id="a status with no session is stopped",
         ),
         pytest.param(
             "74cf4c52",
@@ -213,6 +227,7 @@ def test_state_word_hyphenates_spaces(state, want):
                     id="74cf4c52", sessionId="74cf4c52-8492-44d0-9c80-ff9de4ed69c5"
                 )
             ],
+            SOCKETS,
             True,
             id="the short id matches the id field",
         ),
@@ -223,13 +238,37 @@ def test_state_word_hyphenates_spaces(state, want):
                     id="74cf4c52", sessionId="74cf4c52-8492-44d0-9c80-ff9de4ed69c5"
                 )
             ],
+            SOCKETS,
             True,
             id="the full id matches the sessionId field",
         ),
+        pytest.param(
+            "aaaa0001",
+            [agent_entry(pid=4242)],
+            set(),
+            False,
+            id="a listed pid whose socket file is gone is stopped",
+        ),
+        pytest.param(
+            "aaaa0001",
+            [agent_entry(pid=4242)],
+            {"9999.sock"},
+            False,
+            id="another pid's socket file does not vouch",
+        ),
+        pytest.param(
+            "aaaa0001",
+            [agent_entry(pid=None)],
+            SOCKETS,
+            False,
+            id="a socket file with no listed pid is stopped",
+        ),
     ],
 )
-def test_is_alive_is_decided_by_the_pid_not_the_state(session, entries, want):
-    assert ds.is_alive(session, entries) is want
+def test_is_alive_needs_a_listed_pid_and_its_socket_file(
+    session, entries, sockets, want
+):
+    assert ds.is_alive(session, entries, sockets) is want
 
 
 # listing_is_blind
@@ -281,42 +320,54 @@ def test_split_questions_gives_each_entry_in_full_without_trailing_blank_lines()
 
 
 @pytest.mark.parametrize(
-    "entry, agents, want",
+    "entry, agents, sockets, want",
     [
         pytest.param(
             dispatch_b(),
             listing(agent_entry(id="s2", sessionId="bbbb0002", pid=None)),
+            SOCKETS,
             "B waiting-on-the-human B.1 questions:1 dispatcher:stopped",
             id="a waiting dispatch with one question and no pid",
         ),
         pytest.param(
             dispatch(status=status(state="paused until 14:30")),
             listing(agent_entry()),
+            SOCKETS,
             "A paused-until-14:30 A.2 questions:0 dispatcher:alive",
             id="a paused state is written with hyphens",
         ),
         pytest.param(
             dispatch(status={k: v for k, v in status().items() if k != "story"}),
             listing(agent_entry()),
+            SOCKETS,
             "A running questions:0 dispatcher:alive",
             id="a status with no story line gives no story",
         ),
         pytest.param(
             dispatch(status={k: v for k, v in status().items() if k != "session"}),
             listing(agent_entry()),
+            SOCKETS,
             "A running A.2 questions:0 dispatcher:stopped",
             id="a status with no session line is stopped",
         ),
         pytest.param(
             no_status(),
             listing(agent_entry()),
+            SOCKETS,
             "C-gamma no-status",
             id="a dispatch with no status file is named by its ledger directory",
         ),
+        pytest.param(
+            dispatch(),
+            listing(agent_entry(pid=4242)),
+            set(),
+            "A running A.2 questions:0 dispatcher:stopped",
+            id="a listed pid whose socket file is gone is stopped",
+        ),
     ],
 )
-def test_list_line(entry, agents, want):
-    assert ds.list_line(entry, agents) == want
+def test_list_line(entry, agents, sockets, want):
+    assert ds.list_line(entry, agents, sockets) == want
 
 
 # sort_dispatches

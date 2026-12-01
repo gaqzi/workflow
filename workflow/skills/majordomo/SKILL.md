@@ -208,11 +208,15 @@ An answer turn's, one in which the human answers a listed question, is
 the line `<heading>: answer sent to dispatcher-<epic-id>.`, or the
 question, the could-not-be-restored sentence or the one failure sentence
 the answer and restore bullets below set, with at most the `Note:` line
-the restore bullet sets.
+the restore bullet sets and the
+`Note: no watchdog for <epic-id>: <reason>.` the
+watchdog bullet sets.
 A landing turn's, one in which the human says yes to a landing, is
 the line `<epic>: land requested.`, or the question or the one failure
 sentence the landing and restore bullets below set, with at most the
-`Note:` line the restore bullet sets.
+`Note:` line the restore bullet sets and the
+`Note: no watchdog for <epic-id>: <reason>.` the
+watchdog bullet sets.
 A resume turn's, one in which the human says to continue an epic, is
 the line `<epic-id>: continue sent to dispatcher-<epic-id>.` (also for a
 stopped dispatcher in `landed`, which closes out itself), the line
@@ -220,7 +224,9 @@ stopped dispatcher in `landed`, which closes out itself), the line
 dispatcher is in `landed`, `<epic-id>: dispatcher started.` when it started a new one
 (`<epic-id>: dispatcher started for close-out.` for a landed epic), or the
 sentence, list or question the resume bullet below sets, with at most
-the `Note:` line it sets. The turn that a dispatcher's
+the `Note:` line it sets and the
+`Note: no watchdog for <epic-id>: <reason>.` the
+watchdog bullet sets. The turn that a dispatcher's
 reply "ready to land at <head>" starts ends, after the fast-forward and
 the "main landed" message, with `<epic>: landed on main at <head>.`, or,
 when main moved and the request went again, `<epic>: main moved, land
@@ -230,6 +236,13 @@ when the reply's sender is not the dispatcher, the line `Ignored a
 "ready to land" for <epic> from another session.`; under "land both" it holds one such line per epic and, when the first
 epic landed, the line `<epic>: land requested.` for the second. The
 turn that the dispatcher's final report starts shows the report.
+A watchdog turn, one that a watchdog's exit starts (the watchdog bullet
+below), ends with the line, or the line, entry and `To unblock:` line,
+that bullet sets for that exit, or the could-not-be-restored
+sentence the restore bullet sets (one sentence, nothing sent), or with
+no text; any of these may be followed by the
+`Note: no watchdog for <epic-id>: <reason>.` the
+watchdog bullet sets.
 A re-address turn, one that a dispatcher's "sender mismatch" reply
 starts, ends with the line `<epic>: re-addressed, <message kind> sent
 again.` (the kind is answer, land request or main landed), or, when the
@@ -284,7 +297,10 @@ ends with the "Open for you:" list alone.
   ("Cost and confirmation"); without that line the dispatcher is under
   no grant. If that SendMessage fails, say
   so in one sentence and stop; build no workaround. The turn's last
-  message is the line `<epic-id>: dispatcher started.`
+  message is the line `<epic-id>: dispatcher started.`, with at most the
+  `Note:` line the watchdog bullet sets. After that line is decided, and
+  after each `claude respawn` that exits 0, start the watchdog as that
+  bullet says.
 - A dispatcher is addressed by its socket, not by its short id or its
   name: SendMessage cannot resolve the short id, and a name is shared
   with every stopped, done or failed session that kept it. Just before
@@ -391,9 +407,12 @@ ends with the "Open for you:" list alone.
   stopped, on its `story` when one runs, with its entries as above,
   and say that answering one of its entries, or a yes to its landing,
   restores it. When it has no `questions.md`, so nothing to answer,
-  offer to resume it instead ("say continue <epic-id>"). Look for a stopped dispatcher only when
-  the human asks for status, answers, says yes to a landing or says
-  to continue, never when this skill loads. The status answer sends
+  offer to resume it instead ("say continue <epic-id>"). A stopped dispatcher is found in two
+  ways only: when the human asks for status, answers, says yes to a
+  landing or says to continue, and when its watchdog exits 1 (the
+  watchdog bullet below); never when this skill loads. Never restore a
+  dispatcher the human did not ask about unless its watchdog reported it
+  stopped. The status answer sends
   no message to any dispatcher, restores none, and reads no ledger.
 - When any `dispatch-status` call exits non-zero (the listing fails,
   an epic has two ledgers, a usage error, `no dispatch for <epic-id>`),
@@ -430,6 +449,61 @@ ends with the "Open for you:" list alone.
   and every entry stays. A "continue" turn ends without the `Note:`
   line, since the human named the stop, and its fallback start is
   step 6 itself, with nothing sent after it but what step 6 sends.
+  After a restore that exits 0, and after the fallback start, start the
+  watchdog (next bullet).
+- The watchdog: one background command per dispatcher,
+  `<this skill's dir>/script/dispatch-watch <epic-id> <session-id>`,
+  run as a background command outside the sandbox, since it needs
+  `dispatch-status` to see the pids. Start it after each
+  `<epic-id>: dispatcher started.` (the start bullet, continue step 6,
+  the restore fallback) and each `claude respawn` that exits 0, and
+  first stop any watchdog this session still runs for that epic, so
+  one runs per dispatcher. It writes nothing and sends nothing; it
+  prints one line and exits when the dispatcher stops or the dispatch
+  closes out. If the start is refused or fails, add the line
+  `Note: no watchdog for <epic-id>: <reason>.` to that turn's last
+  message; the dispatcher stays started. When it exits, the turn it
+  starts is held to the shape below. Take the state and the story from
+  the line it printed.
+  - Exit 1 for a dispatcher that was `running`, `paused until <time>` or
+    `landed`, or that stopped before writing a status (the printed line
+    is `<epic-id>: dispatcher stopped before writing a status`):
+    restore the dispatcher as the restore bullet says (the
+    main-checkout check, `claude respawn`, its fallback start), send it
+    at its address "continue <epic-id> from <ledger path>" (the
+    continue bullet's step 1 finds the ledger; with the line `Grant:
+    unattended` under the grant), and start its watchdog again. When
+    the restore falls back to a new dispatcher, its opening message
+    already carries "continue <epic-id> from <ledger path>" and is the
+    only continue; send no second one. The last message is
+    `<epic-id>: dispatcher had stopped while <state>; restored and
+    continued.` and replaces the restore bullet's own `Note:
+    dispatcher-<epic-id> had stopped; ...` line, which is dropped in a
+    watchdog turn. `<state>` is what follows "while" in the printed
+    line, or `no status` when the line says it stopped before writing
+    a status. When the restore cannot be done, the last message is the
+    restore bullet's could-not-be-restored sentence, one sentence, with
+    nothing sent.
+  - The same exit after this session already restored this dispatcher
+    on that same story: restore nothing and send nothing. The last
+    message is `<epic-id>: dispatcher stopped again on <story> after a
+    restore; not restored. Say continue <epic-id> to retry.` A stop
+    with no story after a restore made on a stop with no story is a
+    repeat too; its last message is `<epic-id>: dispatcher stopped
+    again with no story in flight after a restore; not restored. Say
+    continue <epic-id> to retry.`
+  - Exit 1 naming `waiting on the human` or `ready to land`: restore
+    nothing and send nothing. Show each of the epic's `questions.md`
+    entries in full, as "Decisions" shows a decision. When the last
+    message to the human already showed those entries in full, the
+    turn ends with no text.
+  - Exit 1 naming `failed`: restore nothing and send nothing. The last
+    message is `<epic-id>: dispatcher stopped while failed.`, then the
+    epic's `questions.md` entry giving the failure reason, in full,
+    then one line `To unblock: <what could unblock it>`, always, even
+    when an earlier message showed the entry.
+  - Exit 0 or 2: the last message is the line it printed; nothing is
+    restored.
 - The human's answer to a question listed from an epic run by a
   dispatcher reaches that dispatcher, never a ledger. Run
   `dispatch-status questions` for the open entries, and `dispatch-status
@@ -555,7 +629,7 @@ ends with the "Open for you:" list alone.
      closes out itself. Its entries stay. A `<dir> no-status` line has
      no dispatcher: go to step 6.
   6. When there is no `status` or it has no `session` line, or `claude respawn` exits
-     non-zero or its prompt is refused, a new dispatcher is started as the first bullet says, the
+     non-zero or its prompt is refused, a new dispatcher is started as the first bullet says (its watchdog included), the
      launch command unchanged, `--settings` included, after the
      main-checkout check and the same one permission prompt,
      and its opening message carries the line "continue <epic-id> from

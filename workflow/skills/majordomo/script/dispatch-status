@@ -13,6 +13,9 @@ the socket dir is /tmp/cc-socks unless DISPATCH_STATUS_SOCKET_DIR names another.
 `--wait <seconds>` retries the whole lookup once a second for that long.
 
 The list needs pids from `claude agents`; a listing with none (sandboxed) fails.
+In the list, `dispatcher:alive` means the session has a listed pid and a
+`<pid>.sock` file sits in the socket dir; a crash that leaves a pid listed but
+removes the socket file reads as stopped. A missing socket dir means no sockets.
 """
 
 import json
@@ -37,13 +40,11 @@ def state_word(state):
     return state.replace(" ", "-")
 
 
-def is_alive(session, agents):
+def is_alive(session, agents, socket_files):
     if not session:
         return False
-    return any(
-        session in (agent.get("id"), agent.get("sessionId")) and agent.get("pid")
-        for agent in agents
-    )
+    pid = session_pid(session, agents)
+    return pid is not None and f"{pid}.sock" in socket_files
 
 
 def session_pid(session, agents):
@@ -89,7 +90,7 @@ def epic_of(entry):
     return entry["status"].get("epic", entry["dir"])
 
 
-def list_line(entry, agents):
+def list_line(entry, agents, socket_files):
     status = entry["status"]
     if status is None:
         return f"{entry['dir']} no-status"
@@ -97,7 +98,7 @@ def list_line(entry, agents):
     if "story" in status:
         parts.append(status["story"])
     parts.append(f"questions:{count_questions(entry['questions'] or '')}")
-    alive = is_alive(status.get("session"), agents)
+    alive = is_alive(status.get("session"), agents, socket_files)
     parts.append(f"dispatcher:{'alive' if alive else 'stopped'}")
     return " ".join(parts)
 
@@ -282,8 +283,7 @@ def look_up_address(session):
     if listing_is_blind(agents):
         return None, BLIND_MESSAGE
     pid = session_pid(session, agents)
-    socket_dir = os.environ.get("DISPATCH_STATUS_SOCKET_DIR", "/tmp/cc-socks")
-    path = socket_path(pid, socket_dir) if pid else None
+    path = socket_path(pid, socket_dir()) if pid else None
     error = address_error(session, pid, path, path is not None and Path(path).exists())
     return path, error
 
@@ -300,6 +300,17 @@ def print_address(session, wait_seconds):
         if attempt < total - 1:
             time.sleep(1)
     fail(error)
+
+
+def socket_dir():
+    return os.environ.get("DISPATCH_STATUS_SOCKET_DIR", "/tmp/cc-socks")
+
+
+def list_socket_files():
+    try:
+        return set(os.listdir(socket_dir()))
+    except FileNotFoundError:
+        return set()
 
 
 def main(argv):
@@ -325,8 +336,9 @@ def main(argv):
         agents = list_agents()
         if listing_is_blind(agents):
             fail(BLIND_MESSAGE)
+        socket_files = list_socket_files()
         for entry in sort_dispatches(entries):
-            print(list_line(entry, agents))
+            print(list_line(entry, agents, socket_files))
     elif argv[0] == "show" and len(argv) == 2:
         found = find_dispatches(argv[1], entries)
         if not found:

@@ -1182,10 +1182,32 @@ nothing: it shows the epic as stopped, says an answer or a landing yes
 restores it, and offers "continue" only when nothing is open to
 answer.
 
+**A watchdog per dispatcher finds a stop the human has not asked
+about.** `script/dispatch-watch <epic-id> <session-id>` is a background
+command outside the sandbox that polls `dispatch-status address` and the
+listing, prints one line and exits when the dispatcher stops or the
+dispatch closes out, and writes, sends, stops and starts nothing. It
+decides only by `dispatch-status address` (no pid or no socket is
+stopped), the same check every send makes, so it cannot disagree with
+the address a restore then takes. One runs per dispatcher: each start or
+successful respawn first stops the epic's earlier one. It has no start
+grace: a dispatcher whose socket is not yet there is reported stopped,
+and the session's restore and its repeat rule handle it. Majordomo
+restores a dispatcher only when the human asked about it or its watchdog
+reported it stopped. On exit 1 in `running`, `paused`, `landed` or no
+status it restores and sends "continue". A stop in `waiting on the
+human` or `ready to land` is shown, not restored: the human's answer
+or yes restores it. A `failed` stop is reported with its entry and a
+`To unblock:` line, never restored, since nothing a restart does
+unblocks it. A second stop on the same story after a restore (or with no
+story after a restore made with no story) is not restored again, so a
+dispatcher that dies on start cannot loop. A refused or failed watchdog
+start is a `Note:` line and the dispatcher stays started.
+
 **A stopped dispatcher is looked for only when the human asks for
-status, answers, says yes to a landing or says to continue, and
-"continue" is the one status-side act that reads the ledger besides
-landing.** There is no watchdog. "Continue wf-X" finds the ledger by
+status, answers, says yes to a landing or says to continue, or when its
+watchdog reports it stopped, and "continue" is the one status-side act
+that reads the ledger besides landing.** "Continue wf-X" finds the ledger by
 epic id (none: nothing to continue; several: ask), asks before resuming
 a closed epic, never resumes a `failed` state (it shows the entry), and
 never starts a live dispatcher or sends it "continue" (it says the
@@ -1424,6 +1446,10 @@ see past a readiness worker the session waits on.
 
 ## Lessons
 
+- Do not let the watchdog decide a stop by anything but `dispatch-status
+  address`, restore a `failed` or human-waiting dispatcher, or write or
+  send itself: the session restores and sends, and a restart cannot
+  unblock a failure or answer a question.
 - Do not address a dispatcher by its short session id or by its name,
   or check a reply's `from-name`: SendMessage cannot resolve the short
   id, a name is shared with finished sessions, and `from` is a socket

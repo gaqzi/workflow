@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Watches one dispatch's dispatcher and prints one line when it ends; changes nothing.
+
+Usage: dispatch-watch <epic-id> <session-id> [--every <seconds>]
+
+Each poll runs the sibling dispatch-status twice: `address <session-id>`, then
+the no-argument listing. It sleeps --every seconds (default 60) between polls,
+prints exactly one line, then exits:
+
+  exit 0  the dispatch closed out: its line was seen and has gone
+  exit 1  the dispatcher stopped: "<epic>: dispatcher stopped while <state>[ on <story>]"
+          or "<epic>: dispatcher stopped before writing a status"
+  exit 2  dispatch-status failed ("<epic>: dispatch-status failed: <message>"),
+          or the arguments are bad (one usage line)
+
+A stopped dispatcher is one whose session has no listed pid or no socket.
+While the dispatcher is alive the watch prints nothing.
+
+It never writes, sends, stops or starts anything: it only runs dispatch-status.
+"""
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DEFAULT_EVERY = 60
+USAGE = "usage: dispatch-watch <epic-id> <session-id> [--every <seconds>]"
+STATUS_SCRIPT = Path(__file__).resolve().parent / "dispatch-status"
+
+
+def parse_address(session, code, stderr):
+    if code == 0:
+        return "alive"
+    message = stderr.strip()
+    if message == f"{session} is not running" or message.startswith(
+        f"{session} has no socket "
+    ):
+        return "stopped"
+    return ("failed", message)
+
+
+def find_entry(epic, lines):
+    for line in lines:
+        tokens = line.split()
+        if not tokens:
+            continue
+        if tokens[0] == epic:
+            state = tokens[1].replace("-", " ")
+            has_story = len(tokens) > 2 and not tokens[2].startswith("questions:")
+            return (state, tokens[2] if has_story else None)
+        if tokens[0].startswith(epic + "-") and tokens[1:] == ["no-status"]:
+            return "no-status"
+    return None
+
+
+def stop_line(epic, entry):
+    if entry is None or entry == "no-status":
+        return f"{epic}: dispatcher stopped before writing a status"
+    state, story = entry
+    on_story = f" on {story}" if story else ""
+    return f"{epic}: dispatcher stopped while {state}{on_story}"
+
+
+def step(epic, address, entry, seen):
+    """One poll's decision: (line, exit code, seen); no line means keep polling."""
+    if isinstance(address, tuple):
+        return f"{epic}: dispatch-status failed: {address[1]}", 2, seen
+    if entry is None and seen:
+        return f"{epic}: dispatch closed out, watch ended", 0, seen
+    if address == "stopped":
+        return stop_line(epic, entry), 1, seen
+    return None, None, seen or entry is not None
+
+
+def parse_args(argv):
+    positional = []
+    every = DEFAULT_EVERY
+    rest = list(argv)
+    while rest:
+        arg = rest.pop(0)
+        if arg == "--every":
+            if not rest:
+                return None
+            try:
+                every = float(rest.pop(0))
+            except ValueError:
+                return None
+            if every < 0:
+                return None
+            if every == int(every):
+                every = int(every)
+        elif arg.startswith("--"):
+            return None
+        else:
+            positional.append(arg)
+    if len(positional) != 2:
+        return None
+    return positional[0], positional[1], every
+
+
+def run_status(*args):
+    return subprocess.run(
+        [sys.executable, str(STATUS_SCRIPT), *args],
+        capture_output=True,
+        text=True,
+    )
+
+
+def poll_once(epic, session, seen):
+    addressed = run_status("address", session)
+    address = parse_address(session, addressed.returncode, addressed.stderr)
+    listed = run_status()
+    if listed.returncode != 0:
+        address = ("failed", listed.stderr.strip())
+        lines = []
+    else:
+        lines = listed.stdout.splitlines()
+    return step(epic, address, find_entry(epic, lines), seen)
+
+
+def main(argv):
+    parsed = parse_args(argv)
+    if parsed is None:
+        first = argv[0] if argv else "dispatch-watch"
+        print(f"{first}: {USAGE}")
+        return 2
+    epic, session, every = parsed
+    seen = False
+    while True:
+        line, code, seen = poll_once(epic, session, seen)
+        if line is not None:
+            print(line)
+            return code
+        time.sleep(every)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

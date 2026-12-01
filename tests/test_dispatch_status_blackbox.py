@@ -36,6 +36,12 @@ import time
 from pathlib import Path
 
 import pytest
+from dispatch_status_harness import (
+    agents_listing,
+    git,
+    status_file,
+    write_ledger,
+)
 
 pytestmark = pytest.mark.slow
 
@@ -43,30 +49,6 @@ SCRIPT = (
     Path(__file__).resolve().parent.parent
     / "workflow/skills/majordomo/script/dispatch-status"
 )
-RECORDING = Path(__file__).resolve().parent / "fixtures/claude_agents.json"
-
-GIT_IDENTITY = {
-    "GIT_AUTHOR_NAME": "Quinn",
-    "GIT_AUTHOR_EMAIL": "quinn@example.test",
-    "GIT_COMMITTER_NAME": "Quinn",
-    "GIT_COMMITTER_EMAIL": "quinn@example.test",
-}
-
-
-def agents_listing(*overrides):
-    """A listing from the recorded entries, one override dict per entry.
-
-    Each override sets id, sessionId, state and pid; a pid of None leaves the
-    key out, as the real tool does for a stopped agent.
-    """
-    recorded = json.loads(RECORDING.read_text())
-    listing = []
-    for entry, override in zip(recorded, overrides):
-        merged = {**entry, **override}
-        if merged.get("pid", 0) is None:
-            del merged["pid"]
-        listing.append(merged)
-    return listing
 
 
 def default_listing():
@@ -76,35 +58,8 @@ def default_listing():
     )
 
 
-def status_file(epic, session, state, story=None):
-    lines = [f"epic: {epic}", f"session: {session}", f"state: {state}"]
-    if story:
-        lines.append(f"story: {story}")
-    lines += ["questions: 0", "written: 2026-11-20T10:00"]
-    return "\n".join(lines) + "\n"
-
-
-def write_ledger(ledger_dir, status=None, questions=None):
-    ledger_dir.mkdir(parents=True)
-    (ledger_dir / "ledger.md").write_text("# ledger\n")
-    if status is not None:
-        (ledger_dir / "status").write_text(status)
-    if questions is not None:
-        (ledger_dir / "questions.md").write_text(questions)
-
-
 B_QUESTIONS = "## B.1: Which date format?\nISO or local?\n"
 A_QUESTIONS = "## A.2: Keep the old flag?\nIt is still read by the cron job.\n"
-
-
-def git(cwd, *args):
-    subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        env={**os.environ, **GIT_IDENTITY},
-        check=True,
-        capture_output=True,
-    )
 
 
 @pytest.fixture
@@ -150,12 +105,16 @@ def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None, env=None
         f"sys.stdout.write(open({str(recorded)!r}).read())\n"
     )
     fake.chmod(0o755)
+    sockets = tmp_path / "default-socks"
+    sockets.mkdir(exist_ok=True)
+    (sockets / "4242.sock").write_text("")
     result = subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
         env={
             **os.environ,
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "DISPATCH_STATUS_SOCKET_DIR": str(sockets),
             **(env or {}),
         },
         capture_output=True,
@@ -173,6 +132,19 @@ FIRST_SCENARIO = (
 
 def test_the_list_shows_every_dispatch_wherever_its_files_are(tmp_path, repo):
     assert dispatch_status(tmp_path, repo) == (0, FIRST_SCENARIO)
+
+
+def test_a_listed_pid_whose_socket_file_is_gone_lists_as_stopped(tmp_path, repo):
+    sockets = tmp_path / "no-socks"
+    sockets.mkdir()
+
+    assert run_script(
+        tmp_path, repo, env={"DISPATCH_STATUS_SOCKET_DIR": str(sockets)}
+    ) == (
+        0,
+        FIRST_SCENARIO.replace("dispatcher:alive", "dispatcher:stopped"),
+        "",
+    )
 
 
 def test_the_list_gives_the_same_answer_from_a_worktree(tmp_path, repo):
