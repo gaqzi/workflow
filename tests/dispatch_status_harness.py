@@ -9,6 +9,7 @@ identity.
 import json
 import os
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 RECORDING = Path(__file__).resolve().parent / "fixtures/claude_agents.json"
@@ -62,3 +63,18 @@ def git(cwd, *args):
         check=True,
         capture_output=True,
     )
+
+
+def transcript(projects, relative, hhmm):
+    """A transcript file under the projects dir, last written today at HH:MM local.
+
+    `relative` is the path below the projects dir, as the real tool lays it out
+    (`<slug>/<session>.jsonl` or `<slug>/<session>/subagents/agent-<n>.jsonl`).
+    """
+    path = projects / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}\n")
+    hour, minute = map(int, hhmm.split(":"))
+    written = datetime.now().replace(hour=hour, minute=minute, second=30, microsecond=0)
+    os.utime(path, (written.timestamp(), written.timestamp()))
+    return path

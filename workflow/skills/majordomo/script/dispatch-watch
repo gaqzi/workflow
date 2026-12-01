@@ -2,6 +2,8 @@
 """Watches one dispatch's dispatcher and prints one line when it ends; changes nothing.
 
 Usage: dispatch-watch <epic-id> <session-id> [--every <seconds>]
+       [--after-ping <minutes>] [--started HH:MM] [--unknown-reported]
+       [--quiet-reported]
 
 Each poll runs the sibling dispatch-status twice: `address <session-id>`, then
 the no-argument listing. It sleeps --every seconds (default 60) between polls,
@@ -10,22 +12,39 @@ prints exactly one line, then exits:
   exit 0  the dispatch closed out: its line was seen and has gone
   exit 1  the dispatcher stopped: "<epic>: dispatcher stopped while <state>[ on <story>]"
           or "<epic>: dispatcher stopped before writing a status"
+          or the dispatcher is alive but quiet:
+          "<epic>: dispatcher alive on <story or epic> but quiet since <HH:MM>; may be hung"
+          or alive with unknown activity, reported once (never with
+          --unknown-reported; the quiet line is not printed with
+          --quiet-reported, until a poll reads `moving` and quiet reporting resumes):
+          "<epic>: dispatcher alive on <story or epic> but its activity is unknown"
   exit 2  dispatch-status failed ("<epic>: dispatch-status failed: <message>"),
           or the arguments are bad (one usage line)
 
 A stopped dispatcher is one whose session has no listed pid or no socket.
-While the dispatcher is alive the watch prints nothing.
+While the dispatcher is alive and running, each poll also runs
+`dispatch-status show <epic>` and reads its `activity:` line. Quiet counts only
+once the ping window is over: --after-ping <minutes> after --started HH:MM
+(today; default the time the watch started). Without --after-ping the window is
+over. DISPATCH_STATUS_NOW (HH:MM, today) replaces the system clock when set; a
+bad value exits 1 with one stderr line. Otherwise the watch prints nothing.
 
 It never writes, sends, stops or starts anything: it only runs dispatch-status.
 """
 
+import os
+import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 DEFAULT_EVERY = 60
-USAGE = "usage: dispatch-watch <epic-id> <session-id> [--every <seconds>]"
+USAGE = (
+    "usage: dispatch-watch <epic-id> <session-id> [--every <seconds>] "
+    "[--after-ping <minutes>] [--started HH:MM] [--unknown-reported] [--quiet-reported]"
+)
 STATUS_SCRIPT = Path(__file__).resolve().parent / "dispatch-status"
 
 
@@ -62,7 +81,40 @@ def stop_line(epic, entry):
     return f"{epic}: dispatcher stopped while {state}{on_story}"
 
 
-def step(epic, address, entry, seen):
+def parse_clock(text, today):
+    try:
+        parsed = datetime.strptime(text, "%H:%M")
+    except ValueError:
+        return None
+    return today.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
+
+
+def parse_activity(text):
+    for line in text.splitlines():
+        if line == "activity: unknown":
+            return "unknown"
+        match = re.fullmatch(r"activity: (\d\d:\d\d) (quiet|moving)", line)
+        if match:
+            return (match[2], match[1])
+    return None
+
+
+def window_over(now, started, minutes):
+    elapsed = now.replace(second=0, microsecond=0) - started.replace(
+        second=0, microsecond=0
+    )
+    return elapsed >= timedelta(minutes=minutes)
+
+
+def quiet_flag_after(quiet_reported, activity):
+    if isinstance(activity, tuple) and activity[0] == "moving":
+        return False
+    return quiet_reported
+
+
+def step(
+    epic, address, entry, seen, activity, unknown_reported, window_over, quiet_reported=False
+):
     """One poll's decision: (line, exit code, seen); no line means keep polling."""
     if isinstance(address, tuple):
         return f"{epic}: dispatch-status failed: {address[1]}", 2, seen
@@ -70,12 +122,32 @@ def step(epic, address, entry, seen):
         return f"{epic}: dispatch closed out, watch ended", 0, seen
     if address == "stopped":
         return stop_line(epic, entry), 1, seen
-    return None, None, seen or entry is not None
+    seen = seen or entry is not None
+    if isinstance(entry, tuple) and entry[0] == "running":
+        where = entry[1] or epic
+        if activity == "unknown" and not unknown_reported:
+            return f"{epic}: dispatcher alive on {where} but its activity is unknown", 1, seen
+        if (
+            isinstance(activity, tuple)
+            and activity[0] == "quiet"
+            and window_over
+            and not quiet_reported
+        ):
+            return (
+                f"{epic}: dispatcher alive on {where} but quiet since {activity[1]}; may be hung",
+                1,
+                seen,
+            )
+    return None, None, seen
 
 
 def parse_args(argv):
     positional = []
     every = DEFAULT_EVERY
+    after_ping = None
+    started = None
+    unknown_reported = False
+    quiet_reported = False
     rest = list(argv)
     while rest:
         arg = rest.pop(0)
@@ -90,13 +162,30 @@ def parse_args(argv):
                 return None
             if every == int(every):
                 every = int(every)
+        elif arg == "--after-ping":
+            if not rest:
+                return None
+            value = rest.pop(0)
+            if not (value.isascii() and value.isdigit() and int(value) > 0):
+                return None
+            after_ping = int(value)
+        elif arg == "--started":
+            if not rest:
+                return None
+            started = rest.pop(0)
+            if parse_clock(started, datetime.now()) is None:
+                return None
+        elif arg == "--unknown-reported":
+            unknown_reported = True
+        elif arg == "--quiet-reported":
+            quiet_reported = True
         elif arg.startswith("--"):
             return None
         else:
             positional.append(arg)
     if len(positional) != 2:
         return None
-    return positional[0], positional[1], every
+    return positional[0], positional[1], every, after_ping, started, unknown_reported, quiet_reported
 
 
 def run_status(*args):
@@ -107,7 +196,28 @@ def run_status(*args):
     )
 
 
-def poll_once(epic, session, seen):
+def current_time():
+    text = os.environ.get("DISPATCH_STATUS_NOW")
+    if text is None:
+        return datetime.now()
+    clock = parse_clock(text, datetime.now())
+    if clock is None:
+        print(f"dispatch-watch: DISPATCH_STATUS_NOW {text!r} is not HH:MM", file=sys.stderr)
+        sys.exit(1)
+    return clock
+
+
+def read_activity(epic, address, entry):
+    """The activity of a live running dispatcher; a failed show is a failed address."""
+    if address != "alive" or not (isinstance(entry, tuple) and entry[0] == "running"):
+        return address, None
+    shown = run_status("show", epic)
+    if shown.returncode != 0:
+        return ("failed", shown.stderr.strip()), None
+    return address, parse_activity(shown.stdout)
+
+
+def poll_once(epic, session, seen, unknown_reported, window_is_over, quiet_reported=False):
     addressed = run_status("address", session)
     address = parse_address(session, addressed.returncode, addressed.stderr)
     listed = run_status()
@@ -116,7 +226,12 @@ def poll_once(epic, session, seen):
         lines = []
     else:
         lines = listed.stdout.splitlines()
-    return step(epic, address, find_entry(epic, lines), seen)
+    entry = find_entry(epic, lines)
+    address, activity = read_activity(epic, address, entry)
+    line, code, seen = step(
+        epic, address, entry, seen, activity, unknown_reported, window_is_over(), quiet_reported
+    )
+    return line, code, seen, quiet_flag_after(quiet_reported, activity)
 
 
 def main(argv):
@@ -125,10 +240,21 @@ def main(argv):
         first = argv[0] if argv else "dispatch-watch"
         print(f"{first}: {USAGE}")
         return 2
-    epic, session, every = parsed
+    epic, session, every, after_ping, started_text, unknown_reported, quiet_reported = parsed
+    started = (
+        parse_clock(started_text, datetime.now()) if started_text else current_time()
+    )
+
+    def window_is_over():
+        if after_ping is None:
+            return True
+        return window_over(current_time(), started, after_ping)
+
     seen = False
     while True:
-        line, code, seen = poll_once(epic, session, seen)
+        line, code, seen, quiet_reported = poll_once(
+            epic, session, seen, unknown_reported, window_is_over, quiet_reported
+        )
         if line is not None:
             print(line)
             return code

@@ -16,6 +16,15 @@ The list needs pids from `claude agents`; a listing with none (sandboxed) fails.
 In the list, `dispatcher:alive` means the session has a listed pid and a
 `<pid>.sock` file sits in the socket dir; a crash that leaves a pid listed but
 removes the socket file reads as stopped. A missing socket dir means no sockets.
+
+`show <epic>` also prints `activity: <HH:MM> moving|quiet` after the session:
+line, or `activity: unknown`. HH:MM is the newest write to the session's
+transcript or any of its subagents' transcripts, found under the projects dir
+(~/.claude/projects, or DISPATCH_STATUS_PROJECTS_DIR; a missing dir means no
+transcripts). Quiet is state running with that write 20 minutes or more old,
+compared in whole minutes. Unknown is no status, no session or no transcript.
+DISPATCH_STATUS_NOW (HH:MM, today) replaces the system clock when set; a bad
+value fails with exit 1 and one stderr line.
 """
 
 import json
@@ -24,6 +33,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -180,20 +190,55 @@ def parse_worktrees(porcelain):
     return branches
 
 
-def show_lines(entry, branches):
+QUIET_AFTER = timedelta(minutes=20)
+TRANSCRIPT = re.compile(
+    r"[^/]+/(?P<session>[0-9a-f-]+)(?:\.jsonl|/subagents/agent-[^/.]+\.jsonl)"
+)
+
+
+def session_transcripts(paths, session):
+    return [
+        path
+        for path in paths
+        if (match := TRANSCRIPT.fullmatch(path)) and match["session"].startswith(session)
+    ]
+
+
+def minute_of(moment):
+    return moment.replace(second=0, microsecond=0)
+
+
+def parse_clock(text, today):
+    try:
+        parsed = datetime.strptime(text, "%H:%M")
+    except ValueError:
+        return None
+    return today.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
+
+
+def activity_line(status, newest, now):
+    if status is None or "session" not in status or newest is None:
+        return "activity: unknown"
+    written = minute_of(newest)
+    quiet = status.get("state") == "running" and minute_of(now) - written >= QUIET_AFTER
+    return f"activity: {written:%H:%M} {'quiet' if quiet else 'moving'}"
+
+
+def show_lines(entry, branches, activity):
     status = entry["status"]
     worktree = entry["worktree"]
     return [
         f"state: {status['state'] if status else 'no-status'}",
         f"session: {(status or {}).get('session', 'none')}",
+        activity,
         f"branch: {branches.get(worktree, 'unknown') if worktree else 'unknown'}",
         f"worktree: {worktree or 'unknown'}",
         f"ledger: {entry['ledger']}/ledger.md",
     ]
 
 
-def show_text(entry, branches):
-    return "\n".join(show_lines(entry, branches)) + "\n" + (entry["questions"] or "")
+def show_text(entry, branches, activity):
+    return "\n".join(show_lines(entry, branches, activity)) + "\n" + (entry["questions"] or "")
 
 
 def questions_text(entries):
@@ -306,6 +351,43 @@ def socket_dir():
     return os.environ.get("DISPATCH_STATUS_SOCKET_DIR", "/tmp/cc-socks")
 
 
+def projects_dir():
+    default = Path.home() / ".claude/projects"
+    return Path(os.environ.get("DISPATCH_STATUS_PROJECTS_DIR", default))
+
+
+def current_time():
+    text = os.environ.get("DISPATCH_STATUS_NOW")
+    if text is None:
+        return datetime.now()
+    clock = parse_clock(text, datetime.now())
+    if clock is None:
+        fail(f"dispatch-status: DISPATCH_STATUS_NOW {text!r} is not HH:MM")
+    return clock
+
+
+def transcript_paths(base):
+    return [
+        str(path.relative_to(base))
+        for pattern in ("*/*.jsonl", "*/*/subagents/agent-*.jsonl")
+        for path in base.glob(pattern)
+    ]
+
+
+def newest_write(status):
+    session = (status or {}).get("session")
+    base = projects_dir()
+    if not session or not base.is_dir():
+        return None
+    times = []
+    for name in session_transcripts(transcript_paths(base), session):
+        try:
+            times.append((base / name).stat().st_mtime)
+        except FileNotFoundError:
+            continue
+    return datetime.fromtimestamp(max(times)) if times else None
+
+
 def list_socket_files():
     try:
         return set(os.listdir(socket_dir()))
@@ -346,7 +428,9 @@ def main(argv):
         ambiguity = ambiguity_message(argv[1], found)
         if ambiguity:
             fail(ambiguity)
-        print(show_text(found[0], branches), end="")
+        status = found[0]["status"]
+        activity = activity_line(status, newest_write(status), current_time())
+        print(show_text(found[0], branches, activity), end="")
     elif argv == ["questions"]:
         text = questions_text(sort_dispatches(entries))
         if text:

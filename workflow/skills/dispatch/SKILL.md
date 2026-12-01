@@ -484,6 +484,11 @@ no git status there. When the fork reaches its spawn, add no
 id>: implementer replaced after a restart`. Otherwise, and for any
 other error, it is a failed resume as above.
 
+Quiet ping. A message `<epic-id>: quiet since <time>; what are you
+doing?` from the recorded address of the human's session is answered
+with one line naming the step in hand and what it waits on; nothing
+else changes.
+
 Close-out start. A prompt ending `as dispatcher, close out after main
 landed at <head>` is a start for a feature that has already landed
 and carries no continue line, so it finds its ledger by the search in

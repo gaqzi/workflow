@@ -12,11 +12,18 @@ State nouns:
     ledger     path of the ledger directory
     worktree   path of the worktree holding the ledger, or None at the root
 - agent_entry: one item of the parsed `claude agents --json --all` list.
+- transcript paths: POSIX strings relative to the projects directory, the
+  input of `session_transcripts` ("-slug/<uuid>.jsonl",
+  "-slug/<uuid>/subagents/agent-1.jsonl").
+- activity: `activity_line`'s arguments, the parsed status, the newest
+  transcript write time and the clock. The default is a running dispatcher
+  that wrote at 16:41 when it is 16:50, which is moving.
 The default dispatch is epic A of the acceptance background.
 """
 
 import importlib.machinery
 import importlib.util
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -106,12 +113,27 @@ def listing(*entries):
 
 
 SOCKETS = {"4242.sock"}
+ACTIVITY = "activity: 16:41 moving"
 
 
 STATUS_TEXT = (
     "epic: A\nsession: aaaa0001\nstate: running\nstory: A.2\nquestions: 0\n"
     "written: 2026-11-20T10:00\n"
 )
+
+
+def at(clock, second=0):
+    hour, minute = clock.split(":")
+    return datetime(2026, 12, 1, int(hour), int(minute), second)
+
+
+def activity(**overrides):
+    return {
+        "status": status(),
+        "newest": at("16:41"),
+        "now": at("16:50"),
+        **overrides,
+    }
 
 
 # invariant
@@ -545,9 +567,10 @@ def test_parse_worktrees_maps_each_path_to_its_branch_without_the_refs_prefix():
 def test_show_lines_of_an_epic_in_a_worktree():
     branches = {f"{ROOT}/.claude/worktrees/B-beta": "worktree-B-beta"}
 
-    assert ds.show_lines(dispatch_b(), branches) == [
+    assert ds.show_lines(dispatch_b(), branches, ACTIVITY) == [
         "state: waiting on the human",
         "session: bbbb0002",
+        ACTIVITY,
         "branch: worktree-B-beta",
         "worktree: /repo/.claude/worktrees/B-beta",
         "ledger: /repo/.claude/worktrees/B-beta/.dispatch/B-beta/ledger.md",
@@ -555,9 +578,10 @@ def test_show_lines_of_an_epic_in_a_worktree():
 
 
 def test_show_lines_of_a_ledger_at_the_project_root_say_unknown():
-    assert ds.show_lines(dispatch(), {}) == [
+    assert ds.show_lines(dispatch(), {}, ACTIVITY) == [
         "state: running",
         "session: aaaa0001",
+        ACTIVITY,
         "branch: unknown",
         "worktree: unknown",
         "ledger: /repo/.dispatch/A-alpha/ledger.md",
@@ -567,19 +591,27 @@ def test_show_lines_of_a_ledger_at_the_project_root_say_unknown():
 def test_show_lines_of_a_status_with_no_session_say_none():
     entry = dispatch(status={k: v for k, v in status().items() if k != "session"})
 
-    assert ds.show_lines(entry, {})[1] == "session: none"
+    assert ds.show_lines(entry, {}, ACTIVITY)[1] == "session: none"
+
+
+def test_show_lines_puts_the_activity_line_right_after_the_session_line():
+    assert ds.show_lines(dispatch(), {}, "activity: unknown")[1:3] == [
+        "session: aaaa0001",
+        "activity: unknown",
+    ]
 
 
 def test_show_lines_of_a_dispatch_with_no_status_say_no_status():
-    assert ds.show_lines(no_status(), {})[0] == "state: no-status"
+    assert ds.show_lines(no_status(), {}, ACTIVITY)[0] == "state: no-status"
 
 
 def test_show_text_puts_the_questions_verbatim_after_the_lines():
     branches = {f"{ROOT}/.claude/worktrees/B-beta": "worktree-B-beta"}
 
-    assert ds.show_text(dispatch_b(), branches) == (
+    assert ds.show_text(dispatch_b(), branches, ACTIVITY) == (
         "state: waiting on the human\n"
         "session: bbbb0002\n"
+        f"{ACTIVITY}\n"
         "branch: worktree-B-beta\n"
         "worktree: /repo/.claude/worktrees/B-beta\n"
         "ledger: /repo/.claude/worktrees/B-beta/.dispatch/B-beta/ledger.md\n"
@@ -588,9 +620,10 @@ def test_show_text_puts_the_questions_verbatim_after_the_lines():
 
 
 def test_show_text_without_a_questions_file_ends_after_the_lines():
-    assert ds.show_text(dispatch(), {}) == (
+    assert ds.show_text(dispatch(), {}, ACTIVITY) == (
         "state: running\n"
         "session: aaaa0001\n"
+        f"{ACTIVITY}\n"
         "branch: unknown\n"
         "worktree: unknown\n"
         "ledger: /repo/.dispatch/A-alpha/ledger.md\n"
@@ -979,3 +1012,163 @@ def test_parse_address_args(argv, want):
 @pytest.mark.parametrize("wait, want", [(0, 1), (1, 2), (2, 3), (10, 11)])
 def test_attempts_is_one_try_plus_one_per_second_waited(wait, want):
     assert ds.attempts(wait) == want
+
+
+# session_transcripts
+
+UUID = "aaaa0001-1111-2222-3333-444444444444"
+OTHER = "bbbb0002-1111-2222-3333-444444444444"
+
+
+@pytest.mark.parametrize(
+    "paths, session, want",
+    [
+        pytest.param([], "aaaa0001", [], id="no paths give none"),
+        pytest.param(
+            [f"-slug/{UUID}.jsonl"],
+            "aaaa0001",
+            [f"-slug/{UUID}.jsonl"],
+            id="the session's own transcript by its short id",
+        ),
+        pytest.param(
+            [f"-slug/{UUID}.jsonl"],
+            UUID,
+            [f"-slug/{UUID}.jsonl"],
+            id="the session's own transcript by its full uuid",
+        ),
+        pytest.param(
+            [f"-slug/{UUID}/subagents/agent-1.jsonl"],
+            "aaaa0001",
+            [f"-slug/{UUID}/subagents/agent-1.jsonl"],
+            id="a subagent transcript under the session directory",
+        ),
+        pytest.param(
+            [f"-slug/{OTHER}.jsonl", f"-slug/{OTHER}/subagents/agent-1.jsonl"],
+            "aaaa0001",
+            [],
+            id="another session's transcripts are not ours",
+        ),
+        pytest.param(
+            [
+                f"-slug/{UUID}/subagents/agent-2.jsonl",
+                f"-slug/{OTHER}.jsonl",
+                f"-slug/{UUID}.jsonl",
+                f"-other-slug/{UUID}.jsonl",
+            ],
+            "aaaa0001",
+            [
+                f"-slug/{UUID}/subagents/agent-2.jsonl",
+                f"-slug/{UUID}.jsonl",
+                f"-other-slug/{UUID}.jsonl",
+            ],
+            id="matches keep their input order across project slugs",
+        ),
+        pytest.param(
+            [f"-slug/{UUID}.orphaned-1700000000.jsonl"],
+            "aaaa0001",
+            [],
+            id="an orphaned transcript is skipped",
+        ),
+        pytest.param(
+            [f"-slug/{UUID}/subagents/agent-1.orphaned-2.jsonl"],
+            "aaaa0001",
+            [],
+            id="an orphaned subagent transcript is skipped",
+        ),
+        pytest.param(
+            [f"-slug/{UUID}/notes.txt", f"-slug/{UUID}.json", f"{UUID}.jsonl"],
+            "aaaa0001",
+            [],
+            id="paths of other shapes are skipped",
+        ),
+    ],
+)
+def test_session_transcripts_keeps_the_paths_that_belong_to_the_session(
+    paths, session, want
+):
+    assert ds.session_transcripts(paths, session) == want
+
+
+# minute_of
+
+
+def test_minute_of_drops_the_seconds_and_microseconds():
+    assert ds.minute_of(datetime(2026, 12, 1, 16, 40, 59, 999)) == at("16:40")
+
+
+# parse_clock
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        pytest.param("16:40", at("16:40"), id="a clock time is on today's date"),
+        pytest.param("00:00", at("00:00"), id="midnight"),
+        pytest.param("23:59", at("23:59"), id="the last minute of the day"),
+        pytest.param("24:00", None, id="hour 24 is not a time"),
+        pytest.param("16:60", None, id="minute 60 is not a time"),
+        pytest.param("16", None, id="an hour alone is not a time"),
+        pytest.param("noon", None, id="a word is not a time"),
+        pytest.param("", None, id="an empty text is not a time"),
+    ],
+)
+def test_parse_clock_reads_hh_mm_on_the_given_day(text, want):
+    assert ds.parse_clock(text, at("09:00")) == want
+
+
+# activity_line
+
+
+@pytest.mark.parametrize(
+    "overrides, want",
+    [
+        pytest.param({}, "activity: 16:41 moving", id="a recent write is moving"),
+        pytest.param(
+            {"newest": at("16:31")},
+            "activity: 16:31 moving",
+            id="19 minutes old is still moving",
+        ),
+        pytest.param(
+            {"newest": at("16:30")},
+            "activity: 16:30 quiet",
+            id="20 minutes old is quiet",
+        ),
+        pytest.param(
+            {"newest": at("16:40", 59), "now": at("17:00")},
+            "activity: 16:40 quiet",
+            id="a write at 16:40:59 reads 16:40 and is quiet at 17:00",
+        ),
+        pytest.param(
+            {"newest": at("16:41", 59), "now": at("17:00", 0)},
+            "activity: 16:41 moving",
+            id="a write at 16:41:59 is 19 minutes old at 17:00",
+        ),
+        pytest.param(
+            {"status": status(state="paused until 18:00"), "newest": at("14:00")},
+            "activity: 14:00 moving",
+            id="a paused dispatcher is never quiet",
+        ),
+        pytest.param(
+            {"status": status(state="waiting on the human"), "newest": at("14:00")},
+            "activity: 14:00 moving",
+            id="a dispatcher waiting on the human is never quiet",
+        ),
+        pytest.param(
+            {"status": None},
+            "activity: unknown",
+            id="no status is unknown",
+        ),
+        pytest.param(
+            {"status": {k: v for k, v in status().items() if k != "session"}},
+            "activity: unknown",
+            id="a status with no session is unknown",
+        ),
+        pytest.param(
+            {"newest": None},
+            "activity: unknown",
+            id="no transcript is unknown",
+        ),
+    ],
+)
+def test_activity_line_reports_the_newest_write_as_moving_or_quiet(overrides, want):
+    assert ds.activity_line(**activity(**overrides)) == want

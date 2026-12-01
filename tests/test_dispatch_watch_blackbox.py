@@ -11,9 +11,16 @@ Where the cases went: how an address answer reads, which listing line is the
 epic's, the text of every stop line and every step decision are rules of pure
 functions, pinned in tests/test_dispatch_watch.py. The stop rows that are
 only a stop_line rule (paused, landed, waiting, ready to land, failed) are
-not repeated here. This file keeps the wiring: the running row and the
-no-status row, the crash and the vanished socket, silence while alive, the
-close out, the blind and failing listing, and the bad arguments.
+not repeated here, nor are the activity precedence and window rules
+(quiet vs. moving, which stop line wins). This file keeps the wiring: the
+running row and the no-status row, the crash and the vanished socket, silence
+while alive, the close out, the blind and failing listing, the bad arguments,
+and the activity rows that cross the real dispatch-status: quiet with and
+without a story, unknown activity reported once, the ping window read
+from DISPATCH_STATUS_NOW, and --quiet-reported keeping a quiet dispatcher
+silent (when the flag goes off again is a pure rule in the unit suite). Each Watch has a projects dir
+(DISPATCH_STATUS_PROJECTS_DIR) with a fresh transcript and the clock at 17:00,
+so a live dispatcher reads as moving unless a test says otherwise.
 """
 
 import json
@@ -28,6 +35,7 @@ from dispatch_status_harness import (
     agents_listing,
     git,
     status_file,
+    transcript,
     write_ledger,
 )
 
@@ -37,7 +45,10 @@ SCRIPT = (
     Path(__file__).resolve().parent.parent
     / "workflow/skills/majordomo/script/dispatch-watch"
 )
-USAGE = "usage: dispatch-watch <epic-id> <session-id> [--every <seconds>]"
+USAGE = (
+    "usage: dispatch-watch <epic-id> <session-id> [--every <seconds>] "
+    "[--after-ping <minutes>] [--started HH:MM] [--unknown-reported] [--quiet-reported]"
+)
 BLIND = (
     "dispatch-status: the claude agents listing carries no pids "
     "(sandboxed?); run it outside the sandbox"
@@ -73,6 +84,8 @@ class Watch:
         git(self.root, "init", "-q", "-b", "main")
         git(self.root, "commit", "-q", "--allow-empty", "-m", "first")
         (self.sockets / "4242.sock").write_text("")
+        self.projects = tmp_path / "projects"
+        self.write_transcript("16:59")
         self.show(listing(4242))
         bin_dir = tmp_path / "bin"
         bin_dir.mkdir()
@@ -88,8 +101,16 @@ class Watch:
             **os.environ,
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "DISPATCH_STATUS_SOCKET_DIR": str(self.sockets),
+            "DISPATCH_STATUS_PROJECTS_DIR": str(self.projects),
+            "DISPATCH_STATUS_NOW": "17:00",
         }
         self.process = None
+
+    def write_transcript(self, hhmm):
+        return transcript(self.projects, "proj/aaaa0001.jsonl", hhmm)
+
+    def set_clock(self, hhmm):
+        self.env["DISPATCH_STATUS_NOW"] = hhmm
 
     def show(self, agents):
         staged = self.listing_file.with_suffix(".tmp")
@@ -235,6 +256,79 @@ def test_a_failing_dispatch_status_listing_ends_the_watch_with_its_message(watch
         stdout.startswith("E: dispatch-status failed: epic E has two ledgers: "),
         stderr,
     ) == (2, True, "")
+
+
+def test_a_quiet_dispatcher_is_reported_with_its_story_and_its_last_activity(watch):
+    running_ledger(watch)
+    watch.write_transcript("16:40")
+
+    assert watch.start(*WATCH_E).result() == (
+        1,
+        "E: dispatcher alive on E.2 but quiet since 16:40; may be hung\n",
+        "",
+    )
+
+
+def test_a_quiet_dispatcher_with_no_story_is_reported_on_the_epic(watch):
+    write_ledger(
+        watch.root / ".dispatch/E-alpha", status_file("E", "aaaa0001", "running")
+    )
+    watch.write_transcript("16:40")
+
+    assert watch.start(*WATCH_E).result() == (
+        1,
+        "E: dispatcher alive on E but quiet since 16:40; may be hung\n",
+        "",
+    )
+
+
+def test_a_dispatcher_with_no_transcript_is_reported_as_unknown_activity(watch):
+    running_ledger(watch)
+    (watch.projects / "proj/aaaa0001.jsonl").unlink()
+
+    assert watch.start(*WATCH_E).result() == (
+        1,
+        "E: dispatcher alive on E.2 but its activity is unknown\n",
+        "",
+    )
+
+
+def test_unknown_activity_already_reported_keeps_the_watch_silent(watch):
+    running_ledger(watch)
+    (watch.projects / "proj/aaaa0001.jsonl").unlink()
+
+    assert watch.start(*WATCH_E, "--unknown-reported").quiet_after(3) == (True, "")
+
+
+def test_quiet_activity_already_reported_keeps_the_watch_silent(watch):
+    running_ledger(watch)
+    watch.write_transcript("16:40")
+
+    assert watch.start(*WATCH_E, "--quiet-reported").quiet_after(3) == (True, "")
+
+
+def test_a_quiet_dispatcher_is_reported_once_the_ping_window_is_over(watch):
+    running_ledger(watch)
+    watch.write_transcript("16:40")
+    watch.set_clock("17:10")
+
+    assert watch.start(
+        *WATCH_E, "--after-ping", "10", "--started", "17:00"
+    ).result() == (
+        1,
+        "E: dispatcher alive on E.2 but quiet since 16:40; may be hung\n",
+        "",
+    )
+
+
+def test_a_quiet_dispatcher_stays_unreported_while_the_ping_window_is_open(watch):
+    running_ledger(watch)
+    watch.write_transcript("16:40")
+    watch.set_clock("17:09")
+
+    assert watch.start(
+        *WATCH_E, "--after-ping", "10", "--started", "17:00"
+    ).quiet_after(3) == (True, "")
 
 
 @pytest.mark.parametrize(

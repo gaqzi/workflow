@@ -1204,6 +1204,32 @@ story after a restore made with no story) is not restored again, so a
 dispatcher that dies on start cannot loop. A refused or failed watchdog
 start is a `Note:` line and the dispatcher stays started.
 
+**The watchdog also reports a live dispatcher that has done nothing for
+20 minutes, and never acts on it.** While the dispatcher is alive and
+`running`, each poll also reads the `activity:` line of `dispatch-status
+show`: the newest write to the session's transcript or any subagent's,
+`quiet` at 20 minutes or more, compared to the whole minute. The
+threshold and the rule live in dispatch-status alone. A quiet dispatcher
+is pinged once (one SendMessage), and the watchdog restarts with
+`--after-ping 10` so a second report comes only after 10 minutes with no
+activity. First or second is told by time, not by the flags the watchdog
+started with: a quiet report whose "quiet since" equals the one in the
+session's last ping to that dispatcher is the second; any other is a
+first. The session has no clock, so it compares the two values it holds
+in its own transcript; any write after the ping, even in the ping's
+minute, moves "quiet since" forward (a reply or later movement makes the next stall fresh, and the
+`--after-ping` watchdog still running then must not be read as "no reply
+to a ping"). A second quiet report (after the ping window) tells the human and
+restarts the watchdog with `--quiet-reported`: quiet stays unreported
+until a poll reads the activity `moving`, then it is reported as usual,
+so a dispatcher blocked for hours is said so once, not every minute
+(ruled under the user's OK). Unknown activity (no transcript found) is
+reported once, then the watchdog runs with `--unknown-reported`. The user: "we don't want to
+force a restart of someone that's actively working", so a live dispatcher
+is never restored, restarted or stopped on a quiet report. A message
+reaches a session only at its next tool round, so no reply reads as
+blocked, not dead.
+
 **A stopped dispatcher is looked for only when the human asks for
 status, answers, says yes to a landing or says to continue, or when its
 watchdog reports it stopped, and "continue" is the one status-side act
@@ -1446,6 +1472,9 @@ see past a readiness worker the session waits on.
 
 ## Lessons
 
+- Do not restore, restart or stop a dispatcher the watchdog reports as
+  quiet or of unknown activity: it is alive, and the ping is the only act.
+  Do not decide quiet in the watchdog: it reads `dispatch-status show`.
 - Do not let the watchdog decide a stop by anything but `dispatch-status
   address`, restore a `failed` or human-waiting dispatcher, or write or
   send itself: the session restores and sends, and a restart cannot

@@ -4,18 +4,30 @@ Solitary unit layer: data in, data out, no subprocess, no mock. Running
 dispatch-status, sleeping between polls and printing are the coordinator,
 which tests/test_dispatch_watch_blackbox.py covers.
 
+One sociable test at the end drives `main` in-process with `run_status`,
+`current_time` and `time.sleep` replaced. The black-box suite cannot prove
+that the clock is re-read on every poll, since DISPATCH_STATUS_NOW is fixed
+for a whole process.
+
 State nouns:
 - poll: the arguments of one `step`: the epic, what `parse_address` made of
   `dispatch-status address <session>`, what `find_entry` made of the listing,
   and whether an earlier poll already saw the epic's dispatch line.
+  Beside them: what `parse_activity` read from the `activity:` line of
+  `dispatch-status show`, whether the dispatcher already reported its
+  activity as unknown, whether the ping window (`window_over`) is over, and
+  whether quiet reports are switched off (`quiet_reported`, majordomo's
+  `--quiet-reported` restart after the second quiet report).
   The default poll is a live dispatcher running E.2 that has not been seen
-  yet, which stays silent.
+  yet, with no activity reading and its window over, which stays silent.
 - entry: `find_entry`'s answer, None, "no-status" or (state, story_or_None).
 """
 
 import importlib.machinery
 import importlib.util
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -47,8 +59,17 @@ def poll(**overrides):
         "address": "alive",
         "entry": ("running", "E.2"),
         "seen": False,
+        "activity": None,
+        "unknown_reported": False,
+        "window_over": True,
+        "quiet_reported": False,
         **overrides,
     }
+
+
+def at(clock):
+    hour, minute = clock.split(":")
+    return datetime(2026, 12, 1, int(hour), int(minute))
 
 
 # invariant
@@ -312,6 +333,200 @@ def test_step_stays_silent_while_the_dispatcher_is_alive(overrides, want):
     assert dw.step(**poll(**overrides)) == want
 
 
+QUIET = ("quiet", "16:40")
+MOVING = ("moving", "16:41")
+
+
+@pytest.mark.parametrize(
+    "overrides, want",
+    [
+        pytest.param(
+            {"activity": QUIET, "seen": True},
+            ("E: dispatcher alive on E.2 but quiet since 16:40; may be hung", 1, True),
+            id="a quiet dispatcher names its story and the time it went quiet",
+        ),
+        pytest.param(
+            {"activity": QUIET, "entry": ("running", None), "seen": True},
+            ("E: dispatcher alive on E but quiet since 16:40; may be hung", 1, True),
+            id="a quiet dispatcher with no story names the epic",
+        ),
+        pytest.param(
+            {"activity": QUIET, "window_over": False, "seen": True},
+            (None, None, True),
+            id="a quiet dispatcher inside the ping window stays silent",
+        ),
+        pytest.param(
+            {"activity": QUIET, "seen": True, "quiet_reported": True},
+            (None, None, True),
+            id="a quiet dispatcher stays silent once quiet reports are switched off",
+        ),
+        pytest.param(
+            {"activity": "unknown", "seen": True, "quiet_reported": True},
+            ("E: dispatcher alive on E.2 but its activity is unknown", 1, True),
+            id="switching quiet reports off leaves an unknown activity reported",
+        ),
+        pytest.param(
+            {
+                "activity": QUIET,
+                "address": "stopped",
+                "seen": True,
+                "quiet_reported": True,
+            },
+            ("E: dispatcher stopped while running on E.2", 1, True),
+            id="switching quiet reports off leaves a stop reported",
+        ),
+        pytest.param(
+            {"activity": QUIET, "entry": None, "seen": True, "quiet_reported": True},
+            ("E: dispatch closed out, watch ended", 0, True),
+            id="switching quiet reports off leaves a close out reported",
+        ),
+        pytest.param(
+            {
+                "activity": QUIET,
+                "address": ("failed", "unable to list agents"),
+                "seen": True,
+                "quiet_reported": True,
+            },
+            ("E: dispatch-status failed: unable to list agents", 2, True),
+            id="switching quiet reports off leaves a failure reported",
+        ),
+        pytest.param(
+            {"activity": "unknown", "seen": True},
+            ("E: dispatcher alive on E.2 but its activity is unknown", 1, True),
+            id="an unknown activity is reported",
+        ),
+        pytest.param(
+            {"activity": "unknown", "unknown_reported": True, "seen": True},
+            (None, None, True),
+            id="an unknown activity already reported stays silent",
+        ),
+        pytest.param(
+            {"activity": MOVING},
+            (None, None, True),
+            id="a moving dispatcher stays silent",
+        ),
+        pytest.param(
+            {"activity": None},
+            (None, None, True),
+            id="no activity reading stays silent",
+        ),
+        pytest.param(
+            {"activity": QUIET, "entry": ("paused until 14:30", None)},
+            (None, None, True),
+            id="a paused dispatcher is never reported quiet",
+        ),
+        pytest.param(
+            {"activity": "unknown", "entry": ("waiting on the human", None)},
+            (None, None, True),
+            id="a dispatcher waiting on the human never reports unknown",
+        ),
+        pytest.param(
+            {"activity": QUIET, "address": "stopped", "seen": True},
+            ("E: dispatcher stopped while running on E.2", 1, True),
+            id="a stopped dispatcher is reported stopped, not quiet",
+        ),
+        pytest.param(
+            {"activity": QUIET, "entry": None, "seen": True},
+            ("E: dispatch closed out, watch ended", 0, True),
+            id="a closed out dispatch wins over quiet",
+        ),
+        pytest.param(
+            {
+                "activity": QUIET,
+                "address": ("failed", "unable to list agents"),
+                "seen": True,
+            },
+            ("E: dispatch-status failed: unable to list agents", 2, True),
+            id="a failed address wins over quiet",
+        ),
+    ],
+)
+def test_step_reports_a_live_running_dispatcher_that_is_quiet_or_unknown(
+    overrides, want
+):
+    assert dw.step(**poll(**overrides)) == want
+
+
+# parse_activity
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        pytest.param(
+            "state: running\nsession: aaaa0001\nactivity: 16:40 quiet\nbranch: b\n",
+            ("quiet", "16:40"),
+            id="a quiet line",
+        ),
+        pytest.param(
+            "state: running\nsession: aaaa0001\nactivity: 16:41 moving\nbranch: b\n",
+            ("moving", "16:41"),
+            id="a moving line",
+        ),
+        pytest.param(
+            "state: running\nsession: aaaa0001\nactivity: unknown\nbranch: b\n",
+            "unknown",
+            id="an unknown line",
+        ),
+        pytest.param(
+            "state: running\nsession: aaaa0001\nbranch: b\n",
+            None,
+            id="no activity line",
+        ),
+        pytest.param("", None, id="no output"),
+        pytest.param(
+            "state: running\nactivity: soon\n", None, id="an unreadable activity line"
+        ),
+    ],
+)
+def test_parse_activity_reads_the_activity_line_of_show_output(text, want):
+    assert dw.parse_activity(text) == want
+
+
+# window_over
+
+
+@pytest.mark.parametrize(
+    "now, started, minutes, want",
+    [
+        pytest.param(at("12:10"), at("12:00"), 10, True, id="10 minutes is over"),
+        pytest.param(at("12:09"), at("12:00"), 10, False, id="9 minutes is not"),
+        pytest.param(at("12:30"), at("12:00"), 10, True, id="long past is over"),
+        pytest.param(
+            datetime(2026, 12, 1, 12, 10, 0),
+            datetime(2026, 12, 1, 12, 0, 59),
+            10,
+            True,
+            id="seconds are dropped before comparing",
+        ),
+    ],
+)
+def test_window_over_compares_whole_minutes(now, started, minutes, want):
+    assert dw.window_over(now, started, minutes) is want
+
+
+# quiet_flag_after
+
+
+@pytest.mark.parametrize(
+    "quiet_reported, activity, want",
+    [
+        pytest.param(True, MOVING, False, id="moving activity switches the flag off"),
+        pytest.param(False, MOVING, False, id="moving activity leaves it off"),
+        pytest.param(True, QUIET, True, id="quiet activity keeps the flag on"),
+        pytest.param(False, QUIET, False, id="quiet activity leaves it off"),
+        pytest.param(True, "unknown", True, id="unknown activity keeps the flag on"),
+        pytest.param(False, "unknown", False, id="unknown activity leaves it off"),
+        pytest.param(True, None, True, id="no activity reading keeps the flag on"),
+        pytest.param(False, None, False, id="no activity reading leaves it off"),
+    ],
+)
+def test_quiet_flag_after_goes_off_only_when_the_activity_is_moving(
+    quiet_reported, activity, want
+):
+    assert dw.quiet_flag_after(quiet_reported, activity) == want
+
+
 # parse_args
 
 
@@ -319,17 +534,55 @@ def test_step_stays_silent_while_the_dispatcher_is_alive(overrides, want):
     "argv, want",
     [
         pytest.param(
-            ["E", "aaaa0001"], ("E", "aaaa0001", 60), id="the default pause is 60"
+            ["E", "aaaa0001"],
+            ("E", "aaaa0001", 60, None, None, False, False),
+            id="the default pause is 60 and no ping options",
         ),
         pytest.param(
             ["E", "aaaa0001", "--every", "5"],
-            ("E", "aaaa0001", 5),
+            ("E", "aaaa0001", 5, None, None, False, False),
             id="a whole number of seconds",
         ),
         pytest.param(
             ["E", "aaaa0001", "--every", "0.05"],
-            ("E", "aaaa0001", 0.05),
+            ("E", "aaaa0001", 0.05, None, None, False, False),
             id="a fraction of a second",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--after-ping", "10"],
+            ("E", "aaaa0001", 60, 10, None, False, False),
+            id="--after-ping reads whole minutes",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--started", "16:40"],
+            ("E", "aaaa0001", 60, None, "16:40", False, False),
+            id="--started keeps the clock text",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--unknown-reported"],
+            ("E", "aaaa0001", 60, None, None, True, False),
+            id="--unknown-reported is a bare flag",
+        ),
+        pytest.param(
+            [
+                "--unknown-reported",
+                "--quiet-reported",
+                "E",
+                "--started",
+                "09:05",
+                "aaaa0001",
+                "--after-ping",
+                "10",
+                "--every",
+                "5",
+            ],
+            ("E", "aaaa0001", 5, 10, "09:05", True, True),
+            id="every option together, in any position",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--quiet-reported"],
+            ("E", "aaaa0001", 60, None, None, False, True),
+            id="--quiet-reported is a bare flag",
         ),
         pytest.param(["E"], None, id="no session is refused"),
         pytest.param([], None, id="no arguments are refused"),
@@ -352,7 +605,107 @@ def test_step_stays_silent_while_the_dispatcher_is_alive(overrides, want):
             None,
             id="a negative --every is refused",
         ),
+        pytest.param(
+            ["E", "aaaa0001", "--after-ping"],
+            None,
+            id="--after-ping with no value is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--after-ping", "soon"],
+            None,
+            id="a non-numeric --after-ping is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--after-ping", "0"],
+            None,
+            id="a zero --after-ping is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--after-ping", "-5"],
+            None,
+            id="a negative --after-ping is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--after-ping", "2.5"],
+            None,
+            id="a fractional --after-ping is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--started"],
+            None,
+            id="--started with no value is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--started", "noon"],
+            None,
+            id="a non-clock --started is refused",
+        ),
+        pytest.param(
+            ["E", "aaaa0001", "--started", "25:00"],
+            None,
+            id="an impossible --started is refused",
+        ),
     ],
 )
-def test_parse_args_reads_the_epic_the_session_and_the_pause(argv, want):
+def test_parse_args_reads_the_epic_the_session_the_pause_and_the_ping_options(
+    argv, want
+):
     assert dw.parse_args(argv) == want
+
+
+# main
+
+CLOCK_READS = [at("17:00"), at("17:09"), at("17:10")]
+
+
+def status_result(returncode, stdout):
+    return SimpleNamespace(returncode=returncode, stdout=stdout, stderr="")
+
+
+def test_a_watch_started_inside_the_ping_window_reports_quiet_once_the_clock_passes_it(
+    monkeypatch, capsys
+):
+    answers = {
+        ("address", "aaaa0001"): status_result(0, ""),
+        (): status_result(0, "E running E.2 questions:0 dispatcher:alive\n"),
+        ("show", "E"): status_result(0, "state: running\nactivity: 16:40 quiet\n"),
+    }
+    reads = iter(CLOCK_READS)
+    monkeypatch.setattr(dw, "run_status", lambda *args: answers[args])
+    monkeypatch.setattr(dw, "current_time", lambda: next(reads))
+    sleeps = iter([None, None, None])  # a watch that never reports ends the test
+    monkeypatch.setattr(dw.time, "sleep", lambda seconds: next(sleeps))
+
+    code = dw.main(["E", "aaaa0001", "--after-ping", "10"])
+
+    assert (code, capsys.readouterr().out) == (
+        1,
+        "E: dispatcher alive on E.2 but quiet since 16:40; may be hung\n",
+    )
+
+
+def test_quiet_reports_stay_off_until_activity_moves_then_resume(monkeypatch, capsys):
+    shows = iter(
+        [
+            "state: running\nactivity: 16:40 quiet\n",
+            "state: running\nactivity: 16:40 quiet\n",
+            "state: running\nactivity: 16:55 moving\n",
+            "state: running\nactivity: 16:56 quiet\n",
+        ]
+    )
+    answers = {
+        ("address", "aaaa0001"): lambda: status_result(0, ""),
+        (): lambda: status_result(0, "E running E.2 questions:0 dispatcher:alive\n"),
+        ("show", "E"): lambda: status_result(0, next(shows)),
+    }
+    monkeypatch.setattr(dw, "run_status", lambda *args: answers[args]())
+    monkeypatch.setattr(dw, "current_time", lambda: at("17:00"))
+    sleeps = iter([None, None, None])  # a watch that never reports ends the test
+    monkeypatch.setattr(dw.time, "sleep", lambda seconds: next(sleeps))
+
+    code = dw.main(["E", "aaaa0001", "--quiet-reported"])
+
+    assert (code, capsys.readouterr().out) == (
+        1,
+        "E: dispatcher alive on E.2 but quiet since 16:56; may be hung\n",
+    )

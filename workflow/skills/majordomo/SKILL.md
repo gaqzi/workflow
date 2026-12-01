@@ -240,9 +240,14 @@ A watchdog turn, one that a watchdog's exit starts (the watchdog bullet
 below), ends with the line, or the line, entry and `To unblock:` line,
 that bullet sets for that exit, or the could-not-be-restored
 sentence the restore bullet sets (one sentence, nothing sent), or with
-no text; any of these may be followed by the
+no text (the first quiet report's turn ends so, after its ping), or, for
+unknown activity and for a second quiet report, the one line the
+watchdog bullet sets for that exit; any of these may be followed by the
 `Note: no watchdog for <epic-id>: <reason>.` the
 watchdog bullet sets.
+A reply turn, one that a dispatcher's answer to a quiet ping starts (its
+`from` equals the address the ping used), ends with the one line
+`<epic-id>: <reply>` the watchdog bullet sets.
 A re-address turn, one that a dispatcher's "sender mismatch" reply
 starts, ends with the line `<epic>: re-addressed, <message kind> sent
 again.` (the kind is answer, land request or main landed), or, when the
@@ -459,13 +464,15 @@ ends with the "Open for you:" list alone.
   the restore fallback) and each `claude respawn` that exits 0, and
   first stop any watchdog this session still runs for that epic, so
   one runs per dispatcher. It writes nothing and sends nothing; it
-  prints one line and exits when the dispatcher stops or the dispatch
+  prints one line and exits when the dispatcher stops, when a running
+  dispatcher is quiet or its activity is unknown, or when the dispatch
   closes out. If the start is refused or fails, add the line
   `Note: no watchdog for <epic-id>: <reason>.` to that turn's last
   message; the dispatcher stays started. When it exits, the turn it
   starts is held to the shape below. Take the state and the story from
   the line it printed.
-  - Exit 1 for a dispatcher that was `running`, `paused until <time>` or
+  - Exit 1 for a stop line (`<epic-id>: dispatcher stopped ...`) of a
+    dispatcher that was `running`, `paused until <time>` or
     `landed`, or that stopped before writing a status (the printed line
     is `<epic-id>: dispatcher stopped before writing a status`):
     restore the dispatcher as the restore bullet says (the
@@ -502,6 +509,36 @@ ends with the "Open for you:" list alone.
     epic's `questions.md` entry giving the failure reason, in full,
     then one line `To unblock: <what could unblock it>`, always, even
     when an earlier message showed the entry.
+  - Exit 1 with a line `<epic-id>: dispatcher alive on <story> but quiet
+    since <time>; may be hung`: the dispatcher is alive, so restore,
+    restart and stop nothing. Which report it is depends on
+    the `<time>`, not on the flags the watchdog started with. It is the
+    second report when its `quiet since <time>` equals the `<time>` in
+    this session's last ping to that dispatcher (`<epic-id>: quiet
+    since <time>; what are you doing?`): nothing happened after the
+    ping. Otherwise, including when this session never pinged it, or
+    when the dispatcher wrote anything after a ping, it is a first
+    report since the dispatcher last moved. For a first report the
+    turn's first action is one SendMessage at its address
+    (`dispatch-status address <session-id>`), `<epic-id>: quiet since
+    <time>; what are you doing?`, then start the watchdog again with
+    `--after-ping 10`, which reports quiet again only once that window
+    has passed with no activity; the turn ends with no text. For a
+    second report send no ping; the turn's only actions are the last
+    message to the human, `<epic-id>: quiet since <time> and no reply
+    to a ping in 10 minutes; it is alive but likely blocked in a command
+    or a prompt.`, and starting the watchdog again with
+    `--quiet-reported`, which reports no quiet again until the
+    dispatcher's activity reads moving, then reports quiet as usual
+    (stops, failures and closing out are still reported). A reply from
+    the dispatcher (its `from` equals the address the ping used) is
+    relayed to the human in one line, `<epic-id>: <reply>`, and nothing
+    else is done.
+  - Exit 1 with a line `<epic-id>: dispatcher alive on <story> but its
+    activity is unknown`: the last message tells the human
+    `<epic-id>: dispatcher alive but its activity is unknown; it will
+    not be reported again.` and the watchdog is started again with
+    `--unknown-reported`; restore, restart and stop nothing.
   - Exit 0 or 2: the last message is the line it printed; nothing is
     restored.
 - The human's answer to a question listed from an epic run by a

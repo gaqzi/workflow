@@ -1024,6 +1024,16 @@ epic's fresh start is told in its prompt to close out only; an
 implementer that cannot be resumed becomes an entry, with no replacement
 (decision wf-yiz), except a lost one, as the next paragraph says.
 
+**A quiet ping is answered, and changes nothing.** Majordomo's watchdog
+pings a live dispatcher whose transcripts have been still for 20 minutes
+(`<epic-id>: quiet since <time>; what are you doing?`). The dispatcher
+answers a ping from the recorded address of the human's session with one
+line naming the step in hand and what it waits on. The answer is itself
+activity, and no state, entry or story changes. A message reaches a
+session only at its next tool round, so a dispatcher inside a blocking
+command cannot answer, and majordomo reads no answer as blocked, not
+dead.
+
 **A dispatcher's implementer lost on a restart is replaced on a fix
 brief.** A dispatcher's subagents do not survive its session: after a
 restart the resume fails with "No transcript found", and in the wf-z6wn

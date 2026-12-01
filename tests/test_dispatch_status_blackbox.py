@@ -40,6 +40,7 @@ from dispatch_status_harness import (
     agents_listing,
     git,
     status_file,
+    transcript,
     write_ledger,
 )
 
@@ -105,6 +106,7 @@ def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None, env=None
         f"sys.stdout.write(open({str(recorded)!r}).read())\n"
     )
     fake.chmod(0o755)
+    projects = tmp_path / "projects"
     sockets = tmp_path / "default-socks"
     sockets.mkdir(exist_ok=True)
     (sockets / "4242.sock").write_text("")
@@ -115,6 +117,8 @@ def run_script(tmp_path, cwd, args=(), listing=None, claude_error=None, env=None
             **os.environ,
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "DISPATCH_STATUS_SOCKET_DIR": str(sockets),
+            "DISPATCH_STATUS_PROJECTS_DIR": str(projects),
+            "DISPATCH_STATUS_NOW": "17:00",
             **(env or {}),
         },
         capture_output=True,
@@ -161,12 +165,68 @@ def test_show_gives_one_epic_in_full_with_its_questions(tmp_path, repo):
         (
             "state: waiting on the human\n"
             "session: bbbb0002\n"
+            "activity: unknown\n"
             "branch: worktree-B-beta\n"
             f"worktree: {worktree.resolve()}\n"
             f"ledger: {worktree.resolve()}/.dispatch/B-beta/ledger.md\n"
             "## B.1: Which date format?\n"
             "ISO or local?\n"
         ),
+    )
+
+
+ACTIVITY_ROWS = [
+    pytest.param(
+        [("proj/aaaa0001.jsonl", "16:41")], "16:41 moving", id="own, 19 minutes old"
+    ),
+    pytest.param(
+        [("proj/aaaa0001.jsonl", "16:40")], "16:40 quiet", id="own, 20 minutes old"
+    ),
+    pytest.param(
+        [
+            ("proj/aaaa0001.jsonl", "16:00"),
+            ("proj/aaaa0001/subagents/agent-1.jsonl", "16:55"),
+        ],
+        "16:55 moving",
+        id="a subagent newer than the own transcript",
+    ),
+    pytest.param(
+        [
+            ("proj/aaaa0001.jsonl", "16:00"),
+            ("proj/aaaa0001.orphaned-1.jsonl", "16:59"),
+        ],
+        "16:00 quiet",
+        id="an orphaned copy is ignored",
+    ),
+    pytest.param([], "unknown", id="no transcript"),
+]
+
+
+@pytest.mark.parametrize("written, expected", ACTIVITY_ROWS)
+def test_show_reads_activity_from_the_real_projects_dir_against_the_clock(
+    tmp_path, repo, written, expected
+):
+    for relative, hhmm in written:
+        transcript(tmp_path / "projects", relative, hhmm)
+
+    code, stdout, _ = run_script(tmp_path, repo, ["show", "A"])
+
+    assert (code, [l for l in stdout.splitlines() if l.startswith("activity:")]) == (
+        0,
+        [f"activity: {expected}"],
+    )
+
+
+def test_an_invalid_clock_fails_with_one_stderr_line_and_no_output(tmp_path, repo):
+    code, stdout, stderr = run_script(
+        tmp_path, repo, ["show", "A"], env={"DISPATCH_STATUS_NOW": "noon"}
+    )
+
+    assert (code, stdout, stderr.count("\n"), "DISPATCH_STATUS_NOW" in stderr) == (
+        1,
+        "",
+        1,
+        True,
     )
 
 
