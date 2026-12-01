@@ -469,6 +469,16 @@ def test_step_reports_a_live_running_dispatcher_that_is_quiet_or_unknown(
             id="an unknown line",
         ),
         pytest.param(
+            "state: running\nactivity: 16:00 quiet, unproven long command mark\n",
+            ("quiet", "16:00"),
+            id="an unproven long command mark is reported as quiet",
+        ),
+        pytest.param(
+            "state: running\nactivity: 16:00 long command until 17:30\n",
+            None,
+            id="a proven long command mark is not a report",
+        ),
+        pytest.param(
             "state: running\nsession: aaaa0001\nbranch: b\n",
             None,
             id="no activity line",

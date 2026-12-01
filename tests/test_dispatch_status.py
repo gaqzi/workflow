@@ -66,6 +66,7 @@ def dispatch(**overrides):
         "dir": "A-alpha",
         "status": status(),
         "questions": None,
+        "long_commands": None,
         "ledger": f"{ROOT}/.dispatch/A-alpha",
         "worktree": None,
         **overrides,
@@ -1172,3 +1173,156 @@ def test_parse_clock_reads_hh_mm_on_the_given_day(text, want):
 )
 def test_activity_line_reports_the_newest_write_as_moving_or_quiet(overrides, want):
     assert ds.activity_line(**activity(**overrides)) == want
+
+
+# activity_line with a long command mark
+
+LONG_RUN = "34 script/test --full\n"
+FULL_MARK = "long command until: 17:30 script/test --full"
+UNPROVEN = "activity: 16:00 quiet, unproven long command mark"
+PROVEN = "activity: 16:00 long command until 17:30"
+
+
+def marked(mark=FULL_MARK, **overrides):
+    """A dispatcher quiet since 16:00 at 17:00 with a long command mark."""
+    return activity(
+        **{
+            "status": {**status(), **ds.parse_status(mark + "\n")},
+            "newest": at("16:00"),
+            "now": at("17:00"),
+            **overrides,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "overrides, want",
+    [
+        pytest.param(
+            {"long_commands": LONG_RUN},
+            PROVEN,
+            id="a recorded run of 34 minutes proves the mark",
+        ),
+        pytest.param(
+            {"long_commands": "20 script/test --full\n"},
+            PROVEN,
+            id="a recorded run of exactly 20 minutes proves it",
+        ),
+        pytest.param(
+            {"long_commands": "19 script/test --full\n"},
+            UNPROVEN,
+            id="a recorded run of 19 minutes does not",
+        ),
+        pytest.param(
+            {"long_commands": None}, UNPROVEN, id="no long-commands file does not"
+        ),
+        pytest.param(
+            {"long_commands": "about 34 script/test --full\n"},
+            UNPROVEN,
+            id="an unreadable line does not",
+        ),
+        pytest.param(
+            {"long_commands": "34 script/other\n"},
+            UNPROVEN,
+            id="a run of another command does not",
+        ),
+        pytest.param(
+            {"long_commands": "10 script/test --full\n" + LONG_RUN},
+            PROVEN,
+            id="any matching line of 20 or more proves it",
+        ),
+        pytest.param(
+            {
+                "mark": "long command until: 16:59 script/test --full",
+                "long_commands": LONG_RUN,
+            },
+            "activity: 16:00 quiet",
+            id="a mark that has passed is quiet",
+        ),
+        pytest.param(
+            {
+                "mark": "long command until: 17:00 script/test --full",
+                "long_commands": LONG_RUN,
+            },
+            "activity: 16:00 quiet",
+            id="a mark ends at its own minute",
+        ),
+        pytest.param(
+            {
+                "mark": "long command until: soon script/test --full",
+                "long_commands": LONG_RUN,
+            },
+            UNPROVEN,
+            id="a mark with a bad time is unproven",
+        ),
+        pytest.param(
+            {"newest": at("16:55"), "long_commands": None},
+            "activity: 16:55 moving",
+            id="a mark on a moving dispatcher changes nothing",
+        ),
+        pytest.param(
+            {"newest": None, "long_commands": LONG_RUN},
+            "activity: unknown",
+            id="an unknown activity stays unknown",
+        ),
+    ],
+)
+def test_activity_line_judges_a_long_command_mark_against_the_recorded_runs(
+    overrides, want
+):
+    assert ds.activity_line(**marked(**overrides)) == want
+
+
+@pytest.mark.parametrize(
+    "long_commands, command, want",
+    [
+        pytest.param(LONG_RUN, "script/test --full", True, id="34 minutes"),
+        pytest.param(
+            "20 script/test --full\n",
+            "script/test --full",
+            True,
+            id="exactly 20 minutes",
+        ),
+        pytest.param(
+            "19 script/test --full\n", "script/test --full", False, id="19 minutes"
+        ),
+        pytest.param(
+            "about 34 script/test --full\n",
+            "script/test --full",
+            False,
+            id="an unreadable line",
+        ),
+        pytest.param(None, "script/test --full", False, id="no file"),
+        pytest.param(
+            "34 script/other\n", "script/test --full", False, id="another command"
+        ),
+        pytest.param(
+            "34 script/test --full now\n",
+            "script/test --full",
+            False,
+            id="a longer command is another command",
+        ),
+        pytest.param(
+            "10 script/test --full\n34 script/test --full\n",
+            "script/test --full",
+            True,
+            id="two lines, one long enough",
+        ),
+        pytest.param(
+            "34 script/test --full\n10 script/test --full\n",
+            "script/test --full",
+            True,
+            id="a later short line does not undo it",
+        ),
+        pytest.param(
+            "10 script/test --full\n12 script/test --full\n",
+            "script/test --full",
+            False,
+            id="two lines, neither long enough",
+        ),
+    ],
+)
+def test_run_proven_needs_a_readable_line_of_20_minutes_for_the_same_command(
+    long_commands, command, want
+):
+    assert ds.run_proven(long_commands, command) == want

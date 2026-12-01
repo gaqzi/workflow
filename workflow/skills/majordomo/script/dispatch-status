@@ -18,7 +18,12 @@ In the list, `dispatcher:alive` means the session has a listed pid and a
 removes the socket file reads as stopped. A missing socket dir means no sockets.
 
 `show <epic>` also prints `activity: <HH:MM> moving|quiet` after the session:
-line, or `activity: unknown`. HH:MM is the newest write to the session's
+line, or `activity: unknown`. A quiet dispatcher whose status holds a
+`long command until: <HH:MM> <command>` line reads `activity: <HH:MM> long
+command until <HH:MM>` when the ledger's `long-commands` file has a line
+`<whole minutes> <command>` of 20 minutes or more for that same command and the
+mark's time has not passed; with no such line it reads `activity: <HH:MM> quiet,
+unproven long command mark`; a passed mark reads plain quiet. HH:MM is the newest write to the session's
 transcript or any of its subagents' transcripts, found under the projects dir
 (~/.claude/projects, or DISPATCH_STATUS_PROJECTS_DIR; a missing dir means no
 transcripts). Quiet is state running with that write 20 minutes or more old,
@@ -216,11 +221,36 @@ def parse_clock(text, today):
     return today.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
 
 
-def activity_line(status, newest, now):
+LONG_RUN = timedelta(minutes=20)
+RECORDED_RUN = re.compile(r"([0-9]+) (.+)")
+
+
+def run_proven(long_commands, command):
+    """True when a line of long_commands records this exact command at 20 minutes or more."""
+    for line in (long_commands or "").splitlines():
+        match = RECORDED_RUN.fullmatch(line)
+        if match and match[2] == command and timedelta(minutes=int(match[1])) >= LONG_RUN:
+            return True
+    return False
+
+
+def mark_activity(written, mark, now, long_commands):
+    until_text, _, command = mark.partition(" ")
+    until = parse_clock(until_text, now)
+    if until is not None and until <= minute_of(now):
+        return f"activity: {written:%H:%M} quiet"
+    if until is not None and run_proven(long_commands, command):
+        return f"activity: {written:%H:%M} long command until {until:%H:%M}"
+    return f"activity: {written:%H:%M} quiet, unproven long command mark"
+
+
+def activity_line(status, newest, now, long_commands=None):
     if status is None or "session" not in status or newest is None:
         return "activity: unknown"
     written = minute_of(newest)
     quiet = status.get("state") == "running" and minute_of(now) - written >= QUIET_AFTER
+    if quiet and "long command until" in status:
+        return mark_activity(written, status["long command until"], now, long_commands)
     return f"activity: {written:%H:%M} {'quiet' if quiet else 'moving'}"
 
 
@@ -272,6 +302,7 @@ def read_dispatch(ledger_dir, worktree):
         "dir": ledger_dir.name,
         "status": parse_status(status_text) if status_text is not None else None,
         "questions": read_optional(ledger_dir / "questions.md"),
+        "long_commands": read_optional(ledger_dir / "long-commands"),
         "ledger": str(ledger_dir),
         "worktree": worktree,
     }
@@ -429,7 +460,9 @@ def main(argv):
         if ambiguity:
             fail(ambiguity)
         status = found[0]["status"]
-        activity = activity_line(status, newest_write(status), current_time())
+        activity = activity_line(
+            status, newest_write(status), current_time(), found[0]["long_commands"]
+        )
         print(show_text(found[0], branches, activity), end="")
     elif argv == ["questions"]:
         text = questions_text(sort_dispatches(entries))

@@ -1209,7 +1209,11 @@ start is a `Note:` line and the dispatcher stays started.
 `running`, each poll also reads the `activity:` line of `dispatch-status
 show`: the newest write to the session's transcript or any subagent's,
 `quiet` at 20 minutes or more, compared to the whole minute. The
-threshold and the rule live in dispatch-status alone. A quiet dispatcher
+threshold and the rule live in dispatch-status alone. A proven mark
+reads `long command until <HH:MM>`, which is no report; an unproven one
+reads `quiet, unproven long command mark`, which is reported as quiet
+(the proof rule is in dispatch's DESIGN.md, "dispatch-status, not the
+dispatcher, decides whether a long command mark is proven"). A quiet dispatcher
 is pinged once (one SendMessage), and the watchdog restarts with
 `--after-ping 10` so a second report comes only after 10 minutes with no
 activity. First or second is told by time, not by the flags the watchdog

@@ -1072,6 +1072,15 @@ pending land request as lost. Re-address only replaces the address and
 rewrites `status`. It carries the same unauthenticated trust Continue
 already accepts, with the same own-ledger-path check.
 
+**dispatch-status, not the dispatcher, decides whether a long command
+mark is proven, from `long-commands` alone.** The dispatcher only writes
+what it did: a `long-commands` line after a command that ran 20 minutes or
+more, and a `long command until` mark before a repeat of it. A mark
+excuses a quiet dispatcher only when `long-commands` holds a readable
+line of 20 minutes or more for the same command, so a first long run is
+never marked. The user's words: "for 3, the bar for long-running command
+needs to be high. it needs to provably be that it will run that long."
+
 ### Alternatives considered
 
 - Adopting superpowers or compound-engineering whole. Rejected: each

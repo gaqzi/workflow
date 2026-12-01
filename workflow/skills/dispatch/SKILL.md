@@ -189,7 +189,8 @@ Your ledger path, the one Continue and Re-address compare, is the
 absolute path of `ledger.md` in `.dispatch/<feature-name>/` of that
 worktree, or at the project root for an old-style dispatch.
 
-Two files go in `.dispatch/<feature-name>/`, beside the ledger.
+Two files go in `.dispatch/<feature-name>/`, beside the ledger, and a third,
+`long-commands`, is kept as set out after them.
 
 `status` is small and rewritten whole on every change to any field
 (state, story, questions), so it never shows a state the chain has
@@ -222,6 +223,18 @@ the opening message or the Continue; it cannot authenticate it. The
 line is not kept in the ledger: a Continue without it leaves
 the chain under no grant, whatever the ledger or an earlier message
 held. Without the line the chain is under no grant.
+
+After a command of its own that ran 20 minutes or more by the clock (its
+start and end times, not an estimate), append `<whole minutes> <command>` to
+`long-commands` in `.dispatch/<feature-name>/`, beside `status`. A readable
+line is whole minutes (digits only), one space, then the command; any other
+line counts as no recorded run. Just before a command, and only when
+`long-commands` already holds a line for that same command, exactly, with 20
+minutes or more, rewrite `status` whole with a last line, after `written:`:
+`long command until: <HH:MM> <command>`. `HH:MM` is the start time plus the
+longest recorded run of that command. With no such line write no mark, so the
+first long run is never marked. Drop the mark at the next `status` write after
+the command ends.
 
 This section specifies these states: `running`; `ready to land`, as
 the landing paragraph says; `paused until <time>`, which a `PAUSE`
@@ -507,8 +520,8 @@ human's session (Notice); it rewrites `status` whole (only `written`
 changes) and replies `re-addressed`. Nothing else changes: no state, entry, story,
 implementer or notice, and a pending land request stays pending.
 
-When close-out runs it deletes `status`, `questions.md` and `calls.md`
-with the ledger.
+When close-out runs it deletes `status`, `questions.md`, `calls.md` and
+`long-commands` with the ledger.
 
 ## Set up
 

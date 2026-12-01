@@ -217,6 +217,43 @@ def test_show_reads_activity_from_the_real_projects_dir_against_the_clock(
     )
 
 
+LONG_MARK = ["long command until: 17:30 script/test --full"]
+
+
+@pytest.mark.parametrize(
+    "long_commands, expected",
+    [
+        pytest.param(
+            "34 script/test --full\n",
+            "16:00 long command until 17:30",
+            id="a recorded run past the threshold proves the mark",
+        ),
+        pytest.param(
+            None,
+            "16:00 quiet, unproven long command mark",
+            id="no long-commands file leaves the mark unproven",
+        ),
+    ],
+)
+def test_show_reads_the_long_commands_file_beside_the_status(
+    tmp_path, repo, long_commands, expected
+):
+    ledger = repo / ".dispatch/A-alpha"
+    (ledger / "status").write_text(
+        status_file("A", "aaaa0001", "running", "A.2", extra_lines=LONG_MARK)
+    )
+    if long_commands is not None:
+        (ledger / "long-commands").write_text(long_commands)
+    transcript(tmp_path / "projects", "proj/aaaa0001.jsonl", "16:00")
+
+    code, stdout, _ = run_script(tmp_path, repo, ["show", "A"])
+
+    assert (code, [l for l in stdout.splitlines() if l.startswith("activity:")]) == (
+        0,
+        [f"activity: {expected}"],
+    )
+
+
 def test_an_invalid_clock_fails_with_one_stderr_line_and_no_output(tmp_path, repo):
     code, stdout, stderr = run_script(
         tmp_path, repo, ["show", "A"], env={"DISPATCH_STATUS_NOW": "noon"}

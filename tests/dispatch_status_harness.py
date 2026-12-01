@@ -38,11 +38,11 @@ def agents_listing(*overrides):
     return listing
 
 
-def status_file(epic, session, state, story=None):
+def status_file(epic, session, state, story=None, extra_lines=()):
     lines = [f"epic: {epic}", f"session: {session}", f"state: {state}"]
     if story:
         lines.append(f"story: {story}")
-    lines += ["questions: 0", "written: 2026-11-20T10:00"]
+    lines += ["questions: 0", "written: 2026-11-20T10:00", *extra_lines]
     return "\n".join(lines) + "\n"
 
 

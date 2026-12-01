@@ -27,7 +27,8 @@ While the dispatcher is alive and running, each poll also runs
 once the ping window is over: --after-ping <minutes> after --started HH:MM
 (today; default the time the watch started). Without --after-ping the window is
 over. DISPATCH_STATUS_NOW (HH:MM, today) replaces the system clock when set; a
-bad value exits 1 with one stderr line. Otherwise the watch prints nothing.
+bad value exits 1 with one stderr line. `quiet, unproven long command mark` reads
+as quiet; `long command until <HH:MM>` is no report. Otherwise the watch prints nothing.
 
 It never writes, sends, stops or starts anything: it only runs dispatch-status.
 """
@@ -93,7 +94,7 @@ def parse_activity(text):
     for line in text.splitlines():
         if line == "activity: unknown":
             return "unknown"
-        match = re.fullmatch(r"activity: (\d\d:\d\d) (quiet|moving)", line)
+        match = re.fullmatch(r"activity: (\d\d:\d\d) (quiet|moving)(?:, unproven long command mark)?", line)
         if match:
             return (match[2], match[1])
     return None
