@@ -199,6 +199,14 @@ not name, or a step dispatch prescribes that was skipped. Nothing else
 goes beside those: no forecast, plan, path, branch name or
 restatement of your own (dispatch's messages keep theirs).
 
+A dispatcher is known to this skill only through
+`references/dispatch-contract.md` in this skill's directory (the
+contract): where its ledger directory sits, its `status`,
+`questions.md`, `calls.md` and `long-commands` files, and the exact
+first line of each message you send it and it sends you. Every file
+and message of a dispatcher named below is the one the contract sets
+out.
+
 An epic run by a dispatcher loads no dispatch, and its turns are held
 to this shape too, with these last messages. A start turn's is the
 line `<epic-id>: dispatcher started.`, or the one sentence the start
@@ -698,8 +706,7 @@ ends with the "Open for you:" list alone.
   that a live dispatcher is sent no "continue" stands. Send the dispatcher nothing
   else, and change no file. A send or a start that fails is told in
   one sentence; build no workaround. What the dispatcher does with the
-  message, resuming implementers included, is dispatch's "Running as a
-  dispatcher".
+  message is its own; the replies it sends are the contract's.
 - A ruling the human confirms in reply to the final report goes where
   the project's instructions record decisions. This covers only an
   agent's ruling and a project decision the user asks for: the user's
@@ -1397,7 +1404,8 @@ force in the session and you dispatch, the dispatch request carries
 the line `Grant: unattended`, written by you: for a dispatch you
 coordinate, state it where you load `workflow:dispatch` with the
 request; for a dispatcher, in its opening message and in every
-Continue ("continue <epic-id> from <ledger path>"). Dispatch is under
+Continue ("continue <epic-id> from <ledger path>"), as the dispatch
+contract's "Messages majordomo sends" sets out. Dispatch is under
 the grant by that line, not by what was said earlier.
 
 It removes:
@@ -1490,8 +1498,8 @@ Source: no rule
 ```
 
 A dispatcher writes them to `calls.md` and its `Land wf-X on main?`
-entry carries the path, each call no rule settled quoted with all its
-lines, and the count of the rest; show that entry in full with the
+entry (the dispatch contract's "calls.md" and "questions.md") carries
+the path, each call no rule settled quoted with all its lines, and the count of the rest; show that entry in full with the
 landing question. For any other
 landing there is one record: hand each call you take on a worker's question
 back to that worker, with your why, in the brief or follow-up that

@@ -94,6 +94,15 @@ type the readiness worker reports (epic or not), not on the session's
 own reading of the bead. The start prompt
 carries the dispatcher marker (dispatch's DESIGN.md holds the rule).
 
+**Majordomo knows a dispatcher only through a written contract.**
+`references/dispatch-contract.md` lists where a dispatch's ledger
+directory sits, its `status`, `questions.md`, `calls.md` and
+`long-commands` files, and the exact first line of every message
+between majordomo and a dispatcher. SKILL.md points at it, never at
+dispatch's SKILL.md, for those, so dispatch can move out of this
+plugin while majordomo stays. The contract records the interface
+dispatch and `dispatch-status` use; it changes nothing they do.
+
 **Majordomo checks the main checkout before it starts or restores a
 dispatcher (wf-r03q.4).** A dispatcher stands in its feature worktree,
 and the harness refuses its `git -C <main checkout> status`, so

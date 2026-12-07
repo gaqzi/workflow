@@ -121,6 +121,13 @@ majordomo, one per epic, and the human is not in it. The trailing
 story argument. Every other
 dispatch is unchanged.
 
+Majordomo knows a dispatcher only through the contract in majordomo's
+`references/dispatch-contract.md`: the ledger directory's place, the
+`status`, `questions.md`, `calls.md` and `long-commands` files you
+write, and the messages you receive and send. This section writes and
+receives what that contract sets out; a change to any of them changes
+the contract with it.
+
 Feature worktree. A dispatcher works in its feature worktree and never
 in the main checkout, so its merges and rebases pass inside
 the sandbox. The worktree is `.claude/worktrees/<feature-name>` on

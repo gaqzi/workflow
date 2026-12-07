@@ -990,7 +990,9 @@ only push is the one-line count notice (a failed send writes `failed`
 with an entry, no workaround), so a status question never needs the
 ledger. An answer is recorded in the chain ledger before its entry is
 removed, so a crash between the two cannot lose the ruling. SKILL.md has
-the formats and the order.
+the formats and the order; majordomo's `references/dispatch-contract.md`
+records the files and messages majordomo relies on, and changes with
+them.
 
 **One general rule covers every stop.** Only `running`, `ready to land`,
 the two pauses and `failed` (`BLOCKED` or a broken environment, with the
