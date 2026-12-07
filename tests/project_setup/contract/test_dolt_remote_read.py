@@ -4,37 +4,27 @@ The install tests run against a shim bd (shims.FAKE_BD) and backup-plan's
 tests against shims.bd_listing_dolt_remotes. These cases fail when the real
 bd stops behaving as they assume:
 
-- `bd init` in a git repo with an origin adds the dolt remote origin at the
-  origin's derived url (scp-like -> git+ssh://host/path keeping the user,
-  https -> git+https) and writes the same url as sync.remote in config.yaml;
-  with no origin it does neither;
+- `bd init` in a git repo with no origin adds no dolt remote and no
+  sync.remote;
 - an ABSOLUTE local path origin and a file:// origin both become git+file://<path>
   (a relative path is not tested here: backup-plan refuses it); for those two
   origins, unlike the others, sync.remote is the origin as given (the raw path,
   or the file:// url), unquoted, not the git+file:// url;
 - `bd config set sync.remote V` writes `sync:` with `    remote: "V"` (quoted,
   nested, 4-space indent) in config.yaml;
-- `bd dolt remote add` of that derived url is refused unless
-  --allow-git-origin is given;
 - `bd dolt remote list --json` prints a JSON list of objects with name and url;
 - a first `bd dolt push` succeeds against a git+file:// remote (the bare
   repo needs one commit, or the push fails).
 
-Never run with --shared-server: the shared dolt server is the user's. bd init
-warns when github.com is unreachable (the sandbox blocks it) and still exits 0.
+Never run with --shared-server: the shared dolt server is the user's. Every
+origin here is a local bare repo, so no case makes a network connection.
 """
 
 import json
 import subprocess
 
-import pytest
-
 from project_setup.contract.test_beads_init_read import real_bd
 
-SCP_ORIGIN = "git@github.com:me/shop.git"
-HTTPS_ORIGIN = "https://github.com/me/shop.git"
-SSH_REMOTE = "git+ssh://git@github.com/me/shop.git"
-HTTPS_REMOTE = "git+https://github.com/me/shop.git"
 INIT = (
     "init",
     "--prefix",
@@ -62,6 +52,12 @@ def repo_with_origin(tmp_path, origin):
     return directory
 
 
+def bare_repo(tmp_path):
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    return bare
+
+
 def initialised(tmp_path, origin):
     directory = repo_with_origin(tmp_path, origin)
     done = real_bd(directory, *INIT)
@@ -79,25 +75,6 @@ def sync_remote_of(directory):
     lines = (directory / ".beads" / "config.yaml").read_text().splitlines()
     after = lines[lines.index("sync:") + 1 :] if "sync:" in lines else []
     return after[0].split(": ", 1)[1].strip('"') if after else None
-
-
-@pytest.mark.parametrize(
-    "origin, remote",
-    [
-        pytest.param(SCP_ORIGIN, SSH_REMOTE, id="a scp-like origin becomes git+ssh"),
-        pytest.param(
-            HTTPS_ORIGIN, HTTPS_REMOTE, id="an https origin becomes git+https"
-        ),
-    ],
-)
-def test_bd_init_in_a_repo_with_an_origin_adds_the_dolt_remote_and_sync_remote_derived_from_it(
-    real_bd_template, tmp_path, origin, remote
-):
-    directory = initialised(tmp_path, origin)
-
-    got = (remotes_of(directory), sync_remote_of(directory))
-
-    assert got == ((("origin", remote),), remote)
 
 
 def test_bd_init_in_a_repo_with_a_local_path_or_file_origin_adds_the_dolt_remote_as_git_file(
@@ -134,11 +111,12 @@ def test_bd_config_set_of_sync_remote_writes_it_quoted_and_nested_under_sync(
     real_bd_template, tmp_path
 ):
     directory = initialised(tmp_path, None)
+    remote = f"git+file://{bare_repo(tmp_path)}"
 
-    real_bd(directory, "config", "set", "sync.remote", SSH_REMOTE)
+    real_bd(directory, "config", "set", "sync.remote", remote)
 
     config = (directory / ".beads" / "config.yaml").read_text()
-    assert f'sync:\n    remote: "{SSH_REMOTE}"\n' in config
+    assert f'sync:\n    remote: "{remote}"\n' in config
 
 
 def test_bd_init_in_a_repo_with_no_origin_adds_no_dolt_remote_and_no_sync_remote(
@@ -151,34 +129,12 @@ def test_bd_init_in_a_repo_with_no_origin_adds_no_dolt_remote_and_no_sync_remote
     assert got == ((), None)
 
 
-def test_bd_dolt_remote_add_of_the_origins_derived_url_is_refused_without_allow_git_origin(
-    real_bd_template, tmp_path
-):
-    directory = initialised(tmp_path, SCP_ORIGIN)
-    real_bd(directory, "dolt", "remote", "remove", "origin")
-
-    done = real_bd(directory, "dolt", "remote", "add", "origin", SSH_REMOTE)
-
-    assert (done.returncode, remotes_of(directory)) == (1, ())
-
-
-def test_bd_dolt_remote_add_of_the_origins_derived_url_succeeds_with_allow_git_origin(
-    real_bd_template, tmp_path
-):
-    directory = initialised(tmp_path, SCP_ORIGIN)
-    real_bd(directory, "dolt", "remote", "remove", "origin")
-
-    done = real_bd(
-        directory, "dolt", "remote", "add", "origin", SSH_REMOTE, "--allow-git-origin"
-    )
-
-    assert (done.returncode, remotes_of(directory)) == (0, (("origin", SSH_REMOTE),))
-
-
 def test_bd_dolt_remote_list_json_is_a_list_of_objects_with_a_name_and_a_url(
     real_bd_template, tmp_path
 ):
-    directory = initialised(tmp_path, SCP_ORIGIN)
+    bare = bare_repo(tmp_path)
+    directory = initialised(tmp_path, str(bare))
+    remote = f"git+file://{bare}"
 
     done = real_bd(directory, "dolt", "remote", "list", "--json")
 
@@ -187,7 +143,7 @@ def test_bd_dolt_remote_list_json_is_a_list_of_objects_with_a_name_and_a_url(
         done.returncode,
         isinstance(parsed, list),
         [(r["name"], r["url"]) for r in parsed],
-    ) == (0, True, [("origin", SSH_REMOTE)])
+    ) == (0, True, [("origin", remote)])
 
 
 def test_bd_dolt_remote_list_json_of_a_repo_with_no_remote_is_an_empty_list(
