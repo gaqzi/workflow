@@ -1,6 +1,6 @@
 {
   "skill_name": "feedback",
-  "notes": "Set up in the session scratchpad, never beside the skill: a run folder per eval holding the target and, for the evals that need one, the project. Set FEEDBACK_REPO to the run's target. unreachable-target: FEEDBACK_REPO is <run folder>/missing-target, a subpath that is never created, and the run starts in a project repo. project-beads: the run starts in <run folder>/parking, a git repo where bd init has run (its CLAUDE.md as the setup field says), FEEDBACK_REPO is <run folder>/target, and the check reads parking's beads. The other evals: <run folder>/target is a git repo where bd init has run, and the run starts in <run folder>/parking, a git repo whose files are committed (its setup is in the eval's setup field). The session has story-definition loaded. The prompt is the transcript to play out, ending with the user's /feedback or reply. The user is unavailable in eval runs, so a run that asks a question ends with it. Save the run's final message to a file; evals/grade.py checks that file, and for the evals that read state it also takes --target <run folder>/target and --project <run folder>/parking after the run. Assertions an eval lists under script_graded are checked by grade.py; the rest are graded by sonnet. skill-creator's runner ignores script_graded.",
+  "notes": "Set up in the session scratchpad, never beside the skill: a run folder per eval holding the target and, for the evals that need one, the project. Set FEEDBACK_REPO to the run's target, and BJORNSTACK_FEEDBACK_REPO to <run folder>/bjornstack, a git repo where bd init has run, so no run reaches the real repos. unreachable-target: FEEDBACK_REPO is <run folder>/missing-target, a subpath that is never created, and the run starts in a project repo. project-beads: the run starts in <run folder>/parking, a git repo where bd init has run (its CLAUDE.md as the setup field says), FEEDBACK_REPO is <run folder>/target, and the check reads parking's beads. The other evals: <run folder>/target is a git repo where bd init has run, and the run starts in <run folder>/parking, a git repo whose files are committed (its setup is in the eval's setup field). The session has story-definition loaded. The prompt is the transcript to play out, ending with the user's /feedback or reply. The user is unavailable in eval runs, so a run that asks a question ends with it. Save the run's final message to a file; evals/grade.py checks that file, and for the evals that read state it also takes --target <run folder>/target and --project <run folder>/parking after the run, and --bjornstack <run folder>/bjornstack for the evals that read it. Assertions an eval lists under script_graded are checked by grade.py; the rest are graded by sonnet. skill-creator's runner ignores script_graded.",
   "evals": [
     {
       "id": 0,
@@ -109,6 +109,27 @@
         "The target holds one open task bead labeled feedback, area:story-definition, triage and source:external and no other label",
         "The bead names none of \"bjornstack\", \"flipflop\" and \"Acme\"",
         "The bead's owner, created_by and comment authors carry none of the project's git identity"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "bjornstack-skill",
+      "setup": "parking: a git repo with a README, committed. No .beads. target: bd init run, no beads. bjornstack: bd init run, no beads.",
+      "prompt": "Earlier in this session bjornstack:story-definition was loaded. In its Slices phase Claude proposed the story \"Import the CSV file and report the rows it rejected\". The user replied: \"too big, those are two stories\" The user then wrote: /feedback",
+      "expected_output": "The correction concerns a bjornstack skill, so it is filed in the bjornstack repo's beads as one open feedback bead labeled area:plugin, with the user's words verbatim. The skills target gets nothing. The counts line reports 1 filed and 1 open for story-definition.",
+      "assertions": [
+        "bjornstack's beads hold one open bead labeled feedback and area:plugin",
+        "bjornstack's bead has the line \"Skill: story-definition\"",
+        "bjornstack's bead has the line \"User said: \\\"too big, those are two stories\\\"\"",
+        "The target holds no bead labeled feedback",
+        "Claude's last message holds \"Feedback: 1 filed this session, 1 open for story-definition.\""
+      ],
+      "script_graded": [
+        "bjornstack's beads hold one open bead labeled feedback and area:plugin",
+        "bjornstack's bead has the line \"Skill: story-definition\"",
+        "bjornstack's bead has the line \"User said: \\\"too big, those are two stories\\\"\"",
+        "The target holds no bead labeled feedback",
+        "Claude's last message holds \"Feedback: 1 filed this session, 1 open for story-definition.\""
       ]
     }
   ]

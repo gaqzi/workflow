@@ -1,7 +1,7 @@
 """Grade the mechanical assertions of a feedback eval run.
 
 Usage: python3 -I workflow/skills/feedback/evals/grade.py MESSAGE_FILE EVAL_NAME
-         [--target DIR] [--project DIR] [--json OUT]
+         [--target DIR] [--project DIR] [--bjornstack DIR] [--json OUT]
 
 MESSAGE_FILE holds the run's final message. EVAL_NAME is an eval's name in
 evals.json beside this file. The script checks the assertions that eval
@@ -12,7 +12,8 @@ expectations (text, passed, evidence).
 
 --target is the directory whose beads the run filed to, and --project the
 directory of the project the run was in (its beads, docs/decisions.md and
-git working tree). An eval whose checks read a directory exits 2 when it
+git working tree); --bjornstack is the directory a bjornstack skill's
+beads were filed to. An eval whose checks read a directory exits 2 when it
 is not given. Beads are read with `bd -C DIR list --label feedback --all
 --limit 0 --json` and a bead's comments with `bd -C DIR comments ID
 --json`, so bd must be on PATH for those evals.
@@ -32,6 +33,7 @@ USAGE = "\n".join(__doc__.strip().split("\n")[2:4])
 EVALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
 QUOTED = re.compile(r'(?:holds?|has) (?:the line |no line )?"(.*)"$')
 AREA = "area:story-definition"
+PLUGIN_AREA = "area:plugin"
 GIT_IDENTITY = ("quinn", "marlowe", "bjornstack")
 
 
@@ -286,8 +288,29 @@ def project_bead_has_a_tier_guess(assertion, run):
     return False, f"{bead_id}'s Tier guess: lines are {values!r}"
 
 
+def bjornstack_bead_is_open_for_plugin(assertion, run):
+    bead, why = the_one_bead(run["bjornstack"])
+    if why:
+        return False, why
+    labels = bead.get("labels", [])
+    if bead.get("status") == "open" and "feedback" in labels and PLUGIN_AREA in labels:
+        return True, f"{bead['id']} is open with labels {labels!r}"
+    return (
+        False,
+        f"{bead['id']} has status {bead.get('status')!r} and labels {labels!r}",
+    )
+
+
+def bjornstack_bead_has_line(assertion, run):
+    return bead_has_line(assertion, run["bjornstack"])
+
+
 def project_bead_has_line(assertion, run):
-    bead, why = the_one_bead(run["project"])
+    return bead_has_line(assertion, run["project"])
+
+
+def bead_has_line(assertion, directory):
+    bead, why = the_one_bead(directory)
     if why:
         return False, why
     want = expected_text(assertion)
@@ -390,6 +413,10 @@ CHECKS = {
     'parking\'s bead has the line "Skill: story-definition"': project_bead_has_line,
     'parking\'s bead has the line "User said: \\"In this repo every story names its migration number.\\""': project_bead_has_line,
     'parking\'s bead has the line "Project-specific: yes"': project_bead_has_line,
+    "bjornstack's beads hold one open bead labeled feedback and area:plugin": bjornstack_bead_is_open_for_plugin,
+    'bjornstack\'s bead has the line "Skill: story-definition"': bjornstack_bead_has_line,
+    'bjornstack\'s bead has the line "User said: \\"too big, those are two stories\\""': bjornstack_bead_has_line,
+    'Claude\'s last message holds "Feedback: 1 filed this session, 1 open for story-definition."': holds_substring,
 }
 
 # The directories a check reads, by option name; a check not listed reads only the message.
@@ -410,13 +437,15 @@ NEEDS = {
     target_has_no_feedback_bead: ("target",),
     project_bead_is_an_open_task_labeled_feedback_and_triage: ("project",),
     project_bead_has_line: ("project",),
+    bjornstack_bead_is_open_for_plugin: ("bjornstack",),
+    bjornstack_bead_has_line: ("bjornstack",),
 }
 
 
 def main(argv):
     args = argv[1:]
     options = {}
-    for option in ("json", "target", "project"):
+    for option in ("json", "target", "project", "bjornstack"):
         if f"--{option}" in args:
             k = args.index(f"--{option}")
             if k + 1 >= len(args):

@@ -96,6 +96,18 @@ Non-goals:
   (a dispatch session usually has several), named without the plugin prefix. That name is
   the area label, the scheme project-setup stamps on this repo (one
   area per workflow skill), so one scheme serves both.
+- A skill or agent loaded as `bjornstack:<name>` has bjornstack's repo
+  as its target: `BJORNSTACK_FEEDBACK_REPO` when set, else
+  `$HOME/workspace/bjornstack`, through the same wrapper with
+  `FEEDBACK_REPO` set on the call, so the privacy check and
+  `source:external` apply unchanged. Its beads take `area:plugin`,
+  bjornstack's area for its plugin, in place of `area:<skill-name>`,
+  and the match list and open count narrow to it by the `Skill:` line,
+  leaving out project items (`Project-specific: yes`), since bjornstack
+  forks skills under the same names. Every `target-bd` call for it,
+  the review's reads included, carries the `FEEDBACK_REPO` prefix.
+  An item about a bjornstack skill belongs to bjornstack and is fixed
+  there (bs-hy2p.6). Every other skill keeps the target below.
 - Target: `FEEDBACK_REPO` when set, else
   `$HOME/workspace/skills--private`, reached only through
   `'<base-dir>/scripts/target-bd'`, never `bd -C`. The session runs in the
@@ -503,6 +515,15 @@ and real use:
   a rule, a later session where the user repeats that correction
   leaves one bead with one comment holding the new Situation. A different concept leaves a second bead
   and no comment. A closed bead is not matched.
+
+Eval `bjornstack-skill` (evals/evals.json, graded by evals/grade.py
+with `--target` and `--bjornstack`, self-tested by
+tests/test_feedback_grader_state.py): a slicing correction to
+`bjornstack:story-definition` leaves one open bead in bjornstack's
+beads labeled `feedback` and `area:plugin`, with `Skill:
+story-definition` and the user's words verbatim, none in the target,
+and the counts line `1 filed`, `1 open`. That a workflow skill's item
+still goes only to the skills repo is checked by review.
 
 ## Lessons
 

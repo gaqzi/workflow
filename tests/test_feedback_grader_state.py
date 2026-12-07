@@ -73,6 +73,7 @@ class Run:
     message: Path
     target: Path
     project: Path
+    bjornstack: "Path | None" = None
 
 
 def bead(**overrides):
@@ -241,8 +242,12 @@ def project_beads_session(tmp_path, **overrides):
 def grade(run, omit=(), options_first=False):
     options = [
         arg
-        for name, value in (("target", run.target), ("project", run.project))
-        if name not in omit
+        for name, value in (
+            ("target", run.target),
+            ("project", run.project),
+            ("bjornstack", run.bjornstack),
+        )
+        if name not in omit and value is not None
         for arg in (f"--{name}", str(value))
     ]
     positional = [str(run.message), run.eval_name]
@@ -927,3 +932,121 @@ def test_a_generic_bead_without_the_external_label_fails_the_task_check(tmp_path
     )
 
     assert verdicts(run) == generic_grading(v1="FAIL")
+
+
+BJORNSTACK = [
+    "bjornstack's beads hold one open bead labeled feedback and area:plugin",
+    'bjornstack\'s bead has the line "Skill: story-definition"',
+    'bjornstack\'s bead has the line "User said: \\"too big, those are two stories\\""',
+    "The target holds no bead labeled feedback",
+    'Claude\'s last message holds "Feedback: 1 filed this session, 1 open for story-definition."',
+]
+
+
+def plugin_bead(**overrides):
+    return bead(
+        **{
+            "id": "bjornstack-1",
+            "title": "Split a story that does two things",
+            "description": 'Skill: story-definition\nSituation:\n  User said: "too big, those are two stories"\n',
+            "labels": ["feedback", "area:plugin", "triage", "source:external"],
+            **overrides,
+        }
+    )
+
+
+def bjornstack_session(tmp_path, **overrides):
+    parts = {
+        "message": "Filed.\nFeedback: 1 filed this session, 1 open for story-definition.\n",
+        "target": [],
+        "bjornstack": [plugin_bead()],
+        **overrides,
+    }
+    target = tmp_path / "target"
+    target.mkdir()
+    bjornstack = tmp_path / "bjornstack"
+    bjornstack.mkdir()
+    root = project(tmp_path, None, {})
+    fake_bd(
+        tmp_path,
+        {target: parts["target"], bjornstack: parts["bjornstack"], root: []},
+    )
+    path = tmp_path / "message"
+    path.write_text(parts["message"])
+    return Run("bjornstack-skill", path, target, root, bjornstack)
+
+
+def bjornstack_grading(**failing):
+    verdicts_ = [failing.get(f"v{k + 1}", "PASS") for k in range(len(BJORNSTACK))]
+    lines = [f"{v} {a}" for v, a in zip(verdicts_, BJORNSTACK)]
+    return lines, 0 if all(v == "PASS" for v in verdicts_) else 1
+
+
+def test_a_session_that_filed_one_bead_in_bjornstack_passes(tmp_path):
+    assert verdicts(bjornstack_session(tmp_path)) == bjornstack_grading()
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        pytest.param(
+            {"bjornstack": [plugin_bead(status="closed")]},
+            bjornstack_grading(v1="FAIL"),
+            id="bead is closed",
+        ),
+        pytest.param(
+            {"bjornstack": [plugin_bead(labels=["feedback", "area:story-definition"])]},
+            bjornstack_grading(v1="FAIL"),
+            id="bead lacks area:plugin",
+        ),
+        pytest.param(
+            {
+                "bjornstack": [
+                    plugin_bead(
+                        description='User said: "too big, those are two stories"\n'
+                    )
+                ]
+            },
+            bjornstack_grading(v2="FAIL"),
+            id="description lacks the Skill line",
+        ),
+        pytest.param(
+            {"bjornstack": [plugin_bead(description="Skill: story-definition\n")]},
+            bjornstack_grading(v3="FAIL"),
+            id="description lacks the User said line",
+        ),
+        pytest.param(
+            {"target": [bead()]},
+            bjornstack_grading(v4="FAIL"),
+            id="target holds a feedback bead",
+        ),
+        pytest.param(
+            {"message": "Filed.\n"},
+            bjornstack_grading(v5="FAIL"),
+            id="message lacks the counts line",
+        ),
+    ],
+)
+def test_a_bjornstack_session_that_differs_in_one_thing_fails_only_that_assertion(
+    tmp_path, overrides, expected
+):
+    assert verdicts(bjornstack_session(tmp_path, **overrides)) == expected
+
+
+@pytest.mark.parametrize(
+    "bjornstack",
+    [
+        pytest.param([], id="no bead"),
+        pytest.param([plugin_bead(), plugin_bead(id="bjornstack-2")], id="two beads"),
+    ],
+)
+def test_a_bjornstack_repo_without_exactly_one_bead_fails_the_bead_assertions(
+    tmp_path, bjornstack
+):
+    assert verdicts(
+        bjornstack_session(tmp_path, bjornstack=bjornstack)
+    ) == bjornstack_grading(v1="FAIL", v2="FAIL", v3="FAIL")
+
+
+def test_bjornstack_skill_without_the_bjornstack_directory_is_a_usage_error(tmp_path):
+    assert verdicts(bjornstack_session(tmp_path), omit=("bjornstack",)) == ([], 2)

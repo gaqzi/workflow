@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo, so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation, except a generic item that is hard to act on later, which is shown and not filed until the user replies. A point no text covers, or covers only partly, is filed in the project's own beads, labeled feedback:uncovered, never sent to the skills repo. Also load it when the user asks to review the feedback, distill feedback or triage feedback: it reads every open bead labelled feedback and triage, groups them, and puts each preference that came up three times to the user as a candidate rule, writing nothing."
+description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo (bjornstack's repo for a bjornstack: skill), so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation, except a generic item that is hard to act on later, which is shown and not filed until the user replies. A point no text covers, or covers only partly, is filed in the project's own beads, labeled feedback:uncovered, never sent to the skills repo. Also load it when the user asks to review the feedback, distill feedback or triage feedback: it reads every open bead labelled feedback and triage, groups them, and puts each preference that came up three times to the user as a candidate rule, writing nothing."
 ---
 
 # Feedback
@@ -58,7 +58,10 @@ The skill an item concerns is the workflow skill whose rule or text
 the pushback is about, not merely one that was loaded: when several
 are loaded, a correction of how a brief was sliced belongs to the
 skill whose text covers how it was sliced. Name it without the plugin
-prefix: `story-definition`, not `workflow:story-definition`.
+prefix: `story-definition`, not `workflow:story-definition`. A skill
+loaded, or an agent spawned, as `bjornstack:<name>` counts as a
+workflow skill everywhere in this skill, named the same way; only its
+target differs ("Where it goes").
 
 ## Whose item it is
 
@@ -317,9 +320,28 @@ __BD_INPUT__
 
 ## Where it goes
 
-The target is the repo in `FEEDBACK_REPO` when it is set, else
-`$HOME/workspace/skills--private`. Run every `bd` call to it through the
-wrapper script `target-bd`, never `bd -C`. `<base-dir>` in the commands
+Each skill's items have one target, by the name the skill was loaded,
+or the agent spawned, under:
+
+- Named `bjornstack:<name>`, a bjornstack skill or agent: the target
+  is the repo in `BJORNSTACK_FEEDBACK_REPO` when it is set, else
+  `$HOME/workspace/bjornstack`. In "Filing" and "Ending the run", a
+  bead there takes the label `area:plugin` in place of
+  `area:<skill-name>`, in the create, the match list and the count
+  query alike. That label is shared by every bjornstack skill, so of
+  the beads those lists return, only those whose `Skill:` line names
+  the skill and that have no `Project-specific: yes` line are that
+  skill's: they are the ones matched and counted.
+- Any other: the target is the repo in `FEEDBACK_REPO` when it is set,
+  else `$HOME/workspace/skills--private`.
+
+"The target" below is the target of the skill at hand; the checks,
+the privacy rules and `source:external` apply to each target on its
+own, and a run with items for both handles each target apart. Run
+every `bd` call to a target through the wrapper script `target-bd`,
+never `bd -C`. For a bjornstack target, every `target-bd` command in
+this skill is run with `FEEDBACK_REPO` set to that target on the call,
+as in the second command below. `<base-dir>` in the commands
 below stands for the skill's base directory, given when the skill loads
 and written in single quotes, with any `'` in it written as `'\''`.
 Never use the bare relative path `scripts/target-bd`: the session runs
@@ -327,6 +349,7 @@ in the project, which may hold a script of that name or none:
 
 ```bash
 '<base-dir>/scripts/target-bd' <bd args...>
+FEEDBACK_REPO="${BJORNSTACK_FEEDBACK_REPO:-$HOME/workspace/bjornstack}" '<base-dir>/scripts/target-bd' <bd args...>
 ```
 
 bd stamps owner, created_by and comment author from an actor it
@@ -352,10 +375,15 @@ a parent's database:
 
 ```bash
 test -d "${FEEDBACK_REPO:-$HOME/workspace/skills--private}/.beads"
+test -d "${BJORNSTACK_FEEDBACK_REPO:-$HOME/workspace/bjornstack}/.beads"
 ```
 
-If the test fails, treat the target as unreachable: every concept is
-not filed, no `bd` call writes to it, and the count query is not run,
+The first is for a workflow skill's target, the second for a
+bjornstack skill's; run the one for each target the run reads or
+files to.
+
+If the test fails, treat the target as unreachable: every concept
+bound for it is not filed, no `bd` call writes to it, and the count query is not run,
 so the open count is unavailable.
 
 ## When a call fails
@@ -491,7 +519,8 @@ Feedback: <n> filed this session, <p> routed to the project, <m> open for <skill
 number you commented on in this session, for that skill only. `<m>` is the number of open
 beads labeled `feedback` and `area:<skill-name>`, and not
 `feedback:uncovered`, in the target (the
-length of the list below), counted
+length of the list below; for a bjornstack target, the listed beads
+that are the skill's, as "Where it goes" says), counted
 after the run has filed, so it includes what the run just created.
 Read it from the target; do not work it out from what you remember:
 
@@ -540,8 +569,9 @@ feedback or triage feedback. It only reads: it files, comments on,
 closes, relabels, moves or applies nothing. A rule the user takes from
 it is theirs to make.
 
-It reads every open bead labelled `feedback` and `triage`: in the
-target, through `target-bd`, and in each repo the user names, else the
+It reads every open bead labelled `feedback` and `triage`: in both
+targets, through `target-bd` as "Where it goes" runs it for each, and
+in each repo the user names, else the
 session's project, with `bd -C`. This `bd -C` is an exception to
 decision wf-0hx for the review's reads alone; no other call uses it. A
 repo to read that is not a directory holding its own `.beads` stops
@@ -549,7 +579,7 @@ the run before any `bd` call: say which repo and why, and do not look
 for another path. Repos that share one database are read once: read
 `project_id` from each repo's `.beads/metadata.json`, and of repos
 with the same value (a worktree of another, say) read only one. A repo
-whose `project_id` equals the target's is read once, through
+whose `project_id` equals a target's is read once, through
 `target-bd`, not with `bd -C`. A repo whose `project_id` cannot be read
 is read on its own. Read the open beads and then each one's comments:
 
