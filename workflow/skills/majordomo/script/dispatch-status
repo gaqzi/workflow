@@ -9,7 +9,8 @@ reads each dispatch's status file and questions.md wherever the ledger sits:
 .claude/worktrees/<name>/.dispatch/<name>/ in a worktree.
 
 `address <session-id>` prints uds:<socket-dir>/<pid>.sock for a running session;
-the socket dir is /tmp/cc-socks unless DISPATCH_STATUS_SOCKET_DIR names another.
+the socket dir is DISPATCH_STATUS_SOCKET_DIR when set, else $XDG_RUNTIME_DIR/cc-socks
+when XDG_RUNTIME_DIR is set, else /tmp/cc-socks, where Claude Code puts it.
 `--wait <seconds>` retries the whole lookup once a second for that long.
 
 The list needs pids from `claude agents`; a listing with none (sandboxed) fails.
@@ -359,7 +360,7 @@ def look_up_address(session):
     if listing_is_blind(agents):
         return None, BLIND_MESSAGE
     pid = session_pid(session, agents)
-    path = socket_path(pid, socket_dir()) if pid else None
+    path = socket_path(pid, socket_dir(os.environ)) if pid else None
     error = address_error(session, pid, path, path is not None and Path(path).exists())
     return path, error
 
@@ -378,8 +379,12 @@ def print_address(session, wait_seconds):
     fail(error)
 
 
-def socket_dir():
-    return os.environ.get("DISPATCH_STATUS_SOCKET_DIR", "/tmp/cc-socks")
+def socket_dir(environ):
+    if environ.get("DISPATCH_STATUS_SOCKET_DIR"):
+        return environ["DISPATCH_STATUS_SOCKET_DIR"]
+    if environ.get("XDG_RUNTIME_DIR"):
+        return f"{environ['XDG_RUNTIME_DIR']}/cc-socks"
+    return "/tmp/cc-socks"
 
 
 def projects_dir():
@@ -421,7 +426,7 @@ def newest_write(status):
 
 def list_socket_files():
     try:
-        return set(os.listdir(socket_dir()))
+        return set(os.listdir(socket_dir(os.environ)))
     except FileNotFoundError:
         return set()
 

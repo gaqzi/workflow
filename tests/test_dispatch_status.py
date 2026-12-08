@@ -929,11 +929,39 @@ def test_session_pid_is_the_pid_of_the_entry_matching_the_session(
     assert ds.session_pid(session, entries) == want
 
 
-# socket_path, address_text
+# socket_path, socket_dir, address_text
 
 
 def test_socket_path_is_the_pid_under_the_socket_directory():
     assert ds.socket_path(83892, "/tmp/cc-socks") == "/tmp/cc-socks/83892.sock"
+
+
+@pytest.mark.parametrize(
+    "environ, want",
+    [
+        pytest.param(
+            {
+                "DISPATCH_STATUS_SOCKET_DIR": "/own/socks",
+                "XDG_RUNTIME_DIR": "/run/user/1000",
+            },
+            "/own/socks",
+            id="the override wins over the runtime dir",
+        ),
+        pytest.param(
+            {"XDG_RUNTIME_DIR": "/run/user/1000"},
+            "/run/user/1000/cc-socks",
+            id="cc-socks under the runtime dir",
+        ),
+        pytest.param({}, "/tmp/cc-socks", id="tmp when neither is set"),
+        pytest.param(
+            {"DISPATCH_STATUS_SOCKET_DIR": "", "XDG_RUNTIME_DIR": ""},
+            "/tmp/cc-socks",
+            id="empty values count as unset",
+        ),
+    ],
+)
+def test_socket_dir_is_where_claude_code_puts_session_sockets(environ, want):
+    assert ds.socket_dir(environ) == want
 
 
 def test_address_text_prefixes_the_path_with_the_uds_scheme():

@@ -575,8 +575,12 @@ def test_wait_that_runs_out_fails_with_the_last_failure_after_the_wait(tmp_path)
     ) == (True, "", True, True)
 
 
-def test_the_default_socket_directory_is_tmp_cc_socks(tmp_path):
-    env = {k: v for k, v in os.environ.items() if k != "DISPATCH_STATUS_SOCKET_DIR"}
+def test_the_socket_directory_without_overrides_is_tmp_cc_socks(tmp_path):
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("DISPATCH_STATUS_SOCKET_DIR", "XDG_RUNTIME_DIR")
+    }
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     listing = tmp_path / "listing.json"
