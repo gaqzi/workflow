@@ -1360,7 +1360,12 @@ sentence names no target and no individual agent. (wf-b6o)
   cross-session message carries `from="uds:/tmp/cc-socks/<pid>.sock"`
   and `from-name="<session name>"`. That the socket number equals the
   session's `pid` is unconfirmed; `dispatch-status address` fails
-  loudly when the socket file is missing.
+  loudly when the socket file is missing. On CLI 2.1.339 the socket
+  sits under `$XDG_RUNTIME_DIR/cc-socks` (`/run/user/1000/cc-socks/<pid>.sock`),
+  so dispatch-status looks in DISPATCH_STATUS_SOCKET_DIR, then
+  `$XDG_RUNTIME_DIR/cc-socks`, then `/tmp/cc-socks`; that order is
+  inferred, since the binary names XDG_RUNTIME_DIR and CLAUDE_CODE_TMPDIR
+  as inputs but not their precedence.
 
 ## Acceptance (how we judge it)
 
