@@ -74,15 +74,6 @@
         "workflow/skills/***REMOVED***/"
       ]
     },
-    "story-definition": {
-      "loads": [
-        "repo"
-      ],
-      "rules": [],
-      "dirs": [
-        "workflow/skills/story-definition/"
-      ]
-    },
     "test-design": {
       "loads": [
         "repo"

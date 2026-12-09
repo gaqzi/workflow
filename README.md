@@ -16,9 +16,10 @@ Personal Claude Code skills marketplace.
 | `***REMOVED***` | Writing review assistant for blog posts |
 | `test-design` | Design, write, and review tests in any language: layers, state objects, factories. Go, Node, and Python conventions in `references/`. Replaces `review-go-tests` |
 | `commit-style` | Tim Pope-style git commit messages |
-| `story-definition` | Feature idea to thin, testable stories: goal, verification, walking skeleton, slices. Stories an agent can run without questions |
 | `dispatch` | Hands one or more stories to implementer agents and runs them to landed, paced against the usage window: worktree build with test-writer and green agents, an arbiter for test disputes, independent spec/quality/security reviewers, bounded fix rounds, coordinator merges. Ships the `agents/` and the green-agent test guard hook |
 | `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
+
+`story-definition` moved to the bjornstack plugin (`bjornstack:story-definition`); install bjornstack to define stories.
 
 ## Install
 
