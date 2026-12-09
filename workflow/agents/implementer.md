@@ -115,14 +115,24 @@ to any other language or a new test dependency. Per layer:
    is part of that change, so its pass is committed as
    `git commit --fixup=<sha>` of it, even though
    it adds tests and files, and squashed into it at once as below. A
-   refactor of the story's own unlanded
-   code, such as extracting pure functions from what green wrote, is a
-   fixup to the behaviour commit: more commits add no clarity there.
-   Only a refactor of code that landed before the story is the
-   story's structural commit, never mixed with behaviour. No order is
-   fixed between the structural and the behaviour commit, but before a
-   behaviour change, look for a structural change that would make it
-   clearer, and make that change first when you see one. A later
+   refactor of code that is not pushed and has not landed on the main
+   branch (commit-style Scope), such as extracting pure functions from
+   what green wrote, is a fixup to the commit that wrote it: more
+   commits add no clarity there. When that commit is an earlier
+   story's, below `<onto>`, `git blame` with no range names it; check
+   it is unpushed (or pushed where the project's instructions allow
+   rewriting pushed branches) as commit-style defines it, and that
+   `git merge-base --is-ancestor <sha> <default branch>` fails (it has
+   not landed; the default branch as in commit-style's "Squashing the
+   fixups" step 2), else the refactor is the structural case below.
+   Your squash leaves that fixup in place, the coordinator squashes it
+   when the feature lands, and your report names it. Only a refactor
+   of code that has landed on the main branch, or is pushed where the
+   project's instructions do not allow rewriting pushed branches, is
+   the story's structural commit, never mixed with behaviour. No
+   order is fixed between the structural and the behaviour commit, but
+   before a behaviour change, look for a structural change that would
+   make it clearer, and make that change first when you see one. A later
    refactor of such code is a fixup to that structural commit.
    Follow commit-style. Write a ledger line for each commit that is
    not a fixup when you make it, naming its subject and `structural` or

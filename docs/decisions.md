@@ -212,8 +212,11 @@ narrow.
 A commit is one change a reviewer can read as a whole: the behaviour, its
 wiring and its tests land together. Structural changes go in their own
 commits, never mixed with behaviour. The exception is a refactor of code
-the same story wrote and has not landed: it is squashed into the behaviour
-commit, since no reviewer has seen the code it reshapes. A story aims for
+that is not pushed and has not landed on the main branch: it is squashed
+into the commit that wrote it, since nothing outside the branch holds that
+commit yet. A refactor of a commit already pushed to a branch is not
+squashed, as a pushed commit is never rewritten (wf-irj), unless the
+project's instructions allow rewriting pushed branches. A story aims for
 one commit, and ideally no more than two, one structural and one
 behavioural; needing more likely means the step is too large. A structural
 change is a refactor: it leaves behaviour unchanged, so the tests assert
@@ -238,6 +241,7 @@ abstractions.
 #### How it was decided
 
 Decided by the user, 2026-11-02, via wf-tzm; supersedes wf-hik for its scope part. The fixup part is wf-irj.
+Amended 2026-12-09 for wf-1t8v: exception is now code not pushed and not landed on main. The user, T8: "a"; T11: "yes".
 
 ### wf-3tv: Lint strictly with ruff's defaults, pinned by the lock file
 

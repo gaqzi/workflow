@@ -34,7 +34,9 @@ Look for:
 - A pattern that exists in the codebase for this situation and was not
   followed.
 - Structural and behavioural change in the same commit, except a
-  refactor of code the same story wrote and had not landed.
+  refactor squashed into the commit that wrote it, where that commit
+  had not landed on the main branch and could be rewritten
+  (commit-style Scope).
 - A comment that repeats the code or narrates the change.
 - Exported what only tests use.
 

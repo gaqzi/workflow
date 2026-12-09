@@ -12,9 +12,12 @@ Follow this style for every commit message you write. This is not optional — i
 A commit is one change a reviewer can read as a whole: the behavior,
 its wiring, and its tests land together, not as one commit per layer.
 Structural changes go in their own commits, except a refactor of
-code the same branch wrote and has not landed, which is squashed
-into the behaviour commit. A structural change is a refactor: it
-leaves behaviour unchanged, so the tests assert the same behaviour and
+code that is not pushed and has not landed on the main branch, which
+is squashed into the commit that wrote it. A refactor of a commit
+already pushed to a branch is not squashed, as a pushed commit is
+never rewritten, unless the project's instructions allow rewriting
+pushed branches. A structural change is a refactor: it leaves
+behaviour unchanged, so the tests assert the same behaviour and
 nothing a user sees changes. It may move code or introduce new classes
 and abstractions. Kept apart, it reviews as a change that alters no
 behaviour. If the subject needs "and", it is two commits.
@@ -23,8 +26,11 @@ behaviour. If the subject needs "and", it is two commits.
 
 A commit is pushed when `git branch -r --contains <sha>` prints a
 branch, and released when `git tag --contains <sha>` prints a tag. A
-pushed or released commit is never rewritten; a correction to it is a
-normal commit with its own message, not a fixup.
+released commit is never rewritten, nor is a pushed one unless the
+project's instructions allow rewriting pushed branches; a correction
+to a commit that is not rewritten is a normal commit with its own
+message, not a fixup. Below, "unpushed" includes a pushed commit such
+instructions allow rewriting.
 
 A correction to an unpushed commit, whether it comes from review, a
 failing test, or your own second look, goes into the commit it
@@ -57,7 +63,8 @@ prints the hashes it finds, and later steps use the printed values.
 2. Print the base, the merge-base with where the commits are going:
    `git merge-base HEAD @{upstream}`, or
    `git merge-base HEAD <default branch>` when the branch has no
-   upstream. The default branch is main unless the project says
+   upstream or the project's instructions allow rewriting pushed
+   branches. The default branch is main unless the project says
    otherwise.
 
 3. Print the oldest commit after the base, the first line of
@@ -67,6 +74,9 @@ prints the hashes it finds, and later steps use the printed values.
    second list is empty, there is nothing to squash. If the two differ,
    something after the base is pushed or released: the base becomes
    the oldest unpushed commit's parent, `git rev-parse '<sha>^'`.
+   When the project's instructions allow rewriting pushed branches,
+   leave `--remotes` out of the second command: only a released
+   commit is kept.
 
 4. Print the head and its tree: `git rev-parse HEAD 'HEAD^{tree}'`.
    Quote `'HEAD^{tree}'` so the shell leaves the braces alone.
@@ -178,5 +188,5 @@ When the user runs `/commit-style install` or `/commit-style update`, manage the
 ```markdown
 ## COMMIT STYLE
 
-Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural changes (refactors that leave behaviour unchanged) in their own commits. Fix unpushed commits with --fixup; autosquash before they leave the branch; never rewrite pushed commits. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
+Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural changes (refactors that leave behaviour unchanged) in their own commits, except a refactor of code that is not pushed and has not landed on the main branch, which is squashed into the commit that wrote it. Fix unpushed commits with --fixup; autosquash before they leave the branch; never rewrite pushed commits unless the project's instructions allow rewriting pushed branches. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
 ```
