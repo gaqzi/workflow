@@ -251,8 +251,9 @@ Non-goals:
   agent asks for the URL, "skip" allowed, and `install` refuses
   (exit 1, before any write) without `--remote <url|skip>`. After the
   hooks step `install` plans again, removes a different dolt origin,
-  adds the remote with `--allow-git-origin` (bd refuses a URL equal to
-  the git origin otherwise), sets `sync.remote` unless kept, and runs
+  adds the remote with `--allow-git-origin` (bd refuses the derived url of an
+  https, http, ssh or scp-like origin otherwise, and accepts a path or
+  file:// origin), sets `sync.remote` unless kept, and runs
   `bd dolt push`; a push failure exits 1 through the failed-step path,
   leaving the remote. A git origin, `--remote` url or existing dolt remote with a password or
   token (userinfo with a colon, or any userinfo on http(s); a bare `git@`

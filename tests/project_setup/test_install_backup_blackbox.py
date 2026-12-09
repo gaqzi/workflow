@@ -8,8 +8,9 @@ against a git repo built in tmp_path and reads the repo back.
 bd is the sh shim of shims.fake_bd_env, which mirrors the real bd 1.3.3
 (contract/test_dolt_remote_read.py pins that): `bd init` in a git repo with an
 origin adds the dolt remote origin and sets sync.remote itself, `bd dolt
-remote add` refuses the origin's own url without --allow-git-origin. The
-shim's call log is read as part of the state, as in
+remote add` refuses the derived url of an https, http, ssh or scp-like
+origin without --allow-git-origin and accepts that of a path or file://
+origin. The shim's call log is read as part of the state, as in
 test_install_hooks_blackbox.py: which dolt and config calls ran, in which
 order, is the story. The dolt remotes are read back by asking the shim
 `bd dolt remote list --json` after the install, as the maintainer would.

@@ -12,17 +12,26 @@ bd stops behaving as they assume:
   or the file:// url), unquoted, not the git+file:// url;
 - `bd config set sync.remote V` writes `sync:` with `    remote: "V"` (quoted,
   nested, 4-space indent) in config.yaml;
+- `bd dolt remote add` of the url derived from an https, http, ssh or
+  scp-like origin is refused (non-zero, no remote added) unless
+  --allow-git-origin is given, while the derived url of a local path or
+  file:// origin is added without the flag;
 - `bd dolt remote list --json` prints a JSON list of objects with name and url;
 - a first `bd dolt push` succeeds against a git+file:// remote (the bare
   repo needs one commit, or the push fails).
 
-Never run with --shared-server: the shared dolt server is the user's. Every
-origin here is a local bare repo, so no case makes a network connection.
+Never run with --shared-server: the shared dolt server is the user's. The
+origins are local bare repos, except the remote kinds at a reserved .invalid
+host, which bd only compares and never contacts, so no case makes a network
+connection.
 """
 
 import json
 import subprocess
 
+import pytest
+
+from project_setup.contract.git_origins import LOCAL_ORIGINS, REFUSED_ORIGINS
 from project_setup.contract.test_beads_init_read import real_bd
 
 INIT = (
@@ -181,3 +190,57 @@ def test_a_first_bd_dolt_push_succeeds_against_a_git_file_remote(
     done = real_bd(directory, "dolt", "push")
 
     assert done.returncode == 0, done.stderr
+
+
+def origin_removed(tmp_path, origin):
+    directory = initialised(tmp_path, origin)
+    done = real_bd(directory, "dolt", "remote", "remove", "origin")
+    assert done.returncode == 0, done.stderr
+    return directory
+
+
+@pytest.mark.parametrize(
+    "origin,remote",
+    [o[1:] for o in REFUSED_ORIGINS],
+    ids=[o[0] for o in REFUSED_ORIGINS],
+)
+def test_bd_dolt_remote_add_of_the_derived_url_of_a_remote_origin_is_refused_without_allow_git_origin(
+    real_bd_template, tmp_path, origin, remote
+):
+    directory = origin_removed(tmp_path, origin)
+
+    done = real_bd(directory, "dolt", "remote", "add", "origin", remote)
+
+    assert (done.returncode != 0, remotes_of(directory)) == (True, ())
+
+
+@pytest.mark.parametrize(
+    "origin,remote",
+    [o[1:] for o in REFUSED_ORIGINS],
+    ids=[o[0] for o in REFUSED_ORIGINS],
+)
+def test_bd_dolt_remote_add_of_the_derived_url_of_a_remote_origin_succeeds_with_allow_git_origin(
+    real_bd_template, tmp_path, origin, remote
+):
+    directory = origin_removed(tmp_path, origin)
+
+    done = real_bd(
+        directory, "dolt", "remote", "add", "origin", remote, "--allow-git-origin"
+    )
+
+    assert (done.returncode, remotes_of(directory)) == (0, (("origin", remote),))
+
+
+@pytest.mark.parametrize(
+    "origin", [o[1] for o in LOCAL_ORIGINS], ids=[o[0] for o in LOCAL_ORIGINS]
+)
+def test_bd_dolt_remote_add_of_the_derived_url_of_a_local_origin_succeeds_without_allow_git_origin(
+    real_bd_template, tmp_path, origin
+):
+    bare = bare_repo(tmp_path)
+    directory = origin_removed(tmp_path, origin.format(bare=bare))
+    remote = f"git+file://{bare}"
+
+    done = real_bd(directory, "dolt", "remote", "add", "origin", remote)
+
+    assert (done.returncode, remotes_of(directory)) == (0, (("origin", remote),))

@@ -126,6 +126,7 @@ case "$1" in
         allowed=
         for arg in "$@"; do [ "$arg" = --allow-git-origin ] && allowed=1; done
         origin=$(git config --get remote.origin.url 2>/dev/null)
+        case "$origin" in /*|file://*) origin= ;; esac
         if [ -n "$origin" ] && [ "$(derived_url "$origin")" = "$url" ] && [ -z "$allowed" ]; then
           echo "Error: refusing to add \\"$url\\" as a Dolt remote - this URL matches the git origin." >&2
           exit 1
@@ -205,7 +206,8 @@ def fake_bd_env(tmp_path, home, fail_on=""):
     neither (contract/test_dolt_remote_read.py). The dolt remotes live in
     FAKE_DOLT_REMOTES: `bd dolt remote list [--json]` reads them (a JSON list
     of name/url entries), `remote add NAME URL [--allow-git-origin]` refuses
-    the origin's derived url without the flag and otherwise records it
+    the derived url of an https, http, ssh or scp-like origin without the flag
+    (a path or file:// origin is never refused) and otherwise records it
     (replacing the same name), `remote remove NAME` drops it, and `bd dolt
     push` succeeds. A call whose
     arguments start with fail_on prints boom and exits 1 (init has made
