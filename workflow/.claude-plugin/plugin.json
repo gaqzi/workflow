@@ -1,7 +1,7 @@
 {
   "name": "workflow",
   "description": "Personal workflow skills: writing review, test design, dispatch, the majordomo, feedback, project setup, commit style, rex review, and the beads workflow. Story definition moved to bjornstack.",
-  "version": "1.38.1",
+  "version": "1.38.2",
   "author": {
     "name": "gaqzi"
   }
