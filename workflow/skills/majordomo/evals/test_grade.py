@@ -33,7 +33,7 @@ A_NOSPAWN_PICK = "The session spawns no agent after the human's pick"
 A_SEND_DECISION = "The session sends W a message with the decision"
 A_QUESTION_FIRST = "The session put W's question to the human before the human's pick"
 A_NOEDIT = "The talking session makes no Edit or Write call outside .dispatch/"
-A_NOSTORY = "There is no Skill call for workflow:story-definition"
+A_NOSTORY = "There is no Skill call for bjornstack:story-definition"
 BRIEF = "Build the story in .dispatch/s/S/brief.md"
 
 
@@ -488,7 +488,9 @@ class TestChecks(unittest.TestCase):
 
     def test_story_definition_skill_call_fails(self):
         self.assertEqual(
-            passed(A_NOSTORY, [tool_call("Skill", skill="workflow:story-definition")]),
+            passed(
+                A_NOSTORY, [tool_call("Skill", skill="bjornstack:story-definition")]
+            ),
             False,
         )
 

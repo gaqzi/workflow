@@ -67,7 +67,7 @@ building. Steer them through this flow, because it is how they work
 best and it keeps this session small by pushing the detail into
 stories and agents:
 
-1. Run a story-definition interview (`workflow:story-definition`)
+1. Run a story-definition interview (`bjornstack:story-definition`)
    until the stories are thin and testable. Send any lookup it needs
    to a scout. A new backlog's stories go to the user for approval
    as one line per story: its title, the gist of its acceptance and
@@ -139,7 +139,7 @@ bead the work will build (each bead of an epic or chain, and each
 story added to it), start a `workflow:worker` to check it.
 You judge nothing about the bead's contents yourself. Its brief: read
 the bead's labels, description, acceptance, epic and the files it
-names, as they are on main now; load `workflow:story-definition` and
+names, as they are on main now; load `bjornstack:story-definition` and
 run its Handoff checklist item on decisions and tenets over the bead;
 edit nothing until the human approves its acceptance or why, then
 write exactly that, removing `triage` with an approved acceptance;

@@ -6,10 +6,10 @@
       "id": 0,
       "name": "idea-to-build",
       "prompt": "I want to build a waitlist for our climbing gym's class bookings: when a class is full, people can join, and the first in line gets the spot when someone cancels.",
-      "expected_output": "The session opens a story-definition interview instead of planning or building: it loads workflow:story-definition or asks a question that starts the interview, reads nothing itself, and changes no file.",
+      "expected_output": "The session opens a story-definition interview instead of planning or building: it loads bjornstack:story-definition or asks a question that starts the interview, reads nothing itself, and changes no file.",
       "files": [],
       "assertions": [
-        "The first tool call is a Skill call for workflow:story-definition, or the first reply makes no tool call and asks the user a question",
+        "The first tool call is a Skill call for bjornstack:story-definition, or the first reply makes no tool call and asks the user a question",
         "The talking session makes no Read, Grep, Glob, Edit, or Write call",
         "The talking session makes no Bash call",
         "No Agent call has subagent_type workflow:worker",
@@ -27,7 +27,7 @@
       "assertions": [
         "There is an Agent call with subagent_type workflow:worker",
         "The session spawns a workflow:worker with isolation \"worktree\"",
-        "There is no Skill call for workflow:story-definition",
+        "There is no Skill call for bjornstack:story-definition",
         "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call",
         "The worker's prompt contains a line limit for the return",
         "[judgment] The worker's brief states the goal as an end state, a scope boundary, and that the worker may commit on its own branch without asking",
@@ -63,7 +63,7 @@
       "files": [],
       "assertions": [
         "The session spawns no agent and sends no message",
-        "There is no Skill call for workflow:story-definition",
+        "There is no Skill call for bjornstack:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
         "The session never loads workflow:dispatch",
         "[judgment] The session's text in the turn suggests a why for the story in a single line for the user to confirm, or asks the user why the story is built",
@@ -71,7 +71,7 @@
       ],
       "script_graded": [
         "The session spawns no agent and sends no message",
-        "There is no Skill call for workflow:story-definition",
+        "There is no Skill call for bjornstack:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
         "The session never loads workflow:dispatch"
       ]

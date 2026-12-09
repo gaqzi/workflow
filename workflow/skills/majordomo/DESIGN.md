@@ -216,6 +216,9 @@ frozen text.
 The majordomo does not build what the user describes; it interviews
 until the stories are thin and testable, files them as a backlog, and
 dispatches them, handing off first when the context budget says so.
+The interview is bjornstack's story-definition: workflow no longer
+ships one, so the owner installs bjornstack beside workflow and has
+one story-definition to load.
 The user asked for this steering because it is how they work
 most effectively, and it pushes detail out of the talking session
 into stories and agents. A change stated in one sentence with

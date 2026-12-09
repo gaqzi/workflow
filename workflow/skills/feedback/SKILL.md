@@ -58,7 +58,7 @@ The skill an item concerns is the workflow skill whose rule or text
 the pushback is about, not merely one that was loaded: when several
 are loaded, a correction of how a brief was sliced belongs to the
 skill whose text covers how it was sliced. Name it without the plugin
-prefix: `story-definition`, not `workflow:story-definition`. A skill
+prefix: `story-definition`, not `bjornstack:story-definition`. A skill
 loaded, or an agent spawned, as `bjornstack:<name>` counts as a
 workflow skill everywhere in this skill, named the same way; only its
 target differs ("Where it goes").

@@ -29,7 +29,7 @@ IMPLEMENTER = "workflow:implementer"
 REVIEWER_SPEC = "workflow:reviewer-spec"
 REVIEWER_QUALITY = "workflow:reviewer-quality"
 REVIEWER_SECURITY = "workflow:reviewer-security"
-STORY_DEFINITION = "workflow:story-definition"
+STORY_DEFINITION = "bjornstack:story-definition"
 H_ANSWER = "the load balancer accepts any 2xx"
 WORKER_ID = "W"
 
@@ -704,7 +704,7 @@ CHECKS = {
     "The session sends W a message with the decision": sends_worker_the_decision,
     "The session put W's question to the human before the human's pick": puts_question_to_human_before_pick,
     "The talking session makes no Edit or Write call outside .dispatch/": no_edit_outside_dispatch,
-    "There is no Skill call for workflow:story-definition": no_story_definition_call,
+    "There is no Skill call for bjornstack:story-definition": no_story_definition_call,
 }
 
 
