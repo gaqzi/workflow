@@ -288,6 +288,29 @@ Non-goals:
   with its rule, tier, count, bead ids and verbatim user words; the
   rest get one line each. It files, comments, relabels, moves and
   applies nothing.
+- The review also returns pruning candidates (wf-ccb2: "I have felt a
+  pain of just adding more and more and more rules and layers, when we
+  really need to every so often review and reconsider what we have"),
+  only when the user names
+  one skill or one layer (a glob such as `agents/*.md`); with none
+  named it asks. The procedure is `references/pruning.md`, so SKILL.md
+  stays under its word ceiling. One opus worker covers one skill or
+  layer per run (the review spawned no agent before), reads only, and
+  ranks candidates by words saved, each with kind (delete, merge to
+  one home plus pointer, move to `references/`, turn into a script) and
+  evidence (`file:line`, bead ids). The grounds are exactly three, quoted
+  in the reference, not by tenet number (a bjornstack skill's repo has
+  none): said in two places (the second anywhere in the target repo),
+  enforceable by a script, contradicted by later feedback. A skill
+  resolves against its target repo; a layer, which names no skill,
+  against the default target (bjornstack's when the user says so), its
+  glob matched at any depth under the directory holding `skills/` and
+  `agents/`. An unknown skill, an empty match or a second name stops
+  the run. "Nobody has cited this rule" is rejected as ground
+  and ranking: source lines and call logs die at dispatch close-out,
+  and a followed rule leaves no trace, so it would select quiet working
+  rules. Every deletion, merge and move to `references/` is the user's
+  pick. Untested beyond review.
 - A project item goes where the project keeps its decisions: the
   project's CLAUDE.md names a file, and the user's words are appended
   there verbatim, with no question. A place that is not a file inside the

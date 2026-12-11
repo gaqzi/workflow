@@ -35,6 +35,7 @@ CEILINGS = {
     "workflow/skills/dispatch/references/code-profile.md": 1788,
     "workflow/skills/dispatch/references/pacing-setup.md": 557,
     "workflow/skills/feedback/SKILL.md": 5378,
+    "workflow/skills/feedback/references/pruning.md": 377,
     "workflow/skills/hear-me-out/SKILL.md": 1081,
     "workflow/skills/majordomo/SKILL.md": 17186,
     "workflow/skills/majordomo/references/dispatch-contract.md": 1229,

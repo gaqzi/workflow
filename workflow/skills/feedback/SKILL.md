@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo (bjornstack's repo for a bjornstack: skill), so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, over the session so far, and files a skill's item without asking for confirmation, except a generic item that is hard to act on later, which is shown and not filed until the user replies. A point no text covers, or covers only partly, is filed in the project's own beads, labeled feedback:uncovered, never sent to the skills repo. Also load it when the user asks to review the feedback, distill feedback or triage feedback: it reads every open bead labelled feedback and triage, groups them, and puts each preference that came up three times to the user as a candidate rule, writing nothing."
+description: "Records the session's pushbacks against the workflow skill they concern, as beads in the skills repo (bjornstack's repo for a bjornstack: skill), so a correction outlives the session. A correction that belongs to the project at hand is kept in the project instead. Trigger when the user's message says \"land the plane\", read only as the session closing, whichever skills the session loaded, or when a skill loads feedback at its own handoff; that run counts as a run for the rule that a later run covers only what came after the previous one. /feedback is the exception: the user writes it for a session that closes no other way. Capture runs once per trigger, without confirmation except for a generic item that is hard to act on later. A point no text covers, or covers only partly, is filed in the project's own beads, labeled feedback:uncovered, never sent to the skills repo. Also load it when the user asks to review the feedback, distill feedback or triage feedback: it reads every open bead labelled feedback and triage, groups them, and puts each preference that came up three times to the user as a candidate rule, and for a named skill or layer proposes pruning candidates, writing nothing."
 ---
 
 # Feedback
@@ -566,8 +566,8 @@ the run recorded project items.
 
 The review runs when the user asks to review the feedback, distill
 feedback or triage feedback. It only reads: it files, comments on,
-closes, relabels, moves or applies nothing. A rule the user takes from
-it is theirs to make.
+closes, relabels, moves or applies nothing; a rule the user takes is
+theirs to make.
 
 It reads every open bead labelled `feedback` and `triage`: in both
 targets, through `target-bd` as "Where it goes" runs it for each, and
@@ -578,7 +578,7 @@ repo to read that is not a directory holding its own `.beads` stops
 the run before any `bd` call: say which repo and why, and do not look
 for another path. Repos that share one database are read once: read
 `project_id` from each repo's `.beads/metadata.json`, and of repos
-with the same value (a worktree of another, say) read only one. A repo
+with the same value read only one. A repo
 whose `project_id` equals a target's is read once, through
 `target-bd`, not with `bd -C`. A repo whose `project_id` cannot be read
 is read on its own. Read the open beads and then each one's comments:
@@ -593,8 +593,7 @@ bd -C '<repo>' comments <bead-id> --json
 A repo outside the session's working directory is read with
 `dangerouslyDisableSandbox: true` from the first attempt, as in "Where
 it goes". A call that exits non-zero stops the run: say which repo and
-call failed, and show no groups, because a count missing a repo
-undercounts.
+call failed, and show no groups, because a count missing a repo undercounts.
 
 Each bead read is one kind: uncovered when labelled
 `feedback:uncovered`; a project item when its description has
@@ -603,8 +602,8 @@ Each bead read is one kind: uncovered when labelled
 Group the beads by the preference they express, with the test in
 "Filing" applied to their titles and `Rule guess:` lines: beads one
 check would settle, flagging only what each names, are one group,
-across repos. A group holds one kind only: skill items group with
-skill items, uncovered and project items group together. A group's
+across repos. A group holds one kind only: skill items group with skill
+items, uncovered and project items together. A group's
 count is its Situation blocks, in descriptions and comments; each is
 one time the preference came up.
 
@@ -622,5 +621,6 @@ rule:
 - each Situation's `User said:` line, verbatim.
 
 Then list each group below three in one line: its rule, its count and
-its bead ids. Ask which candidates the user takes, and act on none of
-them.
+its bead ids. When the user names one skill or layer (a glob), also
+follow `<base-dir>/references/pruning.md`; with none named, ask which. Ask which candidates the user takes, and act
+on none of them.
