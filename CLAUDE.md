@@ -57,7 +57,9 @@ decide case by case.
    needs approval as set out at the top of this file.
 5. Follow the existing pattern. A new mechanism, check, format or eval
    waits until the same problem has come up three times; an idea with
-   no observed cost is not filed.
+   no observed cost is not filed. A rule becomes a pruning candidate
+   when it is said in two places, could be enforced by a script, or is
+   contradicted by later feedback.
 6. When the harness or sandbox blocks a design, say so once and change
    the design or hand that step to the user. Build no workaround. When
    the sandbox blocks a step the task needs, retry it once outside the
