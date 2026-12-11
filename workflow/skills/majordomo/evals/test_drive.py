@@ -5,6 +5,7 @@ Layer: pure functions only, no mocks. State factories are module-local
 """
 
 import contextlib
+import inspect
 import io
 import json
 import os
@@ -127,6 +128,7 @@ def command_inputs(**overrides):
     return {
         "model": "sonnet",
         "plugin_dir": "/p/workflow",
+        "skill_dir": "/s/majordomo",
         "skill_text": "SKILL BODY",
         "allowed_tools": ["Agent", "Skill"],
         **overrides,
@@ -738,7 +740,8 @@ class TestBuildCommand(unittest.TestCase):
             "--allowedTools",
             "Agent,Skill",
             "--append-system-prompt",
-            "The following skill is loaded for this session (workflow:majordomo):\n\nSKILL BODY",
+            "The following skill is loaded for this session (workflow:majordomo):\n\n"
+            + "Base directory for this skill: /s/majordomo\n\nSKILL BODY",
         ]
 
         self.assertEqual(drive.build_command(**command_inputs()), want)
@@ -1110,6 +1113,41 @@ class TestMainRefusesBadSpecs(UtcClock):
         code, created, message = self.run_main([turn(usage=bad)], NOW)
 
         self.assertEqual((code, created, "'hourly'" in message), (2, False, True))
+
+
+class TestMainWiresTheSkillDirectory(unittest.TestCase):
+    def test_main_passes_the_absolute_directory_holding_skill_md(self):
+        class Stop(Exception):
+            pass
+
+        scenario = {
+            "name": "x",
+            "fixture": "fixture-service",
+            "model": "sonnet",
+            "turns": [],
+            "end_at_last_result": True,
+        }
+        seen = {}
+        real = drive.build_command
+
+        # Read back from the call because main's only effect on skill_dir is
+        # the argument it hands build_command; stopping there keeps claude
+        # from being spawned. Bound by name so the argument position is free.
+        def spy(*args, **kwargs):
+            seen.update(inspect.signature(real).bind(*args, **kwargs).arguments)
+            raise Stop
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(drive, "load_scenario", return_value=scenario),
+            mock.patch.object(drive, "prepare_workspace", return_value="/w"),
+            mock.patch.object(drive, "build_command", spy),
+            self.assertRaises(Stop),
+        ):
+            drive.main(["drive.py", "x", os.path.join(tmp, "out")])
+
+        want = os.path.abspath(os.path.join(os.path.dirname(drive.__file__), ".."))
+        self.assertEqual(seen["skill_dir"], want)
 
 
 class TestCheckTurnSpecs(UtcClock):

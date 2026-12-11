@@ -3,7 +3,8 @@
 Usage: python3 -I drive.py EVAL_NAME OUT_DIR [--model MODEL]
 
 Copies the eval's fixture to OUT_DIR/work as a git repo (base commit in
-OUT_DIR/base.txt), runs the session there with the majordomo skill loaded,
+OUT_DIR/base.txt), runs the session there with the majordomo skill loaded
+(the session gets the skill's base directory as the harness gives it),
 feeds the eval's turns, and writes every stream event, plus the turns the
 driver sent, to OUT_DIR/transcript.jsonl for grade.py.
 
@@ -501,7 +502,7 @@ def user_message(text):
     return {"type": "user", "message": {"role": "user", "content": text}}
 
 
-def build_command(model, plugin_dir, skill_text, allowed_tools):
+def build_command(model, plugin_dir, skill_dir, skill_text, allowed_tools):
     return [
         "claude",
         "-p",
@@ -520,6 +521,7 @@ def build_command(model, plugin_dir, skill_text, allowed_tools):
         ",".join(allowed_tools),
         "--append-system-prompt",
         "The following skill is loaded for this session (workflow:majordomo):\n\n"
+        + f"Base directory for this skill: {skill_dir}\n\n"
         + skill_text,
     ]
 
@@ -712,6 +714,7 @@ def main(argv):
     command = build_command(
         model or scenario["model"],
         PLUGIN_DIR,
+        os.path.abspath(os.path.join(HERE, "..")),
         skill_text,
         allowed_tools(PLUGIN_DIR, work),
     )
