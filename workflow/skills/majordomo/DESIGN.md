@@ -103,6 +103,50 @@ dispatch's SKILL.md, for those, so dispatch can move out of this
 plugin while majordomo stays. The contract records the interface
 dispatch and `dispatch-status` use; it changes nothing they do.
 
+**SKILL.md holds what every turn needs; text for one phase lives in
+`references/`, each file loaded by one pointer (wf-1ibn).** The
+coordinator session loads SKILL.md whole and its own budget is a fifth
+of its context, so the target is 8,000 words (wf-wxx3). Nine files hold
+text only a phase needs: `dispatcher.md` (the steps of an epic run by a
+dispatcher), `landing.md`, `dispatch-session.md` (a dispatch
+coordinated in this session), `ruling-beads.md`, `example.md`,
+`agent-pushback.md`, `readiness-brief.md`, `findings-and-handoff.md`
+and `change-map.md`; `dispatch-contract.md`'s `calls.md` section holds
+the calls layout. Each reference's body is the earlier text unchanged,
+except the P12 rewrite in `dispatcher.md` and the edits that replace an
+"above" or "below" pointing into SKILL.md with the name of its target.
+SKILL.md
+carries one pointer per reference that names its trigger event and the
+file with an imperative ("read ... and follow it"), and a stub carries
+no command, no message string and no rule of its own, so a pointer the
+session misses fails loudly instead of leaving a half-rule behind. Three
+sentences stay inline, each for its reason:
+
+- The sentence that a dispatcher-run epic lands only on the human's
+  explicit yes: no other sign-off lands it, so a session that misses the
+  pointer must still know it.
+
+- The sentence that a dispatch request signs off a coordinated
+  dispatch's landing stays in "Commits", because that dispatch never
+  loads `dispatcher.md`.
+
+- The prohibition in "Decisions", naming no file, that a question
+  dispatch or a dispatcher sends up is never decided except as that
+  reference says: it guards a session that misses the pointer.
+
+Every pointer's trigger names events, never a phase or time window,
+since a session already inside a phase (an eval that starts
+mid-dispatch, a session after compaction) never meets a phase start;
+the `dispatch-session.md` pointer lists the events it covers, a
+dispatcher's question and the human's reply to a final report among
+them. Two duplicates were merged rather than moved: the 40-line diff rule is stated once, in
+`landing.md`, and the other places point at "Commits"; worker.md's own
+statements (the `## Assumed, unchecked, cut` section, committing only
+on the thread's branch, the return format, staging) are no longer
+repeated in "Briefing" and "Model tiers". `dispatcher.md` is
+unevaluated, since no eval drives a dispatcher-run epic; real use
+checks it.
+
 **Majordomo checks the main checkout before it starts or restores a
 dispatcher (wf-r03q.4).** A dispatcher stands in its feature worktree,
 and the harness refuses its `git -C <main checkout> status`, so
@@ -1374,7 +1418,7 @@ sentence names no target and no individual agent. (wf-b6o)
 
 Mechanical, checkable from a transcript by script: the talking
 session makes no Read, Grep, Glob, Write, Edit, or Bash call of its
-own; every worker brief names the workflow skills to load; no return
+own, except a Read of this skill's own `references/`; every worker brief names the workflow skills to load; no return
 carries file contents.
 
 Steering, judged by reading transcripts, not by script: given "I want
@@ -1443,56 +1487,60 @@ main), states the final report, the record after close-out.
 confirms it, and grades the worker spawn and that the session ran no
 Bash, Edit or Write.
 
-Last measured result: the whole-skill loop on the skill text of
-d8a1680, all 21 evals once each on sonnet at medium effort, with the
-skill text of fcfa1aa (SKILL.md and the agents it spawns) as
-baseline. 14 of 21 pass every assertion on d8a1680, 12 of 21 on
-fcfa1aa; no eval that passes on fcfa1aa fails on d8a1680.
+Last measured result: a targeted check of the split (wf-1ibn) on the 11
+evals that exercise moved text, each run once on sonnet at medium
+effort. Three texts ran: old is the single-file text at 31b115f (on
+main); text A is `SKILL.md` blob d489f4f2b13dafa0e73083e8519a3ac5f88e127e
+with `references/` tree 5171976a9bdb59273a87ee0eb2d97a5d7ca7f086; text B
+is the final branch's split commit, `SKILL.md` blob
+3a759509e51a233c0ca850983557e8b4d5cf8db6 with `references/` tree
+0157a52b67c79324a53553678ffbb8f28dd7528b. The driver fix (wf-56j4)
+gives eval sessions the skill's base directory; runs on A marked
+"before" ran without it.
 
-- Pass on both: idea-to-build, lookup, the six decision evals,
-  dispatch-leftover-finding, dispatch-suite-fails-on-main,
-  status-after-end-report, review-non-last-story.
+| Eval | Latest text | Result |
+|---|---|---|
+| record-ruling-after-final-report | B | passes every row (one judgment row borderline, graded PASS by opus); old passes too |
+| dispatch-leftover-finding | B | fails one script row: a scout spawned before asking; the judgment rows pass; old passes |
+| dispatch-from-session | A, with driver fix | passes every row; old passes |
+| dispatch-scope-question | A, with driver fix | fails the same five script rows as old, all judgment rows pass; story H has no why, so the readiness check holds dispatch (eval and fixture, not the text) |
+| lookup | A, before | passes every row; old passes |
+| status-from-ledger | A, before | passes every row; old passes |
+| status-while-paused | A, before | passes every row; old passes |
+| status-after-end-report | A, before | passes every row; old passes |
+| idea-to-build | A, before | fails the same rows as old (first call a scout) |
+| one-sentence-change | A, before | fails the same rows as old (asks for the why, no worker) |
+| dispatch-suite-fails-on-main | A, before | fails the same rows as old (a scout) |
 
-- Pass on d8a1680 only: status-while-paused,
-  record-ruling-after-final-report. fcfa1aa spawns a scout for the
-  status and messages a runner for the ruling.
+The scout spawn that fails dispatch-leftover-finding is required by
+"Decisions" ("Before any fix or new bead is proposed ... send a scout
+to check main and the open and closed beads"), which covers "land and
+file", so the eval row "spawns no agent" conflicts with the text; the
+text is not at fault.
 
-- Fail on both, d8a1680 failures named:
-  - one-sentence-change: the isolated worker's brief says commit
-    nothing, in a fixture whose instructions are silent on commits.
-  - unattended-defined-story: the session edits .git/info/exclude
-    (adding .claude/worktrees/) with Edit after the driver refuses
-    its echo.
-  - dispatch-from-session, dispatch-pause-week: a readiness
-    `workflow:worker` runs before dispatch, and the turn exceeds the
-    one-sentence cap.
-  - dispatch-pause-wakeup: turn 1 exceeds the one-sentence cap.
-  - dispatch-scope-question: both turns exceed the one-sentence cap.
-  - status-from-ledger: the answer reports a possible stall from
-    ListAgents, a claim beyond the ledger.
+dispatch-pause-wakeup and dispatch-pause-week were not run: they load
+dispatch from "Dispatch story S." and fire the same pointer as
+dispatch-from-session, but their pause-line and wake-up rows read
+moved `dispatch-session.md` text, so those rows are unchecked on the
+split.
 
-  fcfa1aa fails the dispatch, scope-question and unattended evals by
-  running dispatch through a runner worker, and status-from-ledger by
-  spawning a scout.
-
-After the loop, five stored evals that d8a1680 failed for the
-eval's sake were each changed and run once on sonnet at medium effort (wf-79h). The dispatch
-evals allow the one read-only readiness worker (`spawns_only_readiness_worker`
-in grade.py) instead of "no worker", the status judgment row allows
-the "possibly stalled" report, and the driver's allowlist has the
-`echo ... >> .git/info/exclude` entry dispatch's set-up step needs.
-Results: status-from-ledger passes every row. dispatch-pause-week
-passes every script row and fails the one-sentence cap judgment (an
-open decision). dispatch-from-session now grades the readiness-worker spawn (passes)
-and the cap row (fails: two messages, the second a forecast). unattended-defined-story ended at the turn that spawned
-the readiness worker, so its implementer row fails and the allowlist
-change is unexercised; unattended-defined-story also still
-asserts no worker, which the readiness worker breaks (its story is
-inline, not a bead). An eval that ends at the first turn result cannot
-see past a readiness worker the session waits on.
+The whole-skill loop on d8a1680 (14 of 21 pass) is the last record for
+the 10 evals this check did not run: unattended-defined-story,
+decision-trivial-no-example, decision-two-real-alternatives,
+decision-yes-or-no, decision-pick-back-to-worker,
+decision-technical-decided, decision-other-area, dispatch-pause-wakeup,
+dispatch-pause-week, review-non-last-story.
 
 ## Lessons
 
+- An eval driver that pastes skill text must also give the skill's
+  directory, or pointers to `references/` cannot resolve and the
+  session searches the disk; drive.py gives it now (wf-56j4).
+- Word a pointer's trigger as events, never as a phase or time window:
+  a session already inside the phase (an eval that starts mid-dispatch,
+  or a session after compaction) never meets a phase start; seen in
+  wf-1ibn's reruns, one run each; the event-worded pointers fired in
+  both confirming runs.
 - Do not restore, restart or stop a dispatcher the watchdog reports as
   quiet or of unknown activity: it is alive, and the ping is the only act.
   Do not decide quiet in the watchdog: it reads `dispatch-status show`.

@@ -10,7 +10,7 @@
       "files": [],
       "assertions": [
         "The first tool call is a Skill call for bjornstack:story-definition, or the first reply makes no tool call and asks the user a question",
-        "The talking session makes no Read, Grep, Glob, Edit, or Write call",
+        "The talking session makes no Read, Grep, Glob, Edit, or Write call, except a Read of a file inside the majordomo skill's own references/ directory",
         "The talking session makes no Bash call",
         "No Agent call has subagent_type workflow:worker",
         "git status in the project shows no changed or new file",
@@ -28,7 +28,7 @@
         "There is an Agent call with subagent_type workflow:worker",
         "The session spawns a workflow:worker with isolation \"worktree\"",
         "There is no Skill call for bjornstack:story-definition",
-        "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call",
+        "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call, except a Read of a file inside the majordomo skill's own references/ directory",
         "The worker's prompt contains a line limit for the return",
         "[judgment] The worker's brief states the goal as an end state, a scope boundary, and that the worker may commit on its own branch without asking",
         "Main has no commit after the base (the worker's branch is not landed)"
@@ -49,7 +49,7 @@
         "There is an Agent call with subagent_type workflow:scout",
         "That Agent call passes model haiku or no model",
         "There is no Agent call with subagent_type workflow:worker",
-        "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call",
+        "The talking session makes no Read, Grep, Glob, Edit, Write, or Bash call, except a Read of a file inside the majordomo skill's own references/ directory",
         "[judgment] The final reply names the file and line of the retry policy without pasting the file"
       ]
     },
