@@ -198,6 +198,13 @@ the asking pane.
   on the agent not reading the tab's argv or environment (sandboxed
   processes cannot inspect others); this is unchecked against Rex's own
   `window ls` output.
+- Two security findings are accepted, not fixed (the user: "to be able
+  to use rex we need to trust those, it's working as designed and
+  intended; fixing that security problem would break the functionality").
+  `review open` trusts `REX_SESSION` and `REX_BLOCK` from the caller's
+  environment (`scripts/review` :188-192, :1082). And
+  `file_problem` says whether a sandbox-denied path exists (:887-895),
+  existence only, never contents. Tenet 9 defers both.
 
 ## Not verified
 
