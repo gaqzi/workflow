@@ -122,7 +122,11 @@ the asking pane.
   out because interactive zsh expands the header's arguments and a glob
   qualifier such as `/(e:'cmd':)` runs its code.
 - The skill's settings snippet needs an absolute path: a `~` exclusion
-  does not match an absolute-path call (wf-yji0).
+  does not match an absolute-path call (wf-yji0). The agent shows it with
+  the helper's real path filled in, never a placeholder standing for it:
+  given `P` and `P *`, the user asked "what's P and P*? it sounds very
+  wide" and "so the helper has the terrible name P?" (bjornstack
+  bs-0xn8).
 - The review tab is placed right of the requesting pane's tab (the
   REX_SESSION/REX_BLOCK of the `review open` call that creates or recreates
   it, not the promoted item's), `rex window move ... --after

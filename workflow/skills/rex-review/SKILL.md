@@ -74,16 +74,17 @@ out of your context. Their notes come back as their next message.
 
 When the helper call is blocked or asks for permission, tell the human,
 once per session, to add this to their user settings. Do not edit
-settings yourself. A blocked call also follows step 4. `P` is the
-helper's absolute path with the plugin version folder replaced by a
-literal `*`:
+settings yourself. A blocked call also follows step 4. Show it with the
+helper's real absolute path from step 2 in all four places, its plugin version
+folder replaced by a literal `*`, never a short name standing for the
+path. For example, with the helper at
+`/Users/ana/.claude/plugins/cache/acme/workflow/1.2.0/skills/rex-review/scripts/review`
+you show:
 
 ```json
-{"sandbox":{"excludedCommands":["P","P *"]},"permissions":{"allow":["Bash(P)","Bash(P *)"]}}
+{"sandbox":{"excludedCommands":["/Users/ana/.claude/plugins/cache/acme/workflow/*/skills/rex-review/scripts/review","/Users/ana/.claude/plugins/cache/acme/workflow/*/skills/rex-review/scripts/review *"]},"permissions":{"allow":["Bash(/Users/ana/.claude/plugins/cache/acme/workflow/*/skills/rex-review/scripts/review)","Bash(/Users/ana/.claude/plugins/cache/acme/workflow/*/skills/rex-review/scripts/review *)"]}}
 ```
 
-For example `P` is
-`/Users/<you>/.claude/plugins/cache/<marketplace>/workflow/*/skills/rex-review/scripts/review`.
 Write it absolute, never with `~`: an exclusion with `~` does not match a
 call by absolute path.
 
