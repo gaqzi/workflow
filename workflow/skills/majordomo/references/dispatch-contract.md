@@ -4,7 +4,7 @@ What majordomo and a dispatcher know of each other: the files a
 dispatcher writes, which majordomo and `dispatch-status` read, and the
 messages that pass between majordomo and the dispatcher. A dispatcher
 is a background session running dispatch for one epic, started with
-the prompt `/workflow:dispatch <epic-id> as dispatcher`. Anything not
+the prompt `/bjornstack:dispatch <epic-id> as dispatcher`. Anything not
 listed here is the dispatcher's own and majordomo relies on none of it.
 
 ## Where the files sit
@@ -128,9 +128,9 @@ Each goes by SendMessage to the dispatcher's address (`uds:<socket
 path>`, from `dispatch-status address <session-id>`), except the start
 prompts. Each is named by its exact first line.
 
-- Start prompt: `/workflow:dispatch <epic-id> as dispatcher`.
+- Start prompt: `/bjornstack:dispatch <epic-id> as dispatcher`.
 - Close-out start prompt, for an epic already landed:
-  `/workflow:dispatch <epic-id> as dispatcher, close out after main
+  `/bjornstack:dispatch <epic-id> as dispatcher, close out after main
   landed at <head>`.
 - Opening message: no fixed first line. It carries the dispatcher's
   own session id and says the sender is the human's session, the

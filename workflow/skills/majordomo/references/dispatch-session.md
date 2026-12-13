@@ -112,7 +112,7 @@ left out of the Rulings a later brief copies.
 Whenever it is in
 force in the session and you dispatch, the dispatch request carries
 the line `Grant: unattended`, written by you: for a dispatch you
-coordinate, state it where you load `workflow:dispatch` with the
+coordinate, state it where you load `bjornstack:dispatch` with the
 request; for a dispatcher, in its opening message and in every
 Continue ("continue <epic-id> from <ledger path>"), as the dispatch
 contract's "Messages majordomo sends" sets out. Dispatch is under

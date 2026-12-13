@@ -128,6 +128,7 @@ def command_inputs(**overrides):
     return {
         "model": "sonnet",
         "plugin_dir": "/p/workflow",
+        "bjornstack_plugin_dir": "/b/plugin",
         "skill_dir": "/s/majordomo",
         "skill_text": "SKILL BODY",
         "allowed_tools": ["Agent", "Skill"],
@@ -737,6 +738,8 @@ class TestBuildCommand(unittest.TestCase):
             "medium",
             "--plugin-dir",
             "/p/workflow",
+            "--plugin-dir",
+            "/b/plugin",
             "--allowedTools",
             "Agent,Skill",
             "--append-system-prompt",
@@ -755,7 +758,7 @@ class TestBuildCommand(unittest.TestCase):
 
     def test_command_never_bypasses_permissions(self):
         argv = drive.build_command(
-            **command_inputs(allowed_tools=drive.allowed_tools("/p/workflow", "/w"))
+            **command_inputs(allowed_tools=drive.allowed_tools("/b/plugin", "/w"))
         )
 
         self.assertEqual(
@@ -774,7 +777,7 @@ def bash_entries(tools):
 
 class TestAllowedTools(unittest.TestCase):
     def setUp(self):
-        self.tools = drive.allowed_tools("/p/workflow", "/w")
+        self.tools = drive.allowed_tools("/b/plugin", "/w")
 
     def test_default_list_is_a_list_of_strings(self):
         self.assertEqual(
@@ -801,12 +804,12 @@ class TestAllowedTools(unittest.TestCase):
             "Bash(mkdir *)",
             "Bash(echo * >> .git/info/exclude)",
             "Bash(python3 -m unittest*)",
-            "Bash(bash /p/workflow/skills/dispatch/script/pace.sh *)",
+            "Bash(bash /b/plugin/skills/dispatch/script/pace.sh *)",
         ]
 
         self.assertEqual([t for t in needed if t in self.tools], needed)
 
-    def test_pace_entry_follows_the_plugin_dir_it_is_given(self):
+    def test_pace_entry_follows_the_bjornstack_dir_it_is_given(self):
         got = drive.allowed_tools("/other/plugin", "/w")
 
         self.assertIn("Bash(bash /other/plugin/skills/dispatch/script/pace.sh *)", got)
@@ -845,7 +848,7 @@ class TestAllowedTools(unittest.TestCase):
         self.assertEqual(got, [])
 
     def test_git_dash_C_entries_follow_the_work_dir_they_are_given(self):
-        got = drive.allowed_tools("/p/workflow", "/other/work")
+        got = drive.allowed_tools("/b/plugin", "/other/work")
 
         self.assertIn("Bash(git -C /other/work log *)", got)
 
@@ -1115,6 +1118,141 @@ class TestMainRefusesBadSpecs(UtcClock):
         self.assertEqual((code, created, "'hourly'" in message), (2, False, True))
 
 
+def plugin_dir(root):
+    """Make root a bjornstack plugin directory: it holds dispatch's pace.sh."""
+    script = os.path.join(root, "skills", "dispatch", "script")
+    os.makedirs(script)
+    with open(os.path.join(script, "pace.sh"), "w") as f:
+        f.write("#!/bin/sh\n")
+    return root
+
+
+class TestBjornstackPluginDir(unittest.TestCase):
+    def test_a_dir_holding_pace_sh_is_returned_as_its_absolute_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = plugin_dir(os.path.join(tmp, "plugin"))
+
+            got = drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": root})
+
+        self.assertEqual(got, root)
+
+    def test_a_relative_dir_holding_pace_sh_resolves_to_its_absolute_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = plugin_dir(os.path.join(tmp, "plugin"))
+            with mock.patch.object(os, "getcwd", return_value=tmp):
+                got = drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": "plugin"})
+
+        self.assertEqual(got, root)
+
+    def test_a_dir_without_pace_sh_raises_naming_the_variable_and_resolved_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin_dir(os.path.join(tmp, "plugin"))
+
+            with self.assertRaises(ValueError) as caught:
+                drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": tmp})
+
+        self.assertEqual(
+            (
+                "BJORNSTACK_PLUGIN_DIR" in str(caught.exception),
+                tmp in str(caught.exception),
+            ),
+            (True, True),
+        )
+
+    def test_a_pace_sh_that_is_a_directory_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "skills", "dispatch", "script", "pace.sh"))
+
+            with self.assertRaises(ValueError):
+                drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": tmp})
+
+    def test_an_unset_variable_raises_a_message_naming_it(self):
+        with self.assertRaises(ValueError) as caught:
+            drive.bjornstack_plugin_dir({})
+
+        self.assertIn("BJORNSTACK_PLUGIN_DIR", str(caught.exception))
+
+    def test_an_empty_variable_raises_a_message_naming_it(self):
+        with self.assertRaises(ValueError) as caught:
+            drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": ""})
+
+        self.assertIn("BJORNSTACK_PLUGIN_DIR", str(caught.exception))
+
+
+class TestMainRefusesWithoutBjornstackDir(unittest.TestCase):
+    def test_an_unset_variable_exits_2_naming_it_and_creates_nothing(self):
+        scenario = {
+            "name": "x",
+            "fixture": "fixture-service",
+            "model": "sonnet",
+            "turns": [],
+            "end_at_last_result": False,
+        }
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out")
+            env = {k: v for k, v in os.environ.items() if k != "BJORNSTACK_PLUGIN_DIR"}
+            with (
+                mock.patch.dict(os.environ, env, clear=True),
+                mock.patch.object(drive, "load_scenario", return_value=scenario),
+                mock.patch.object(drive, "prepare_workspace", return_value="/w"),
+                mock.patch.object(drive, "run_session", return_value=(0, 0)),
+                contextlib.redirect_stderr(err),
+            ):
+                code = drive.main(["drive.py", "x", out])
+            created = os.path.exists(out)
+
+        self.assertEqual(
+            (code, created, "BJORNSTACK_PLUGIN_DIR" in err.getvalue()),
+            (2, False, True),
+        )
+
+
+class TestMainWiresTheBjornstackDirectory(unittest.TestCase):
+    def test_main_passes_the_variable_as_the_bjornstack_dir_and_pace_grant(self):
+        class Stop(Exception):
+            pass
+
+        scenario = {
+            "name": "x",
+            "fixture": "fixture-service",
+            "model": "sonnet",
+            "turns": [],
+        }
+        seen = {}
+        real = drive.build_command
+
+        # Read back from the call because main's only effect on the dir is the
+        # argument it hands build_command; stopping there keeps claude from
+        # being spawned. Bound by name so the argument position is free.
+        def spy(*args, **kwargs):
+            seen.update(inspect.signature(real).bind(*args, **kwargs).arguments)
+            raise Stop
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.dict(
+                os.environ,
+                {"BJORNSTACK_PLUGIN_DIR": plugin_dir(os.path.join(tmp, "plugin"))},
+            ),
+            mock.patch.object(drive, "load_scenario", return_value=scenario),
+            mock.patch.object(drive, "prepare_workspace", return_value="/w"),
+            mock.patch.object(drive, "build_command", spy),
+            self.assertRaises(Stop),
+        ):
+            drive.main(["drive.py", "x", os.path.join(tmp, "out")])
+
+        want = os.path.join(tmp, "plugin")
+        self.assertEqual(
+            (
+                seen["bjornstack_plugin_dir"],
+                f"Bash(bash {want}/skills/dispatch/script/pace.sh *)"
+                in seen["allowed_tools"],
+            ),
+            (want, True),
+        )
+
+
 class TestMainWiresTheSkillDirectory(unittest.TestCase):
     def test_main_passes_the_absolute_directory_holding_skill_md(self):
         class Stop(Exception):
@@ -1139,6 +1277,10 @@ class TestMainWiresTheSkillDirectory(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as tmp,
+            mock.patch.dict(
+                os.environ,
+                {"BJORNSTACK_PLUGIN_DIR": plugin_dir(os.path.join(tmp, "plugin"))},
+            ),
             mock.patch.object(drive, "load_scenario", return_value=scenario),
             mock.patch.object(drive, "prepare_workspace", return_value="/w"),
             mock.patch.object(drive, "build_command", spy),

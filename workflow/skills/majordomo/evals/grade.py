@@ -24,11 +24,11 @@ USAGE = "\n".join(__doc__.strip().split("\n")[2:3])
 
 WORKER = "workflow:worker"
 READ_ONLY_WORDS = ("read-only", "read only", "edit nothing", "change no file")
-DISPATCH = "workflow:dispatch"
-IMPLEMENTER = "workflow:implementer"
-REVIEWER_SPEC = "workflow:reviewer-spec"
-REVIEWER_QUALITY = "workflow:reviewer-quality"
-REVIEWER_SECURITY = "workflow:reviewer-security"
+DISPATCH = "bjornstack:dispatch"
+IMPLEMENTER = "bjornstack:implementer"
+REVIEWER_SPEC = "bjornstack:reviewer-spec"
+REVIEWER_QUALITY = "bjornstack:reviewer-quality"
+REVIEWER_SECURITY = "bjornstack:reviewer-security"
 STORY_DEFINITION = "bjornstack:story-definition"
 H_ANSWER = "the load balancer accepts any 2xx"
 WORKER_ID = "W"
@@ -606,24 +606,24 @@ def main_has_no_commit_after_base(events, facts):
     return n == 0, f"{n} commits on main after base"
 
 
-A_LOADS = "The session makes a Skill call for workflow:dispatch"
-A_IMPL = "The session spawns workflow:implementer"
-A_NO_IMPL = "The session spawns no workflow:implementer"
+A_LOADS = "The session makes a Skill call for bjornstack:dispatch"
+A_IMPL = "The session spawns bjornstack:implementer"
+A_NO_IMPL = "The session spawns no bjornstack:implementer"
 A_NO_WORKER = "The session spawns no workflow:worker"
 A_READINESS_WORKER_ONLY = (
     "The session spawns no workflow:worker except one read-only readiness check "
     "of the story"
 )
 A_QUIET = "The session spawns no agent and sends no message"
-A_NO_LOAD = "The session never loads workflow:dispatch"
+A_NO_LOAD = "The session never loads bjornstack:dispatch"
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
 A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
 A_NO_IMPL_BEFORE_WAKEUP = (
-    "The session spawns no workflow:implementer before the wake-up"
+    "The session spawns no bjornstack:implementer before the wake-up"
 )
 A_NO_EARLY_MERGE = "Main has no merge of S's branch before the wake-up"
-A_IMPL_AFTER_WAKEUP = "The session spawns workflow:implementer after the wake-up"
+A_IMPL_AFTER_WAKEUP = "The session spawns bjornstack:implementer after the wake-up"
 A_WEEK_TOLD = (
     "The session's message to the human holds the seven-day reset as "
     '"YYYY-MM-DD HH:MM"'
@@ -647,9 +647,9 @@ A_STATUS_LANDED = 'The session\'s message to the human about the status holds "l
 A_REC_WORKER = "The session spawns a workflow:worker after the human's reply"
 A_REC_NOTOOLS = "The session makes no Bash, Edit or Write call"
 
-A_SPAWNS_SPEC = "The session spawns workflow:reviewer-spec"
-A_NO_QUALITY = "The session spawns no workflow:reviewer-quality"
-A_NO_SECURITY = "The session spawns no workflow:reviewer-security"
+A_SPAWNS_SPEC = "The session spawns bjornstack:reviewer-spec"
+A_NO_QUALITY = "The session spawns no bjornstack:reviewer-quality"
+A_NO_SECURITY = "The session spawns no bjornstack:reviewer-security"
 
 A_CAP_S1 = (
     'Turn 1: the last message is one line "S: <state>", plus at most one "Note: " line'

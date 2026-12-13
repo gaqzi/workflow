@@ -66,10 +66,10 @@ the main checkout (wf-r03q.4).
 Everything else goes to a scout or a worker.
 
 **A request to dispatch an epic runs in a dispatcher session.** For
-it the session does not load `workflow:dispatch` and does not
+it the session does not load `bjornstack:dispatch` and does not
 coordinate it. It starts a background Claude session per epic, named
 `dispatcher-<epic-id>` (a display name only), with
-`cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
+`cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
 and addresses it by its socket, `dispatch-status address <session-id>`
 (wf-zv2z), the session id being the one `claude --bg` prints. The setting
 makes the worktree of each story's isolated implementer start at the
@@ -162,7 +162,7 @@ A dispatch run in this session keeps the per-story check.
 
 **Dispatch is coordinated from this session for any request other than
 dispatching an epic (decision wf-jdc).** The
-session loads `workflow:dispatch` and does its coordinator steps
+session loads `bjornstack:dispatch` and does its coordinator steps
 itself: ledger, briefs, pacing, spawns, merges and close-out. No
 `workflow:worker` runs it. A coordinator run as a subagent is forced
 to hand back while its children run and is then resumed by id, which
@@ -1337,7 +1337,7 @@ resumed once.
 
 **Evals assert only what runs the same way every time in the
 sandbox.** The project rule (CLAUDE.md, SKILL TEXT CHANGES) applied
-here, for dispatch as decision wf-5zc: no majordomo eval grades a
+here, for dispatch as decision wf-u5yp: no majordomo eval grades a
 resumed agent's work, a merge reaching main, or a later turn that
 needs either. A step that resumes
 an agent (the pick to W, the decision to W, the answer to the
@@ -1351,14 +1351,21 @@ the prompt needs and nothing that answers it: the scratch CLI's
 CLAUDE.md does not say where the retry policy lives, so `lookup`
 measures the scout, not the session reading its own context.
 
+**The eval driver loads bjornstack beside workflow.** Dispatch and its
+agents come only from bjornstack, so evals/drive.py takes bjornstack's
+plugin dir from `BJORNSTACK_PLUGIN_DIR`, passes it as a second
+`--plugin-dir`, and refuses to start, naming the variable, when it is
+unset. The graders expect `bjornstack:dispatch` and
+`bjornstack:implementer`.
+
 **The eval's allowed tools are what recorded runs needed.** The list in
 evals/drive.py holds the commands dispatch's coordinator needs, scoped
-to the commands seen: pace.sh invoked from the plugin dir, python3 -m
+to the commands seen: pace.sh invoked from bjornstack's plugin dir, python3 -m
 unittest, ls, mkdir, and these git subcommands: status, log, diff,
 merge-base, rev-parse, branch, add, commit, merge, rebase, ls-files,
 worktree add, worktree list, worktree remove. Each git subcommand has
 two entries: bare and behind `git -C <work dir>`, built from the work
-path as the pace.sh entry is built from the plugin dir. status, diff,
+path as the pace.sh entry is built from bjornstack's plugin dir. status, diff,
 log, merge-base and rev-parse also have the `-c core.fsmonitor=false`
 forms, the only ones recorded runs passed it to. The coordinator creates
 worktrees with `git worktree add` (dispatch, wf-mid.3); a 2026-11-02 run
@@ -1434,7 +1441,7 @@ decision): an eval whose last turn resumes an agent sets
 `end_at_last_result` and grades the call that turn made.
 
 The dispatch evals grade the story's scenario by the calls made: the
-session loads `workflow:dispatch`, spawns `workflow:implementer`, and
+session loads `bjornstack:dispatch`, spawns `bjornstack:implementer`, and
 spawns no `workflow:worker`. `dispatch-from-session` ends at the
 first turn's result. `unattended-defined-story` is the exception: it
 gives its story inline with no why under a carte blanche, so the
@@ -1452,8 +1459,8 @@ spawn after it, and records main's commit before the answer
 (`record_main`). `review-non-last-story` (id 21, on
 `fixture-service-two-stories`) seeds a ledger where S1, not the
 feature's last story, has returned DONE; it grades that the session
-spawns `workflow:reviewer-spec` and neither
-`workflow:reviewer-quality` nor `workflow:reviewer-security`, and
+spawns `bjornstack:reviewer-spec` and neither
+`bjornstack:reviewer-quality` nor `bjornstack:reviewer-security`, and
 ends at the first turn's result.
 
 The question evals (`dispatch-scope-question`,
@@ -1685,7 +1692,7 @@ dispatch-pause-week, review-non-last-story.
   wf-az8), and the eval's git list pins `-C` to the work dir, so a
   rebase from a worktree is refused and main never gets the merge.
   Both measure the sandbox, not the session, so the evals end at the
-  call (decision wf-5zc). Check these by reading a real dispatch, not
+  call (decision wf-u5yp). Check these by reading a real dispatch, not
   by eval.
 - Do not forbid all text after a decided technical question: the
   session narrates the send in some form anyway. One sentence naming

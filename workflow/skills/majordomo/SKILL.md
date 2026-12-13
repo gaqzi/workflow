@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, notice, answer, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message or an answer from the goals (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (workflow:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, notice, answer, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message or an answer from the goals (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (bjornstack:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -159,7 +159,7 @@ restatement of your own (dispatch's messages keep theirs).
   notice, a landing yes, a continue, a watchdog's exit, a dispatcher's
   reply), read `references/dispatcher.md` in this skill's directory and
   follow it.
-- For any other request, load `workflow:dispatch` and coordinate it
+- For any other request, load `bjornstack:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out
   are yours, so the implementer's and reviewers' reports reach you
   directly. Spawn no `workflow:worker` to run it. Commits to dispatch's branches need no
@@ -177,7 +177,7 @@ restatement of your own (dispatch's messages keep theirs).
   the human's go.
 - When any of these happens, read `references/dispatch-session.md` in
   this skill's directory and follow it: you are about to load
-  `workflow:dispatch`, or to send a dispatcher its opening message or a
+  `bjornstack:dispatch`, or to send a dispatcher its opening message or a
   Continue; dispatch or a dispatcher sends up a question (an escalation
   packet, leftover findings after review round five, a disputed
   finding, a failing suite on main, a dispatcher's `questions.md`
@@ -354,7 +354,7 @@ preferences and taste and take priority. Choose a skill by the
 description the harness lists for it, never by its name. Before
 writing a brief, name each skill whose description covers the work,
 and quote or paraphrase the matching clause: "Load
-workflow:test-design; it covers reviewing tests." Use another
+workflow:commit-style; it covers commit messages." Use another
 installed skill only when no workflow skill covers the work.
 
 ## Your own text

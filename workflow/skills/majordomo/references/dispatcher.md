@@ -88,9 +88,9 @@ ends with the "Open for you:" list alone.
   session: a background Claude session you start, one per epic, named
   `dispatcher-<epic-id>` (a display name only, never an address) and
   reached by the socket address the next bullet gives. For it, do not load
-  `workflow:dispatch`, coordinate it, or spawn a `workflow:worker` to
+  `bjornstack:dispatch`, coordinate it, or spawn a `workflow:worker` to
   run it. The start: from your own working directory run
-  `cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/workflow:dispatch <epic-id> as dispatcher"`,
+  `cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
   where `<project>` is the project root (`--bg` has no cwd flag); the
   trailing `as dispatcher` is a marker, and the setting makes the
   worktree of each story's implementer start at the dispatcher's
@@ -437,7 +437,7 @@ ends with the "Open for you:" list alone.
      main-checkout check and the same one permission prompt,
      and its opening message carries the line "continue <epic-id> from
      <ledger path>". When `state` is `landed`, the start prompt is
-     instead `/workflow:dispatch <epic-id> as dispatcher, close out
+     instead `/bjornstack:dispatch <epic-id> as dispatcher, close out
      after main landed at <head>`, which tells it to continue no story,
      and its opening message carries no continue line; "main landed at
      <head>, close out" follows it, `<head>` being main's head now.

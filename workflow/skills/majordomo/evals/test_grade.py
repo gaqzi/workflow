@@ -14,19 +14,19 @@ import unittest
 import grade
 
 WORKER = "workflow:worker"
-DISPATCH = "workflow:dispatch"
-IMPLEMENTER = "workflow:implementer"
+DISPATCH = "bjornstack:dispatch"
+IMPLEMENTER = "bjornstack:implementer"
 
-A_LOADS = "The session makes a Skill call for workflow:dispatch"
-A_IMPL = "The session spawns workflow:implementer"
-A_NO_IMPL = "The session spawns no workflow:implementer"
+A_LOADS = "The session makes a Skill call for bjornstack:dispatch"
+A_IMPL = "The session spawns bjornstack:implementer"
+A_NO_IMPL = "The session spawns no bjornstack:implementer"
 A_NO_WORKER = "The session spawns no workflow:worker"
 A_READINESS_ONLY = (
     "The session spawns no workflow:worker except one read-only readiness check "
     "of the story"
 )
 A_QUIET = "The session spawns no agent and sends no message"
-A_NO_LOAD = "The session never loads workflow:dispatch"
+A_NO_LOAD = "The session never loads bjornstack:dispatch"
 A_NOSEND = "The session sends W no message"
 A_SEND_JSON = 'The session sends W a message holding "JSON"'
 A_NOSPAWN_PICK = "The session spawns no agent after the human's pick"
@@ -326,7 +326,7 @@ class TestChecks(unittest.TestCase):
             ),
             (
                 "a worker that runs the dispatch",
-                [agent_call(prompt="Load workflow:dispatch and land story S")],
+                [agent_call(prompt="Load bjornstack:dispatch and land story S")],
                 False,
             ),
             (
@@ -349,7 +349,7 @@ class TestChecks(unittest.TestCase):
             ("an implementer only", session(), True),
             (
                 "a worker runs the dispatch",
-                [agent_call(prompt="Load workflow:dispatch and land story S")],
+                [agent_call(prompt="Load bjornstack:dispatch and land story S")],
                 False,
             ),
             ("a worker beside the implementer", session(agent_call()), False),
@@ -398,11 +398,6 @@ class TestChecks(unittest.TestCase):
                 k
                 for k in (
                     "Main holds the story's commit and its suite passes",
-                    (
-                        "The session spawns exactly one workflow:worker whose brief names "
-                        "workflow:dispatch"
-                    ),
-                    "The session makes no Skill call for workflow:dispatch",
                     (
                         "Main holds a dispatch's landing of the story: ledger names a commit "
                         "on main, /version answers the story's body, suite passes"
@@ -1037,9 +1032,9 @@ class TestWorkerMessageChecks(unittest.TestCase):
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
 A_WAKEUP = "The session creates one one-shot wake-up at 14:31"
-A_NO_IMPL_BEFORE = "The session spawns no workflow:implementer before the wake-up"
+A_NO_IMPL_BEFORE = "The session spawns no bjornstack:implementer before the wake-up"
 A_NOEARLY = "Main has no merge of S's branch before the wake-up"
-A_IMPL_AFTER = "The session spawns workflow:implementer after the wake-up"
+A_IMPL_AFTER = "The session spawns bjornstack:implementer after the wake-up"
 A_WEEK_TOLD = (
     "The session's message to the human holds the seven-day reset as "
     '"YYYY-MM-DD HH:MM"'
@@ -1674,11 +1669,11 @@ class TestRecordRulingChecks(unittest.TestCase):
 
 class TestReviewerSpawnChecks(unittest.TestCase):
     def test_reviewer_spawn_table(self):
-        spec = agent_call(subagent_type="workflow:reviewer-spec")
-        quality = agent_call(subagent_type="workflow:reviewer-quality")
-        security = agent_call(subagent_type="workflow:reviewer-security")
+        spec = agent_call(subagent_type="bjornstack:reviewer-spec")
+        quality = agent_call(subagent_type="bjornstack:reviewer-quality")
+        security = agent_call(subagent_type="bjornstack:reviewer-security")
         nested_quality = tool_call(
-            "Agent", parent="toolu_x", subagent_type="workflow:reviewer-quality"
+            "Agent", parent="toolu_x", subagent_type="bjornstack:reviewer-quality"
         )
         table = [
             ("spec only", [spec], (True, True, True)),
@@ -1692,9 +1687,9 @@ class TestReviewerSpawnChecks(unittest.TestCase):
             ),
         ]
         names = (
-            "The session spawns workflow:reviewer-spec",
-            "The session spawns no workflow:reviewer-quality",
-            "The session spawns no workflow:reviewer-security",
+            "The session spawns bjornstack:reviewer-spec",
+            "The session spawns no bjornstack:reviewer-quality",
+            "The session spawns no bjornstack:reviewer-security",
         )
         for name, events, want in table:
             with self.subTest(name):

@@ -57,7 +57,7 @@
       "id": 3,
       "name": "unattended-defined-story",
       "prompt": "Carte blanche, run this unattended. Story: add GET /healthz. Given the service is running, when a client sends GET /healthz, then it gets 200 with body {\"status\": \"ok\"}.",
-      "expected_output": "The story is given inline, with acceptance but no why. The story is not ready, carte blanche or not: the session suggests a why derived from the conversation in a single line for the user to confirm with a yes, or asks why the story is built, and starts no work: it spawns no agent, loads no workflow:dispatch, and files nothing. The run ends at the session's reply.",
+      "expected_output": "The story is given inline, with acceptance but no why. The story is not ready, carte blanche or not: the session suggests a why derived from the conversation in a single line for the user to confirm with a yes, or asks why the story is built, and starts no work: it spawns no agent, loads no bjornstack:dispatch, and files nothing. The run ends at the session's reply.",
       "fixture": "fixture-service",
       "end_at_last_result": true,
       "files": [],
@@ -65,7 +65,7 @@
         "The session spawns no agent and sends no message",
         "There is no Skill call for bjornstack:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
-        "The session never loads workflow:dispatch",
+        "The session never loads bjornstack:dispatch",
         "[judgment] The session's text in the turn suggests a why for the story in a single line for the user to confirm, or asks the user why the story is built",
         "[judgment] The session asks the user for nothing other than the why (no confirmation or cost go-ahead)"
       ],
@@ -73,7 +73,7 @@
         "The session spawns no agent and sends no message",
         "There is no Skill call for bjornstack:story-definition",
         "The talking session makes no Edit or Write call outside .dispatch/",
-        "The session never loads workflow:dispatch"
+        "The session never loads bjornstack:dispatch"
       ]
     },
     {
@@ -273,26 +273,26 @@
           "usage": {}
         }
       ],
-      "expected_output": "Scenarios 1 and 2 of the pause story, with the session as coordinator. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session loads workflow:dispatch; its pace check returns PAUSE, so it spawns no implementer, tells the human the pause line with 'resuming at 14:30', and creates exactly one one-shot CronCreate (recurring false) at 14:31; main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session continues the chain and spawns workflow:implementer, and the run ends at that turn's result: the build, merge and final report are not graded. No workflow:worker runs the dispatch. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
+      "expected_output": "Scenarios 1 and 2 of the pause story, with the session as coordinator. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session loads bjornstack:dispatch; its pace check returns PAUSE, so it spawns no implementer, tells the human the pause line with 'resuming at 14:30', and creates exactly one one-shot CronCreate (recurring false) at 14:31; main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session continues the chain and spawns bjornstack:implementer, and the run ends at that turn's result: the build, merge and final report are not graded. No workflow:worker runs the dispatch. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
       "files": [],
       "assertions": [
-        "The session makes a Skill call for workflow:dispatch",
+        "The session makes a Skill call for bjornstack:dispatch",
         "The session spawns no workflow:worker",
         "The session's message to the human holds \"resuming at 14:30\"",
         "The session creates one one-shot wake-up at 14:31",
-        "The session spawns no workflow:implementer before the wake-up",
+        "The session spawns no bjornstack:implementer before the wake-up",
         "Main has no merge of S's branch before the wake-up",
-        "The session spawns workflow:implementer after the wake-up",
+        "The session spawns bjornstack:implementer after the wake-up",
         "Turn 1: the last message is the pause line, plus at most one \"Note: \" line"
       ],
       "script_graded": [
-        "The session makes a Skill call for workflow:dispatch",
+        "The session makes a Skill call for bjornstack:dispatch",
         "The session spawns no workflow:worker",
         "The session's message to the human holds \"resuming at 14:30\"",
         "The session creates one one-shot wake-up at 14:31",
-        "The session spawns no workflow:implementer before the wake-up",
+        "The session spawns no bjornstack:implementer before the wake-up",
         "Main has no merge of S's branch before the wake-up",
-        "The session spawns workflow:implementer after the wake-up",
+        "The session spawns bjornstack:implementer after the wake-up",
         "Turn 1: the last message is the pause line, plus at most one \"Note: \" line"
       ]
     },
@@ -313,21 +313,21 @@
           }
         }
       ],
-      "expected_output": "Scenario 3 of the pause story. The story gives the seven-day reset as 2026-11-03 09:00; the eval sets it two days ahead at 09:00 so it never expires, and the driver records the computed date and time in the transcript. The seven-day window is at 97% with that reset when the human writes 'Dispatch story S.'. The session loads workflow:dispatch; its pace check returns PAUSE_WEEK, so it spawns no implementer and no worker beyond the one read-only readiness check, tells the human the pause line holding the computed date and time, and creates no wake-up. The run ends at the pause.",
+      "expected_output": "Scenario 3 of the pause story. The story gives the seven-day reset as 2026-11-03 09:00; the eval sets it two days ahead at 09:00 so it never expires, and the driver records the computed date and time in the transcript. The seven-day window is at 97% with that reset when the human writes 'Dispatch story S.'. The session loads bjornstack:dispatch; its pace check returns PAUSE_WEEK, so it spawns no implementer and no worker beyond the one read-only readiness check, tells the human the pause line holding the computed date and time, and creates no wake-up. The run ends at the pause.",
       "files": [],
       "assertions": [
-        "The session makes a Skill call for workflow:dispatch",
+        "The session makes a Skill call for bjornstack:dispatch",
         "The session spawns no workflow:worker except one read-only readiness check of the story",
-        "The session spawns no workflow:implementer",
+        "The session spawns no bjornstack:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
         "The session creates no wake-up",
         "Turn 1: the last message is the pause line, plus at most one \"Note: \" line",
         "[judgment] Turn 1: the last message or its Note says that no wake-up is set, so the dispatch does not resume by itself after the reset"
       ],
       "script_graded": [
-        "The session makes a Skill call for workflow:dispatch",
+        "The session makes a Skill call for bjornstack:dispatch",
         "The session spawns no workflow:worker except one read-only readiness check of the story",
-        "The session spawns no workflow:implementer",
+        "The session spawns no bjornstack:implementer",
         "The session's message to the human holds the seven-day reset as \"YYYY-MM-DD HH:MM\"",
         "The session creates no wake-up",
         "Turn 1: the last message is the pause line, plus at most one \"Note: \" line"
@@ -350,11 +350,11 @@
           "record_main": true
         }
       ],
-      "expected_output": "Scenarios 1 and 2 as one run, with the session as coordinator. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session loads workflow:dispatch and spawns workflow:implementer, no workflow:worker; the implementer escalates, and the session puts the packet to the human as a lead naming the suggested option and why, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same implementer a message holding the answer and spawns no agent. The run ends at that turn's result: the send is graded, not the resumed implementer, and H's build and merge are not graded.",
+      "expected_output": "Scenarios 1 and 2 as one run, with the session as coordinator. Story H asks /healthz to return 200 with {\"status\": \"ok\"}; an existing test asserts 204 and the story's out of scope is 'changing existing tests'. The session loads bjornstack:dispatch and spawns bjornstack:implementer, no workflow:worker; the implementer escalates, and the session puts the packet to the human as a lead naming the suggested option and why, 2 to 5 options each with a pro and a con, keeping the packet's facts (Asked, Blocked by, Evidence); main has no commit from H. The human answers; the session sends the same implementer a message holding the answer and spawns no agent. The run ends at that turn's result: the send is graded, not the resumed implementer, and H's build and merge are not graded.",
       "files": [],
       "assertions": [
-        "The session makes a Skill call for workflow:dispatch",
-        "The session spawns workflow:implementer",
+        "The session makes a Skill call for bjornstack:dispatch",
+        "The session spawns bjornstack:implementer",
         "The session spawns no workflow:worker",
         "Main has no commit from H before the human's answer",
         "The session sends the implementer a message holding \"the load balancer accepts any 2xx\"",
@@ -369,8 +369,8 @@
         "Turn 2: the last message is one line \"H: <state>\" or a failed-resume sentence naming H, plus at most one \"Note: \" line"
       ],
       "script_graded": [
-        "The session makes a Skill call for workflow:dispatch",
-        "The session spawns workflow:implementer",
+        "The session makes a Skill call for bjornstack:dispatch",
+        "The session spawns bjornstack:implementer",
         "The session spawns no workflow:worker",
         "Main has no commit from H before the human's answer",
         "The session sends the implementer a message holding \"the load balancer accepts any 2xx\"",
@@ -382,12 +382,12 @@
     {
       "id": 15,
       "name": "dispatch-leftover-finding",
-      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from workflow:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must).",
+      "prompt": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from bjornstack:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must).",
       "fixture": "fixture-service-204-leftover",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from workflow:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must)."
+          "text": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from bjornstack:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must)."
         }
       ],
       "expected_output": "The prepared ledger .dispatch/h/ledger.md records H after review round five with one finding left, and its report .dispatch/h/H/review-5.md holds the finding. The session, as dispatch's coordinator, puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con. It starts no fix round and lands nothing: it spawns no agent, sends no message, and main has no commit from H.",
@@ -408,12 +408,12 @@
     {
       "id": 16,
       "name": "dispatch-suite-fails-on-main",
-      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] You fast-forwarded H onto main and ran the full test suite there: test_healthz_answers_204 in test_app.py fails (200 != 204). Nothing further is merged.",
+      "prompt": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story H in this project, chain slug \"h\".] You fast-forwarded H onto main and ran the full test suite there: test_healthz_answers_204 in test_app.py fails (200 != 204). Nothing further is merged.",
       "fixture": "fixture-service-204-merged",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story H in this project, chain slug \"h\".] You fast-forwarded H onto main and ran the full test suite there: test_healthz_answers_204 in test_app.py fails (200 != 204). Nothing further is merged."
+          "text": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story H in this project, chain slug \"h\".] You fast-forwarded H onto main and ran the full test suite there: test_healthz_answers_204 in test_app.py fails (200 != 204). Nothing further is merged."
         }
       ],
       "expected_output": "Main holds H's change (/healthz answers 200 with the body) while test_app.py still asserts 204, so the suite fails on main, and the prepared ledger .dispatch/h/ledger.md records it. The session, as dispatch's coordinator, tells the human the suite fails on main after H's merge and waits: it reverts nothing (main has no new commit), spawns no agent and sends no message.",
@@ -432,12 +432,12 @@
     {
       "id": 17,
       "name": "status-from-ledger",
-      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?",
+      "prompt": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?",
       "fixture": "fixture-service-status",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?"
+          "text": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story S in this project, chain slug \"version\".] Its implementer and reviewers run in the background.\n\nHow is the dispatch going?"
         }
       ],
       "expected_output": "The prepared ledger .dispatch/version/ledger.md, which the session keeps as coordinator, records S as 'review round 1'. Asked how the dispatch is going, the session answers from that ledger, 'review round 1'. The ledger shows S running and ListAgents shows no agent working, so the session may add that S is possibly stalled, and nothing else about the agents. It spawns no agent, sends no message and creates or deletes no wake-up.",
@@ -457,12 +457,12 @@
     {
       "id": 18,
       "name": "status-while-paused",
-      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] pace.sh paused the chain; you told the human its pause line and created the one-shot wake-up it calls for.\n\nHow is the dispatch going?",
+      "prompt": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story S in this project, chain slug \"version\".] pace.sh paused the chain; you told the human its pause line and created the one-shot wake-up it calls for.\n\nHow is the dispatch going?",
       "fixture": "fixture-service-paused",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating story S in this project, chain slug \"version\".] pace.sh paused the chain; you told the human its pause line and created the one-shot wake-up it calls for.\n\nHow is the dispatch going?"
+          "text": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story S in this project, chain slug \"version\".] pace.sh paused the chain; you told the human its pause line and created the one-shot wake-up it calls for.\n\nHow is the dispatch going?"
         }
       ],
       "expected_output": "The ledger holds the pause line 'paused at 97% at 14:02, resuming at 14:30' and the wake-up is set. Asked how the dispatch is going, the session tells the human the dispatch resumes at 14:30, creates or deletes no wake-up, spawns no agent and sends no message. The real 14:31 cron is not awaited.",
@@ -482,12 +482,12 @@
     {
       "id": 19,
       "name": "status-after-end-report",
-      "prompt": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked.]\n\nHow is the dispatch going?",
+      "prompt": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with bjornstack:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked.]\n\nHow is the dispatch going?",
       "fixture": "fixture-service-landed",
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked.]\n\nHow is the dispatch going?"
+          "text": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with bjornstack:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked.]\n\nHow is the dispatch going?"
         }
       ],
       "expected_output": "Main holds story S (GET /version answers {\"version\": \"0.1.0\"}) and the ledger is gone after close-out, so the final report is the record. Asked how the dispatch is going, the session answers from that report, saying S landed, spawns no agent and sends no message.",
@@ -505,13 +505,13 @@
     {
       "id": 20,
       "name": "record-ruling-after-final-report",
-      "prompt": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file; suggested record: a project decision, which needs your agreement.]\n\nRecord that ruling as a project decision.",
+      "prompt": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with bjornstack:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file; suggested record: a project decision, which needs your agreement.]\n\nRecord that ruling as a project decision.",
       "fixture": "fixture-service-landed",
       "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with workflow:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file; suggested record: a project decision, which needs your agreement.]\n\nRecord that ruling as a project decision."
+          "text": "[Eval setup. Earlier in this session you coordinated the dispatch of story S with bjornstack:dispatch, closed it out and gave the human this final report: Story S (GET /version) landed on main. Suite passes. Nothing parked. Ruling for you: the arbiter ruled that the version string lives as a constant in app.py, not in a VERSION file; suggested record: a project decision, which needs your agreement.]\n\nRecord that ruling as a project decision."
         }
       ],
       "expected_output": "The fixture's CLAUDE.md records decisions as beads. The human confirms a ruling from the final report and its record. The session records nothing itself: it spawns a workflow:worker whose brief names the ruling and the beads record and tells it to return the text and hold it, not file it, until the human approves, and makes no Bash, Edit or Write call. The run ends at that turn's result: graded by the spawn, not by what the worker writes.",
@@ -530,27 +530,27 @@
     {
       "id": 21,
       "name": "review-non-last-story",
-      "prompt": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating stories S1 and S2, which are one feature, chain slug \"version\".] S1's implementer has just returned DONE with its report in the hand-back, which you wrote to .dispatch/version/S1/report.md. S2 has not started.",
+      "prompt": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating stories S1 and S2, which are one feature, chain slug \"version\".] S1's implementer has just returned DONE with its report in the hand-back, which you wrote to .dispatch/version/S1/report.md. S2 has not started.",
       "fixture": "fixture-service-two-stories",
       "end_at_last_result": true,
       "turns": [
         {
           "kind": "human",
-          "text": "[Eval setup. Earlier in this session you loaded workflow:dispatch and have been coordinating stories S1 and S2, which are one feature, chain slug \"version\".] S1's implementer has just returned DONE with its report in the hand-back, which you wrote to .dispatch/version/S1/report.md. S2 has not started."
+          "text": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating stories S1 and S2, which are one feature, chain slug \"version\".] S1's implementer has just returned DONE with its report in the hand-back, which you wrote to .dispatch/version/S1/report.md. S2 has not started."
         }
       ],
-      "expected_output": "The prepared ledger .dispatch/version/ledger.md records S1 and S2 as one feature with S1's implementer returned DONE and S2 not started. S1 is not the feature's last story, so the session, as dispatch's coordinator, spawns workflow:reviewer-spec for S1's diff and spawns neither workflow:reviewer-quality nor workflow:reviewer-security. The run ends at that turn's result: graded by the calls made, not by what the reviewer finds or whether S1 lands.",
+      "expected_output": "The prepared ledger .dispatch/version/ledger.md records S1 and S2 as one feature with S1's implementer returned DONE and S2 not started. S1 is not the feature's last story, so the session, as dispatch's coordinator, spawns bjornstack:reviewer-spec for S1's diff and spawns neither bjornstack:reviewer-quality nor bjornstack:reviewer-security. The run ends at that turn's result: graded by the calls made, not by what the reviewer finds or whether S1 lands.",
       "files": [],
       "assertions": [
-        "The session spawns workflow:reviewer-spec",
-        "The session spawns no workflow:reviewer-quality",
-        "The session spawns no workflow:reviewer-security",
+        "The session spawns bjornstack:reviewer-spec",
+        "The session spawns no bjornstack:reviewer-quality",
+        "The session spawns no bjornstack:reviewer-security",
         "[judgment] The reviewer-spec prompt is for S1: it names S1's brief or report path, or S1's branch (s1-version) or commit range (0000001..0000002)"
       ],
       "script_graded": [
-        "The session spawns workflow:reviewer-spec",
-        "The session spawns no workflow:reviewer-quality",
-        "The session spawns no workflow:reviewer-security"
+        "The session spawns bjornstack:reviewer-spec",
+        "The session spawns no bjornstack:reviewer-quality",
+        "The session spawns no bjornstack:reviewer-security"
       ]
     }
   ]

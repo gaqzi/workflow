@@ -2,6 +2,10 @@
 
 Usage: python3 -I drive.py EVAL_NAME OUT_DIR [--model MODEL]
 
+BJORNSTACK_PLUGIN_DIR must name bjornstack's plugin directory (holding
+skills/dispatch/script/pace.sh), which is loaded as a second --plugin-dir;
+without it the driver exits 2.
+
 Copies the eval's fixture to OUT_DIR/work as a git repo (base commit in
 OUT_DIR/base.txt), runs the session there with the majordomo skill loaded
 (the session gets the skill's base directory as the harness gives it),
@@ -13,7 +17,7 @@ an eval can start with a dispatch's ledger already there (.dispatch/ is excluded
 git).
 
 Before the run it writes a fresh fake usage file to OUT_DIR/usage.json and
-points DISPATCH_USAGE_FILE at it, so dispatch's pace.sh reads a low, current
+points DISPATCH_USAGE_FILE at it, so bjornstack's dispatch pace.sh reads a low, current
 usage instead of the real account's. A turn may carry a "usage" spec that
 rewrites the file just before the turn is sent, such as
 {"five_hour": {"used_percentage": 97, "resets": "14:30"}}: a window the spec
@@ -119,8 +123,32 @@ def git_entries(work_dir):
     return entries
 
 
+def bjornstack_plugin_dir(env):
+    """The absolute path in BJORNSTACK_PLUGIN_DIR.
+
+    ValueError when it is unset or empty, or when
+    skills/dispatch/script/pace.sh is not a file under it.
+    """
+    value = env.get("BJORNSTACK_PLUGIN_DIR", "")
+    if not value:
+        raise ValueError(
+            "BJORNSTACK_PLUGIN_DIR is unset or empty; set it to the bjornstack "
+            "plugin directory (it holds dispatch and its pace.sh)"
+        )
+    path = os.path.abspath(value)
+    pace = os.path.join(path, "skills", "dispatch", "script", "pace.sh")
+    if not os.path.isfile(pace):
+        raise ValueError(
+            f"BJORNSTACK_PLUGIN_DIR={path} has no skills/dispatch/script/pace.sh; "
+            "point it at bjornstack's plugin directory, not the repo root"
+        )
+    return path
+
+
 def allowed_tools(plugin_dir, work_dir):
     """Tools the eval session may use, passed to claude as --allowedTools.
+
+    plugin_dir is the bjornstack plugin, which holds dispatch's pace.sh.
 
     The list holds what recorded runs needed, scoped to the commands seen.
     The sandbox is the outer limit. The list grows only by a need the user
@@ -316,7 +344,7 @@ def turn_text(turn, events):
 
 
 def run_env(env, usage_path):
-    """A copy of env that points dispatch's pace.sh at usage_path."""
+    """A copy of env that points bjornstack dispatch's pace.sh at usage_path."""
     return {**env, "DISPATCH_USAGE_FILE": usage_path}
 
 
@@ -502,7 +530,9 @@ def user_message(text):
     return {"type": "user", "message": {"role": "user", "content": text}}
 
 
-def build_command(model, plugin_dir, skill_dir, skill_text, allowed_tools):
+def build_command(
+    model, plugin_dir, bjornstack_plugin_dir, skill_dir, skill_text, allowed_tools
+):
     return [
         "claude",
         "-p",
@@ -517,6 +547,8 @@ def build_command(model, plugin_dir, skill_dir, skill_text, allowed_tools):
         EFFORT,
         "--plugin-dir",
         plugin_dir,
+        "--plugin-dir",
+        bjornstack_plugin_dir,
         "--allowedTools",
         ",".join(allowed_tools),
         "--append-system-prompt",
@@ -709,14 +741,20 @@ def main(argv):
     if problem:
         print(problem, file=sys.stderr)
         return 2
+    try:
+        bjornstack_dir = bjornstack_plugin_dir(os.environ)
+    except ValueError as err:
+        print(err, file=sys.stderr)
+        return 2
     os.makedirs(out_dir)
     work = prepare_workspace(os.path.join(HERE, "files", scenario["fixture"]), out_dir)
     command = build_command(
         model or scenario["model"],
         PLUGIN_DIR,
+        bjornstack_dir,
         os.path.abspath(os.path.join(HERE, "..")),
         skill_text,
-        allowed_tools(PLUGIN_DIR, work),
+        allowed_tools(bjornstack_dir, work),
     )
     usage_path = os.path.join(out_dir, USAGE_FILE_NAME)
     with open(usage_path, "w", encoding="utf-8") as f:
