@@ -145,10 +145,8 @@ def bjornstack_plugin_dir(env):
     return path
 
 
-def allowed_tools(plugin_dir, work_dir):
+def allowed_tools(bjornstack_dir, work_dir):
     """Tools the eval session may use, passed to claude as --allowedTools.
-
-    plugin_dir is the bjornstack plugin, which holds dispatch's pace.sh.
 
     The list holds what recorded runs needed, scoped to the commands seen.
     The sandbox is the outer limit. The list grows only by a need the user
@@ -161,7 +159,7 @@ def allowed_tools(plugin_dir, work_dir):
     SendMessage stays because dispatch resumes its implementer and later
     turns continue a worker.
     """
-    pace = os.path.join(plugin_dir, "skills", "dispatch", "script", "pace.sh")
+    pace = os.path.join(bjornstack_dir, "skills", "dispatch", "script", "pace.sh")
     return [
         "Agent",
         "SendMessage",
