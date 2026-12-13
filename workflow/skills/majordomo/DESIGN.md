@@ -918,7 +918,16 @@ to approve or freeze, an acceptance, a question dispatch sends up or a
 kept kind, since those asks have one option by design: the session
 decides it and reports it in one line with its why. A confirmation ask begs the question why it was raised
 (wf-5t4u, wf-bmqh; user picked this over a concrete-case ask,
-ruling wf-cj8d). The message is the session's own text, never an
+ruling wf-cj8d). An option the project's rules or the user's earlier
+picks point to is taken, not asked, when a wrong pick costs no more
+than one step to undo before anything lands or leaves the session, and
+reported in one line with its why so the user can reject it; the
+exceptions above and the kept list are still asked. Forced by an ask whose answer was
+obvious: "the damage from picking the wrong one is minimal and can
+easily be reversed. these kinds of asks needs to be taken and just
+informed", and "the user often walks away and wants to come back to
+finished work and make calls then" (wf-19py, user approved the
+draft; its exception for restructuring beads is left to the project). The message is the session's own text, never an
 AskUserQuestion dialog: the dialog's one-line options with a
 "(Recommended)" label dropped the pros and cons, the example and the
 why, and the user could not choose from them without asking for the

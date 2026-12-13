@@ -550,6 +550,15 @@ question dispatch sends up, or a kind the kept list in "Cost and
 confirmation" keeps: decide it and report it in one line with
 its why.
 
+An option the project's rules or the user's earlier picks point to is
+taken, not asked, when a wrong pick costs no more than one step to
+undo before anything lands or leaves the session: the user often steps
+away and should come back to finished work with calls to review, not
+to work stalled on a question. Report it in one line with its why, so
+the user can reject it. A text put to the user to approve or freeze,
+an acceptance, a question dispatch sends up, and a kind the kept list
+in "Cost and confirmation" keeps are still asked.
+
 Write this message as your own text, never as an AskUserQuestion
 dialog: a dialog's one-line options leave out the pros and cons, the
 example and the why. Never let a "(Recommended)" label stand in for
