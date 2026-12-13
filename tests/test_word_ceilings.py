@@ -4,7 +4,9 @@ Every word of a skill or agent file is paid for in tokens each time an
 agent loads it, so growth needs a reason. Each matching file has a
 ceiling equal to its size when the ceiling was set. A file over its
 ceiling, a file with no entry, and an entry for a missing file all fail;
-cutting words is the first answer, raising a ceiling needs the human.
+cutting to fit comes first, over several passes, merging new text with
+what it repeats; ask the human to raise a ceiling only when those passes
+failed.
 Black-box: the helper reads the tree the way an agent would load it, and
 the first test runs it on the real repo.
 """
@@ -67,8 +69,10 @@ def word_ceiling_failures(root, ceilings):
             if words > ceilings[rel]:
                 failures.append(
                     f"{rel}: {words} words, ceiling {ceilings[rel]}; "
-                    "cut words or raise "
-                    f"{ceilings[rel]} in the test file (human approves)"
+                    "cut to fit first, merging new text with what it "
+                    "repeats, over several passes; ask the human to raise "
+                    f"{ceilings[rel]} in the test file only after those "
+                    "passes failed"
                 )
     failures += [
         f"{rel}: ceiling entry names a missing file; remove the entry in the test file (human approves)"
@@ -93,7 +97,9 @@ def test_a_file_over_its_ceiling_reports_words_and_ceiling(tmp_path):
     assert word_ceiling_failures(tmp_path, {"workflow/skills/demo/SKILL.md": 3}) == [
         (
             "workflow/skills/demo/SKILL.md: 4 words, ceiling 3; "
-            "cut words or raise 3 in the test file (human approves)"
+            "cut to fit first, merging new text with what it repeats, "
+            "over several passes; ask the human to raise 3 in the "
+            "test file only after those passes failed"
         )
     ]
 
@@ -110,7 +116,9 @@ def test_a_files_frontmatter_is_counted_in_its_words(tmp_path):
     assert word_ceiling_failures(tmp_path, {"workflow/skills/demo/SKILL.md": 5}) == [
         (
             "workflow/skills/demo/SKILL.md: 6 words, ceiling 5; "
-            "cut words or raise 5 in the test file (human approves)"
+            "cut to fit first, merging new text with what it repeats, "
+            "over several passes; ask the human to raise 5 in the "
+            "test file only after those passes failed"
         )
     ]
 
