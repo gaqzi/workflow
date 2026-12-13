@@ -575,11 +575,24 @@ named, a landing yes covers what the project's instructions let it,
 and no OK replaces a sandbox or harness permission prompt (ruling
 wf-3pbo). A failing suite on main is still asked. Untested by eval.
 
+**worker.md copies four majordomo passages on purpose.** A worker
+loads only worker.md, never majordomo, and a copy there is more
+reliable than a pointer whose path every brief must pass. The copies,
+each the same rule worded for a worker: the ruling check before a
+question counts as the user's call ("Decisions"); the
+`asked:<category>` values ("Decisions", also in feedback's SKILL.md);
+the calls-taken layout ("Commits" and `dispatch-contract.md`'s
+"calls.md"); and the always-asked group of the unattended grant's kept
+list ("Cost and confirmation"). A change to any copy changes the
+others in the same commit. The user: "if duplication is more
+reliable, then do that and just record the duplication and when it
+should be kept up-to-date".
+
 **One unattended grant, defined once.** "Cost and confirmation"
 defines it and every other mention points there, except two copies of
 the kept list, changed together with it: dispatch's "What reaches the
 user" (a dispatcher does not load majordomo) and the always-asked
-group in worker.md (a worker does not load it either); "Decisions"
+group in worker.md (above); "Decisions"
 points to that group, which the list names, not by position. Only the user's own words give the grant; dispatch and its
 dispatcher honour it through a request line, `Grant: unattended`,
 written by the session into every dispatch request while the grant
