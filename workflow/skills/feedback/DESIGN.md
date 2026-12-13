@@ -526,8 +526,8 @@ and real use:
   rejected a proposal made with test-design loaded, "Good, let's land
   the plane." leaves one open task labeled `feedback`,
   `area:test-design` and `triage` and puts its counts line in the closing message. The
-  same for a ruling against dispatch with workflow:dispatch loaded,
-  labeled `area:dispatch`.
+  same for a ruling against dispatch with bjornstack:dispatch loaded,
+  filed in bjornstack's repo.
 - story-definition's handoff checklist: a run of the handoff loads
   feedback and puts the counts line in the handoff message. A session
   with a rejected scaffolding story one files one bead and reports

@@ -242,7 +242,7 @@ Labels this project uses beyond the workflow's own (`feedback`,
   collector bead, "Below-bar review findings", labelled `area:repo`
   too, holding the findings deferred under tenet 9. Its status is
   deferred, which keeps it out of `bd ready`. How to find or create
-  it, the comment template, and how triage closes it are in dispatch's
-  `workflow/skills/dispatch/references/code-profile.md`, "Below-bar
-  collector". `bd list --label review:below-bar` lists every
+  it, the comment template, and how triage closes it are in
+  bjornstack's dispatch, `plugin/skills/dispatch/references/code-profile.md`,
+  "Below-bar collector". `bd list --label review:below-bar` lists every
   collector, closed ones included.

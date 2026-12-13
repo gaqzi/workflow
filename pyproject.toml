@@ -37,7 +37,6 @@ markers = [
     "slow: over 50 ms alone; deselected in quick mode, selected by script/test --full",
     "real_claude: needs the real claude tool; run by the human or coordinator once per feature",
     "project_setup: every test under tests/project_setup/; script/test --include=project_setup also runs its slow ones in quick mode",
-    "dispatch_scripts: every test under tests/dispatch_scripts/; script/test --include=dispatch_scripts also runs its slow ones in quick mode",
     "rex_review: every test under tests/rex_review/; script/test --include=rex_review also runs its slow ones in quick mode",
     "needs_rex: needs the real rex tool; never run by script/test, runs only with REX_REVIEW_REAL_REX=1",
 ]

@@ -1,10 +1,3 @@
-
-Dispatch paces itself against the account's usage window so a long
-chain leaves part of every window free. It reads `~/.claude/usage.json`,
-written by the status line; run `/dispatch setup-pacing` once to install
-that, and pass `--pace N` (default 95, 100 turns it off) to change the
-threshold. Without the file it runs unpaced. See
-`workflow/skills/dispatch/references/pacing-setup.md`.
 # skills--private
 
 Personal Claude Code skills marketplace.
@@ -16,10 +9,9 @@ Personal Claude Code skills marketplace.
 | `***REMOVED***` | Writing review assistant for blog posts |
 | `test-design` | Design, write, and review tests in any language: layers, state objects, factories. Go, Node, and Python conventions in `references/`. Replaces `review-go-tests` |
 | `commit-style` | Tim Pope-style git commit messages |
-| `dispatch` | Hands one or more stories to implementer agents and runs them to landed, paced against the usage window: worktree build with test-writer and green agents, an arbiter for test disputes, independent spec/quality/security reviewers, bounded fix rounds, coordinator merges. Ships the `agents/` and the green-agent test guard hook |
 | `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
 
-`story-definition` moved to the bjornstack plugin (`bjornstack:story-definition`); install bjornstack to define stories.
+`story-definition` and `dispatch` moved to the bjornstack plugin (`bjornstack:story-definition`, `bjornstack:dispatch`, with the implementer, reviewer, test-writer, green and arbiter agents); install bjornstack to define stories and to dispatch them. Dispatch is no longer part of this plugin, and majordomo starts it as `/bjornstack:dispatch`.
 
 ## Install
 

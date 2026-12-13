@@ -18,25 +18,6 @@
         "workflow/skills/commit-style/"
       ]
     },
-    "dispatch": {
-      "loads": [
-        "repo"
-      ],
-      "rules": [],
-      "dirs": [
-        "workflow/skills/dispatch/",
-        "workflow/agents/"
-      ]
-    },
-    "dispatch-scripts": {
-      "loads": [
-        "repo"
-      ],
-      "rules": [],
-      "dirs": [
-        "workflow/skills/dispatch/script/"
-      ]
-    },
     "hear-me-out": {
       "loads": [
         "repo"

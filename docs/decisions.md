@@ -13,36 +13,37 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-ml0 | The fast loop stays fast: default script/test under 15 s; slow tests and checks only under --full | repo |
 | wf-gck | Test only what code cannot check: evals for agent behaviour only, no unit tests in stories, mutation testing only for critical rules | repo |
 | wf-hik | Commits are shaped for review: one change per commit, structural apart from behavioural, review fixes as fixups autosquashed before landing | repo |
-| wf-irj | A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten | commit-style, dispatch |
+| wf-irj | A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten | commit-style |
 | wf-njm | One change per commit: behaviour, wiring and tests together; structural changes, refactors that leave behaviour unchanged, in their own commits | commit-style |
 | wf-3tv | Lint strictly with ruff's defaults, pinned by the lock file | repo-tooling |
 | wf-gto | Every new lint suppression is shown to the human | repo-tooling |
 | wf-nps | Dependency changes are approved by the human | repo-tooling |
 | wf-w63 | Add to script/ only what a person runs | repo-tooling |
-| wf-jdc | Dispatch is coordinated from the main session, not a runner subagent | dispatch, majordomo |
+| wf-jdc | Dispatch is coordinated from the main session, not a runner subagent | majordomo |
 | wf-bts | Whether someone chose it decides between a decision bead and a memory | project-setup |
 | wf-ewo | Only script/bump changes the version, after a change lands on main | repo, repo-tooling |
-| wf-yiz | When resuming a dispatch implementer fails, the session spawns no replacement; it tells the human and that story waits | dispatch, majordomo |
+| wf-yiz | When resuming a dispatch implementer fails, the session spawns no replacement; it tells the human and that story waits | majordomo |
 | wf-5zc | Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
-| wf-yhv | A dispatch runs one feature, landed on a feature branch and reviewed before main | dispatch |
-| wf-6r7 | Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop | dispatch, majordomo |
+| wf-yhv | A dispatch runs one feature, landed on a feature branch and reviewed before main | majordomo |
+| wf-6r7 | Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop | majordomo |
 | wf-38x | Slow tests that matter only to one area run under its marker when that area changes | repo |
 | wf-3na | project-setup scripts refuse bd output that is not UTF-8 rather than decode it with replacement characters | project-setup |
 | wf-wsp | script/context --claim runs every check before the claim, so no bd call gets an id that has not matched exactly | project-setup |
 | wf-0hx | A skill that runs bd against another repo goes through a wrapper that clears identity and redirect variables, never bd -C | beads-workflow, feedback |
-| wf-dkf | Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary | dispatch, majordomo |
-| wf-lhp | Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default | dispatch, majordomo |
-| wf-m75 | No work starts without the user's why; it goes into the record, every brief and every commit message | dispatch, majordomo |
+| wf-dkf | Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary | majordomo |
+| wf-lhp | Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default | majordomo |
+| wf-m75 | No work starts without the user's why; it goes into the record, every brief and every commit message | majordomo |
 | wf-axw | The session's own prose is terse by default; the parts its rules require stay whole | majordomo |
 | wf-bj4 | session-cost assumes any ccli version works and refuses only when a key it reads is missing | session-cost |
 | wf-s81 | A tool bigger than one script lives in tools/&lt;name>/, with a thin script/&lt;name> and its tests beside it | repo-tooling, session-cost |
 | wf-5n2 | A cost an agent or the human hit in the work, which could change, is filed as a feedback item | feedback, project-setup |
 | wf-hvf | A test fake of an external tool models only behaviour a contract test has checked against the real tool | repo, session-cost |
-| wf-0n9 | Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code | dispatch, repo |
+| wf-0n9 | Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code | repo |
 | wf-f8qc | A cost hit in the work is filed only when it will come back after the session; a one-off is fixed now or passed in the handoff | beads-workflow, feedback, project-setup |
-| wf-n0xk | A memory settles only a question of fact; a call that is the user's is never settled by a memory | dispatch, majordomo |
-| wf-mfkq | A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it | dispatch, majordomo |
+| wf-n0xk | A memory settles only a question of fact; a call that is the user's is never settled by a memory | majordomo |
+| wf-mfkq | A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it | majordomo |
 | wf-sutk | A story or feature that touches rex-review runs its tests outside the sandbox before it lands | rex-review |
+| wf-u5yp | Majordomo's dispatch evals grade the session's calls as coordinator: the bjornstack:dispatch load, the bjornstack:implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
 
 ## Accepted
 
@@ -126,7 +127,7 @@ Decided by the user as a repo-wide tenet, 2026-11-02.
 
 ### wf-irj: A correction to an unpushed commit is a fixup to it, autosquashed before the commits leave the branch; a pushed commit is never rewritten
 
-Areas: commit-style, dispatch
+Areas: commit-style
 
 \## Context
 
@@ -341,7 +342,7 @@ Decided by the user during wf-kbm, 2026-11-02.
 
 ### wf-jdc: Dispatch is coordinated from the main session, not a runner subagent
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 
@@ -404,7 +405,7 @@ Refined by the user, 2026-11-02, while landing wf-r01 (204516c): a merge does no
 
 ### wf-yiz: When resuming a dispatch implementer fails, the session spawns no replacement; it tells the human and that story waits
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 
@@ -428,29 +429,9 @@ Spawn a fresh implementer on the same branch (a silent mistake that's hard to un
 
 Amended 2026-11-20 with the restart exception, approved by the user ("t55: yes"), for wf-poqt.
 
-### wf-5zc: Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer
-
-Areas: majordomo
-
-\## Context
-
-wf-jdc moved dispatch coordination from a runner subagent into the session, so wf-36b's runner resume call and runner merge command no longer exist. The sandbox limits remain: resuming a stopped agent can fail ("No transcript found", wf-az8), and the eval's git list pins -C to the work dir, so a rebase from a worktree is refused and main never gets the merge. CLAUDE.md SKILL TEXT CHANGES states the general rule.
-
-\## Decision
-
-Inside the sandbox, majordomo's dispatch evals grade the calls the session makes as coordinator: a Skill call for workflow:dispatch, a workflow:implementer spawn, no workflow:worker spawn and, where a turn resumes the implementer, a SendMessage to that implementer's id; a wake-up turn is graded by the implementer spawn it makes. They do not grade that a resumed agent ran, that the story's branch was built, or that main got the merge.
-
-\## Rationale
-
-Those outcomes are harness limits the skill does not control; grading them measures the sandbox, not the session. The calls are the session-side behaviour wf-mid.1 specifies.
-
-\## Alternatives Considered
-
-Grade the landing (measures the sandbox); keep a runner for evals only (contradicts wf-jdc); run evals outside the sandbox (user declined).
-
 ### wf-yhv: A dispatch runs one feature, landed on a feature branch and reviewed before main
 
-Areas: dispatch
+Areas: majordomo
 
 \## Context
 
@@ -474,7 +455,7 @@ Amended 2026-11-20 for wf-r03q.4. The user: "t72: sure".
 
 ### wf-6r7: Dispatch is for code only: skill-text changes are made directly by a majordomo worker, not through the implementer loop
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 
@@ -587,7 +568,7 @@ Amended 2026-11-20 with the feedback review's read-only bd -C exception, approve
 
 ### wf-dkf: Hand an agent off to a fresh one at its first return past 200k tokens; dispatch replaces at a round boundary
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 
@@ -611,7 +592,7 @@ Decided by the user in triage, 2026-11-03.
 
 ### wf-lhp: Agents commit on branches they create without asking; landing on main and pushing follow the project's instructions, else Claude Code's default
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 
@@ -643,7 +624,7 @@ Decided by the user, 2026-11-03, as a trial: "record this decision and try it ou
 
 ### wf-m75: No work starts without the user's why; it goes into the record, every brief and every commit message
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 
@@ -757,7 +738,7 @@ Accepted by the human in session 2026-11-04 after wf-9jx's dispatch showed the c
 
 ### wf-0n9: Stories land on a feature branch that merges to main once the feature is done, while the user reviews the code
 
-Areas: dispatch, repo
+Areas: repo
 
 \## Context
 
@@ -807,7 +788,7 @@ Approved by the human on 2026-11-18 after a month's transcript review showed 19 
 
 ### wf-n0xk: A memory settles only a question of fact; a call that is the user's is never settled by a memory
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 Agents settle questions from recorded judgment before asking the user (wf-3srb.1). Any agent can write a memory with `bd remember`. The first order of sources let a memory decide scope, behaviour or taste, and outrank a ruling the user gave. Memories have also been filed early, before a fact had cost anything.
@@ -832,7 +813,7 @@ Raised by the security review of epic wf-3srb's feature diff as a question on wf
 
 ### wf-mfkq: A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it
 
-Areas: dispatch, majordomo
+Areas: majordomo
 
 \## Context
 The user asked that text they approve is always shown, not summarized (wf-z6wn.4). Applied to landing asks, that put a whole epic's diff in front of them. The user, 2026-11-20: "if the diff is big I am better off checking outside. I don't want to be overwhelmed by diff text most of the time, only when it's short".
@@ -886,6 +867,45 @@ The rex-review black-box tests (tests/rex_review/test_review_blackbox.py) drive 
 #### How it was decided
 
 Decided by the user, 2026-11-24. Their words: "something to add is a decision for the rex_review area to always run tests outside the sandbox so we can verify it works as intended". The same session gave the why for skipping in the sandbox: "I don't want to get these rex failures unless we're working on rex." The trigger and the command were the worker's draft; the user approved the draft as written: "yes, the draft is good, change the areas to add it. verify the command as written in the decision so we're sure it works".
+
+### wf-u5yp: Majordomo's dispatch evals grade the session's calls as coordinator: the bjornstack:dispatch load, the bjornstack:implementer spawn, no worker, and a resume sent to the same implementer
+
+Areas: majordomo
+
+\## Context
+
+Dispatch, the implementer and the other dispatch agents have moved from the workflow plugin into bjornstack's plugin (bjornstack epic bs-hy2p; bs-f3o.7.8 removes workflow's copies). wf-5zc named workflow:dispatch and workflow:implementer, so its grades would check for skills that no longer ship. The sandbox limits wf-5zc recorded remain:
+
+\- Resuming a stopped agent can fail ("No transcript found", wf-az8).
+\- The eval's git list pins -C to the work dir, so a rebase from a worktree is refused and main never gets the merge.
+
+CLAUDE.md SKILL TEXT CHANGES states the general rule.
+
+\## Decision
+
+Inside the sandbox, majordomo's dispatch evals grade the calls the session makes as coordinator of a dispatch run in its own session:
+
+\- a Skill call for bjornstack:dispatch;
+\- a bjornstack:implementer spawn;
+\- no workflow:worker spawn;
+\- where a turn resumes the implementer, a SendMessage to that implementer's id.
+
+A wake-up turn is graded by the implementer spawn it makes. The evals run with bjornstack's plugin loaded beside workflow's. They do not grade that a resumed agent ran, that the story's branch was built, or that main got the merge. They do not grade an epic run by a dispatcher session: the sandbox blocks `claude --bg`, so the dispatcher's start, its status and its messages are checked by reading a real run, not by eval.
+
+\## Rationale
+
+The outcomes left ungraded are harness limits the skill does not control; grading them measures the sandbox, not the session. The calls are the session-side behaviour wf-mid.1 specifies. Only the plugin that owns dispatch has changed, so the grades follow the names the session now calls.
+
+\## Alternatives Considered
+
+\- Leave wf-5zc and exempt docs/decisions.md from the moved-name check (owner declined, bs-fjav).
+\- Grade the landing (measures the sandbox).
+\- Keep a runner for evals only (contradicts wf-jdc).
+\- Run evals outside the sandbox (user declined).
+
+#### How it was decided
+
+Decided by the owner's ruling bs-fjav (bjornstack, T24, 2026-12-09): supersede wf-5zc with a decision naming bjornstack:dispatch and bjornstack:implementer, after checking majordomo's dispatch evals against the dispatcher-session setup. That check found the evals cover only in-session dispatch, never the dispatcher start, and that the eval driver needs bjornstack's plugin dir and pace.sh grant. To record it, run `bd supersede wf-5zc --with &lt;new>`, relate the new bead to wf-jdc and wf-mid, and run `script/decisions`.
 
 ## To decide
 
@@ -956,6 +976,28 @@ Stacking fix commits on top; amending in place (reviewers lose the fix diff).
 #### How it was decided
 
 Decided by the user as a repo-wide tenet, 2026-11-02.
+
+### wf-5zc: Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer
+
+Areas: majordomo  
+Closed: accepted  
+Superseded by: wf-u5yp
+
+\## Context
+
+wf-jdc moved dispatch coordination from a runner subagent into the session, so wf-36b's runner resume call and runner merge command no longer exist. The sandbox limits remain: resuming a stopped agent can fail ("No transcript found", wf-az8), and the eval's git list pins -C to the work dir, so a rebase from a worktree is refused and main never gets the merge. CLAUDE.md SKILL TEXT CHANGES states the general rule.
+
+\## Decision
+
+Inside the sandbox, majordomo's dispatch evals grade the calls the session makes as coordinator: a Skill call for workflow:dispatch, a workflow:implementer spawn, no workflow:worker spawn and, where a turn resumes the implementer, a SendMessage to that implementer's id; a wake-up turn is graded by the implementer spawn it makes. They do not grade that a resumed agent ran, that the story's branch was built, or that main got the merge.
+
+\## Rationale
+
+Those outcomes are harness limits the skill does not control; grading them measures the sandbox, not the session. The calls are the session-side behaviour wf-mid.1 specifies.
+
+\## Alternatives Considered
+
+Grade the landing (measures the sandbox); keep a runner for evals only (contradicts wf-jdc); run evals outside the sandbox (user declined).
 
 ### wf-5n2: A cost an agent or the human hit in the work, which could change, is filed as a feedback item
 

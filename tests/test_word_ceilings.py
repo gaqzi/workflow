@@ -20,20 +20,10 @@ AGENT_LOADED = (
 )
 
 CEILINGS = {
-    "workflow/agents/arbiter.md": 393,
-    "workflow/agents/green.md": 364,
-    "workflow/agents/implementer.md": 3098,
-    "workflow/agents/reviewer-quality.md": 416,
-    "workflow/agents/reviewer-security.md": 354,
-    "workflow/agents/reviewer-spec.md": 314,
     "workflow/agents/scout.md": 238,
-    "workflow/agents/test-writer.md": 336,
     "workflow/agents/worker.md": 1116,
     "workflow/skills/beads-workflow/SKILL.md": 2360,
     "workflow/skills/commit-style/SKILL.md": 1460,
-    "workflow/skills/dispatch/SKILL.md": 14636,
-    "workflow/skills/dispatch/references/code-profile.md": 1788,
-    "workflow/skills/dispatch/references/pacing-setup.md": 557,
     "workflow/skills/feedback/SKILL.md": 5378,
     "workflow/skills/feedback/references/pruning.md": 377,
     "workflow/skills/hear-me-out/SKILL.md": 1081,

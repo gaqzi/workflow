@@ -106,7 +106,7 @@ def test_only_the_suggestion_line_in_feedbacks_skill_md_is_exempt(
 @pytest.mark.parametrize(
     "path",
     [
-        "workflow/skills/dispatch/SKILL.md",
+        "workflow/skills/majordomo/SKILL.md",
         "workflow/skills/feedback/references/x.md",
     ],
 )
