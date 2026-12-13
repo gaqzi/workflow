@@ -592,7 +592,11 @@ project has beads (a `.beads/` directory at the repo root), and only
 when the pick would settle a later question that no story acceptance,
 decision or CLAUDE.md will hold; a project without beads records
 nothing. A pick that becomes a standing rule is put to the user as
-text for where agents load it, not recorded as a ruling. When you record a ruling bead, or write down
+text for where agents load it, not recorded as a ruling. Cases the
+user gives for such a rule, a story or an acceptance are examples, not
+a requirement or a closed list, unless they say they are the only ones
+allowed; when their words leave that open, ask before the text is
+frozen. When you record a ruling bead, or write down
 the answer to a question a dispatch sent up, read
 `references/ruling-beads.md` in this skill's directory and follow it.
 

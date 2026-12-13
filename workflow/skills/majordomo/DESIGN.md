@@ -212,7 +212,15 @@ question that no story acceptance, decision or CLAUDE.md will hold,
 and a pick that becomes a standing rule is put to the user as text
 for where agents load it: the user found the recorded rulings
 spurious and wanted them folded where they are read (wf-zeiu; user
-approved 2026-11-24, ruling wf-axbw). The search before an options
+approved 2026-11-24, ruling wf-axbw). Cases the user gives for such a
+rule, a story or an acceptance are examples, not a requirement or a
+closed list, unless they say they are the only ones allowed, and words
+that leave it open are asked before the text is frozen: a built
+rule made the user's three cases a closed list ("the 3 cases aren't
+exhaustive, they're examples of what is allowed", bjornstack bs-7bac),
+and a story made an example the requirement ("it was an example of
+why technical skeleton might balloon ... so don't overfit", bjornstack
+bs-hye). The search before an options
 message is a listed
 exception too, since the session decides from it whether to ask. The
 label is trusted by convention.
