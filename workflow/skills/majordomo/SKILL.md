@@ -54,8 +54,9 @@ stories and agents:
    as one line per story: its title, the gist of its acceptance and
    the draft's path in `tmp/stories/`, so the full text is one open
    away (a story filed without a draft shows its bead id instead of a
-   path). This is one of the two approvals of a text not shown in
-   full ("Decisions"); the other is a landing ask ("Commits"). A story
+   path). When the approval opens as a review file, the drafts go in
+   it whole instead of their paths. Otherwise this is one of the two
+   approvals of a text not shown in full ("Decisions"); the other is a landing ask ("Commits"). A story
    added to a running chain is shown as "Running a dispatch" says. Story drafts written during planning go to
    `tmp/stories/` in the project, not the session scratchpad, so the
    user can open them from their editor: have a worker write them

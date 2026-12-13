@@ -20,6 +20,19 @@ the asking pane.
   Claude Code keeps a call sandboxed unless every part matches an
   exclusion, so a chained `; echo EXIT=$?` failed on Rex's socket. A bare
   call shows a non-zero exit in the tool result anyway.
+- A review file stands alone: it opens with each question in full with
+  its full options, then holds the text itself, never a path, line
+  range or bare id in place of the text, and never what only the
+  session said;
+  at most one line comes before the questions. The human reads it in a
+  side tab without the session. Forced by: "the file didn't contain the
+  question, just the options"; "now I'm relitigating what I already
+  answered. the format would've been better to have that full section
+  up top"; "the preamble is long. let's aim for condensed version"
+  (wf-sebc); "No bare bead ids: say what each is and why it matters"
+  (wf-5uik); "reading like this and not getting the files makes it hard
+  to work with" (wf-6l84); "I can't see the lines here, this guide is
+  useless because none of the text i shere" (bjornstack bs-qm8).
 - The helper is Python 3.9, standard library only, no jq; it parses rex's
   `--json` itself.
 - State is under the real home's `.local/state/rex-review/<queue key>/<item>/`

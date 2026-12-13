@@ -10,7 +10,12 @@ out of your context. Their notes come back as their next message.
 
 ## Open a review
 
-1. Write the text to a file.
+1. Write the text to a file. The file stands alone, since the human
+   reads it in a tab without the session: it opens with each question
+   it asks in full with its full options, then holds the text itself,
+   never a path, line range or bare id in place of the text, and never
+   what only the session said. At most one line comes before the
+   questions.
 2. Run the helper with the file and a thread text that names the story.
    The helper is scripts/review in this skill's folder. Use its absolute
    path (this skill's base directory plus /scripts/review), never a

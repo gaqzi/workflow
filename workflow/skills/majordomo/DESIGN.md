@@ -351,7 +351,11 @@ approves the stories from a list of one line each, title, acceptance
 gist and the draft's path in `tmp/stories/` (the bead id for a story
 filed without a draft), so the full text is one open away and
 approving a backlog does not mean reading every story (wf-1mu.5, from
-wf-6lh). Story drafts written during planning go to `tmp/stories/`
+wf-6lh). When the approval opens as a review file the drafts go in it
+whole, since a review file stands alone: given one with a "Draft:
+<path>" per story, the user said "this was supposed to be opened in a
+review itself, reading like this and not getting the files makes it
+hard to work with" (wf-6l84). Story drafts written during planning go to `tmp/stories/`
 in the project, not the session scratchpad, so the user opens them
 from their editor under a short path; the worker that writes them
 adds `tmp/` to the project's `.gitignore` when git does not already
