@@ -11,7 +11,7 @@ Personal Claude Code skills marketplace.
 | `commit-style` | Tim Pope-style git commit messages |
 | `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
 
-`story-definition` and `dispatch` moved to the bjornstack plugin (`bjornstack:story-definition`, `bjornstack:dispatch`, with the implementer, reviewer, test-writer, green and arbiter agents); install bjornstack to define stories and to dispatch them. Dispatch is no longer part of this plugin, and majordomo starts it as `/bjornstack:dispatch`.
+`story-definition` and `dispatch` moved to the bjornstack plugin (`bjornstack:story-definition`, `bjornstack:dispatch`, with the implementer, reviewer, test-writer, green and arbiter agents); install bjornstack to define stories and to dispatch them. Majordomo starts dispatch as `/bjornstack:dispatch`.
 
 ## Install
 
