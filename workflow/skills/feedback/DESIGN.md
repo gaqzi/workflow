@@ -310,7 +310,15 @@ Non-goals:
   and ranking: source lines and call logs die at dispatch close-out,
   and a followed rule leaves no trace, so it would select quiet working
   rules. Every deletion, merge and move to `references/` is the user's
-  pick. Untested beyond review.
+  pick. Text the skill's design record marks superseded is no
+  candidate. Neither is either place of a pair that the DESIGN.md of a
+  skill holding one records as a deliberate copy, such as an agent
+  file copying a skill its agent does not load. The worker reads those
+  records before naming two places, since the pair's record may lie
+  outside the named skill or glob. The user: "make it clear that this
+  is intentional duplication somehow so we don't get the same finding
+  again".
+  Untested beyond review.
 - A project item goes where the project keeps its decisions: the
   project's CLAUDE.md names a file, and the user's words are appended
   there verbatim, with no question. A place that is not a file inside the
