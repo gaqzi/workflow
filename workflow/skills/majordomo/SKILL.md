@@ -162,16 +162,10 @@ restatement of your own (dispatch's messages keep theirs).
   directly. Spawn no `workflow:worker` to run it. Commits to dispatch's branches need no
   yes unless the project's instructions require one ("Commits"), and
   its landing on main follows "Commits": the dispatch request
-  signs it off up front unless it holds a merge back. An epic run by
-  a dispatcher is not this: its landing on main waits on the human's
-  yes while its `status` reads `ready to land`.
-- A request naming a story id (a bead the readiness worker did not
-  report as an epic) that the readiness
-  check ("From intent to landed work") passed and found not to be a
-  standalone skill-text story loads dispatch, with the story's location from the human's
-  words; dispatch's own checks then run. When dispatch stops on a
-  standalone skill-text story anyway, relay its message and wait for
-  the human's go.
+  signs it off up front unless it holds a merge back.
+- Dispatch loaded for a story id gets the story's location from the
+  human's words. When dispatch stops on a standalone skill-text story
+  anyway, relay its message and wait for the human's go.
 - When any of these happens, read `references/dispatch-session.md` in
   this skill's directory and follow it: you are about to load
   `bjornstack:dispatch`, or to send a dispatcher its opening message or a
