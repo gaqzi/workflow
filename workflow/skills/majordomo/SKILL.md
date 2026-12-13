@@ -395,6 +395,12 @@ writing `.claude/settings.json`, "your ed1a13c" is the commit that
 writes settings.json, a second name for it, so one name stays: "your
 settings.json commit".
 
+When a hand-off or another text the user will paste changes, give it
+again whole with the change in place, never a line for them to splice
+in, also when it was put for approval first. A text put to the user
+for approval and not pasted still shows a change as its diff
+("Decisions").
+
 An ask carries only what the user needs to answer it. Detail they did
 not ask for (open-behaviour lists, clash analyses, row-level review
 findings) waits until they ask. Findings from many reviews reach them

@@ -779,6 +779,14 @@ cutting it states a guess as fact. Forced by
 decision turns averaging 694 words and an A/B run where majordomo ran
 2.2-2.6x longer than plain on decision and rule-text prompts.
 
+**A changed text the user will paste is given again whole.** A
+hand-off or other paste-ready text that changes comes again in full
+with the change in place, never as a line to splice in, also when it
+was put for approval first. A text put to the user only for approval
+keeps its diff, since there the user judges the change, not pastes it. Forced by: "as always, don't change a line,
+replace the full message since I don't want to be doing text changes
+for you." (wf-odub).
+
 **Workers decide implementation; the user's calls go up.** A worker
 decides implementation judgment within its scope and stops only on
 scope, undefined behaviour, or a taste trade-off its skills do not
