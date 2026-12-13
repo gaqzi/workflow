@@ -1166,6 +1166,24 @@ class TestBjornstackPluginDir(unittest.TestCase):
             with self.assertRaises(ValueError):
                 drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": tmp})
 
+    def test_a_dir_holding_pace_sh_with_a_comma_raises_naming_the_variable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = plugin_dir(os.path.join(tmp, "a,b"))
+
+            with self.assertRaises(ValueError) as caught:
+                drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": root})
+
+        self.assertIn("BJORNSTACK_PLUGIN_DIR", str(caught.exception))
+
+    def test_a_dir_holding_pace_sh_with_a_paren_raises_naming_the_variable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = plugin_dir(os.path.join(tmp, "a)b"))
+
+            with self.assertRaises(ValueError) as caught:
+                drive.bjornstack_plugin_dir({"BJORNSTACK_PLUGIN_DIR": root})
+
+        self.assertIn("BJORNSTACK_PLUGIN_DIR", str(caught.exception))
+
     def test_an_unset_variable_raises_a_message_naming_it(self):
         with self.assertRaises(ValueError) as caught:
             drive.bjornstack_plugin_dir({})

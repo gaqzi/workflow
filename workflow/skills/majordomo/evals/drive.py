@@ -126,8 +126,9 @@ def git_entries(work_dir):
 def bjornstack_plugin_dir(env):
     """The absolute path in BJORNSTACK_PLUGIN_DIR.
 
-    ValueError when it is unset or empty, or when
-    skills/dispatch/script/pace.sh is not a file under it.
+    ValueError when it is unset or empty, when it holds "," or ")" (the
+    path goes into an --allowedTools entry, and the list is joined with
+    ","), or when skills/dispatch/script/pace.sh is not a file under it.
     """
     value = env.get("BJORNSTACK_PLUGIN_DIR", "")
     if not value:
@@ -136,6 +137,11 @@ def bjornstack_plugin_dir(env):
             "plugin directory (it holds dispatch and its pace.sh)"
         )
     path = os.path.abspath(value)
+    if "," in path or ")" in path:
+        raise ValueError(
+            f"BJORNSTACK_PLUGIN_DIR={path} holds ',' or ')', which would split "
+            "its --allowedTools entry; use a path without them"
+        )
     pace = os.path.join(path, "skills", "dispatch", "script", "pace.sh")
     if not os.path.isfile(pace):
         raise ValueError(
