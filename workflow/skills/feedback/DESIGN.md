@@ -550,6 +550,8 @@ still goes only to the skills repo is checked by review.
 
 ## Lessons
 
+None.
+
 ## Open questions
 
 - The evals and grader do not yet allow `asked:<category>`, and need
