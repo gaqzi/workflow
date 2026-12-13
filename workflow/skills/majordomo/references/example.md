@@ -3,10 +3,12 @@
 A brief and its return, before:
 
 > Brief: "My commit messages for the discount change keep getting
-> bounced by `hooks/commit-msg`. Here is the hook: <40 pasted lines>. I have ruled out the length, and it is
-> not the trailer check. It enforces `docs/style.md`. Have a look and
+> bounced by `hooks/commit-msg`. Here is the hook: <40 pasted lines>.
+> I have ruled out the length, and it is not the trailer check. It
+> enforces `docs/style.md`. The repo has no `.beads/`. Have a look and
 > fix whatever is wrong, though really I want a message that passes
-> before anyone commits anything. Tell me everything you find."
+> before anyone commits anything. Send back the message and the hook
+> line that bounced the earlier ones."
 >
 > Return: the worker pastes the hook with comments and a commit.
 
@@ -29,10 +31,10 @@ Applying the briefing rules in order:
 6. The skills to load, chosen by description: workflow:commit-style
    triggers "before writing any commit message", and the goal is one:
    "load workflow:commit-style; it covers commit messages".
-7. The return format: "everything you find" becomes "the message and
-   the hook line that rejected the earlier ones, at most 10 lines, no
-   file contents"; N is the briefer's choice.
-8. The beads line, only in a beads project: no `.beads/` here, so none.
+7. The return format: the ask gains the length limit, "at most 10
+   lines"; N is the briefer's choice.
+8. The beads line, only in a beads project: "the repo has no
+   `.beads/`", so none.
 
 After:
 
@@ -41,7 +43,7 @@ After:
 > `hooks/commit-msg` and `docs/style.md`. Write the message only:
 > change no file, commit nothing. Load workflow:commit-style; it
 > covers commit messages. Return the message and the hook line that
-> rejected the earlier ones, at most 10 lines, no file contents."
+> bounced the earlier ones, at most 10 lines."
 >
 > Return: "`Cap discounts at 50 percent`; `hooks/commit-msg:12` rejects
 > trailing periods, which the earlier ones had."
