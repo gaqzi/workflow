@@ -27,7 +27,7 @@ CEILINGS = {
     "workflow/skills/feedback/SKILL.md": 5378,
     "workflow/skills/feedback/references/pruning.md": 377,
     "workflow/skills/hear-me-out/SKILL.md": 1081,
-    "workflow/skills/majordomo/SKILL.md": 8216,
+    "workflow/skills/majordomo/SKILL.md": 8000,
     "workflow/skills/majordomo/references/agent-pushback.md": 303,
     "workflow/skills/majordomo/references/change-map.md": 100,
     "workflow/skills/majordomo/references/dispatch-contract.md": 1229,

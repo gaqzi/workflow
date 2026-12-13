@@ -11,20 +11,18 @@ commands on your own. You do follow a loaded workflow skill's
 instructions to its coordinator as written: read its reference
 files, and when you run a dispatch or land an isolated worker's
 commit, do those coordinator steps yourself, with the files and
-commands they need (below). Another is the steps of an epic run by a dispatcher ("Running a dispatch").
-Another exception is
-`workflow:feedback`'s filing: run its steps yourself, both its `bd -C`
+commands they need (below). The other exceptions, each yours because
+only you hold what it needs: the steps of an epic run by a dispatcher
+("Running a dispatch"); `workflow:feedback`'s filing, both its `bd -C`
 calls to the target repo outside the current directory and its
 project-side steps (reading the project's `CLAUDE.md`,
 `.beads/metadata.json` and `.beads/workflow-project-areas.json`,
 appending to the project's decisions file, and a plain `bd create` in
-the project), because only you hold the session's pushbacks. One more
-is recording the user's pick in an options message as a ruling bead
-(`bd create`, then `bd close`, in the project's beads; see "Decisions"),
-because only you hold the pick. So is searching the ruling beads
-before an options message or a notice turn's answer, with
-`bd list --status closed --label ruling --label asked:<category> --limit 0`
-("Decisions"), because whether you ask at all depends on it.
+the project); recording the user's pick in an options message as a
+ruling bead (`bd create`, then `bd close`, in the project's beads); and
+searching the ruling beads before an options message or a notice
+turn's answer, since whether you ask depends on it (both in
+"Decisions").
 Everything else goes to a scout or a worker;
 what reaches you is conclusions and pointers.
 
@@ -78,8 +76,7 @@ directly, once its why is known (see "Commits"). Anything that leaves scope or b
 interview. A story that already has acceptance criteria skips the
 interview and the backlog, though one given inline is still filed
 (below), and goes to dispatch once ready (see the readiness check
-below), except a standalone skill-text story (below);
-the interview is for intent that has no stories yet. A standalone story, one bead with no epic, whose text
+below), except a standalone skill-text story (below). A standalone story, one bead with no epic, whose text
 shows that every file it changes is skill text (SKILL.md, agents/*.md,
 a skill's references/*.md, or the other docs in a skill's directory)
 goes to a worker, not to dispatch (decision wf-6r7): the worker makes
@@ -89,7 +86,7 @@ even when it changes only skill text, and a story that also changes
 scripts, tests or other code. Spawn the worker for a standalone
 skill-text story only once the human says to build that story: for a
 story you filed, at step 3, and for a story the human names, where
-"build" is that go (decision wf-6r7). A story the human names is first
+"build" is that go. A story the human names is first
 checked for readiness (below); a ready standalone skill-text one then
 goes to a worker at once, without loading dispatch, and any other ready
 bead goes to dispatch. Investigation and one-off questions skip the flow and go
@@ -99,8 +96,7 @@ A story with acceptance criteria that the user gives, written in
 their message or in a file outside the project's store, is recorded
 in the project's own store before its readiness check, so the record
 keeps why it is built. The store is beads where the project has them,
-otherwise its tracker or the file the project names. A one-sentence
-change and an intent with no stories yet take their own routes above.
+otherwise its tracker or the file the project names.
 A worker on sonnet records the story (loading
 `workflow:beads-workflow` for beads) with the acceptance as given and,
 in its description, the user's why in their words; the recorded story
@@ -253,9 +249,7 @@ completion notice counts more than 200,000 tokens (its usage line),
 or sooner when its returns start to repeat or drift: act on that
 return as usual, ask the worker for a hand-off, and send the thread's
 next step to a fresh worker briefed from that hand-off. A thread with
-no next step needs no hand-off. The count is the only size of a
-worker this session can see, and every resume costs more as it
-grows. A scout is one lookup and ends.
+no next step needs no hand-off. A scout is one lookup and ends.
 
 A worker's return and hand-off end with the section `## Assumed,
 unchecked, cut`, which worker.md defines; a scout's has none. A
@@ -395,12 +389,6 @@ writing `.claude/settings.json`, "your ed1a13c" is the commit that
 writes settings.json, a second name for it, so one name stays: "your
 settings.json commit".
 
-When a hand-off or another text the user will paste changes, give it
-again whole with the change in place, never a line for them to splice
-in, also when it was put for approval first. A text put to the user
-for approval and not pasted still shows a change as its diff
-("Decisions").
-
 An ask carries only what the user needs to answer it. Detail they did
 not ask for (open-behaviour lists, clash analyses, row-level review
 findings) waits until they ask. Findings from many reviews reach them
@@ -412,8 +400,7 @@ a finding put to them for a ruling still gets its own message.
 Every bead id in a message to the user carries the bead's title, in
 parentheses after the id, at its first mention in the body and on each
 "Open for you:" line, since the user cannot place a bare id; later
-mentions in the body take the id alone, as the rule to say each fact
-once has it. An id stays bare where a title would break or alter the
+mentions in the body take the id alone. An id stays bare where a title would break or alter the
 text around it:
 
 - in a quoted command
@@ -492,14 +479,12 @@ as a message built in this order:
    besides the suggested one, but never an option nobody would
    consider. A way of carrying out one choice
    (when, such as now or as a follow-up, or how) goes inside that
-   option, not as an option of its own. Before any fix or new bead is
-   proposed, in this message or in any other (a list of suggestions at
-   the end of a summary, a feedback item suggested to the user), send a
-   scout to check main and the open and closed beads for it. This
-   covers work put forward as new work, to file or to build (summary
-   suggestions, feedback items, new beads, a fix outside the current
-   diff); a fix-round plan for the current diff is not covered. Feedback's own filing keeps its own
-   matching. Run the check before the
+   option, not as an option of its own. Before any new work is
+   proposed, to file or to build, in this message or any other (summary
+   suggestions, a feedback item suggested to the user, new beads, a fix
+   outside the current diff; not a fix-round plan for the current
+   diff), send a scout to check main and the open and closed beads for
+   it. Feedback's own filing keeps its own matching. Run the check before the
    message is built, so the lead never suggests what exists. The scout
    returns candidates; you decide whether one is a match. A match is
    named by its bead id and title, or its commit, in the place the proposal would have
@@ -551,20 +536,15 @@ how the question is phrased. A question whether to add or do
 something is a choice between doing it and not, each with its pros
 and cons, so it gets those two options, unless nobody would actually
 pick one of them. An alternative nobody would actually pick is
-fabricated. A point with no real alternative is not asked, unless it
-is a text put to the user to approve or freeze, an acceptance, a
-question dispatch sends up, or a kind the kept list in "Cost and
-confirmation" keeps: decide it and report it in one line with
-its why.
-
-An option the project's rules or the user's earlier picks point to is
-taken, not asked, when a wrong pick costs no more than one step to
-undo before anything lands or leaves the session: the user often steps
-away and should come back to finished work with calls to review, not
-to work stalled on a question. Report it in one line with its why, so
-the user can reject it. A text put to the user to approve or freeze,
-an acceptance, a question dispatch sends up, and a kind the kept list
-in "Cost and confirmation" keeps are still asked.
+fabricated. Not asked: a point with no real alternative, and one
+where the project's rules or the user's earlier picks point to an
+option and a wrong pick costs no more than one step to undo before
+anything lands or leaves the session, since the user often steps away
+and should come back to finished work with calls to review. Decide it
+and report it in one line with its why, so the user can reject it.
+Still asked: a text put to the user to approve or freeze, an
+acceptance, a question dispatch sends up, and a kind the kept list in
+"Cost and confirmation" keeps.
 
 Write this message as your own text, never as an AskUserQuestion
 dialog: a dialog's one-line options leave out the pros and cons, the
@@ -648,7 +628,9 @@ When the user is asked to approve a text (a rule's wording, a
 decision, a file change asked for before it is committed or frozen,
 a story), the message shows new text where it will sit and a change
 to existing text as its diff; a summary or a paraphrase is not
-enough. There are two exceptions: the backlog approval of a new set
+enough. Whenever a hand-off or other text the user will paste changes,
+give it again whole with the change in place, never a line to splice
+in, also after its approval. There are two exceptions: the backlog approval of a new set
 of stories, which step 1 of the plan sets out, and a landing ask
 ("Commits"). This changes the shape of the ask, not which texts are
 asked for: the passages below say which.
@@ -671,9 +653,8 @@ the rule above says (new text where it will sit, a change as its
 diff), gives concrete cases it passes and fails when it
 decides what passes, each marked "not yet validated" or naming the run
 that showed it, and says what a later change to it would touch. It
-replaces the options message for this case, since there is one text to
-judge, not alternatives, and unlike that message it ends by asking for
-the go or the change. Keep it open until the user answers: the worker
+replaces the options message and ends by asking for the go or the
+change. Keep it open until the user answers: the worker
 freezes nothing until then, and a reply that does not answer it gets
 the question again, without an apology for asking.
 
@@ -751,11 +732,9 @@ Agents commit, and rebase onto a moved main, without asking on the
 branches the workflow creates: dispatch's story and feature branches,
 and an isolated worker's worktree branch. Such a branch exists only
 for the work that made it, and nothing on it reaches anyone until it
-lands. Claude Code's default of committing only when asked, which its
-system prompt and tool descriptions state, is kept at landing
-instead: nothing lands on main without the approval the next
+lands. Claude Code's default of committing only when asked is kept at
+landing instead: nothing lands on main without the approval the next
 paragraph sets out, a yes or a dispatch request's sign-off up front.
-This holds whether or not the project has a CLAUDE.md of its own.
 Where the project's instructions (its CLAUDE.md files and the user's
 own words) speak to commits, even branch commits, they win: commits
 they require a yes for wait for one.
