@@ -57,23 +57,23 @@ the dispatcher, the line
 a second mismatch or any other "does not match" reply, one sentence
 saying what the dispatcher said. A notice turn is one that a
 dispatcher's `<epic>: <n> questions waiting` starts. When `<n>` is above
-0, run `dispatch-status questions` and `bd show` for the epic and for
-the story of each entry not yet shown to the human, yourself, and read
-each such entry against the goals ("Decisions"). For an entry the goals
-look to settle, search the ruling beads for its category yourself and
-have a scout check the project's decisions and rules for the option,
-before anything is sent. Send each entry the goals settle its answer as
-the answer bullet below sends one; put each other entry to the human as
-"Decisions" says, each as its own options block, the landing entry as
-the landing bullet says. The turn's last message gives each answer sent
-in the call layout ("Commits", Calls taken), then the entries put to the
-human, then the "Open for you:" list, each entry put on its own T line.
-It has no other text: no restatement of the notice, no state, no plan, a
-landing escalation's notice included; a send that fails adds the answer
-bullet's one sentence for it, and that entry is put to the human
-instead. A notice whose `<n>` is 0, or that brings no entry not yet
-shown, reads no file, sends no message and ends with the "Open for you:"
-list alone.
+0, run `dispatch-status questions` and `bd show` for the epic and the
+story of each entry not yet shown, yourself, and read each entry against
+the goals ("Decisions"). For an entry the goals look to settle, search
+the ruling beads for its category yourself and have a scout check the
+project's decisions and rules for the option, before sending. Send each
+entry the goals settle its answer as the answer bullet below sends one;
+put each other entry to the human as "Decisions" says, each as its own
+options block, the landing entry as the landing bullet says. The turn's
+last message gives each answer sent in the call layout ("Commits", Calls
+taken), then the entries put to the human, then the "Open for you:"
+list, each entry on its own T line. It has no other text: no restatement
+of the notice, no state, no plan, a landing escalation's notice
+included; a send that fails adds the answer bullet's one sentence for
+it, and that entry goes to the human instead. When SKILL.md's asks file
+rule applies, it overrides this shape. A notice whose `<n>` is 0, or
+that brings no entry not yet shown, reads no file, sends no message and
+ends with the "Open for you:" list alone.
 
 - A request to dispatch an epic by its id, which the readiness worker
   reported as an epic (a story id is the next bullet but one), runs in a
