@@ -69,6 +69,7 @@ exit 99
 # The scripts are copied when they exist, so a missing script/fmt shows up as
 # missing behaviour (script/test never calls it) and not as a harness error.
 SCRIPTS = ("test", "fmt")
+FMT_D = "script/fmt.d"
 
 
 class FmtRepoBuilder:
@@ -98,6 +99,11 @@ class FmtRepoBuilder:
             source = REPO_ROOT / "script" / name
             if source.exists():
                 (root / "script" / name).write_bytes(source.read_bytes())
+        if (REPO_ROOT / FMT_D).is_dir():
+            (root / FMT_D).mkdir(parents=True)
+            for source in sorted((REPO_ROOT / FMT_D).iterdir()):
+                (root / FMT_D / source.name).write_bytes(source.read_bytes())
+                (root / FMT_D / source.name).chmod(source.stat().st_mode)
         (root / "pyproject.toml").write_bytes(
             (REPO_ROOT / "pyproject.toml").read_bytes()
         )

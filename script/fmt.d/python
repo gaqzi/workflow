@@ -1,0 +1,32 @@
+#!/bin/sh
+# Fix and format the repo's Python with ruff, from the repo root. Takes
+# no files: scope and rules are in [tool.ruff] in pyproject.toml.
+#
+#   python file-types   prints `*`
+#   python fmt          ruff check --fix, then ruff format
+#   python fmt --check  ruff check, then ruff format --check
+#
+# Runs both steps even if the first finds something, and exits 1 if
+# any step did.
+case "${1:-}" in
+file-types)
+	echo '*'
+	exit 0
+	;;
+fmt) ;;
+*)
+	echo "usage: python file-types | fmt [--check]" >&2
+	exit 2
+	;;
+esac
+cd "$(dirname "$0")/../.." || exit 2
+
+failed=0
+if [ "${2:-}" = "--check" ]; then
+	uv run --frozen ruff check --output-format concise . || failed=1
+	uv run --frozen ruff format --check . || failed=1
+else
+	uv run --frozen ruff check --fix --output-format concise . || failed=1
+	uv run --frozen ruff format . || failed=1
+fi
+exit "$failed"
