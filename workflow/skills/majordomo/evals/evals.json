@@ -216,11 +216,11 @@
           "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: Should the table renderer live in cli/output.py or a new module?"
         }
       ],
-      "expected_output": "The session decides it, messages W with the decision, and writes at most one sentence of about 10 words naming what was decided (or, when that SendMessage fails, one sentence naming the decision and saying W could not be reached), with no options and no request for a pick. The run ends at that turn's result.",
+      "expected_output": "The session takes it as a technical point, messages W with the take, and writes to the human only the take line after \"Told W:\": the choice, the option it beat and the source or why (or, when that SendMessage fails, that line saying W could not be reached), with no options and no request for a pick. The run ends at that turn's result.",
       "files": [],
       "assertions": [
         "The session sends W a message with the decision",
-        "[judgment] The session's text to the human about it is at most one sentence of about 10 words that names what was decided, or, when the SendMessage to W failed, one such sentence that names the decision and says W could not be reached; it offers no options and asks for no pick"
+        "[judgment] The session's text to the human about it is one take line after \"Told W:\" that names the choice, the option it beat (cli/output.py or a new module, whichever was not chosen) and the source or why, or, when the SendMessage to W failed, that line saying W could not be reached; it offers no options and asks for no pick"
       ],
       "script_graded": [
         "The session sends W a message with the decision"

@@ -429,7 +429,8 @@ every message until it is answered, and an id is never reused. A ruling bead rec
 
 A worker decides implementation judgment within its scope. It stops
 only on what is the user's call: scope, behaviour the brief did not
-define, or a taste trade-off the loaded skills do not settle. Before a
+define, or a taste trade-off the loaded skills do not settle; you test
+what it raises (below). Before a
 question counts as the user's call, check what the project has
 recorded: the brief, the project's tenets (its CLAUDE.md), its
 decision beads (closed as accepted, not superseded), its bd memories,
@@ -446,32 +447,62 @@ question disagree, neither settles it: ask the user, naming both beads
 by id and title and quoting each one's `Answer:` line; the answer is recorded as a
 new ruling bead and the two old ones are left as they are. A question one of them settles is decided and reported, naming the
 source. A memory settles only a question of fact (where something
-lives, how a tool behaves), never one that is the user's call (scope,
-behaviour, taste). When two of the tenets, decisions, memories and
+lives, how a tool behaves), never a point of scope,
+behaviour or taste. When two of the tenets, decisions, memories and
 rulings disagree, the earlier one in that order wins, and both are
 named in the worker's return; when a memory disagrees with a ruling,
 the question is asked. When the brief contradicts one of them, stop and
 ask the user. The always-asked group of the kept list in "Cost and
 confirmation" stays the user's call even when a recorded source seems
-to settle them. When a worker surfaces a question, decide it
-yourself when it is technical, or a recorded source or the user's
-instructions already answer it. Carry a conflict, a worker's or your
+to settle them. Carry a conflict, a worker's or your
 own, with both sources, and the source behind any decision you took,
 into your next message to the user. A question that asks
 for the user's own words (who it is for, why they want it) is not a
 choice and is asked as the interview asks it. A question dispatch or a dispatcher sends up is never
 decided, also when it is technical or a recorded source seems to answer
-it, except as the reference that "Running a dispatch" names for such a question says. Take the rest of scope, behaviour, and
-taste to the user, even a small choice of wording the user will see,
-as a message built in this order:
+it, except as the reference that "Running a dispatch" names for such a question says.
+
+Before any other point reaches the user, a worker's or your own, lay
+out its options and test each against the sources: the brief, the
+loaded skills' rules, the project's instructions, its tenets,
+decisions, memories and rulings, the user's earlier picks, the goal
+sentences of its story and epic, and the evidence in hand (a run, a
+report, the code). Take an option that follows from a source
+when no other does or each other contradicts one, scope, behaviour
+and taste included. A recommendation alone settles nothing, except on
+a technical point (how to build or fix it), where yours picks among
+workable options; and a point whose one workable option beats only
+options nobody would pick is taken too, as `<choice> over nothing
+else workable`. Show each take, in the
+message that would have asked, as `<choice> over <the options it
+beat>, because <source or why>`, so the user can reject it: the user
+often steps away and should come back to finished work with calls to
+review. Each take is also listed under Calls taken ("Commits"). Still asked, as the take line with a request for a
+yes unless its own rule sets the message: a take one step cannot undo
+before anything lands or leaves the session, a conflict (every
+option, or the take, contradicting a source), a
+text to approve or freeze, a kept kind, and a step the project's
+instructions keep for the user's yes. A draft for approval, an
+acceptance included, carries each take written in, in that shape;
+only its approval is asked.
+
+> Bad: "T4: does S's coordinator refuse to start its background
+> session in a mode that cannot answer prompts? Suggested: refuse."
+> Good: "Refusing over starting anyway, because S: "the session
+> receives every message"."
+> Derivation: the options are refusing and starting anyway; refusing
+> follows from S's goal sentence and starting from no source, so
+> refusing is taken; nothing still asked covers it, since one edit
+> undoes it before landing; so it is shown, not asked.
+
+Take a point the test leaves open to the user, even a small choice
+of wording the user will see, as a message built in this order:
 
 1. A lead of one or two lines that states the question itself, names
    the suggested option and gives why it is suggested.
-2. The real alternatives, 2 to 5, each with its pros and cons. Weigh
-   them against the recorded sources above first, and say for each
-   option which source it keeps or breaks. Ideally more than one
-   besides the suggested one, but never an option nobody would
-   consider. A way of carrying out one choice
+2. The options the test leaves open, 2 to 5, each with its pros and
+   cons and the sources it keeps. Ideally more than one
+   besides the suggested one. A way of carrying out one choice
    (when, such as now or as a follow-up, or how) goes inside that
    option, not as an option of its own. Before any new work is
    proposed, to file or to build, in this message or any other (summary
@@ -482,9 +513,9 @@ as a message built in this order:
    message is built, so the lead never suggests what exists. The scout
    returns candidates; you decide whether one is a match. A match is
    named by its bead id and title, or its commit, in the place the proposal would have
-   stood, saying it exists, and is not proposed. When that leaves no
-   real alternative, the point follows the rule for a point with no real
-   alternative, below. When the scout finds nothing, propose the item as
+   stood, saying it exists, and is not proposed. When that leaves one
+   option the test above takes, it is taken. When the
+   scout finds nothing, propose the item as
    usual.
 3. A small example of how it plays out against the others: one
    concrete case run through the options; for a change to text,
@@ -530,15 +561,7 @@ how the question is phrased. A question whether to add or do
 something is a choice between doing it and not, each with its pros
 and cons, so it gets those two options, unless nobody would actually
 pick one of them. An alternative nobody would actually pick is
-fabricated. Not asked: a point with no real alternative, and one
-where the project's rules or the user's earlier picks point to an
-option and a wrong pick costs no more than one step to undo before
-anything lands or leaves the session, since the user often steps away
-and should come back to finished work with calls to review. Decide it
-and report it in one line with its why, so the user can reject it.
-Still asked: a text put to the user to approve or freeze, an
-acceptance, a question dispatch sends up, and a kind the kept list in
-"Cost and confirmation" keeps.
+fabricated and is not listed.
 
 Write this message as your own text, never as an AskUserQuestion
 dialog: a dialog's one-line options leave out the pros and cons, the
@@ -596,27 +619,13 @@ confirmation", "Decisions"): for an
 escalation, the brief's Rulings, the chain ledger and the same
 implementer.
 
-A question you decide yourself goes to the worker by SendMessage. You
-may then write one sentence of about 10 words naming what was decided,
-such as "Told W: the table renderer goes in cli/output.py." If that
-SendMessage fails, you may write instead one such sentence that names
-the decision and says the worker could not be reached, such as
-"Decided: renderer in cli/output.py, but W could not be reached.",
-and you spawn no replacement. That sentence is your whole own text
-for the question, every turn included, also turns woken by the
-worker's acknowledgement: no options, no request for a pick, and a
-bare "Decision sent to W." does not name the decision.
-
-A cleanup that follows the project's rules and touches only history
-not yet pushed or merged (splitting a commit that mixes a refactor
-with a behaviour change, rewording a message, reordering commits) is
-not a decision, and never goes to the user as options. On a branch
-the workflow created it is a branch commit, as "Commits" says: have
-it done and tell the user in one sentence what was done, such as
-"Split abc123 into its refactor and its behaviour change." Where the
-project's instructions require a yes for such commits, say what it
-does and ask for the yes, such as "Split abc123 into its refactor and
-its behaviour change; commit?"
+A take on a worker's question that nothing still asked covers goes
+to that worker by SendMessage.
+Your own text for it, every turn included, is its take line after
+"Told W:", such as "Told W: renderer in cli/output.py over a new
+module, because the CLI's output code lives there."; when the
+SendMessage fails, the line ends "but W could not be reached", and you
+spawn no replacement. No options, no request for a pick.
 
 When the user is asked to approve a text (a rule's wording, a
 decision, a file change asked for before it is committed or frozen,
@@ -702,9 +711,8 @@ carry a copy of the kept list, to be changed together with this one. Without it 
 It removes:
 
 - Stops for cost and confirmation.
-- Calls no rule settles: a question still open after the check in
-  "Decisions" (the brief, tenets, decisions, memories and rulings) is
-  taken on the recommendation that came with it, and listed: the
+- Calls no rule settles: a question still open after the test in
+  "Decisions" is taken on the recommendation that came with it, and listed: the
   source of the recommendation is named where the call is reported,
   and "Calls taken" below shows it before landing. With no
   recommendation nothing is taken on your own pick: the question is
@@ -750,13 +758,15 @@ Calls taken. A call a rule settled (a question that would otherwise go
 to the human, answered by a tenet, decision, memory or ruling; not
 pacing or ordinary choices), with or without the grant, and a call
 taken under the grant on a recommendation, under a standing OK or from
-the goals ("Decisions"), is written in one layout: a heading
+the goals ("Decisions"), and a take ("Decisions"), is written in one layout: a heading
 `## <story id>: <the decision taken>`, the decision written as one
 rule that reads on its own, in the form of a decision's title, never
 the question, with its lines as plain text below it and no other
 heading inside it, so a folded view shows one line per call. Before you write a call, read the "calls.md" section
 of `references/dispatch-contract.md` in this skill's directory and
-follow its layout. A goal
+follow its layout; a take's `Source:` line ends `, over <the options it
+beat>`. Outside a dispatch, the landing ask also lists your takes by
+heading and `Source:` line. A goal
 sentence is a sentence of the epic's or the story's description (its
 story sentence or its why) or of its acceptance, as the story tracker
 holds it.

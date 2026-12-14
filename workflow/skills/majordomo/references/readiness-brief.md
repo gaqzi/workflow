@@ -17,8 +17,12 @@ not ready; the report names the mechanism, the decision id or tenet
 number, and that decision's or tenet's sentence it clashes with. For a bead that is not
 ready it names what is missing (the `triage` label, the missing why,
 the missing acceptance, the open behaviour, or the clash, named), and
-returns in the same report its suggested questions and acceptance
-for the human.
+returns in the same report its suggested acceptance for the human,
+each take written in, with the remaining questions beside it. The
+brief carries word for word the "Decisions" paragraph that begins
+"Before any other point reaches the user" as its test for each open
+point, Calls taken meaning its report, and the kept list pasted in; a
+conflict is a question naming both sources.
 
 A bead that is not ready is not started. Relay what is missing and the
 worker's suggestions, and offer a story-definition interview on it,

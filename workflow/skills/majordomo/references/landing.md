@@ -14,7 +14,9 @@ back to that worker, with your why, in the brief or follow-up that
 answers it; its return lists it in that layout, and you write no
 separate copy. A coordinated dispatch's calls are in its ledger. The landing
 summary quotes each call no rule settled from those returns and that
-ledger, with all its lines, and gives the count of the rest. The landing yes covers the calls
+ledger, with all its lines, names each take once, by heading and
+`Source:` line, also when a return carries it, and gives the
+count of the rest. The landing yes covers the calls
 shown, and still lands when the human overrules one with it: you file
 the follow-up. A call never shown at landing keeps the need for the
 human's agreement at close-out.
@@ -30,7 +32,7 @@ require; a fix still inferred keeps its bead open past the merge until
 the next real use of that prompt or path shows it, and the summary
 says so. Either way, say how the fix gets confirmed (which
 run, prompt or path), and say plainly when that check is the human's
-to do rather than a script's or an eval's.
+to do.
 
 A `workflow:worker` that ran with worktree isolation cannot reach the
 main checkout, so you land its branch yourself, once landing is
@@ -45,7 +47,7 @@ worktree, resolve any conflict, run the project's test command there,
 and fold any resolution or fix into its commit, which the landing's
 go-ahead still covers, or abort the rebase and report what it
 could not resolve. Ask the user nothing for it: the branch is
-unpushed, so the rebase rewrites nothing anyone else holds. Once main
+unpushed. Once main
 has not moved or the worker reports the suite passing, fast-forward
 merge the branch into main; when resolving changed the commit's
 content, your landing report says so and names the file. If the

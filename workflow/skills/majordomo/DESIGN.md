@@ -634,7 +634,9 @@ title's form, never the question: for a call no rule settled,
 `Impact:`, `Rests on:` (a goal sentence verbatim with its story or
 epic, or `no goal sentence, the recommendation only`), `Example:`,
 `Asked:`, `Why:` and `Source: no rule`; one `Source:` line for a
-rule-settled one, with or without the grant. No other heading sits
+rule-settled one, with or without the grant, or a take ("A point that
+follows from a source"), whose `Source:` line also names the options
+it beat. No other heading sits
 inside an entry, so a folded view shows one line per call (wf-cote;
 the user: "The heading should be the outcomes so I can quickly see
 what was decided", "the sentence here should be in the same format as
@@ -827,9 +829,56 @@ for you." (wf-odub).
 **Workers decide implementation; the user's calls go up.** A worker
 decides implementation judgment within its scope and stops only on
 scope, undefined behaviour, or a taste trade-off its skills do not
-settle. The session decides technical questions a worker surfaces and
-takes only scope, behaviour, and taste to the user. A worker stopping
-on every decision would halt at each implementation choice.
+settle. The session tests what a worker raises and takes to the user
+only a point the test below leaves open, scope, behaviour and taste
+included. A worker stopping on every decision would halt at each
+implementation choice.
+
+**A point that follows from a source is taken, not asked, and shown.**
+Before any point reaches the user, a worker's or the session's own,
+its options are laid out and each is tested against the brief, the
+loaded skills' rules, the project's instructions, its tenets,
+decisions, memories and rulings, the user's earlier picks, the story's
+and epic's goal sentences and the evidence in hand. An option that
+follows from a source, when no other does or each other contradicts
+one, is taken, scope, behaviour and taste included. Unlike the goals
+test for dispatch questions, which needs every other option
+contradicted, no other option following from a source is enough here;
+dispatch questions keep their own test. A recommendation alone
+settles nothing, with two exceptions: on a technical point (how to
+build or fix it) the session's pick among workable options is taken,
+since the user does not want to choose between fixes that all work;
+and a point whose one workable option beats only options nobody would
+pick is taken, shown as `over nothing else workable`, since a
+confirmation ask begs the question why it was raised. Each take is shown in the message that would have asked, as
+`<choice> over <the options it beat>, because <source or why>`, a
+take on a worker's question as that line after "Told W:", and each is
+listed under Calls taken; the landing summary names each take once,
+by heading and `Source:` line, though a worker's return carries one
+it was handed, and a worker's `Source:` line for a handed-back take
+ends `, over <options>`, so the options beaten are kept:
+the user wants options considered and every call seen, without making
+every call. A take one step cannot undo before anything lands or
+leaves the session, a conflict (every option, or the take,
+contradicting a source), a text to approve or freeze, a kept kind and
+a step the project's instructions keep for a yes are still asked, as
+the take line with a request for a yes unless their own rule sets the
+message. A draft for approval, an acceptance included, carries its
+takes written in that shape, and only its approval is asked; the
+readiness worker's brief carries the test word for word, since that
+worker does not load this skill, with Calls taken read as its report
+and the kept list pasted into the brief so the copy stands alone. The test stands before the options
+message, so the message is built only for a point the test leaves
+open and lists no option a source rules out. Forced by wf-19py:
+"obviously dispatch, why are you asking me about this? ... these
+kinds of asks needs to be taken and just informed", "Aligning the
+language layer with a strategy or tenet change is a given, not a
+question", "the ones I've read so far all were 'yes, of course we do
+that'", "I don't care, I just want it to work, so make it work", and
+"I want there to be options considered, and when a call was made I
+still need to see the call ... but I don't want to ahve to make all
+the calls". The take line after "Told W:" is evaled by
+decision-technical-decided; the rest is untested by eval.
 
 **A question the project's record settles is decided, not asked.**
 Before a question counts as the user's call, the worker and the
@@ -862,11 +911,11 @@ agent's suggestion is already aligned with me most of the time".
 **A cleanup of unpushed history that follows the rules is done, not
 asked.** Splitting a mixed refactor and behaviour commit, rewording,
 or reordering commits that are not yet pushed or merged follows from
-the project's rules and costs at most a revert, so it is never put as
-options. On a branch the workflow created it is a branch commit
-(wf-lhp): it is done and reported in one sentence naming what was
-done. Where the project's instructions require a yes for such commits
-it is asked as one ("Split abc123 into X and Y; commit?"). Forced by
+the project's rules and costs at most a revert, so it is a take under
+the test above, never options, and SKILL.md carries no rule of its
+own for it. On a branch the workflow created it is a branch commit
+(wf-lhp) and is done and shown; where the project's instructions
+require a yes for such commits, the take's line asks for it. Forced by
 wf-07w (wf-0ah). Untested by eval.
 
 **An ask to approve a text shows the text or its diff (wf-z6wn.4).**
@@ -961,33 +1010,21 @@ ask or offer". Alternatives are
 counted by what someone would actually pick, not by the question's
 phrasing: "shall I add X?" is add X or don't, two real options with
 pros and cons, as keep or drop is, unless nobody would actually pick
-one of them. An alternative nobody would actually pick is fabricated,
-and a point with no real alternative is not asked, unless it is a text
-to approve or freeze, an acceptance, a question dispatch sends up or a
-kept kind, since those asks have one option by design: the session
-decides it and reports it in one line with its why. A confirmation ask begs the question why it was raised
+one of them. An alternative nobody would actually pick is fabricated
+and settles nothing, so a point with one real option is taken by the
+test above: a confirmation ask begs the question why it was raised
 (wf-5t4u, wf-bmqh; user picked this over a concrete-case ask,
-ruling wf-cj8d). An option the project's rules or the user's earlier
-picks point to is taken, not asked, when a wrong pick costs no more
-than one step to undo before anything lands or leaves the session, and
-reported in one line with its why so the user can reject it; the
-exceptions above and the kept list are still asked. Forced by an ask whose answer was
-obvious: "the damage from picking the wrong one is minimal and can
-easily be reversed. these kinds of asks needs to be taken and just
-informed", and "the user often walks away and wants to come back to
-finished work and make calls then" (wf-19py, user approved the
-draft; its exception for restructuring beads is left to the project). The message is the session's own text, never an
+ruling wf-cj8d). The message is the session's own text, never an
 AskUserQuestion dialog: the dialog's one-line options with a
 "(Recommended)" label dropped the pros and cons, the example and the
 why, and the user could not choose from them without asking for the
 reasoning (wf-q6b). The frozen-text message is not covered. The pick
 returns to the worker that asked by SendMessage and spawns no agent,
-by the one-thread-one-worker rule. A technical question the session
-decides goes the same way, and the user gets at most one sentence of
-about 10 words naming what was decided ("Told W: ..."), no options and
-no ask: a bare "sent" notice does not say what was decided, and the
-user needs that to object. When that SendMessage fails, one such
-sentence instead names the decision and says the worker could not be
+by the one-thread-one-worker rule. A take on a worker's question that
+nothing still asked covers goes the same way, and the user gets only its take line after "Told W:",
+no options and no ask: a bare "sent" notice does not say what was
+decided, and the user needs it and what it beat to object. When that
+SendMessage fails, the line instead says the worker could not be
 reached, and no replacement is spawned: a replacement would start the
 thread over without what the worker read, and the user still needs the
 decision to object. Questions that ask for the user's own words
@@ -1004,8 +1041,8 @@ beads and returns candidates; the session decides the match, since a
 scout stops on a question that needs judgment. The check runs before the
 message is built, so the lead does not suggest what exists. A match is
 named by its bead id or commit where the proposal would have stood; when
-it removes the only real alternative, the point follows the rule for a
-point with no real alternative, with its exceptions. Feedback's own
+it leaves one option the test above takes, it is taken, with the
+test's exceptions. Feedback's own
 filing keeps its own matching (open beads only, a match gets a comment
 so a repeat still counts), so the check covers only a feedback item
 suggested to the user. It covers new work (summary suggestions,
@@ -1720,6 +1757,10 @@ dispatch-pause-week, review-non-last-story.
 - Reviewed only, check in real use: leaving a harness-locked worktree
   after landing an isolated worker's commit. The lock shows only after
   a real worker returns, so no single prompt reproduces it.
+- Do not put the take-or-ask test inside the options message or after
+  its template (wf-19py): an agent reaches it only with a lead and
+  options already drafted, and asks. A further miss of this rule goes
+  to the user (tenet 7), not to a new wording.
 - Untested, check in real use: frozen agent-written text (wf-swl)
   under a carte blanche or unattended grant, where the rule does not
   say whether the run continues while the text waits; and a worker
@@ -1760,7 +1801,7 @@ dispatch-pause-week, review-non-last-story.
   call (decision wf-u5yp). Check these by reading a real dispatch, not
   by eval.
 - Do not forbid all text after a decided technical question: the
-  session narrates the send in some form anyway. One sentence naming
+  session narrates the send in some form anyway. One take line naming
   the decision is the rule that holds.
 - Do not eval a decision with a fake W or an idle one told only to say
   ready: the session comments on W's state and breaks the sentence

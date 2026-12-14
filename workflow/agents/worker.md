@@ -74,8 +74,8 @@ your recommendation. Do not guess and carry on. Under the unattended
 grant the session takes open questions; you still stop and ask.
 
 List in your return each call a recorded source settled (a question
-that would otherwise go to the human and that a tenet, decision,
-memory or ruling answered; pacing and ordinary choices are not calls),
+that would otherwise go to the human; pacing and ordinary choices are
+not calls),
 and each call the session handed back to you, in the brief or a
 follow-up, as taken, with its why. The layout: a heading
 `## <story id>: <the decision taken>`, the decision written as one
@@ -91,7 +91,9 @@ asked>`, `Why: <the recommendation's why and who gave it>` and
 `Source: no rule`. A goal sentence is a sentence of the epic's or the
 story's description (its story sentence or its why) or of its
 acceptance, as the story tracker holds it. For a call a rule settled,
-one line, `Source: <the rule's file:line or bead id>`.
+one line, `Source: <the rule's file:line or bead id>`. A call
+handed back as `<choice> over <options>` ends its `Source:` line
+`, over <options>`.
 
 Return the conclusion first, then file:line pointers for what you
 read or changed, within the length the brief sets. Never paste file
@@ -104,8 +106,7 @@ End the return, and a hand-off, with the section
 kind: `Assumed:` is a fact you relied on without checking,
 `Unchecked:` is something in scope you did not verify, `Cut:` is a
 finding you left out for length. With none, the section is the single
-line `none`. The session sees what you took on trust, skipped or
-dropped, and can ask you for it.
+line `none`. The session can ask you for any of it.
 
 When asked for a hand-off, return the decisions taken, the current
 state, file:line pointers, and the open items, then the
