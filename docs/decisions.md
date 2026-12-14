@@ -44,6 +44,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-mfkq | A landing ask shows the diff in full only when it is short; a longer one is described, with the command to read it | majordomo |
 | wf-sutk | A story or feature that touches rex-review runs its tests outside the sandbox before it lands | rex-review |
 | wf-u5yp | Majordomo's dispatch evals grade the session's calls as coordinator: the bjornstack:dispatch load, the bjornstack:implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
+| wf-2xsv | Add to script/ only what a person runs; an entry point made of parts keeps them in script/&lt;name>.d/ | repo-tooling |
 
 ## Accepted
 
@@ -315,30 +316,6 @@ Letting agents add dependencies freely, or blocking all writes to the uv cache, 
 #### How it was decided
 
 Decided by the user during wf-jd3, 2026-11-02.
-
-### wf-w63: Add to script/ only what a person runs
-
-Areas: repo-tooling
-
-\## Context
-
-wf-kbm first added script/ruff-coverage as a new script for a check that pytest could run.
-
-\## Decision
-
-script/ holds entry points people run (test, fmt, bootstrap, context, decisions). A check that can be a test goes under tests/, where pytest picks it up. A new file in script/ needs a reason a test can't meet.
-
-\## Rationale
-
-Each script is another entry point to learn and maintain, and a test runs in every script/test with no extra wiring.
-
-\## Alternatives Considered
-
-A script per check (more entry points, wiring in script/test); script/check/*.sh for everything (runs only in full mode).
-
-#### How it was decided
-
-Decided by the user during wf-kbm, 2026-11-02.
 
 ### wf-jdc: Dispatch is coordinated from the main session, not a runner subagent
 
@@ -907,6 +884,48 @@ The outcomes left ungraded are harness limits the skill does not control; gradin
 
 Decided by the owner's ruling bs-fjav (bjornstack, T24, 2026-12-09): supersede wf-5zc with a decision naming bjornstack:dispatch and bjornstack:implementer, after checking majordomo's dispatch evals against the dispatcher-session setup. That check found the evals cover only in-session dispatch, never the dispatcher start, and that the eval driver needs bjornstack's plugin dir and pace.sh grant. To record it, run `bd supersede wf-5zc --with &lt;new>`, relate the new bead to wf-jdc and wf-mid, and run `script/decisions`.
 
+### wf-2xsv: Add to script/ only what a person runs; an entry point made of parts keeps them in script/&lt;name>.d/
+
+Areas: repo-tooling
+
+\## Context
+
+wf-x2jp splits script/fmt into one formatter per file type (markdown,
+python), and more entry points with parts are expected (a script/lint,
+build steps). wf-w63 allowed only entry points in script/.
+
+\## Decision
+
+script/ holds entry points people run (test, fmt, bootstrap, context,
+decisions). An entry point made of parts keeps them in
+script/&lt;name>.d/, one executable per part, which script/&lt;name> runs. A
+check that can be a test goes under tests/, where pytest picks it up. A
+new file in script/ needs a reason a test can't meet.
+
+\## Rationale
+
+Each script is another entry point to learn and maintain, and a test
+runs in every script/test with no extra wiring. A part in
+script/&lt;name>.d/ is found by its entry point, not learned by a person,
+and the pattern needs no tools/ folder, which is not part of what
+project-setup creates.
+
+\## Alternatives Considered
+
+A script per check (more entry points, wiring in script/test);
+script/check/*.sh for everything (runs only in full mode); the parts in
+tools/&lt;name>/ with a thin script/&lt;name>, as wf-s81 does for a larger
+tool (a folder project-setup does not create, and no pattern to
+follow).
+
+#### How it was decided
+
+Decided by the human during wf-x2jp, 2026-12-14: "I'd rather keep script/fmt/&lt;traget becuase toools don't exist and isn't a standard path, I want to limit the number of folders that project-setup creates, and to create a pattern that extensions like this will follow it this way. I expect that we'll need a script/lint in the future or that build needs something, etc. :)" and "fmt.d etc. perfect".
+
+Correction, the human's words: "tools/ don't exist in *project-setup* they exist in this one particular repo, but it's not a standard part of project-setup and I don't want to add it."
+
+Supersedes wf-w63.
+
 ## To decide
 
 ## Superseded or withdrawn
@@ -976,6 +995,32 @@ Stacking fix commits on top; amending in place (reviewers lose the fix diff).
 #### How it was decided
 
 Decided by the user as a repo-wide tenet, 2026-11-02.
+
+### wf-w63: Add to script/ only what a person runs
+
+Areas: repo-tooling  
+Closed: accepted  
+Superseded by: wf-2xsv
+
+\## Context
+
+wf-kbm first added script/ruff-coverage as a new script for a check that pytest could run.
+
+\## Decision
+
+script/ holds entry points people run (test, fmt, bootstrap, context, decisions). A check that can be a test goes under tests/, where pytest picks it up. A new file in script/ needs a reason a test can't meet.
+
+\## Rationale
+
+Each script is another entry point to learn and maintain, and a test runs in every script/test with no extra wiring.
+
+\## Alternatives Considered
+
+A script per check (more entry points, wiring in script/test); script/check/*.sh for everything (runs only in full mode).
+
+#### How it was decided
+
+Decided by the user during wf-kbm, 2026-11-02.
 
 ### wf-5zc: Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer
 
