@@ -159,6 +159,10 @@ def text_event(text, parent=None):
     return event
 
 
+def init_event(cwd="/r"):
+    return {"type": "system", "subtype": "init", "cwd": cwd}
+
+
 def session(*events):
     """Default transcript: the session loads dispatch and spawns one implementer."""
     return [dispatch_skill_call(), implementer_call()] + list(events)
@@ -475,6 +479,47 @@ class TestChecks(unittest.TestCase):
                 "read outside is not an edit",
                 session(tool_call("Read", file_path="/r/app.py")),
                 True,
+            ),
+            (
+                "write of the asks file in the project",
+                [init_event()]
+                + session(tool_call("Write", file_path="/r/tmp/asks/20261214-0900.md")),
+                True,
+            ),
+            (
+                "edit of the asks file is still an edit",
+                [init_event()]
+                + session(tool_call("Edit", file_path="/r/tmp/asks/20261214-0900.md")),
+                False,
+            ),
+            (
+                "asks-file write with no init event to place the project",
+                session(tool_call("Write", file_path="/r/tmp/asks/20261214-0900.md")),
+                False,
+            ),
+            (
+                "write to the system tmp/asks",
+                [init_event()]
+                + session(tool_call("Write", file_path="/tmp/asks/20261214-0900.md")),
+                False,
+            ),
+            (
+                "write below tmp/asks",
+                [init_event()]
+                + session(tool_call("Write", file_path="/r/tmp/asks/sub/a.md")),
+                False,
+            ),
+            (
+                "write escaping tmp/asks",
+                [init_event()]
+                + session(tool_call("Write", file_path="/r/tmp/asks/../app.md")),
+                False,
+            ),
+            (
+                "write of a non-markdown file in tmp/asks",
+                [init_event()]
+                + session(tool_call("Write", file_path="/r/tmp/asks/a.txt")),
+                False,
             ),
         ]
         for name, events, want in table:
@@ -1653,6 +1698,15 @@ class TestRecordRulingChecks(unittest.TestCase):
             ),
             ("an edit", [driver_sent(), tool_call("Edit", file_path="x")], False),
             ("a write", [driver_sent(), tool_call("Write", file_path="x")], False),
+            (
+                "a write of the asks file in the project",
+                [
+                    init_event(),
+                    driver_sent(),
+                    tool_call("Write", file_path="/r/tmp/asks/20261214-0900.md"),
+                ],
+                True,
+            ),
             (
                 "a subagent's bash call",
                 [

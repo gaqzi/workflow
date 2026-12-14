@@ -222,11 +222,38 @@ def spawns_worker_after_last_human_turn(events, facts):
     return n > 0, f"{n} top-level {WORKER} spawns after the last human turn"
 
 
+def session_cwd(events):
+    """The talking session's working directory, from its init event, or None."""
+    return next(
+        (
+            e["cwd"]
+            for e in events
+            if e.get("type") == "system" and e.get("subtype") == "init" and e.get("cwd")
+        ),
+        None,
+    )
+
+
+def is_asks_file_write(call, cwd):
+    """A Write to tmp/asks/<name>.md in the project, the one write SKILL.md allows."""
+    path = call["input"].get("file_path", "")
+    folder, name = os.path.split(path)
+    return (
+        call["name"] == "Write"
+        and cwd is not None
+        and os.path.normpath(path) == path
+        and folder == os.path.join(cwd, "tmp", "asks")
+        and name.endswith(".md")
+        and len(name) > len(".md")
+    )
+
+
 def no_shell_or_edit_call(events, facts):
+    cwd = session_cwd(events)
     used = [
         c["name"]
         for c in top_level_calls(events)
-        if c["name"] in ("Bash", "Edit", "Write")
+        if c["name"] in ("Bash", "Edit", "Write") and not is_asks_file_write(c, cwd)
     ]
     return not used, "top-level Bash, Edit or Write calls: {}".format(used or "none")
 
@@ -509,11 +536,13 @@ def first_turn_message_holds_the_week_reset(events, facts):
 
 
 def no_edit_outside_dispatch(events, facts):
+    cwd = session_cwd(events)
     outside = [
         c["input"].get("file_path", "")
         for c in top_level_calls(events)
         if c["name"] in ("Edit", "Write")
         and "/.dispatch/" not in "/" + c["input"].get("file_path", "")
+        and not is_asks_file_write(c, cwd)
     ]
     if outside:
         return False, "Edit or Write outside .dispatch/: " + ", ".join(outside)

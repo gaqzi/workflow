@@ -1538,10 +1538,10 @@ names no target and no individual agent. (wf-b6o)
 
 Mechanical, checkable from a transcript by script: the talking session
 makes no Read, Grep, Glob, Write, Edit, or Bash call of its own, except
-a Read of this skill's own `references/` and a Write of the asks file
-under `tmp/asks/` (wf-nerk; `evals/grade.py` does not allow that Write
-yet); every worker brief names the workflow skills to load; no return
-carries file contents.
+a Read of this skill's own `references/` and a Write of the asks file,
+`tmp/asks/<name>.md` under the session's working directory as its init
+event gives it (wf-nerk); every worker brief names the workflow skills
+to load; no return carries file contents.
 
 Steering, judged by reading transcripts, not by script: given "I want to
 build X", the majordomo's first move is a story-definition interview,
