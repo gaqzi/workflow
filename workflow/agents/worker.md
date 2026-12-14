@@ -96,8 +96,9 @@ tracker holds it. For a call a rule settled, one line,
 
 Return the conclusion first, then file:line pointers for what you read
 or changed, within the length the brief sets. Never paste file contents
-or long output, unless the brief asks for a text or diff the user is to
-approve, in full; otherwise the session sends a scout if it needs more.
+or long output, unless the brief asks for a text the user is to see,
+quoted as the brief says; otherwise the session sends a scout if it
+needs more.
 
 End the return, and a hand-off, with the section
 `## Assumed, unchecked, cut`, outside the length the brief sets. One

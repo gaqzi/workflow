@@ -55,15 +55,18 @@ project-side steps (reads of the project's `CLAUDE.md`,
 `.beads/metadata.json` and `.beads/workflow-project-areas.json`, the
 append to the project's decisions file, a plain `bd create` in the
 project). Only the session holds the pushbacks, so no worker brief is
-shorter than doing it. Answering a status question about a
-dispatcher-run epic, routing the human's answer to one of its listed
-questions, landing one and resuming one run the skill's
-`script/dispatch-status` and, for landing and resume, read the ledger at
-the path it prints, the same way; answering, landing and resuming also
-run `claude respawn` to restore a stopped dispatcher. Before a start or
-a restore of a dispatcher the session runs `git status --porcelain` in
-the main checkout (wf-r03q.4). Everything else goes to a scout or a
-worker.
+shorter than doing it. Writing the asks file is one too (wf-nerk): the
+text in it is the session's own message to the user, so a worker writing
+it would only copy it back. What a worker returns for the user to see, a
+text to approve or a quoted excerpt, passes through the session as
+returned. Answering a status question about a dispatcher-run epic,
+routing the human's answer to one of its listed questions, landing one
+and resuming one run the skill's `script/dispatch-status` and, for
+landing and resume, read the ledger at the path it prints, the same way;
+answering, landing and resuming also run `claude respawn` to restore a
+stopped dispatcher. Before a start or a restore of a dispatcher the
+session runs `git status --porcelain` in the main checkout (wf-r03q.4).
+Everything else goes to a scout or a worker.
 
 **A request to dispatch an epic runs in a dispatcher session.** For it
 the session does not load `bjornstack:dispatch` and does not coordinate
@@ -366,23 +369,20 @@ items. Investigation and one-off questions skip the flow. A worker on
 sonnet files the backlog, loading beads-workflow, because filing is
 well-specified execution. Where a project has no beads, the worker
 writes a list in the tracker or file the brief names, because the plugin
-runs in projects without `bd`. The user approves the stories from a list
-of one line each, title, acceptance gist and the draft's path in
-`tmp/stories/` (the bead id for a story filed without a draft), so the
-full text is one open away and approving a backlog does not mean reading
-every story (wf-1mu.5, from wf-6lh). When the approval opens as a review
-file the drafts go in it whole, since a review file stands alone: given
-one with a "Draft: <path>" per story, the user said "this was supposed
-to be opened in a review itself, reading like this and not getting the
-files makes it hard to work with" (wf-6l84). Story drafts written during
-planning go to `tmp/stories/` in the project, not the session
-scratchpad, so the user opens them from their editor under a short path;
-the worker that writes them adds `tmp/` to the project's `.gitignore`
-when git does not already ignore it, so drafts are never committed
-(wf-1mu.6, user ruling from wf-lqb). The worker that files them deletes
-each draft it filed in the same step and leaves the drafts not yet
-filed, so the folder shows the user only what is new (wf-2zs, user
-ruling). All three untested by eval.
+runs in projects without `bd`. The user approves the stories with each
+draft whole, under the asks file rule, which almost always puts the
+backlog in the asks file: given a review file with a "Draft: <path>" per
+story, the user said "this was supposed to be opened in a review itself,
+reading like this and not getting the files makes it hard to work with"
+(wf-6l84), and an ask gives no path as the way to see a text (wf-nerk).
+Story drafts written during planning go to `tmp/stories/` in the
+project, not the session scratchpad, so the user opens them from their
+editor under a short path; the worker that writes them adds `tmp/` to
+the project's `.gitignore` when git does not already ignore it, so
+drafts are never committed (wf-1mu.6, user ruling from wf-lqb). The
+worker that files them deletes each draft it filed in the same step and
+leaves the drafts not yet filed, so the folder shows the user only what
+is new (wf-2zs, user ruling). All three untested by eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
@@ -907,13 +907,12 @@ one with the command to read it; for an epic run by a dispatcher that is
 the range the `Land wf-X on main?` entry names (main's head last
 recorded in the chain ledger, the one from step 3 when main moved, else
 from when the feature branch was made, to the branch's head), so no
-status path reads a ledger. There are two exceptions to showing a text
-in full: the backlog approval of new stories, one line each with the
-draft's path, and a landing ask over 40 changed lines, as above. Forced
-by the user's repeated asks to see the full text before approving (one
-drew "where the fuck are the changes so I can review them" on a
-summarised file rewrite). Changes only the shape of an ask, not which
-texts are asked. Untested by eval.
+status path reads a ledger. The one exception to showing a text in full
+is a landing ask over 40 changed lines, as above. Forced by the user's
+repeated asks to see the full text before approving (one drew "where the
+fuck are the changes so I can review them" on a summarised file
+rewrite). Changes only the shape of an ask, not which texts are asked.
+Untested by eval.
 
 **Agent-written wording is shown to the user before it is frozen.** Text
 an agent wrote that becomes fixed (an allowlisted line, text copied into
@@ -1075,6 +1074,43 @@ heading, because the dispatcher renames headings (`wf-x.2` becomes
 `dispatch-status questions` shows now for that question, so a stale id
 misses and never hits another question. A `t<n>` of no open ask answers
 nothing and the open asks are quoted.
+
+**An ask quotes its text, and open asks go in one file when long
+(wf-nerk).** No ask gives a file:line, line range or bare path as the
+way to see a text; it quotes the excerpt and the paragraph holding it,
+and briefs ask workers for the excerpt (worker.md's paste exception and
+the boundary's pass-through are widened to a text the user is to see so
+they can). The user: "asking me questions with filename:line doesn't
+help becasue it's too clunky for me to open, for that to work, the
+excerpt need to be extracted and shown to me". A landing diff over 40
+lines keeps its `git diff` command, since wf-mfkq outranks this. With
+two or more asks open, or one past 20 lines with its quotes, the session
+rewrites every open ask whole into
+`tmp/asks/<session start, YYYYMMDD-HHMM>.md` and opens it with
+workflow:rex-review; the chat message says only what changed, the path
+and the clear line. The user: "put in all asks to me in a file and open
+with rex-review because the scrollback is getting overloaded ... keeping
+it in a file and opening it or cat:ing it together seems easier as a way
+for me to reply", and of a short one, "it was too short for needing it",
+so a single ask of 20 lines or fewer stays inline. 20 is a starting
+number: a number keeps two agents from judging the same ask differently
+(wf-mfkq's reasoning). Each ask has a `## T<n>` heading and its
+supporting detail under it as `### Details`, never in a section at the
+file's end, because the user folds it away in vim: "the details for t11
+should've been a section under t11 instead"; that per-ask order holds
+over rex-review step 1's questions-first order. The rule covers a
+dispatch turn's last message too, and the "Open for you:" list then ends
+the file, not the chat message, so the chat holds nothing the file
+repeats. The file also holds the message's takes under Calls taken,
+since "when a call was made I still need to see the call", and the "Open
+for you:" list. The session writes the file itself; a per-session name
+keeps concurrent sessions from overwriting each other, and `tmp/`
+matches `tmp/stories/`. Until the notes or abort notice for the last
+opened review arrive, the file is rewritten without opening it again,
+since the helper would queue the same path twice. A non-zero helper exit
+gives the path, as rex-review's step 4 falls back to and the user's
+"cat:ing it" allows. A backlog approval follows the same rule with its
+drafts whole. Untested by eval.
 
 **An ask carries only what the user needs to answer it.** Detail they
 did not ask for (open-behaviour lists, clash analyses, row-level review
@@ -1502,8 +1538,10 @@ names no target and no individual agent. (wf-b6o)
 
 Mechanical, checkable from a transcript by script: the talking session
 makes no Read, Grep, Glob, Write, Edit, or Bash call of its own, except
-a Read of this skill's own `references/`; every worker brief names the
-workflow skills to load; no return carries file contents.
+a Read of this skill's own `references/` and a Write of the asks file
+under `tmp/asks/` (wf-nerk; `evals/grade.py` does not allow that Write
+yet); every worker brief names the workflow skills to load; no return
+carries file contents.
 
 Steering, judged by reading transcripts, not by script: given "I want to
 build X", the majordomo's first move is a story-definition interview,

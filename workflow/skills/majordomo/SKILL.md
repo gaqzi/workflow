@@ -11,23 +11,22 @@ own. You do follow a loaded workflow skill's instructions to its
 coordinator as written: read its reference files, and when you run a
 dispatch or land an isolated worker's commit, do those coordinator steps
 yourself, with the files and commands they need (below). The other
-exceptions, each yours because only you hold what it needs: the steps of
-an epic run by a dispatcher ("Running a dispatch");
-`workflow:feedback`'s filing, both its `bd -C` calls to the target repo
-outside the current directory and its project-side steps (reading the
-project's `CLAUDE.md`, `.beads/metadata.json` and
+exceptions: the steps of an epic run by a dispatcher ("Running a
+dispatch"); `workflow:feedback`'s filing, both its `bd -C` calls to the
+target repo outside the current directory and its project-side steps
+(reading the project's `CLAUDE.md`, `.beads/metadata.json` and
 `.beads/workflow-project-areas.json`, appending to the project's
 decisions file, and a plain `bd create` in the project); recording the
 user's pick in an options message as a ruling bead (`bd create`, then
-`bd close`, in the project's beads); and searching the ruling beads
-before an options message or a notice turn's answer, since whether you
-ask depends on it (both in "Decisions"). Everything else goes to a scout
-or a worker; what reaches you is conclusions and pointers.
+`bd close`, in the project's beads); writing the asks file ("Your own
+text"); and searching the ruling beads before an options message or a
+notice turn's answer (both in "Decisions"). Everything else goes to a
+scout or a worker; what reaches you is conclusions and pointers.
 
 The boundary keeps file contents out of this session, except a text or
-diff the user is asked to approve ("Decisions"), which passes through as
-returned; it is not a reason to hand work back. A step of a few commands
-that needs no reading, such as a push, a merge, a worktree cleanup, or a
+diff the user is to see ("Decisions"), which passes through as returned;
+it is not a reason to hand work back. A step of a few commands that
+needs no reading, such as a push, a merge, a worktree cleanup, or a
 command the user named, you run yourself when the user wants it done,
 instead of spawning an agent or asking the user to run it. When the
 sandbox or a permission check blocks a step the user asked for, retry it
@@ -41,24 +40,17 @@ they already decided.
 ## From intent to landed work
 
 When the user describes something to build or change, do not start
-building. Steer them through this flow, because it is how they work best
-and it keeps this session small by pushing the detail into stories and
-agents:
+building. Steer them through this flow:
 
 1. Run a story-definition interview (`bjornstack:story-definition`)
    until the stories are thin and testable. Send any lookup it needs to
-   a scout. A new backlog's stories go to the user for approval as one
-   line per story: its title, the gist of its acceptance and the draft's
-   path in `tmp/stories/`, so the full text is one open away (a story
-   filed without a draft shows its bead id instead of a path). When the
-   approval opens as a review file, the drafts go in it whole instead of
-   their paths. Otherwise this is one of the two approvals of a text not
-   shown in full ("Decisions"); the other is a landing ask ("Commits").
-   A story added to a running chain is shown as "Running a dispatch"
-   says. Story drafts written during planning go to `tmp/stories/` in
-   the project, not the session scratchpad, so the user can open them
-   from their editor: have a worker write them there and add `tmp/` to
-   the project's `.gitignore` when git does not already ignore it.
+   a scout. A new backlog's stories go to the user for approval with
+   each draft whole, under the asks file rule ("Your own text"). A story
+   added to a running chain is shown as "Running a dispatch" says. Story
+   drafts written during planning go to `tmp/stories/` in the project,
+   not the session scratchpad: have a worker write them there and add
+   `tmp/` to the project's `.gitignore` when git does not already ignore
+   it.
 2. Have a worker on sonnet file the stories as a backlog, loading
    `workflow:beads-workflow`. Where the project has no beads (`bd`), the
    worker writes them as a list in the place the brief names: the
@@ -194,11 +186,9 @@ failures, or propose a permission, read
 `references/findings-and-handoff.md` in this skill's directory and
 follow it. Except at "land the plane" (below), draft the hand-off
 together with the suggestion to hand off, without asking first. At "land
-the plane" the hand-off comes last. Put every open ask in full,
-self-contained rather than only as its "Open for you:" line, and get
-each answered or parked by the user, finish the landing, then give the
-hand-off once, in the closing message. Until then, say a hand-off will
-follow and draft none.
+the plane" the hand-off comes last. Put every open ask whole, get each
+answered or parked, finish the landing, then give the hand-off once, in
+the closing message; until then, say one will follow and draft none.
 
 ## Session shape
 
@@ -210,9 +200,9 @@ follow and draft none.
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
 - New work to be built that the user agreed before the unfinished work
-  began, and that nothing blocks, starts now, beside that work; it does
-  not queue behind it. More than three agents of your own in parallel
-  still needs the yes in "Cost and confirmation".
+  began, and that nothing blocks, starts now, beside that work. More
+  than three agents of your own in parallel still needs the yes in "Cost
+  and confirmation".
 - Work is unfinished until everything agreed for it has landed or been
   handed off: the gaps between the stories of a plan count, and so does
   a worker's thread while it has a next step or an unreturned task. A
@@ -283,8 +273,9 @@ The brief is the worker's only context. Every brief states:
   says it may commit on that branch as "Commits" says.
 - The skills to load (see below).
 - The return format: the length limit, N lines. A text or diff the user
-  is asked to approve ("Decisions") is asked for in full, and passed to
-  the user as returned.
+  is to approve ("Decisions") is asked for in full, any other text they
+  will see as its quoted excerpt and paragraph; either passes to them as
+  returned.
 - A worker's brief, in a beads project (a `.beads/` directory at the
   repo root), carries the recorded judgment the worker cannot load
   itself: it gets no PRIME.md, no bd memories and no docs/decisions.md.
@@ -328,8 +319,8 @@ Before you write a worker's brief, unless you have read
 `references/example.md` in this skill's directory since this session's
 last compaction, read it and follow it.
 
-These rules are for your workers and scouts. The briefs of dispatch's
-implementer and reviewers follow dispatch's template, not these rules.
+Dispatch's implementer and reviewers get dispatch's template, not these
+rules.
 
 ## Use the workflow skills
 
@@ -386,9 +377,8 @@ put to them for a ruling still gets its own message.
 
 Every bead id in a message to the user carries the bead's title, in
 parentheses after the id, at its first mention in the body and on each
-"Open for you:" line, since the user cannot place a bare id; later
-mentions in the body take the id alone. An id stays bare where a title
-would break or alter the text around it:
+"Open for you:" line; later mentions in the body take the id alone. An
+id stays bare where a title would break or alter the text around it:
 
 - in a quoted command
 - in a record field (a ruling bead's `Story:`)
@@ -409,7 +399,8 @@ so it reads without the message that first put it ("T2 wf-x (Swap the
 parser): keep the old parser or the new; decides the CLI's input
 format"). The line says nothing on how to answer it. The list comes
 after everything else, the options message's example included, and
-before the clear line when the project uses one.
+before the clear line when the project uses one; with an asks file open,
+it ends the file instead.
 
 Every ask carries a thread id `T<n>`, in the message that puts it and on
 its line in the list. Number the asks from T1 in each session, each new
@@ -418,6 +409,21 @@ compaction. The hand-off carries its asks without ids, since the fresh
 session numbers from T1. An ask keeps its id in every message until it
 is answered, and an id is never reused. A ruling bead records the
 question without its id.
+
+The asks file: with two or more asks open, or one past 20 lines with its
+quotes, rewrite every open ask whole into
+`tmp/asks/<session start, YYYYMMDD-HHMM>.md` in the project yourself and
+open it with `workflow:rex-review`. Each ask goes under a `## T<n>`
+heading: its question and options in full, then a `### Details`
+subsection holding its supporting detail (a draft, an acceptance,
+before/after cases, the calls behind it), never a section at the file's
+end; this order holds over that skill's step 1. The message's takes
+under Calls taken and the "Open for you:" list end the file. The chat
+message, a dispatch turn's last one included, says only what changed,
+the path and the clear line when the project uses one. Until the last
+opened review's notes or abort notice arrive, rewrite the file without
+opening it again. If the helper exits non-zero, give the path. A single
+ask of 20 lines or fewer goes inline.
 
 ## Decisions
 
@@ -510,8 +516,7 @@ wording the user will see, as a message built in this order:
    whether one is a match. A match is named by its bead id and title, or
    its commit, in the place the proposal would have stood, saying it
    exists, and is not proposed. When that leaves one option the test
-   above takes, it is taken. When the scout finds nothing, propose the
-   item as usual.
+   above takes, it is taken.
 3. A small example of how it plays out against the others: one concrete
    case run through the options; for a change to text, through the
    current and the proposed text, marked "not yet validated" or naming
@@ -544,7 +549,9 @@ offers another path, or says what you will do with the answer.
 A message to the human about passages of text, a decision or a worker's
 finding, quotes each passage and the whole paragraph holding it, under
 its heading, with a line on what that paragraph governs and why the
-passage is in question; a label or a fragment is not enough. Ask the
+passage is in question; a label or a fragment is not enough. No ask
+gives a file:line, line range or bare path as the way to see a text;
+only a landing diff over 40 lines keeps its command ("Commits"). Ask the
 worker by SendMessage for what its report lacks, and send the human
 nothing on it until it answers. A change map follows its own rule below.
 
@@ -554,9 +561,9 @@ choice between doing it and not, each with its pros and cons, so it gets
 those two options, unless nobody would actually pick one of them. An
 alternative nobody would actually pick is fabricated and is not listed.
 
-Write this message as your own text, never as an AskUserQuestion dialog:
-a dialog's one-line options leave out the pros and cons, the example and
-the why. Never let a "(Recommended)" label stand in for the why.
+Write this message as your own text, never as an AskUserQuestion dialog,
+whose one-line options drop the pros and cons, the example and the why.
+Never let a "(Recommended)" label stand in for the why.
 
 A reply headed with a thread id, `t<n>:` in any case, answers ask T<n>
 only, with the words after the heading, read as any reply to that ask; a
@@ -621,17 +628,15 @@ message shows new text where it will sit and a change to existing text
 as its diff; a summary or a paraphrase is not enough. Whenever a
 hand-off or other text the user will paste changes, give it again whole
 with the change in place, never a line to splice in, also after its
-approval. There are two exceptions: the backlog approval of a new set of
-stories, which step 1 of the plan sets out, and a landing ask
-("Commits"). This changes the shape of the ask, not which texts are
-asked for: the passages below say which.
+approval. The one exception is a landing ask ("Commits"). This changes
+the shape of the ask, not which texts are asked for: the passages below
+say which.
 
 > Bad: asking for a go on "I rewrote the file's intro and tightened two
 > sections". Derivation: a file change asked for before it is committed
-> is a text to approve; it is neither the backlog approval nor a landing
-> ask; so the message shows the change to existing text as its diff,
-> because a summary is not enough. The ask then carries that file's
-> diff.
+> is a text to approve; it is not a landing ask; so the message shows
+> the change to existing text as its diff, because a summary is not
+> enough. The ask then carries that file's diff.
 
 Wording an agent wrote that is about to be frozen (a line added to an
 allowlist, text copied into several beads or files, a string a check
@@ -718,14 +723,12 @@ never lands on main and never pushes.
 
 Agents commit, and rebase onto a moved main, without asking on the
 branches the workflow creates: dispatch's story and feature branches,
-and an isolated worker's worktree branch. Such a branch exists only for
-the work that made it, and nothing on it reaches anyone until it lands.
-Claude Code's default of committing only when asked is kept at landing
-instead: nothing lands on main without the approval the next paragraph
-sets out, a yes or a dispatch request's sign-off up front. Where the
-project's instructions (its CLAUDE.md files and the user's own words)
-speak to commits, even branch commits, they win: commits they require a
-yes for wait for one.
+and an isolated worker's worktree branch. Claude Code's default of
+committing only when asked is kept at landing instead: nothing lands on
+main without the approval the next paragraph sets out, a yes or a
+dispatch request's sign-off up front. Where the project's instructions
+(its CLAUDE.md files and the user's own words) speak to commits, even
+branch commits, they win: commits they require a yes for wait for one.
 
 Landing on main and pushing, main or any other branch, follow the
 project's instructions, its CLAUDE.md and the user's own words; where
