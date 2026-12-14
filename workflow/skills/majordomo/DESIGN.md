@@ -1471,7 +1471,7 @@ subcommand: `worktree remove <any path>`, `add <outside path>`, `diff
 --output=<file>` and `branch -D` all pass. There is no rm entry: the
 eval refuses dispatch's close-out delete of .dispatch/<slug>, and the
 grader accepts the ledger left behind. rm patterns could not keep rm
-inside the work dir ('*' admits '..' and extra operands), and the user
+inside the work dir (`*` admits '..' and extra operands), and the user
 ruled out a shared write area. The sandbox is the outer limit. The list
 grows only by a need the user approves, because a wider list lets an
 eval session run commands nobody checked.

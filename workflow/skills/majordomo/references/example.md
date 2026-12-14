@@ -3,7 +3,7 @@
 A brief and its return, before:
 
 > Brief: "My commit messages for the discount change keep getting
-> bounced by `hooks/commit-msg`. Here is the hook: <40 pasted lines>.
+> bounced by `hooks/commit-msg`. Here is the hook: `<40 pasted lines>`.
 > I have ruled out the length, and it is not the trailer check. It
 > enforces `docs/style.md`. The repo has no `.beads/`. Have a look and
 > fix whatever is wrong, though really I want a message that passes

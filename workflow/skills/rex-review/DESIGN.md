@@ -124,7 +124,7 @@ the asking pane.
 - The skill's settings snippet needs an absolute path: a `~` exclusion
   does not match an absolute-path call (wf-yji0). The agent shows it with
   the helper's real path filled in, never a placeholder standing for it:
-  given `P` and `P *`, the user asked "what's P and P*? it sounds very
+  given `P` and `P *`, the user asked "what's P and `P*`? it sounds very
   wide" and "so the helper has the terrible name P?" (bjornstack
   bs-0xn8).
 - The review tab is placed right of the requesting pane's tab (the

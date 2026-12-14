@@ -374,7 +374,7 @@ ends with the "Open for you:" list alone.
   no second yes for a main that moved), check main's head is
   `<rebased head>`, and send "main landed at <new head>, close out". Run no suite on main: in a dispatcher
   session dispatch's step 6 is not run, because the suite passed on the
-  rebased branch; a dispatch run any other way keeps step 6. The
+  rebased branch; a dispatch run any other way keeps step 6; the
   dispatcher runs steps 7-9 and close-out and replies with the final
   report: show it. On an escalation the dispatcher replies nothing:
   its notice `wf-X: 1 questions waiting` tells you, in a notice turn,

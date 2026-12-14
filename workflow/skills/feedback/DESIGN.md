@@ -114,8 +114,8 @@ Non-goals:
   project, so a relative path would find no script there, or the
   project's own. The wrapper `cd`s to the target
   (exiting non-zero with the directory in the message if it cannot),
-  clears EMAIL and every variable whose name starts with GIT_, BEADS_ or
-  BD_, then execs bd. bd resolves owner, created_by and comment author
+  clears EMAIL and every variable whose name starts with `GIT_`, `BEADS_` or
+  `BD_`, then execs bd. bd resolves owner, created_by and comment author
   from the actor variables, then the git identity variables, then the
   git config the directory it runs in resolves (the target's local
   config, else the user's global), so with them cleared the session's

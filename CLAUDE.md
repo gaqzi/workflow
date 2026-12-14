@@ -102,7 +102,7 @@ decide case by case.
 
 ## SKILL TEXT CHANGES
 
-A change to text an agent loads (SKILL.md, agents/*.md) is validated
+A change to text an agent loads (SKILL.md, `agents/*.md`) is validated
 before it is committed. DESIGN.md, README, and plugin manifests are
 exempt. Run script/test before committing skill text; a failing
 check blocks the commit.
