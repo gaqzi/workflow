@@ -1,12 +1,23 @@
 # Interface Compliance Tests
 
-A pattern for testing that multiple implementations of an interface behave identically.
+A pattern for testing that multiple implementations of an interface
+behave identically.
 
-The canonical example is **storage**. You define a `Storage` interface, then implement it multiple ways — an in-memory map for fast unit tests, PostgreSQL for production, maybe a file-based store for local dev. Each implementation has different internals but must behave the same from the outside: saving an item and getting it back should work identically whether the data lives in a `map[uuid.UUID]T`, a database table, or a JSON file on disk. A compliance suite encodes that "behave the same" expectation once and runs it against every implementation.
+The canonical example is **storage**. You define a `Storage` interface,
+then implement it multiple ways — an in-memory map for fast unit tests,
+PostgreSQL for production, maybe a file-based store for local dev. Each
+implementation has different internals but must behave the same from the
+outside: saving an item and getting it back should work identically
+whether the data lives in a `map[uuid.UUID]T`, a database table, or a
+JSON file on disk. A compliance suite encodes that "behave the same"
+expectation once and runs it against every implementation.
 
 ## The pattern
 
-Define an **exported test function** that accepts a factory. Each call to the factory returns a fresh, isolated instance. The test function exercises the full expected behavior — every operation, every error case — using only the public interface.
+Define an **exported test function** that accepts a factory. Each call
+to the factory returns a fresh, isolated instance. The test function
+exercises the full expected behavior — every operation, every error case
+— using only the public interface.
 
 ```go
 package storage_test
@@ -81,11 +92,12 @@ func StorageTest(t *testing.T, ctx context.Context, storeFactory func() myapp.St
 }
 ```
 
----
+______________________________________________________________________
 
 ## Wiring concrete implementations
 
-Each implementation provides a thin test that plugs its constructor into the shared suite:
+Each implementation provides a thin test that plugs its constructor into
+the shared suite:
 
 ```go
 // In the same package as the shared suite, or alongside the implementation
@@ -112,46 +124,54 @@ func TestPostgresStore(t *testing.T) {
 }
 ```
 
----
+______________________________________________________________________
 
 ## Why a factory, not a shared instance
 
-Each test case calls `storeFactory()` to get a fresh store. This ensures:
+Each test case calls `storeFactory()` to get a fresh store. This
+ensures:
 
 - **Test isolation** — no state leaks between test cases
 - **Parallel safety** — each test can run independently
 - **Clear setup** — each test starts from a known empty state
 
----
+______________________________________________________________________
 
 ## Standard scenarios to cover
 
 For a typical CRUD storage interface, the compliance suite should test:
 
-| Operation | Scenarios |
-|-----------|-----------|
-| **Save**  | Missing required fields (ID), successful persist, update existing |
-| **Get**   | Not found (typed error), retrieve after save |
-| **All**   | Empty store, single item, multiple items, ordering |
-| **Delete** | Not found, successful delete, verify removal |
+| Operation  | Scenarios                                                         |
+| ---------- | ----------------------------------------------------------------- |
+| **Save**   | Missing required fields (ID), successful persist, update existing |
+| **Get**    | Not found (typed error), retrieve after save                      |
+| **All**    | Empty store, single item, multiple items, ordering                |
+| **Delete** | Not found, successful delete, verify removal                      |
 
-Not every interface has all operations. Test what the interface declares.
+Not every interface has all operations. Test what the interface
+declares.
 
----
+______________________________________________________________________
 
 ## When to use this pattern
 
-- You have an interface with **two or more implementations** (or plan to)
+- You have an interface with **two or more implementations** (or plan
+  to)
 - The implementations must be **behaviorally interchangeable**
 - The interface is a **boundary** (storage, external service adapter)
 
-Don't use this for interfaces with a single implementation — just test the implementation directly. Extract the shared suite when the second implementation arrives.
+Don't use this for interfaces with a single implementation — just test
+the implementation directly. Extract the shared suite when the second
+implementation arrives.
 
----
+______________________________________________________________________
 
 ## Structure conventions
 
-- Place the shared suite in the same package as the interface, in a `storage_test.go` file (or `<domain>_storage_test.go`)
-- Name the function `<Interface>Test` (e.g., `StorageTest`, `TriggerStorageTest`)
+- Place the shared suite in the same package as the interface, in a
+  `storage_test.go` file (or `<domain>_storage_test.go`)
+- Name the function `<Interface>Test` (e.g., `StorageTest`,
+  `TriggerStorageTest`)
 - Use `t.Run` to group by operation, then by scenario
-- Follow the same test naming, assertion, and builder rules from the core skill
+- Follow the same test naming, assertion, and builder rules from the
+  core skill

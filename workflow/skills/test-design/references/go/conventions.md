@@ -1,8 +1,8 @@
 # Go conventions
 
-How the concepts in `SKILL.md` are spelled in Go. Read this before writing
-or reviewing a Go test. Deeper references, read when the situation calls
-for them:
+How the concepts in `SKILL.md` are spelled in Go. Read this before
+writing or reviewing a Go test. Deeper references, read when the
+situation calls for them:
 
 - `mocks.md`: sociable tests. Read when the code under test has
   collaborators.
@@ -16,15 +16,15 @@ Test files match `*_test.go`.
 
 ## Mapping
 
-| Concept | Go |
-|---|---|
-| Overrides factory | options function: `defaultCalculator(withTaxRates(x))` |
-| Fluent builder | `a.Item().Banana().WithDiscount(d).Build()` in package `test/a` |
-| Scenario | option bundle or builder method: `a.Review().IsValid().IsSaved()` |
-| Whole-state comparison | `require.Equal(t, want, got, "expected ...")` |
-| Table | slice of cases with `t.Run`, strategy functions in the struct |
-| Mock | `testify/mock` with `.Test(t)`, or a function type |
-| Retrying comparison | `require.Eventually` |
+| Concept                | Go                                                                |
+| ---------------------- | ----------------------------------------------------------------- |
+| Overrides factory      | options function: `defaultCalculator(withTaxRates(x))`            |
+| Fluent builder         | `a.Item().Banana().WithDiscount(d).Build()` in package `test/a`   |
+| Scenario               | option bundle or builder method: `a.Review().IsValid().IsSaved()` |
+| Whole-state comparison | `require.Equal(t, want, got, "expected ...")`                     |
+| Table                  | slice of cases with `t.Run`, strategy functions in the struct     |
+| Mock                   | `testify/mock` with `.Test(t)`, or a function type                |
+| Retrying comparison    | `require.Eventually`                                              |
 
 ### Options function
 
@@ -57,9 +57,9 @@ func withTaxRates(tr cart.TaxRates) calculatorOption {
 ### Error plus state
 
 A Go result is a value and an error. A table case therefore holds two
-strategy functions, `assertError` and `assertResult`, and both are always
-called. This is the one place two assertions stand in for one comparison.
-The result assertion still compares the whole value.
+strategy functions, `assertError` and `assertResult`, and both are
+always called. This is the one place two assertions stand in for one
+comparison. The result assertion still compares the whole value.
 
 ```go
 func TestCalculator_Calculate(t *testing.T) {
@@ -119,19 +119,25 @@ func equals(want *cart.Result) func(*testing.T, *cart.Result) {
 1. **`package foo_test`.** Tests go through the public API. Testing
    unexported code is acceptable in an `internal/` package where it is
    public, or as a noted deliberate choice.
+
 2. **`Test<Type>_<Method>`** for the outer function. Subtest names are
-   the sentences `SKILL.md` asks for; the outer name gives the context, so
-   the subtest says only what is unique about the case.
-3. **`require.*` over `assert.*`.** `require` stops on the first failure,
-   which keeps later assertions from reporting nonsense on invalid state.
-   `assert` only when deliberately collecting independent failures.
+   the sentences `SKILL.md` asks for; the outer name gives the context,
+   so the subtest says only what is unique about the case.
+
+3. **`require.*` over `assert.*`.** `require` stops on the first
+   failure, which keeps later assertions from reporting nonsense on
+   invalid state. `assert` only when deliberately collecting independent
+   failures.
+
 4. **`t.Helper()`** first in every function that calls `t.Fatal`,
    `t.Error`, `require.*`, or `assert.*`, so failures point at the case.
+
 5. **Messages say "expected X to Y".** Not "should". The message carries
    the intent, which is why no section comments are needed.
-6. **Non-deterministic fields.** Inject a clock or id source. When that is
-   impractical, assert the field differs, copy it over, then compare the
-   whole value:
+
+6. **Non-deterministic fields.** Inject a clock or id source. When that
+   is impractical, assert the field differs, copy it over, then compare
+   the whole value:
 
    ```go
    require.NotEqual(t, want.UpdatedAt, got.UpdatedAt, "expected UpdatedAt to be touched")

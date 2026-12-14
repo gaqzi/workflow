@@ -10,11 +10,12 @@ out of your context. Their notes come back as their next message.
 
 ## Open a review
 
-1. Write the text to a file that stands alone, since the human reads
-   it without the session: each question it asks first, in full with
-   its full options, then the text itself, never a path, line range or
-   bare id in its place, nor what only the session said. At most one
-   line comes before the questions.
+1. Write the text to a file that stands alone, since the human reads it
+   without the session: each question it asks first, in full with its
+   full options, then the text itself, never a path, line range or bare
+   id in its place, nor what only the session said. At most one line
+   comes before the questions.
+
 2. Run the helper with the file and a thread text that names the story.
    Use the helper's absolute path, this skill's base directory plus
    /scripts/review, never a relative path or ~.
@@ -23,45 +24,49 @@ out of your context. Their notes come back as their next message.
    <absolute path>/scripts/review open <file> --thread "<story id>: <what is reviewed>"
    ```
 
-   The thread holds only letters, digits, spaces and `. , : - _ / # ' "`;
-   leave other punctuation out (story titles often hold `?`, `!`, `&` or
-   parentheses).
+   The thread holds only letters, digits, spaces and
+   `. , : - _ / # ' "`; leave other punctuation out (story titles often
+   hold `?`, `!`, `&` or parentheses).
 
-   Never call rex yourself.
-   Run every helper command (open, held, release, replace) as the whole
-   Bash call, with nothing chained to it (no `; echo`, `&&`, pipe,
-   redirect, `cd` or `$(...)`): the sandbox exclusion matches only when
-   every part of the call matches.
+   Never call rex yourself. Run every helper command (open, held,
+   release, replace) as the whole Bash call, with nothing chained to it
+   (no `; echo`, `&&`, pipe, redirect, `cd` or `$(...)`): the sandbox
+   exclusion matches only when every part of the call matches.
+
 3. Exit 0: end the turn with no further tool calls, because the human's
    notes are submitted as your next prompt and must meet an idle prompt.
    Do not wait or poll. The notes come headed by the thread text.
+
 4. Non-zero exit: show the text as you would have without this skill.
 
 ## When the answer arrives
 
-- Notes: act on them. When they give no clear answer to a question in the
-  reviewed text, ask the human again instead of guessing.
+- Notes: act on them. When they give no clear answer to a question in
+  the reviewed text, ask the human again instead of guessing.
+
 - The notice `review: aborted, no notes`: stop. Ask the human what to do
-  next before you act on the reviewed text. When the notice also ends with
-  a held line (next bullet), ask first as well: run
+  next before you act on the reviewed text. When the notice also ends
+  with a held line (next bullet), ask first as well: run
   `<absolute path>/scripts/review held`,
   `<absolute path>/scripts/review release` and
   `<absolute path>/scripts/review replace` only after the human answers,
   and their answer decides which.
-- Notes, or the abort notice, that end with a line starting `review: held`:
-  your other queued reviews are held until you recheck them
-  against the notes.
-  Run `<absolute path>/scripts/review held`. It prints one line per held
-  item, `<id><TAB><thread><TAB><absolute file path>`, in queue order; an
-  empty result ends the recheck. For each item do one of these:
+
+- Notes, or the abort notice, that end with a line starting
+  `review: held`: your other queued reviews are held until you recheck
+  them against the notes. Run `<absolute path>/scripts/review held`. It
+  prints one line per held item,
+  `<id><TAB><thread><TAB><absolute file path>`, in queue order; an empty
+  result ends the recheck. For each item do one of these:
+
   - The notes change nothing in it:
     `<absolute path>/scripts/review release <id>`.
   - The notes change it: write the rewritten text to a file (new or the
     same path), then
     `<absolute path>/scripts/review replace <id> <file>` (same thread).
 
-  End the turn after the last one, as when you open a
-  review. These commands act only on items you queued.
+  End the turn after the last one, as when you open a review. These
+  commands act only on items you queued.
 
 ## Settings, once
 
@@ -81,8 +86,8 @@ that is:
 Never write it with `~`: such an exclusion does not match a call by
 absolute path.
 
-Remote Control: a one-time step for the human, not for you: they turn
-on Remote Control in Rex (Settings, under Rex Server). The jump key `gc` in
-the review notes window needs it, and so does the view moving to a review and
-back; without it, vim (or the helper, on stderr) shows `review: cannot show
-pane P; turn on Remote Control in Rex Settings, under Rex Server`.
+Remote Control: a one-time step for the human, not for you: they turn on
+Remote Control in Rex (Settings, under Rex Server). The jump key `gc` in
+the review notes window needs it, and so does the view moving to a
+review and back; without it, vim (or the helper, on stderr) shows
+`review: cannot show pane P; turn on Remote Control in Rex Settings, under Rex Server`.

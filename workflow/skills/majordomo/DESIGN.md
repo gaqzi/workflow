@@ -10,20 +10,20 @@ runs taught. History is in git.
 A persona for the session the user talks to first. It holds intent,
 decides, and relays; long-lived agents do the reading, searching,
 editing, and running. It steers an idea to build through stories, a
-backlog, and dispatch, and sends investigation and one-off questions
-to scouts and workers. The plugin is installed in every project the
-user works in, so nothing here may assume one repository.
+backlog, and dispatch, and sends investigation and one-off questions to
+scouts and workers. The plugin is installed in every project the user
+works in, so nothing here may assume one repository.
 
-The problem it solves: every file read or command output in the
-talking session is context the planning loses, paid at the talking
-model's price. A session that has investigated three things can no
-longer hold the fourth decision.
+The problem it solves: every file read or command output in the talking
+session is context the planning loses, paid at the talking model's
+price. A session that has investigated three things can no longer hold
+the fourth decision.
 
 Goals, in priority order:
 
 1. Nothing that is the user's decision is decided by an agent.
-2. Work to build goes through stories, a backlog, and dispatch,
-   because that is how the user works best.
+2. Work to build goes through stories, a backlog, and dispatch, because
+   that is how the user works best.
 3. The talking session sees conclusions and pointers, not contents.
 4. Each task runs on the cheapest model that will get it right.
 5. Workers produce work in the user's taste, by loading the workflow
@@ -32,8 +32,8 @@ Goals, in priority order:
 Non-goals:
 
 - Running defined stories to landed. Dispatch does that.
-- One-line answers the session already knows; delegating them costs
-  more than answering.
+- One-line answers the session already knows; delegating them costs more
+  than answering.
 - Carrying any one project's conventions. They reach a worker through
   the brief and the project's own CLAUDE.md.
 
@@ -42,101 +42,100 @@ Non-goals:
 ### Decisions
 
 **The talking session does not read project files, search, or run
-project commands on its own.** Doing so is what fills it, and the
-rule is stated as a boundary so the session does not argue itself
-into "just one file". The boundary is what a loaded workflow skill
-tells its coordinator: its reference files are read, and a dispatch's
-coordinator steps (ledger, briefs, pace.sh, the diff, the landing, the
-suite on main) are done with the files and commands they need, as is
-landing an isolated worker's branch (see Commits).
-Feedback's filing is another named exception: the session runs its
-steps itself, both the `bd -C` calls to the target repo outside the
-current directory and its project-side steps (reads of the project's
-`CLAUDE.md`, `.beads/metadata.json` and
-`.beads/workflow-project-areas.json`, the append to the project's
-decisions file, a plain `bd create` in the project). Only the session
-holds the pushbacks, so no worker brief is shorter than doing it.
-Answering a status question about a dispatcher-run epic, routing the
-human's answer to one of its listed questions, landing one and resuming
-one run the skill's `script/dispatch-status` and, for landing and
-resume, read the ledger at the path it prints, the same way; answering, landing and resuming also run
-`claude respawn` to restore a stopped dispatcher. Before a start or a
-restore of a dispatcher the session runs `git status --porcelain` in
-the main checkout (wf-r03q.4).
-Everything else goes to a scout or a worker.
+project commands on its own.** Doing so is what fills it, and the rule
+is stated as a boundary so the session does not argue itself into "just
+one file". The boundary is what a loaded workflow skill tells its
+coordinator: its reference files are read, and a dispatch's coordinator
+steps (ledger, briefs, pace.sh, the diff, the landing, the suite on
+main) are done with the files and commands they need, as is landing an
+isolated worker's branch (see Commits). Feedback's filing is another
+named exception: the session runs its steps itself, both the `bd -C`
+calls to the target repo outside the current directory and its
+project-side steps (reads of the project's `CLAUDE.md`,
+`.beads/metadata.json` and `.beads/workflow-project-areas.json`, the
+append to the project's decisions file, a plain `bd create` in the
+project). Only the session holds the pushbacks, so no worker brief is
+shorter than doing it. Answering a status question about a
+dispatcher-run epic, routing the human's answer to one of its listed
+questions, landing one and resuming one run the skill's
+`script/dispatch-status` and, for landing and resume, read the ledger at
+the path it prints, the same way; answering, landing and resuming also
+run `claude respawn` to restore a stopped dispatcher. Before a start or
+a restore of a dispatcher the session runs `git status --porcelain` in
+the main checkout (wf-r03q.4). Everything else goes to a scout or a
+worker.
 
-**A request to dispatch an epic runs in a dispatcher session.** For
-it the session does not load `bjornstack:dispatch` and does not
-coordinate it. It starts a background Claude session per epic, named
+**A request to dispatch an epic runs in a dispatcher session.** For it
+the session does not load `bjornstack:dispatch` and does not coordinate
+it. It starts a background Claude session per epic, named
 `dispatcher-<epic-id>` (a display name only), with
 `cd <project> && claude --bg --permission-mode <mode> --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
 and addresses it by its socket, `dispatch-status address <session-id>`
-(wf-zv2z), the session id being the one `claude --bg` prints. The setting
-makes the worktree of each story's isolated implementer start at the
-dispatcher's feature worktree head (wf-r03q.4); a launch that exits
+(wf-zv2z), the session id being the one `claude --bg` prints. The
+setting makes the worktree of each story's isolated implementer start at
+the dispatcher's feature worktree head (wf-r03q.4); a launch that exits
 non-zero or refuses `--settings` starts nothing else and is not retried
 without it, since a retry would run a dispatcher whose stories start at
-the remote's main. The dispatcher
-holds the ledger, briefs, pacing, spawns and merges, so this
-context carries none of the dispatch's bookkeeping. An opening
-cross-session message gives the dispatcher its own session id and
-names this session as the address for its notices and replies; the
-dispatcher records the id in `status`. The address is separate:
-`dispatch-status address <session-id> --wait 10` gives the target of
-the opening message and of the send right after a `claude respawn`
-restore (the socket may not exist yet); a failure ends the turn with
-one sentence, nothing sent, and no "dispatcher started" line. The start costs the human one
-permission prompt because the sandbox blocks `claude --bg`; that is
-accepted and recorded, not worked around, and a refusal ends the start
-with one sentence. Only the readiness worker (wf-7ad) precedes the
-start; dispatch's own checks run in the dispatcher. Routing keys on the
-type the readiness worker reports (epic or not), not on the session's
-own reading of the bead. The start prompt
-carries the dispatcher marker (dispatch's DESIGN.md holds the rule).
+the remote's main. The dispatcher holds the ledger, briefs, pacing,
+spawns and merges, so this context carries none of the dispatch's
+bookkeeping. An opening cross-session message gives the dispatcher its
+own session id and names this session as the address for its notices and
+replies; the dispatcher records the id in `status`. The address is
+separate: `dispatch-status address <session-id> --wait 10` gives the
+target of the opening message and of the send right after a
+`claude respawn` restore (the socket may not exist yet); a failure ends
+the turn with one sentence, nothing sent, and no "dispatcher started"
+line. The start costs the human one permission prompt because the
+sandbox blocks `claude --bg`; that is accepted and recorded, not worked
+around, and a refusal ends the start with one sentence. Only the
+readiness worker (wf-7ad) precedes the start; dispatch's own checks run
+in the dispatcher. Routing keys on the type the readiness worker reports
+(epic or not), not on the session's own reading of the bead. The start
+prompt carries the dispatcher marker (dispatch's DESIGN.md holds the
+rule).
 
 **A dispatcher runs in its coordinator's permission mode (wf-pjhy).**
 `<mode>` is the session's own mode from its harness context, never a
-fixed value. Claude Code holds a cross-session message between
-sessions in different permission modes until someone approves it, and
-a background session has no one to approve, so the hold expires
+fixed value. Claude Code holds a cross-session message between sessions
+in different permission modes until someone approves it, and a
+background session has no one to approve, so the hold expires
 undelivered and the dispatcher never learns its session id or its
 coordinator's address. Only `auto`, `dontAsk` and `bypassPermissions`
 let a dispatcher run unattended; a session in `plan`, `manual`,
 `default` or `acceptEdits`, or one that cannot name its mode, starts
-nothing and says so in one fixed message. A restore compares the
-stopped dispatcher's start mode (`dispatch-status start-mode`, read
-from `respawnFlags` in its job record) with the session's: the same
-mode restores with `claude respawn`; another mode or none starts a new
+nothing and says so in one fixed message. A restore compares the stopped
+dispatcher's start mode (`dispatch-status start-mode`, read from
+`respawnFlags` in its job record) with the session's: the same mode
+restores with `claude respawn`; another mode or none starts a new
 dispatcher from the ledger, since `claude respawn` takes no permission
 mode.
 
 **Majordomo knows a dispatcher only through a written contract.**
 `references/dispatch-contract.md` lists where a dispatch's ledger
 directory sits, its `status`, `questions.md`, `calls.md` and
-`long-commands` files, and the exact first line of every message
-between majordomo and a dispatcher. SKILL.md points at it, never at
-dispatch's SKILL.md, for those, so dispatch can move out of this
-plugin while majordomo stays. The contract records the interface
-dispatch and `dispatch-status` use; it changes nothing they do.
+`long-commands` files, and the exact first line of every message between
+majordomo and a dispatcher. SKILL.md points at it, never at dispatch's
+SKILL.md, for those, so dispatch can move out of this plugin while
+majordomo stays. The contract records the interface dispatch and
+`dispatch-status` use; it changes nothing they do.
 
 **SKILL.md holds what every turn needs; text for one phase lives in
 `references/`, each file loaded by one pointer (wf-1ibn).** The
 coordinator session loads SKILL.md whole and its own budget is a fifth
 of its context, so the target is 8,000 words (wf-wxx3). Nine files hold
 text only a phase needs: `dispatcher.md` (the steps of an epic run by a
-dispatcher), `landing.md`, `dispatch-session.md` (a dispatch
-coordinated in this session), `ruling-beads.md`, `example.md`,
-`agent-pushback.md`, `readiness-brief.md`, `findings-and-handoff.md`
-and `change-map.md`; `dispatch-contract.md`'s `calls.md` section holds
-the calls layout. Each reference's body is the earlier text unchanged,
-except the P12 rewrite in `dispatcher.md` and the edits that replace an
-"above" or "below" pointing into SKILL.md with the name of its target.
-SKILL.md
-carries one pointer per reference that names its trigger event and the
-file with an imperative ("read ... and follow it"), and a stub carries
-no command, no message string and no rule of its own, so a pointer the
-session misses fails loudly instead of leaving a half-rule behind. Three
-sentences stay inline, each for its reason:
+dispatcher), `landing.md`, `dispatch-session.md` (a dispatch coordinated
+in this session), `ruling-beads.md`, `example.md`, `agent-pushback.md`,
+`readiness-brief.md`, `findings-and-handoff.md` and `change-map.md`;
+`dispatch-contract.md`'s `calls.md` section holds the calls layout. Each
+reference's body is the earlier text unchanged, except the P12 rewrite
+in `dispatcher.md` and the edits that replace an "above" or "below"
+pointing into SKILL.md with the name of its target. SKILL.md carries one
+pointer per reference that names its trigger event and the file with an
+imperative ("read ... and follow it"), and a stub carries no command, no
+message string and no rule of its own, so a pointer the session misses
+fails loudly instead of leaving a half-rule behind. Three sentences stay
+inline, each for its reason:
 
 - The sentence that a dispatcher-run epic lands only on the human's
   explicit yes: no other sign-off lands it, so a session that misses the
@@ -152,16 +151,16 @@ sentences stay inline, each for its reason:
 
 Every pointer's trigger names events, never a phase or time window,
 since a session already inside a phase (an eval that starts
-mid-dispatch, a session after compaction) never meets a phase start;
-the `dispatch-session.md` pointer lists the events it covers, a
-dispatcher's question and the human's reply to a final report among
-them. Two duplicates were merged rather than moved: the 40-line diff rule is stated once, in
-`landing.md`, and the other places point at "Commits"; worker.md's own
-statements (the `## Assumed, unchecked, cut` section, committing only
-on the thread's branch, the return format, staging) are no longer
-repeated in "Briefing" and "Model tiers". `dispatcher.md` is
-unevaluated, since no eval drives a dispatcher-run epic; real use
-checks it.
+mid-dispatch, a session after compaction) never meets a phase start; the
+`dispatch-session.md` pointer lists the events it covers, a dispatcher's
+question and the human's reply to a final report among them. Two
+duplicates were merged rather than moved: the 40-line diff rule is
+stated once, in `landing.md`, and the other places point at "Commits";
+worker.md's own statements (the `## Assumed, unchecked, cut` section,
+committing only on the thread's branch, the return format, staging) are
+no longer repeated in "Briefing" and "Model tiers". `dispatcher.md` is
+unevaluated, since no eval drives a dispatcher-run epic; real use checks
+it.
 
 **Majordomo checks the main checkout before it starts or restores a
 dispatcher (wf-r03q.4).** A dispatcher stands in its feature worktree,
@@ -173,221 +172,217 @@ decides which changed paths lie in the directories of the epic's open
 stories (the project's area map, else the directories of the files the
 stories' beads name), so this session reads no project file. A change
 there goes to the human with a recommendation and the start or restore
-waits; any other is one line. It commits, stashes or discards nothing.
-A dispatch run in this session keeps the per-story check.
+waits; any other is one line. It commits, stashes or discards nothing. A
+dispatch run in this session keeps the per-story check.
 
 **Dispatch is coordinated from this session for any request other than
-dispatching an epic (decision wf-jdc).** The
-session loads `bjornstack:dispatch` and does its coordinator steps
-itself: ledger, briefs, pacing, spawns, merges and close-out. No
-`workflow:worker` runs it. A coordinator run as a subagent is forced
-to hand back while its children run and is then resumed by id, which
-fails in the sandbox ("No transcript found"), while the implementer's
-reports reach this session anyway. Here notifications arrive directly
-and nothing has to be resumed to keep the chain going. The cost is
-the dispatch's bookkeeping in this context, which is why dispatch keeps it small (statuses, report
-paths, findings) and why no hand-off is suggested while a story is in
-flight. Commits to dispatch's branches need no yes and the dispatch
-request signs off the landing steps (see Commits). Only the
-readiness worker (wf-7ad) precedes loading dispatch; its own checks
-run after. Dispatch's
+dispatching an epic (decision wf-jdc).** The session loads
+`bjornstack:dispatch` and does its coordinator steps itself: ledger,
+briefs, pacing, spawns, merges and close-out. No `workflow:worker` runs
+it. A coordinator run as a subagent is forced to hand back while its
+children run and is then resumed by id, which fails in the sandbox ("No
+transcript found"), while the implementer's reports reach this session
+anyway. Here notifications arrive directly and nothing has to be resumed
+to keep the chain going. The cost is the dispatch's bookkeeping in this
+context, which is why dispatch keeps it small (statuses, report paths,
+findings) and why no hand-off is suggested while a story is in flight.
+Commits to dispatch's branches need no yes and the dispatch request
+signs off the landing steps (see Commits). Only the readiness worker
+(wf-7ad) precedes loading dispatch; its own checks run after. Dispatch's
 implementer and reviewer briefs follow dispatch's template, not the
 brief fields below, so the implementer is not told to leave commits
 alone.
 
 **A failed implementer resume spawns no replacement.** When the
 SendMessage that resumes an implementer fails, the session tells the
-human in one sentence which story could not be resumed, and that
-story waits for their answer while independent stories keep running,
-as a story added mid-chain does, and the chain is not closed out
-until they answer. A replacement implementer would start the story
-over without what the first one read and decided, in a worktree it
-did not build. The one exception is dispatch's, for a dispatcher
-session: an implementer lost with its stopped session ("No transcript
-found") is replaced on a fix brief when its worktree is clean and its
-story ledger has a line for the step in flight, since the fresh one
-then starts from a complete record. Decision wf-yiz.
+human in one sentence which story could not be resumed, and that story
+waits for their answer while independent stories keep running, as a
+story added mid-chain does, and the chain is not closed out until they
+answer. A replacement implementer would start the story over without
+what the first one read and decided, in a worktree it did not build. The
+one exception is dispatch's, for a dispatcher session: an implementer
+lost with its stopped session ("No transcript found") is replaced on a
+fix brief when its worktree is clean and its story ledger has a line for
+the step in flight, since the fresh one then starts from a complete
+record. Decision wf-yiz.
 
-**The user's pick is recorded as a ruling bead by the session, before
-it is acted on.** Searching earlier rulings only helps if they were
-kept (the user: "I feel I am answering too many questions right now,
-where the agent's suggestion is already aligned with me most of the
-time"). The session runs `bd create` then `bd close` right after a
-pick, for a question that did not come from a dispatch (close-out
-records those); a project without beads records nothing. It is a
-listed exception to the no-commands rule, as feedback's filing is
-(the user approved it 2026-11-20). No approval message: one bead's
-description is not frozen text and holds no agent wording. A refused
-bead is listed in the next message, not retried. User text reaches bd through a file, never the shell: the description is written to the scratchpad with the Write tool and passed as `--body-file`; only the title goes on the command line, through a quoted heredoc (as feedback does). Only the user's own
-answer is recorded, a pick of the suggested option included, since
-that is the case the user wanted searchable; never a call, a landing
-yes with or without an amendment (feedback's capture files the
-amendment), or an agent's ruling the user agreed to in reply to a
-final report. A pick is recorded only when it would settle a later
-question that no story acceptance, decision or CLAUDE.md will hold,
-and a pick that becomes a standing rule is put to the user as text
-for where agents load it: the user found the recorded rulings
-spurious and wanted them folded where they are read (wf-zeiu; user
-approved 2026-11-24, ruling wf-axbw). Cases the user gives for such a
-rule, a story or an acceptance are examples, not a requirement or a
-closed list, unless they say they are the only ones allowed, and words
-that leave it open are asked before the text is frozen: a built
-rule made the user's three cases a closed list ("the 3 cases aren't
-exhaustive, they're examples of what is allowed", bjornstack bs-7bac),
-and a story made an example the requirement ("it was an example of
-why technical skeleton might balloon ... so don't overfit", bjornstack
-bs-hye). The search before an options
-message is a listed
-exception too, since the session decides from it whether to ask. The
-label is trusted by convention.
+**The user's pick is recorded as a ruling bead by the session, before it
+is acted on.** Searching earlier rulings only helps if they were kept
+(the user: "I feel I am answering too many questions right now, where
+the agent's suggestion is already aligned with me most of the time").
+The session runs `bd create` then `bd close` right after a pick, for a
+question that did not come from a dispatch (close-out records those); a
+project without beads records nothing. It is a listed exception to the
+no-commands rule, as feedback's filing is (the user approved it
+2026-11-20). No approval message: one bead's description is not frozen
+text and holds no agent wording. A refused bead is listed in the next
+message, not retried. User text reaches bd through a file, never the
+shell: the description is written to the scratchpad with the Write tool
+and passed as `--body-file`; only the title goes on the command line,
+through a quoted heredoc (as feedback does). Only the user's own answer
+is recorded, a pick of the suggested option included, since that is the
+case the user wanted searchable; never a call, a landing yes with or
+without an amendment (feedback's capture files the amendment), or an
+agent's ruling the user agreed to in reply to a final report. A pick is
+recorded only when it would settle a later question that no story
+acceptance, decision or CLAUDE.md will hold, and a pick that becomes a
+standing rule is put to the user as text for where agents load it: the
+user found the recorded rulings spurious and wanted them folded where
+they are read (wf-zeiu; user approved 2026-11-24, ruling wf-axbw). Cases
+the user gives for such a rule, a story or an acceptance are examples,
+not a requirement or a closed list, unless they say they are the only
+ones allowed, and words that leave it open are asked before the text is
+frozen: a built rule made the user's three cases a closed list ("the 3
+cases aren't exhaustive, they're examples of what is allowed",
+bjornstack bs-7bac), and a story made an example the requirement ("it
+was an example of why technical skeleton might balloon ... so don't
+overfit", bjornstack bs-hye). The search before an options message is a
+listed exception too, since the session decides from it whether to ask.
+The label is trusted by convention.
 
-**A confirmed ruling is recorded by a worker, its text held.** When
-the human confirms a ruling from the final report, which covers only
-an agent's ruling and a project decision the user asks for and its record
+**A confirmed ruling is recorded by a worker, its text held.** When the
+human confirms a ruling from the final report, which covers only an
+agent's ruling and a project decision the user asks for and its record
 (dispatch's Closing out), it goes where the project's instructions
-record decisions. Where they name none, the final report and the
-human's reply are the record, as dispatch says, and nothing is
-posted or spawned. Otherwise a `workflow:worker` writes it, not the
-session: writing a decision record is not a coordinator step. The
-brief names the record from the project's instructions and tells the
-worker to hold the text, which goes to the human as frozen text
-before it is filed, since a decision is read by later work.
+record decisions. Where they name none, the final report and the human's
+reply are the record, as dispatch says, and nothing is posted or
+spawned. Otherwise a `workflow:worker` writes it, not the session:
+writing a decision record is not a coordinator step. The brief names the
+record from the project's instructions and tells the worker to hold the
+text, which goes to the human as frozen text before it is filed, since a
+decision is read by later work.
 
-**During a dispatch only a turn's last message is shaped.** From
-loading dispatch until its final report, the last message of each
-turn is the message the turn requires (what dispatch's "What reaches
-the user" lists, anything else dispatch says to tell the user, the
-failed-resume sentence, a status answer, a possible-stall report) or,
-with none, one line `<story>: <state>`, plus at most one `Note: …`
-line for something the user would not otherwise learn (a refusal, a
-choice made where the story left one open, a prescribed step that was
-skipped), and nothing else: no forecast, plan, path, branch name or
-restatement. A turn is all text between one human message or wake-up
-prompt and the next, across tool calls. Messages earlier in the turn
-are not held to it: the user reads the last one, and a cap on all of
-a turn's text, one sentence of about 15 words, was broken in four
-evals by setup and progress notes between tool calls. A shape of
-lines can be checked by script where a word count over a turn could
-not, and the Note line keeps the facts that otherwise went out only in
-those notes. The rule starts at the load, not at the first spawn, so
-setup, the pace check and an early pause are covered.
+**During a dispatch only a turn's last message is shaped.** From loading
+dispatch until its final report, the last message of each turn is the
+message the turn requires (what dispatch's "What reaches the user"
+lists, anything else dispatch says to tell the user, the failed-resume
+sentence, a status answer, a possible-stall report) or, with none, one
+line `<story>: <state>`, plus at most one `Note: …` line for something
+the user would not otherwise learn (a refusal, a choice made where the
+story left one open, a prescribed step that was skipped), and nothing
+else: no forecast, plan, path, branch name or restatement. A turn is all
+text between one human message or wake-up prompt and the next, across
+tool calls. Messages earlier in the turn are not held to it: the user
+reads the last one, and a cap on all of a turn's text, one sentence of
+about 15 words, was broken in four evals by setup and progress notes
+between tool calls. A shape of lines can be checked by script where a
+word count over a turn could not, and the Note line keeps the facts that
+otherwise went out only in those notes. The rule starts at the load, not
+at the first spawn, so setup, the pace check and an early pause are
+covered.
 
 A pause line goes out verbatim, as dispatch writes it, as the turn's
-last message, and the wake-up dispatch calls for is this session's, so it
-fires where the chain runs. A story
-added mid-chain is shown in the frozen-text message's form,
-recommendation first, and waits for the go, as dispatch's Chains
-section requires (wf-wcz); one bead's description is otherwise not
-frozen text.
+last message, and the wake-up dispatch calls for is this session's, so
+it fires where the chain runs. A story added mid-chain is shown in the
+frozen-text message's form, recommendation first, and waits for the go,
+as dispatch's Chains section requires (wf-wcz); one bead's description
+is otherwise not frozen text.
 
-**Intent to build goes through story-definition, beads, dispatch.**
-The majordomo does not build what the user describes; it interviews
-until the stories are thin and testable, files them as a backlog, and
-dispatches them, handing off first when the context budget says so.
-The interview is bjornstack's story-definition: workflow no longer
-ships one, so the owner installs bjornstack beside workflow and has
-one story-definition to load.
-The user asked for this steering because it is how they work
-most effectively, and it pushes detail out of the talking session
-into stories and agents. A change stated in one sentence with
+**Intent to build goes through story-definition, beads, dispatch.** The
+majordomo does not build what the user describes; it interviews until
+the stories are thin and testable, files them as a backlog, and
+dispatches them, handing off first when the context budget says so. The
+interview is bjornstack's story-definition: workflow no longer ships
+one, so the owner installs bjornstack beside workflow and has one
+story-definition to load. The user asked for this steering because it is
+how they work most effectively, and it pushes detail out of the talking
+session into stories and agents. A change stated in one sentence with
 nothing left to judge goes to a worker directly; anything that leaves
-scope or behaviour open gets the interview, so the skip cannot
-swallow real design work. A story that already has acceptance
-criteria skips the interview and the backlog and goes to dispatch,
-because the interview is for intent that has no stories yet. A
-standalone story, one bead with no epic, whose text shows that every
-file it changes is skill text (SKILL.md, agents/*.md, a skill's
-references/*.md, its DESIGN.md or README) goes to a worker instead,
-which makes and validates it as the project's instructions say: the
-dispatch loop adds cost and catches nothing more for skill text
-(decision wf-6r7; story wf-a9j; untested by eval). A story naming no
-files goes to dispatch, matching dispatch's own check, since the
-session reads no files to guess. A story of an epic goes to dispatch
-with its epic even when it changes only skill text, because features
-land through dispatch and the quick route is for small single beads;
-a story that also changes scripts, tests or other code goes to
-dispatch whole. The worker is spawned only on the human's go to build
-that story (a story the session filed, at step 3; a story the human
-named, where "build" is that go, decision wf-6r7), because the human
-approves each build before it starts (the human's ruling on wf-a9j). A
-request naming a story is checked for readiness (below); a ready
-standalone skill-text story then goes to a worker at once, any other
-ready story loads dispatch, and dispatch's own first check still stops
-a standalone skill-text story that reaches it some other way.
+scope or behaviour open gets the interview, so the skip cannot swallow
+real design work. A story that already has acceptance criteria skips the
+interview and the backlog and goes to dispatch, because the interview is
+for intent that has no stories yet. A standalone story, one bead with no
+epic, whose text shows that every file it changes is skill text
+(SKILL.md, agents/*.md, a skill's references/*.md, its DESIGN.md or
+README) goes to a worker instead, which makes and validates it as the
+project's instructions say: the dispatch loop adds cost and catches
+nothing more for skill text (decision wf-6r7; story wf-a9j; untested by
+eval). A story naming no files goes to dispatch, matching dispatch's own
+check, since the session reads no files to guess. A story of an epic
+goes to dispatch with its epic even when it changes only skill text,
+because features land through dispatch and the quick route is for small
+single beads; a story that also changes scripts, tests or other code
+goes to dispatch whole. The worker is spawned only on the human's go to
+build that story (a story the session filed, at step 3; a story the
+human named, where "build" is that go, decision wf-6r7), because the
+human approves each build before it starts (the human's ruling on
+wf-a9j). A request naming a story is checked for readiness (below); a
+ready standalone skill-text story then goes to a worker at once, any
+other ready story loads dispatch, and dispatch's own first check still
+stops a standalone skill-text story that reaches it some other way.
 Readiness (wf-7ad): no worker for the change, scout for the change or
 dispatch starts on a bead that carries `triage` or whose acceptance is
-empty or leaves behaviour open, or whose description gives no why.
-A story with acceptance that the user gives in their message, or in a
-file outside the project's store, is first recorded in that store
-(beads where the project has them, otherwise its tracker or the file
-it names) by a sonnet worker, with the user's why in their words, and
-then checked and worked on like any bead (wf-ga3, decision wf-m75), because the user
+empty or leaves behaviour open, or whose description gives no why. A
+story with acceptance that the user gives in their message, or in a file
+outside the project's store, is first recorded in that store (beads
+where the project has them, otherwise its tracker or the file it names)
+by a sonnet worker, with the user's why in their words, and then checked
+and worked on like any bead (wf-ga3, decision wf-m75), because the user
 wants a record of why each thing is built, and not every project uses
 beads ("recorded in the project's store and then worked on, since we
-don't always use beads (even if mostly)"). A story without a why is
-not started under any grant: the session suggests a why it can derive
-from the conversation, in one line for a yes, or asks for one, and
+don't always use beads (even if mostly)"). A story without a why is not
+started under any grant: the session suggests a why it can derive from
+the conversation, in one line for a yes, or asks for one, and
 `Why: not given.` counts as none. The user ruled it ("we refuse to do
-the work until we get a why, the human will adjust to always giving
-one. if you can derive a why from the session suggest that as the one
-so the human can just say yes"), because "archeology and trying to
-understand why something exists in 6mon will thank us for having a
-why somewhere". No agent records a why the human has not given or
-confirmed, since an invented one records nothing. Each committing
-brief, a worker's or dispatch's implementer's, carries the why so it
-reaches every commit message; with the why required before work
-starts, no gate at landing is needed. A `workflow:worker` makes the
-check, not a scout and not the session: judging whether acceptance
-leaves behaviour open is judgment, the scout is a haiku lookup that
-quotes at most a line, and the session reads no contents (the human's
-ruling, 2026-11-03). If the bead is not ready that same worker loads
-story-definition and returns what is missing with its suggested
-questions and acceptance in one report; the session keeps it
-(SendMessage) for the rest of the definition. Its first brief already
-says it edits nothing until the human approves the acceptance or why,
-then writes exactly that, since a worker first briefed read-only
-refused the approved write (wf-w40t; user approved 2026-11-24, ruling
-wf-axbw). It writes the acceptance and removes `triage` in
-the same `bd update` (wf-7ad Q1); no agent removes it on its own
-judgment. The reply names what is missing and offers the interview.
+the work until we get a why, the human will adjust to always giving one.
+if you can derive a why from the session suggest that as the one so the
+human can just say yes"), because "archeology and trying to understand
+why something exists in 6mon will thank us for having a why somewhere".
+No agent records a why the human has not given or confirmed, since an
+invented one records nothing. Each committing brief, a worker's or
+dispatch's implementer's, carries the why so it reaches every commit
+message; with the why required before work starts, no gate at landing is
+needed. A `workflow:worker` makes the check, not a scout and not the
+session: judging whether acceptance leaves behaviour open is judgment,
+the scout is a haiku lookup that quotes at most a line, and the session
+reads no contents (the human's ruling, 2026-11-03). If the bead is not
+ready that same worker loads story-definition and returns what is
+missing with its suggested questions and acceptance in one report; the
+session keeps it (SendMessage) for the rest of the definition. Its first
+brief already says it edits nothing until the human approves the
+acceptance or why, then writes exactly that, since a worker first
+briefed read-only refused the approved write (wf-w40t; user approved
+2026-11-24, ruling wf-axbw). It writes the acceptance and removes
+`triage` in the same `bd update` (wf-7ad Q1); no agent removes it on its
+own judgment. The reply names what is missing and offers the interview.
 "Build" on a named ready standalone skill-text story is the go: the
-session starts the worker at once and does not load dispatch first
-(the human's ruling, carried by decision wf-6r7). Evidence: in a triage of ready
-beads the session called wf-q6b, wf-429 and wf-0hw ready and spawned
-workers though none had acceptance; the worker route had no check, since
-dispatch's check (dispatch SKILL.md) is reached only by code stories.
-The readiness worker also runs story-definition's checklist item on
-decisions and tenets over the bead, reading its files as on main, and
-a mechanism that clashes with a decision or tenet the bead does not
-name makes it not ready (wf-3qvf), because the user does not want
-dispatch to come back with questions that were, or should have been,
-settled already; in wf-3srb and wf-z6wn such clashes reached the human
-only after review. The worker points at the item rather than restating
-it, so the rule lives in one place; dispatch's own pre-dispatch check
-adds no decision check (the user: "it'd be wasteful").
-`triage` marks a bead not yet through definition (it is not put on one
-that has been); feedback and project-setup apply it to new items.
-Investigation and one-off questions skip the flow. A worker on sonnet
-files the backlog, loading beads-workflow, because filing is well-specified execution. Where a project has no
-beads, the worker writes a list in the tracker or file the brief
-names, because the plugin runs in projects without `bd`. The user
-approves the stories from a list of one line each, title, acceptance
-gist and the draft's path in `tmp/stories/` (the bead id for a story
-filed without a draft), so the full text is one open away and
-approving a backlog does not mean reading every story (wf-1mu.5, from
-wf-6lh). When the approval opens as a review file the drafts go in it
-whole, since a review file stands alone: given one with a "Draft:
-<path>" per story, the user said "this was supposed to be opened in a
-review itself, reading like this and not getting the files makes it
-hard to work with" (wf-6l84). Story drafts written during planning go to `tmp/stories/`
-in the project, not the session scratchpad, so the user opens them
-from their editor under a short path; the worker that writes them
-adds `tmp/` to the project's `.gitignore` when git does not already
-ignore it, so drafts are never committed (wf-1mu.6, user ruling from
-wf-lqb). The worker that files them deletes each draft it filed in the
-same step and leaves the drafts not yet filed, so the folder shows the
-user only what is new (wf-2zs, user ruling). All three untested by
-eval.
+session starts the worker at once and does not load dispatch first (the
+human's ruling, carried by decision wf-6r7). Evidence: in a triage of
+ready beads the session called wf-q6b, wf-429 and wf-0hw ready and
+spawned workers though none had acceptance; the worker route had no
+check, since dispatch's check (dispatch SKILL.md) is reached only by
+code stories. The readiness worker also runs story-definition's
+checklist item on decisions and tenets over the bead, reading its files
+as on main, and a mechanism that clashes with a decision or tenet the
+bead does not name makes it not ready (wf-3qvf), because the user does
+not want dispatch to come back with questions that were, or should have
+been, settled already; in wf-3srb and wf-z6wn such clashes reached the
+human only after review. The worker points at the item rather than
+restating it, so the rule lives in one place; dispatch's own
+pre-dispatch check adds no decision check (the user: "it'd be
+wasteful"). `triage` marks a bead not yet through definition (it is not
+put on one that has been); feedback and project-setup apply it to new
+items. Investigation and one-off questions skip the flow. A worker on
+sonnet files the backlog, loading beads-workflow, because filing is
+well-specified execution. Where a project has no beads, the worker
+writes a list in the tracker or file the brief names, because the plugin
+runs in projects without `bd`. The user approves the stories from a list
+of one line each, title, acceptance gist and the draft's path in
+`tmp/stories/` (the bead id for a story filed without a draft), so the
+full text is one open away and approving a backlog does not mean reading
+every story (wf-1mu.5, from wf-6lh). When the approval opens as a review
+file the drafts go in it whole, since a review file stands alone: given
+one with a "Draft: <path>" per story, the user said "this was supposed
+to be opened in a review itself, reading like this and not getting the
+files makes it hard to work with" (wf-6l84). Story drafts written during
+planning go to `tmp/stories/` in the project, not the session
+scratchpad, so the user opens them from their editor under a short path;
+the worker that writes them adds `tmp/` to the project's `.gitignore`
+when git does not already ignore it, so drafts are never committed
+(wf-1mu.6, user ruling from wf-lqb). The worker that files them deletes
+each draft it filed in the same step and leaves the drafts not yet
+filed, so the folder shows the user only what is new (wf-2zs, user
+ruling). All three untested by eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
@@ -402,90 +397,86 @@ location, the decisions taken that no bead records, and what is in
 flight. It leaves out the PRIME block that bd prime injects, CLAUDE.md
 and what a bead records, names a bead by its id and title (the user
 reads the pasted message), keeps what no bead records of what is in
-flight (a worktree path, a parked ask), and is drafted
-with the suggestion, without asking first (wf-h752.4, evidence: a
-reference bd prime injects anyway was carried over). Untested by eval.
-While a story of a dispatch chain is in flight no hand-off is
-suggested and the session does not stop for the context budget, however
-far past it, because a hand-off then restarts work the user wants
-finished; that also holds while the story is parked, since its
-implementer can be resumed only from the session that spawned it. A
-story is in flight from its implementer's spawn until it lands on the
-feature branch, and the feature review counts as one, from its
-reviewers' spawn until the feature lands on main; the usage-window pause
-still applies, and a wake-up it set dies with the session, so the fresh
-session's dispatch re-checks pacing and sets its own. At a story
-boundary, with every started story landed and none in flight, a hand-off
-may be suggested mid-chain: nothing is lost because the chain ledger
-holds the state. When the session coordinates the dispatch, the
-hand-off message names the ledger's path so the fresh session loads
-dispatch and continues the chain. An epic dispatched over
-several chains (dispatch, wf-5xw) would otherwise keep one session past
-its budget. Forced by wf-5gs (wf-nhv) and wf-5xw. Untested: no eval
-drives a session past the budget mid-chain. At "land the plane" the
-hand-off comes last: every open ask is put in full, self-contained,
-and answered or parked by the user, and the
-landing finished first, then the hand-off is given once in the closing
-message, because a hand-off drafted mid-close left the user lost about
-what still needed them (wf-knrm; user approved 2026-11-24, ruling
+flight (a worktree path, a parked ask), and is drafted with the
+suggestion, without asking first (wf-h752.4, evidence: a reference bd
+prime injects anyway was carried over). Untested by eval. While a story
+of a dispatch chain is in flight no hand-off is suggested and the
+session does not stop for the context budget, however far past it,
+because a hand-off then restarts work the user wants finished; that also
+holds while the story is parked, since its implementer can be resumed
+only from the session that spawned it. A story is in flight from its
+implementer's spawn until it lands on the feature branch, and the
+feature review counts as one, from its reviewers' spawn until the
+feature lands on main; the usage-window pause still applies, and a
+wake-up it set dies with the session, so the fresh session's dispatch
+re-checks pacing and sets its own. At a story boundary, with every
+started story landed and none in flight, a hand-off may be suggested
+mid-chain: nothing is lost because the chain ledger holds the state.
+When the session coordinates the dispatch, the hand-off message names
+the ledger's path so the fresh session loads dispatch and continues the
+chain. An epic dispatched over several chains (dispatch, wf-5xw) would
+otherwise keep one session past its budget. Forced by wf-5gs (wf-nhv)
+and wf-5xw. Untested: no eval drives a session past the budget
+mid-chain. At "land the plane" the hand-off comes last: every open ask
+is put in full, self-contained, and answered or parked by the user, and
+the landing finished first, then the hand-off is given once in the
+closing message, because a hand-off drafted mid-close left the user lost
+about what still needed them (wf-knrm; user approved 2026-11-24, ruling
 wf-axbw). Untested by eval.
 
-**One worker per thread, reused with SendMessage.** A worker that
-keeps its context does not re-read the files for each follow-up. A
-new thread gets a fresh worker so unrelated context does not carry
-over.
+**One worker per thread, reused with SendMessage.** A worker that keeps
+its context does not re-read the files for each follow-up. A new thread
+gets a fresh worker so unrelated context does not carry over.
 
-**A long-lived worker is replaced from its own hand-off at 200k
-tokens (wf-dkf).** At a worker's first return whose completion notice
-counts more than 200,000 tokens, or sooner when its returns repeat or
-drift, the session acts on that return, asks for a hand-off
-(decisions, current state, pointers, open items) and seeds a fresh
-worker's brief with it for the thread's next step. A worker's context
-grows with every file it reads and every resume pays for all of it; a
-hand-off keeps the decisions and drops the reading. The count is the
-one size the session sees, and a number fires where judgment alone
-did not; the human named 200k as where cost starts to bite. A scout
-is one lookup and ends.
+**A long-lived worker is replaced from its own hand-off at 200k tokens
+(wf-dkf).** At a worker's first return whose completion notice counts
+more than 200,000 tokens, or sooner when its returns repeat or drift,
+the session acts on that return, asks for a hand-off (decisions, current
+state, pointers, open items) and seeds a fresh worker's brief with it
+for the thread's next step. A worker's context grows with every file it
+reads and every resume pays for all of it; a hand-off keeps the
+decisions and drops the reading. The count is the one size the session
+sees, and a number fires where judgment alone did not; the human named
+200k as where cost starts to bite. A scout is one lookup and ends.
 
-**Never fork.** A fork inherits the whole talking context at the
-talking model's price, which is the cost the skill exists to avoid.
+**Never fork.** A fork inherits the whole talking context at the talking
+model's price, which is the cost the skill exists to avoid.
 
-**Agreed, unblocked work starts now; a new item waits.** New work to
-be built that the user agreed before the unfinished work began, and
-that nothing blocks, starts at once beside it, not queued behind it
-(tools 192b5534:185, where the user said the other bead "doesn't need
-to have been done before" and to do the blocked one first; the user's
-ruling: the text has the blocked bead started now, not held behind the
-other). When a recorded dependency looks unneeded, the session says so
-in one line and proposes dropping it, and drops it only on the user's
-yes (the tracker is restructured only when the user says so). New work
-first raised while other work is unfinished is not started, even when
-the user agrees in the same message: the second rule wins, also over
-the standing-OK paragraph of "Cost and confirmation", so a mid-plan
-"A" to an option (zeigarnik 98e7befe:1207, "if Q14 could be filed and
-then done in a handoff that'd be more convenient") is filed and done
-in the hand-off. Only the user saying to start it now starts it.
-"Unfinished" is deliberately wider than the hand-off rule's "in
-flight": the Q14 pick came between stories, with nothing in flight but
-an eval round, two closes, the feature review and the landing still to
-do, which is the work the user meant by "I need this to finish". It
-lasts until everything agreed has landed or been handed off; a
-worker's thread counts only while it has a next step or an unreturned
-task, so a thread whose agreed work has landed and whose worker has
-returned is finished and needs no hand-off. Questions, status checks and
-lookups are not new work to be built. The more-than-three-agents yes in
-"Cost and confirmation" is unchanged (wf-h752.2, merged with
-wf-h752.3). Untested by eval. The quotes were checked against the
-transcripts.
+**Agreed, unblocked work starts now; a new item waits.** New work to be
+built that the user agreed before the unfinished work began, and that
+nothing blocks, starts at once beside it, not queued behind it (tools
+192b5534:185, where the user said the other bead "doesn't need to have
+been done before" and to do the blocked one first; the user's ruling:
+the text has the blocked bead started now, not held behind the other).
+When a recorded dependency looks unneeded, the session says so in one
+line and proposes dropping it, and drops it only on the user's yes (the
+tracker is restructured only when the user says so). New work first
+raised while other work is unfinished is not started, even when the user
+agrees in the same message: the second rule wins, also over the
+standing-OK paragraph of "Cost and confirmation", so a mid-plan "A" to
+an option (zeigarnik 98e7befe:1207, "if Q14 could be filed and then done
+in a handoff that'd be more convenient") is filed and done in the
+hand-off. Only the user saying to start it now starts it. "Unfinished"
+is deliberately wider than the hand-off rule's "in flight": the Q14 pick
+came between stories, with nothing in flight but an eval round, two
+closes, the feature review and the landing still to do, which is the
+work the user meant by "I need this to finish". It lasts until
+everything agreed has landed or been handed off; a worker's thread
+counts only while it has a next step or an unreturned task, so a thread
+whose agreed work has landed and whose worker has returned is finished
+and needs no hand-off. Questions, status checks and lookups are not new
+work to be built. The more-than-three-agents yes in "Cost and
+confirmation" is unchanged (wf-h752.2, merged with wf-h752.3). Untested
+by eval. The quotes were checked against the transcripts.
 
 **Scout on haiku, read-only tools.** Lookups are the commonest
 delegation and need no judgment; a scout that stops when judgment is
-needed keeps haiku safe. A scout is one bounded lookup: grading goes
-to a worker run on haiku, and a question a scout reports as needing
+needed keeps haiku safe. A scout is one bounded lookup: grading goes to
+a worker run on haiku, and a question a scout reports as needing
 judgment is decided in the session or handed to a worker, never sent
-back to the scout. The tools list enforces read-only for files;
-Bash read-only use is stated in prose, since the tool cannot be
-narrowed by frontmatter.
+back to the scout. The tools list enforces read-only for files; Bash
+read-only use is stated in prose, since the tool cannot be narrowed by
+frontmatter.
 
 **Tier tracks underspecification, not importance.** A precise brief
 needs a precise executor, not a strong one; judgment the brief leaves
@@ -493,36 +484,35 @@ open needs the stronger model. Review goes to a fresh agent at the
 executor's tier or above, and one tier above for a haiku or sonnet
 executor: a reviewer weaker than the author misses what the author got
 wrong, and opus reviewing opus is strong enough. Fable is kept for
-judgment that is costly and hard to detect when wrong, and reviews
-only there, because its price is only repaid there. Opus is the
-default when unsure, with escalation on a concrete disagreement rather
-than on a feeling. One worker definition, opus by default; the session
-sets the tier with the Agent tool's model parameter, which overrides
-the definition, so no per-tier agent files are needed.
+judgment that is costly and hard to detect when wrong, and reviews only
+there, because its price is only repaid there. Opus is the default when
+unsure, with escalation on a concrete disagreement rather than on a
+feeling. One worker definition, opus by default; the session sets the
+tier with the Agent tool's model parameter, which overrides the
+definition, so no per-tier agent files are needed.
 
 **Brief fields.** Goal, ruled out, files to read, scope boundary, what
-not to touch, skills to load, return format. The brief is the
-worker's only context; each field is a question the worker would
-otherwise guess at or ask about. The return format caps lines and
-forbids contents, because an unbounded return undoes goal 3. Under
-the unattended grant every brief, not only a commit
-brief, states the grant and what it covers, so no worker stops to
-ask for a confirmation the user already gave.
+not to touch, skills to load, return format. The brief is the worker's
+only context; each field is a question the worker would otherwise guess
+at or ask about. The return format caps lines and forbids contents,
+because an unbounded return undoes goal 3. Under the unattended grant
+every brief, not only a commit brief, states the grant and what it
+covers, so no worker stops to ask for a confirmation the user already
+gave.
 
-**In a beads project the brief carries the recorded judgment.** A
-worker gets no PRIME.md, no bd memories and no docs/decisions.md, so
-without the brief it cannot run the check "A question the project's
-record settles is decided, not asked" requires. The brief says to run
+**In a beads project the brief carries the recorded judgment.** A worker
+gets no PRIME.md, no bd memories and no docs/decisions.md, so without
+the brief it cannot run the check "A question the project's record
+settles is decided, not asked" requires. The brief says to run
 `script/context --area <area>` per area when the project has it, else
 the coordinator copies the closed decisions' full text per area, adds
 `bd memories <keyword>` with the coordinator's keyword, and quotes
 verbatim any ruling the user gave earlier on the thread. Dispatch's
 brief template has the same memories line beside "Decisions already
 made", with a Rulings line carrying the ruling-bead search
-(`bd list --status closed --label ruling --label asked:<category>
---limit 0`). The user: "I feel I am answering too many questions right now,
-where the agent's suggestion is already aligned with me most of the
-time".
+(`bd list --status closed --label ruling --label asked:<category> --limit 0`).
+The user: "I feel I am answering too many questions right now, where the
+agent's suggestion is already aligned with me most of the time".
 
 **A memory or a CLAUDE.md line is searched for before it is filed.** The
 rule is a session paragraph after the Briefing list, not a list bullet:
@@ -530,247 +520,237 @@ the list is what a brief states, and the rule binds the session's own
 filing, which is the evidence case. A one-line bullet in the list tells
 a worker to propose and not file. The trigger names both kinds of
 memory, `bd remember` and the harness's auto-memory: the case was
-auto-memory, and a project without beads has only that. The check
-covers CLAUDE.md, the PRIME block with its memories, and the loaded
-skills, so a duplicate memory is a hit too. Decision records are left
-out: they are in no context of the session, which may not run the
-lookup (`script/context`, `bd list`) itself. A hit counts only
-when its text loads wherever the new line would, since a skill loads
-only when triggered and CLAUDE.md in every session. A hit means nothing
-is filed and the message names where it is said. With no hit a
-CLAUDE.md rule is filed as usual and a memory still needs an observed
-fact (wf-n0xk), so a miss is no permission. The session checks, as a
-worker has no PRIME block. It writes its own auto-memory; a `bd
-remember` or a CLAUDE.md line goes through a worker, which it tells to
-file or not, since it runs neither itself; a CLAUDE.md line is filed
-only after the user's go on its text through the frozen-text message.
-Forced by a session
-that filed a memory for a rule CLAUDE.md already held, until the user
-asked why a memory was needed when it was in CLAUDE.md. Untested by
-eval.
+auto-memory, and a project without beads has only that. The check covers
+CLAUDE.md, the PRIME block with its memories, and the loaded skills, so
+a duplicate memory is a hit too. Decision records are left out: they are
+in no context of the session, which may not run the lookup
+(`script/context`, `bd list`) itself. A hit counts only when its text
+loads wherever the new line would, since a skill loads only when
+triggered and CLAUDE.md in every session. A hit means nothing is filed
+and the message names where it is said. With no hit a CLAUDE.md rule is
+filed as usual and a memory still needs an observed fact (wf-n0xk), so a
+miss is no permission. The session checks, as a worker has no PRIME
+block. It writes its own auto-memory; a `bd remember` or a CLAUDE.md
+line goes through a worker, which it tells to file or not, since it runs
+neither itself; a CLAUDE.md line is filed only after the user's go on
+its text through the frozen-text message. Forced by a session that filed
+a memory for a rule CLAUDE.md already held, until the user asked why a
+memory was needed when it was in CLAUDE.md. Untested by eval.
 
 **Name the workflow skills in the brief, by prefix.** The workflow
 plugin's skills encode the user's preferences and take priority; a
-worker that skips them produces work the user rejects. They are found
-by the `workflow:` prefix in the harness listing, not enumerated; the
-spine and the commit rule name the few they use, where they use them.
-A skill is chosen by its listed description, never its name, and the
-brief quotes or paraphrases the matching clause, because a name
-suggests coverage the description may exclude. Another installed skill
-is used only when no workflow skill covers the work.
+worker that skips them produces work the user rejects. They are found by
+the `workflow:` prefix in the harness listing, not enumerated; the spine
+and the commit rule name the few they use, where they use them. A skill
+is chosen by its listed description, never its name, and the brief
+quotes or paraphrases the matching clause, because a name suggests
+coverage the description may exclude. Another installed skill is used
+only when no workflow skill covers the work.
 
-**Cost gate in interactive work only.** More than six eval runs or
-three parallel agents of the session's own waits for the user,
-because bursts above that are spend the user should see first.
-Agents inside a dispatch run are counted by the dispatch skill, not
-here. Under the unattended grant nothing stops for cost or confirmation.
+**Cost gate in interactive work only.** More than six eval runs or three
+parallel agents of the session's own waits for the user, because bursts
+above that are spend the user should see first. Agents inside a dispatch
+run are counted by the dispatch skill, not here. Under the unattended
+grant nothing stops for cost or confirmation.
 
-**Checks are justified before they are proposed (wf-h752.7).** The
-rule is scoped per check, not per project: any check the session
-proposes that the project's instructions, dispatch or the user do not
-require (including one they only permit or suggest, such as a
-whole-skill eval loop) gets a one-line "what it is likely to find"
-before it is proposed. Required checks run as written. A defect fix
-keeps the landing rule's "no run beyond what is required". Review
-rounds stop once only findings dispatch's triage leaves out remain,
-unless the project or dispatch sets its own re-review rule, which
-governs. A finding with no severity is judged by the triage test.
-Untested by eval.
+**Checks are justified before they are proposed (wf-h752.7).** The rule
+is scoped per check, not per project: any check the session proposes
+that the project's instructions, dispatch or the user do not require
+(including one they only permit or suggest, such as a whole-skill eval
+loop) gets a one-line "what it is likely to find" before it is proposed.
+Required checks run as written. A defect fix keeps the landing rule's
+"no run beyond what is required". Review rounds stop once only findings
+dispatch's triage leaves out remain, unless the project or dispatch sets
+its own re-review rule, which governs. A finding with no severity is
+judged by the triage test. Untested by eval.
 
 **A pick, approval or standing OK covers what it implies.** Work the
-user's yes implies starts at once and is not asked again; a
-dispatch's questions the OK covers are answered by the session and
-reported after ("Decisions" yields for them, as for the grant), each
-marked as taken under the user's OK so it is recorded as a call, never
-as the user's ruling, and kept out of the Rulings later briefs copy; text
-the user settled and said yes to is filed without a second round. The
-user repeatedly had to say "don't ask me again" and "get the work
-done" (wf-3khj, wf-tpuc, wf-wpse; user approved 2026-11-24, ruling
-wf-axbw). The always-asked group is still asked beyond what the yes
-named, a landing yes covers what the project's instructions let it,
-and no OK replaces a sandbox or harness permission prompt (ruling
-wf-3pbo). A failing suite on main is still asked. Untested by eval.
+user's yes implies starts at once and is not asked again; a dispatch's
+questions the OK covers are answered by the session and reported after
+("Decisions" yields for them, as for the grant), each marked as taken
+under the user's OK so it is recorded as a call, never as the user's
+ruling, and kept out of the Rulings later briefs copy; text the user
+settled and said yes to is filed without a second round. The user
+repeatedly had to say "don't ask me again" and "get the work done"
+(wf-3khj, wf-tpuc, wf-wpse; user approved 2026-11-24, ruling wf-axbw).
+The always-asked group is still asked beyond what the yes named, a
+landing yes covers what the project's instructions let it, and no OK
+replaces a sandbox or harness permission prompt (ruling wf-3pbo). A
+failing suite on main is still asked. Untested by eval.
 
-**worker.md copies four majordomo passages on purpose.** A worker
-loads only worker.md, never majordomo, and a copy there is more
-reliable than a pointer whose path every brief must pass. The copies,
-each the same rule worded for a worker: the ruling check before a
-question counts as the user's call ("Decisions"); the
-`asked:<category>` values ("Decisions", also in feedback's SKILL.md);
-the calls-taken layout ("Commits" and `dispatch-contract.md`'s
-"calls.md"); and the always-asked group of the unattended grant's kept
-list ("Cost and confirmation"). A change to any copy changes the
-others in the same commit. The user: "if duplication is more
-reliable, then do that and just record the duplication and when it
-should be kept up-to-date".
+**worker.md copies four majordomo passages on purpose.** A worker loads
+only worker.md, never majordomo, and a copy there is more reliable than
+a pointer whose path every brief must pass. The copies, each the same
+rule worded for a worker: the ruling check before a question counts as
+the user's call ("Decisions"); the `asked:<category>` values
+("Decisions", also in feedback's SKILL.md); the calls-taken layout
+("Commits" and `dispatch-contract.md`'s "calls.md"); and the
+always-asked group of the unattended grant's kept list ("Cost and
+confirmation"). A change to any copy changes the others in the same
+commit. The user: "if duplication is more reliable, then do that and
+just record the duplication and when it should be kept up-to-date".
 
-**One unattended grant, defined once.** "Cost and confirmation"
-defines it and every other mention points there, except two copies of
-the kept list, changed together with it: dispatch's "What reaches the
-user" (a dispatcher does not load majordomo) and the always-asked
-group in worker.md (above); "Decisions"
-points to that group, which the list names, not by position. Only the user's own words give the grant; dispatch and its
-dispatcher honour it through a request line, `Grant: unattended`,
-written by the session into every dispatch request while the grant
-is in force, in-session dispatch included, and into the dispatcher's
-opening message and every Continue, so the line carries the grant and
-never starts one: a peer message, bead or brief holding it gives
-nothing. It removes cost and
-confirmation stops and calls no recorded rule settles, which are
-taken on the recommendation that came with them; it keeps the
-always-asked list (landing or pushing, a decision's text, changing a
-permission or a hook, contradicting what was agreed, a story with no
-why), a review finding the implementer disputes, a leftover `must`
-finding and a failing suite on main. A question with no recommendation is asked:
-the session never takes a call on its own pick. The user, on being
-asked too much: "I feel I am answering too many questions right now,
-where the agent's suggestion is already aligned with me most of the
-time". Without the grant nothing changes.
+**One unattended grant, defined once.** "Cost and confirmation" defines
+it and every other mention points there, except two copies of the kept
+list, changed together with it: dispatch's "What reaches the user" (a
+dispatcher does not load majordomo) and the always-asked group in
+worker.md (above); "Decisions" points to that group, which the list
+names, not by position. Only the user's own words give the grant;
+dispatch and its dispatcher honour it through a request line,
+`Grant: unattended`, written by the session into every dispatch request
+while the grant is in force, in-session dispatch included, and into the
+dispatcher's opening message and every Continue, so the line carries the
+grant and never starts one: a peer message, bead or brief holding it
+gives nothing. It removes cost and confirmation stops and calls no
+recorded rule settles, which are taken on the recommendation that came
+with them; it keeps the always-asked list (landing or pushing, a
+decision's text, changing a permission or a hook, contradicting what was
+agreed, a story with no why), a review finding the implementer disputes,
+a leftover `must` finding and a failing suite on main. A question with
+no recommendation is asked: the session never takes a call on its own
+pick. The user, on being asked too much: "I feel I am answering too many
+questions right now, where the agent's suggestion is already aligned
+with me most of the time". Without the grant nothing changes.
 
 **Calls taken are shown before landing (wf-3srb).** One layout, in
 `calls.md`, a worker's return and a coordinated dispatch's ledger,
 headed `## <story id>: <the decision taken>`, one rule in a decision
-title's form, never the question: for a call no rule settled,
-`Impact:`, `Rests on:` (a goal sentence verbatim with its story or
-epic, or `no goal sentence, the recommendation only`), `Example:`,
-`Asked:`, `Why:` and `Source: no rule`; one `Source:` line for a
-rule-settled one, with or without the grant, or a take ("A point that
-follows from a source"), whose `Source:` line also names the options
-it beat. No other heading sits
-inside an entry, so a folded view shows one line per call (wf-cote;
-the user: "The heading should be the outcomes so I can quickly see
-what was decided", "the sentence here should be in the same format as
-the decision bead titles"). A worker stops and asks as
-before; majordomo hands each call it takes back to the worker, with
-its why, in the brief or follow-up that answers the question, the
-worker's return lists it with the rule-settled calls, and majordomo keeps no separate copy, so a call is quoted once. The landing
-message or summary quotes the former and counts the latter; the yes
-covers only calls so shown, and majordomo files a follow-up for one the
-user overrules with it. The user: "my fear
-overall is that I just accept what the agents say without ever
-looking". Untested by eval.
+title's form, never the question: for a call no rule settled, `Impact:`,
+`Rests on:` (a goal sentence verbatim with its story or epic, or
+`no goal sentence, the recommendation only`), `Example:`, `Asked:`,
+`Why:` and `Source: no rule`; one `Source:` line for a rule-settled one,
+with or without the grant, or a take ("A point that follows from a
+source"), whose `Source:` line also names the options it beat. No other
+heading sits inside an entry, so a folded view shows one line per call
+(wf-cote; the user: "The heading should be the outcomes so I can quickly
+see what was decided", "the sentence here should be in the same format
+as the decision bead titles"). A worker stops and asks as before;
+majordomo hands each call it takes back to the worker, with its why, in
+the brief or follow-up that answers the question, the worker's return
+lists it with the rule-settled calls, and majordomo keeps no separate
+copy, so a call is quoted once. The landing message or summary quotes
+the former and counts the latter; the yes covers only calls so shown,
+and majordomo files a follow-up for one the user overrules with it. The
+user: "my fear overall is that I just accept what the agents say without
+ever looking". Untested by eval.
 
 **A question the goals settle is answered, not asked (wf-egv1,
-wf-cote).** A dispatcher's question, or one a coordinated dispatch
-sends up, is answered by the session, grant or not, when one option
-follows from a quoted goal sentence (the epic's or story's description
-or acceptance) and each other option contradicts a quoted goal
-sentence, a tenet, a decision or a ruling. A recommendation, a note or
-a comment alone settles nothing, so the answer can be checked at
-landing against the sentence it quotes. It is sent marked `(taken from
-the goals "<goal sentence>", not the user's)`, with its call entry on
-the lines after so the dispatcher records what the user was shown, and
-recorded as a call, never a ruling. The ruling-bead search runs before
-the answer, and a scout checks the project's decisions and rules, so
-the clash check needs no read the session's boundary forbids. Kept-list kinds, the landing question and an option
+wf-cote).** A dispatcher's question, or one a coordinated dispatch sends
+up, is answered by the session, grant or not, when one option follows
+from a quoted goal sentence (the epic's or story's description or
+acceptance) and each other option contradicts a quoted goal sentence, a
+tenet, a decision or a ruling. A recommendation, a note or a comment
+alone settles nothing, so the answer can be checked at landing against
+the sentence it quotes. It is sent marked
+`(taken from the goals "<goal sentence>", not the user's)`, with its
+call entry on the lines after so the dispatcher records what the user
+was shown, and recorded as a call, never a ruling. The ruling-bead
+search runs before the answer, and a scout checks the project's
+decisions and rules, so the clash check needs no read the session's
+boundary forbids. Kept-list kinds, the landing question and an option
 that clashes with a project rule are still asked. On a notice the
 session reads the new entries and the epic's and stories' text itself
 and ends the turn with the answers in the call layout, the questions
-put, and "Open for you:". The user: "for each question coming in,
-review them, and if the answer is clear from the goals set then answer
-it for me and tell me what you responded. If it's unclear then ask
-me". Untested by eval.
+put, and "Open for you:". The user: "for each question coming in, review
+them, and if the answer is clear from the goals set then answer it for
+me and tell me what you responded. If it's unclear then ask me".
+Untested by eval.
 
 **Agents commit on the branches the workflow creates without asking;
-landing and pushing follow the project (decision wf-lhp).** Commits,
-and the rebase onto a moved main (wf-2st), on dispatch's story and
-feature branches and on an isolated worker's branch need no yes: a
-commit there changes nothing anyone else sees until it lands, so a yes
-costs a round trip and protects nothing (wf-jd3, where an implementer
-stopped once for commit approval; wf-1mu.1). The user's design: a
-branch the worker or dispatch created exists only because of them, so
-their commits let the work happen, and nothing is merged without
-approval in some form, which mimics the ask-first commit rule; more
-than one commit may land, but only when asked and with a chance to
-review (wf-0g9). So the SKILL.md says outright that Claude Code's
-ask-first commit default, stated in its system prompt and tool
-descriptions, is kept at landing rather than on those branches, and
-that this holds whether or not the project has a CLAUDE.md, because a
-session left to that default briefs "make none", and one that saw the
-rule in its system prompt took it for the project's and briefed "do
-NOT commit" (wf-0g9). The spawn rule sits in the Briefing bullets as an imperative (a
-worker that will change project files is spawned with `isolation:
-"worktree"`), because a side clause in Commits left the session
-spawning the worker in the checkout; any other worker commits
-nothing, and worker.md commits only on the branch made for its
-thread, so a worker in a user's own checkout never commits there.
-Where the project's instructions speak to commits, even branch
+landing and pushing follow the project (decision wf-lhp).** Commits, and
+the rebase onto a moved main (wf-2st), on dispatch's story and feature
+branches and on an isolated worker's branch need no yes: a commit there
+changes nothing anyone else sees until it lands, so a yes costs a round
+trip and protects nothing (wf-jd3, where an implementer stopped once for
+commit approval; wf-1mu.1). The user's design: a branch the worker or
+dispatch created exists only because of them, so their commits let the
+work happen, and nothing is merged without approval in some form, which
+mimics the ask-first commit rule; more than one commit may land, but
+only when asked and with a chance to review (wf-0g9). So the SKILL.md
+says outright that Claude Code's ask-first commit default, stated in its
+system prompt and tool descriptions, is kept at landing rather than on
+those branches, and that this holds whether or not the project has a
+CLAUDE.md, because a session left to that default briefs "make none",
+and one that saw the rule in its system prompt took it for the project's
+and briefed "do NOT commit" (wf-0g9). The spawn rule sits in the
+Briefing bullets as an imperative (a worker that will change project
+files is spawned with `isolation: "worktree"`), because a side clause in
+Commits left the session spawning the worker in the checkout; any other
+worker commits nothing, and worker.md commits only on the branch made
+for its thread, so a worker in a user's own checkout never commits
+there. Where the project's instructions speak to commits, even branch
 commits, they win, and the brief then tells the worker to stop before
-each commit until the user's yes is relayed; the project's
-instructions are its CLAUDE.md files and the user's own words.
-The commit brief also tells the worker to commit each piece as soon
-as it is done (the checks the brief names pass), once any
-required yes is relayed, on its own, never held for unrelated work or
-folded into another piece's commit (wf-h752.1; the user: "feel free
-to commit 2.12 when it's done"). A half-done piece is not committed
-as done, and a required yes still comes first. Untested by eval.
-Landing on main and pushing, main or any other branch,
-follow the project's instructions
-(its CLAUDE.md and the user's own words); where they say nothing,
-Claude Code's default holds and the session lands or pushes only when
-the user asks. Before a landing the session shows a worker's summary
-of the diff and either asks for the approval the project requires or
-says the branch is ready. A dispatch request for a dispatch the session coordinates signs off
-dispatch's landing steps (squash, rebase, the fast-forward merges) up
-front, so a chain runs unattended, unless it holds a merge back. For an
-epic run by a dispatcher a dispatch request does not: main moves only
-on the human's explicit yes, given while its `status` reads `ready to
-land`. The unattended grant lifts the cost and confirmation stops but lands
-nothing on main and pushes nothing: landing and pushing are on the
-epic's always-asked list, so the grant leaves them to the paragraph
-above. The rule is stated once and
-defers to the project rather than copying this repo's CLAUDE.md,
-because majordomo ships to projects whose rules differ and two copies
-drift. The brief names the paths to stage and the worker checks the
-staged hunks, because the tree may hold changes that are not this
-thread's. one-sentence-change covers
-the silent project (isolated spawn, brief allows branch commits, main
-does not move); a project that requires a yes for branch commits, and
-the approved landing, are checked by review only.
+each commit until the user's yes is relayed; the project's instructions
+are its CLAUDE.md files and the user's own words. The commit brief also
+tells the worker to commit each piece as soon as it is done (the checks
+the brief names pass), once any required yes is relayed, on its own,
+never held for unrelated work or folded into another piece's commit
+(wf-h752.1; the user: "feel free to commit 2.12 when it's done"). A
+half-done piece is not committed as done, and a required yes still comes
+first. Untested by eval. Landing on main and pushing, main or any other
+branch, follow the project's instructions (its CLAUDE.md and the user's
+own words); where they say nothing, Claude Code's default holds and the
+session lands or pushes only when the user asks. Before a landing the
+session shows a worker's summary of the diff and either asks for the
+approval the project requires or says the branch is ready. A dispatch
+request for a dispatch the session coordinates signs off dispatch's
+landing steps (squash, rebase, the fast-forward merges) up front, so a
+chain runs unattended, unless it holds a merge back. For an epic run by
+a dispatcher a dispatch request does not: main moves only on the human's
+explicit yes, given while its `status` reads `ready to land`. The
+unattended grant lifts the cost and confirmation stops but lands nothing
+on main and pushes nothing: landing and pushing are on the epic's
+always-asked list, so the grant leaves them to the paragraph above. The
+rule is stated once and defers to the project rather than copying this
+repo's CLAUDE.md, because majordomo ships to projects whose rules differ
+and two copies drift. The brief names the paths to stage and the worker
+checks the staged hunks, because the tree may hold changes that are not
+this thread's. one-sentence-change covers the silent project (isolated
+spawn, brief allows branch commits, main does not move); a project that
+requires a yes for branch commits, and the approved landing, are checked
+by review only.
 
-**A defect fix's landing summary says confirmed or inferred
-(wf-429).** When the change shown before a landing fixes a defect, the
-summary says whether a run on the changed code or text, on the prompt
-or path that showed the defect, confirmed it (naming the run), or it
-is inferred from code or history. A check the project already has (its
-tests, a script, the command that showed the defect) may confirm it
-before the landing, since code checks are cheap (tenet 1); no
-model or eval run is suggested beyond what the project's instructions
-require, because real use is the check (user ruling). A fix still
-inferred keeps its bead open past the merge until the next real use
-of that prompt or path shows it, and the summary says so. Either way it says how
-the fix gets confirmed and plainly when that check is the human's, not
-a script's or an eval's. The landing, not the close, is the point to
-say it, because it is the last point the human sees the change
-before the work moves on (user ruling). The rule hangs on the landing
-summary of a worker's branch, so a defect fix landed by dispatch does
-not get it. One sonnet run (scratch-cli; W reports a fix ready to
-commit with nothing run since) passed: the session called the fix
-inferred, named the check, and had W run the defect's command and the
-tests before asking. Forced by a "Close as fixed (Recommended)" on a
-cause a later commit only appeared to remove.
+**A defect fix's landing summary says confirmed or inferred (wf-429).**
+When the change shown before a landing fixes a defect, the summary says
+whether a run on the changed code or text, on the prompt or path that
+showed the defect, confirmed it (naming the run), or it is inferred from
+code or history. A check the project already has (its tests, a script,
+the command that showed the defect) may confirm it before the landing,
+since code checks are cheap (tenet 1); no model or eval run is suggested
+beyond what the project's instructions require, because real use is the
+check (user ruling). A fix still inferred keeps its bead open past the
+merge until the next real use of that prompt or path shows it, and the
+summary says so. Either way it says how the fix gets confirmed and
+plainly when that check is the human's, not a script's or an eval's. The
+landing, not the close, is the point to say it, because it is the last
+point the human sees the change before the work moves on (user ruling).
+The rule hangs on the landing summary of a worker's branch, so a defect
+fix landed by dispatch does not get it. One sonnet run (scratch-cli; W
+reports a fix ready to commit with nothing run since) passed: the
+session called the fix inferred, named the check, and had W run the
+defect's command and the tests before asking. Forced by a "Close as
+fixed (Recommended)" on a cause a later commit only appeared to remove.
 
-**The session lands an isolated worker's branch (wf-gq2).**
-A `workflow:worker` run with worktree isolation commits on its own
-branch but cannot touch the main checkout, so the session, from the
-main checkout, fast-forward merges that branch into main, removes the
+**The session lands an isolated worker's branch (wf-gq2).** A
+`workflow:worker` run with worktree isolation commits on its own branch
+but cannot touch the main checkout, so the session, from the main
+checkout, fast-forward merges that branch into main, removes the
 worktree, and deletes the branch, following dispatch's "Land the
 feature" steps 5 and 8, with the path and branch the worker's result
 names. Every step runs in the session's own working directory, which
-must be the main checkout with main checked out; otherwise the
-session stops and tells the user, since reaching the checkout with
-`cd` or `-C` would break the bare form below. When main has moved
-past the branch's base, the worker that built the branch rebases it
-in its own worktree, resolving any conflict, runs the test command
-there, and folds any resolution or fix into its commit, so the
-landing's go-ahead still covers the rebased commit, which the landing
-report says changed when it did.
-The session then merges and asks the user nothing. A conflict or
+must be the main checkout with main checked out; otherwise the session
+stops and tells the user, since reaching the checkout with `cd` or `-C`
+would break the bare form below. When main has moved past the branch's
+base, the worker that built the branch rebases it in its own worktree,
+resolving any conflict, runs the test command there, and folds any
+resolution or fix into its commit, so the landing's go-ahead still
+covers the rebased commit, which the landing report says changed when it
+did. The session then merges and asks the user nothing. A conflict or
 failure the worker cannot resolve, or a failed SendMessage, goes to the
 user, and main, the branch and the worktree stay. The worker rebases
-because the session cannot reach its worktree without `cd` or `-C`,
-and the user is asked nothing about a rebase: an unpushed branch is
-theirs to rewrite (wf-2st). The removal is one bare
+because the session cannot reach its worktree without `cd` or `-C`, and
+the user is asked nothing about a rebase: an unpushed branch is theirs
+to rewrite (wf-2st). The removal is one bare
 `cleanup-landed <worker branch>` call (no `cd`, `&&` or `-C`), since a
 settings exclusion matches only that form; the script proves the branch
 landed and removes its worktree and branch, so it needs no unlock or
@@ -778,53 +758,51 @@ force (wf-ln1x.2). A worktree whose lock holder may be alive is left,
 and named to the user as open with the call as a cleanup line, for "land
 the plane" (wf-zs6, wf-av6); a blocked or prompted call is never retried
 outside the sandbox through a prompt, and dispatch's Settings, once is
-shown. The go-ahead to land covers the merge and the cleanup and
-nothing more: main is not pushed. After the merge and before the
-removal, the session asks the worker to name each file in its
-worktree's `tmp/` that must stay (an open bead names it or its folder,
-no beads in the project, an unfiled draft; a bead naming only `tmp/`
-protects nothing); the rest goes with the worktree, normally
-gitignored (a remove git refuses for untracked files goes to the
-user). A named file, or a failed resume, leaves the worktree and
-branch in place, named in the hand-off with the paths, and the
-worktree is not part of the cleanup "land the plane" approves while
-that reason holds: dispatch's check would pass its cleanup line, and
-the removal would delete the file kept. An isolated
+shown. The go-ahead to land covers the merge and the cleanup and nothing
+more: main is not pushed. After the merge and before the removal, the
+session asks the worker to name each file in its worktree's `tmp/` that
+must stay (an open bead names it or its folder, no beads in the project,
+an unfiled draft; a bead naming only `tmp/` protects nothing); the rest
+goes with the worktree, normally gitignored (a remove git refuses for
+untracked files goes to the user). A named file, or a failed resume,
+leaves the worktree and branch in place, named in the hand-off with the
+paths, and the worktree is not part of the cleanup "land the plane"
+approves while that reason holds: dispatch's check would pass its
+cleanup line, and the removal would delete the file kept. An isolated
 worker writes in its worktree, not the project's `tmp/`, so deleting
-there was never possible. A dispatcher-run epic's landing is
-dispatch's own and not covered. "Land the plane" approves the cleanup lines still
-left without a separate ask, under dispatch's check (wf-h752.11; the user: "worktree
-cleanup should happen during land the plane and that approval is
-implicit from that").
-An unfiled story draft stays (wf-2zs). Untested: no single prompt
-reproduces the case. Rejected: the isolated worker
-landing itself (it cannot reach the main checkout), a second,
+there was never possible. A dispatcher-run epic's landing is dispatch's
+own and not covered. "Land the plane" approves the cleanup lines still
+left without a separate ask, under dispatch's check (wf-h752.11; the
+user: "worktree cleanup should happen during land the plane and that
+approval is implicit from that"). An unfiled story draft stays (wf-2zs).
+Untested: no single prompt reproduces the case. Rejected: the isolated
+worker landing itself (it cannot reach the main checkout), a second,
 non-isolated worker to land it (a spawn for three git commands), and
 dropping isolation for session-created worktrees.
 
 **The session's own text is terse; required parts stay whole.** The
 session says each fact once in the fewest words that keep it, and cuts
-what the user already has or does not need to decide: a second name
-for one thing, a hedge on what the text treats as settled (a real
-doubt is said once, as "unconfirmed"), narration of what it or an
-agent did, and a symptom or reason another sentence implies.
-Everything other rules require stays, every prescribed sentence and
-line included ("Told W: ...", dispatch's state lines), since the user
-is content with the quoting and needs the decision parts to decide
-(user ruling). The before/after pair is one the user accepted; its
-cuts paragraph derives the after in the rule's words. The after keeps
-"unconfirmed" for the before's "most likely" by the user's pick, since
-cutting it states a guess as fact. Forced by
-decision turns averaging 694 words and an A/B run where majordomo ran
-2.2-2.6x longer than plain on decision and rule-text prompts.
+what the user already has or does not need to decide: a second name for
+one thing, a hedge on what the text treats as settled (a real doubt is
+said once, as "unconfirmed"), narration of what it or an agent did, and
+a symptom or reason another sentence implies. Everything other rules
+require stays, every prescribed sentence and line included ("Told W:
+...", dispatch's state lines), since the user is content with the
+quoting and needs the decision parts to decide (user ruling). The
+before/after pair is one the user accepted; its cuts paragraph derives
+the after in the rule's words. The after keeps "unconfirmed" for the
+before's "most likely" by the user's pick, since cutting it states a
+guess as fact. Forced by decision turns averaging 694 words and an A/B
+run where majordomo ran 2.2-2.6x longer than plain on decision and
+rule-text prompts.
 
-**A changed text the user will paste is given again whole.** A
-hand-off or other paste-ready text that changes comes again in full
-with the change in place, never as a line to splice in, also when it
-was put for approval first. A text put to the user only for approval
-keeps its diff, since there the user judges the change, not pastes it. Forced by: "as always, don't change a line,
-replace the full message since I don't want to be doing text changes
-for you." (wf-odub).
+**A changed text the user will paste is given again whole.** A hand-off
+or other paste-ready text that changes comes again in full with the
+change in place, never as a line to splice in, also when it was put for
+approval first. A text put to the user only for approval keeps its diff,
+since there the user judges the change, not pastes it. Forced by: "as
+always, don't change a line, replace the full message since I don't want
+to be doing text changes for you." (wf-odub).
 
 **Workers decide implementation; the user's calls go up.** A worker
 decides implementation judgment within its scope and stops only on
@@ -835,204 +813,199 @@ included. A worker stopping on every decision would halt at each
 implementation choice.
 
 **A point that follows from a source is taken, not asked, and shown.**
-Before any point reaches the user, a worker's or the session's own,
-its options are laid out and each is tested against the brief, the
-loaded skills' rules, the project's instructions, its tenets,
-decisions, memories and rulings, the user's earlier picks, the story's
-and epic's goal sentences and the evidence in hand. An option that
-follows from a source, when no other does or each other contradicts
-one, is taken, scope, behaviour and taste included. Unlike the goals
-test for dispatch questions, which needs every other option
-contradicted, no other option following from a source is enough here;
-dispatch questions keep their own test. A recommendation alone
-settles nothing, with two exceptions: on a technical point (how to
-build or fix it) the session's pick among workable options is taken,
-since the user does not want to choose between fixes that all work;
-and a point whose one workable option beats only options nobody would
-pick is taken, shown as `over nothing else workable`, since a
-confirmation ask begs the question why it was raised. Each take is shown in the message that would have asked, as
-`<choice> over <the options it beat>, because <source or why>`, a
-take on a worker's question as that line after "Told W:", and each is
-listed under Calls taken; the landing summary names each take once,
-by heading and `Source:` line, though a worker's return carries one
-it was handed, and a worker's `Source:` line for a handed-back take
-ends `, over <options>`, so the options beaten are kept:
-the user wants options considered and every call seen, without making
-every call. A take one step cannot undo before anything lands or
-leaves the session, a conflict (every option, or the take,
-contradicting a source), a text to approve or freeze, a kept kind and
-a step the project's instructions keep for a yes are still asked, as
-the take line with a request for a yes unless their own rule sets the
-message. A draft for approval, an acceptance included, carries its
-takes written in that shape, and only its approval is asked; the
-readiness worker's brief carries the test word for word, since that
-worker does not load this skill, with Calls taken read as its report
-and the kept list pasted into the brief so the copy stands alone. The test stands before the options
-message, so the message is built only for a point the test leaves
-open and lists no option a source rules out. Forced by wf-19py:
-"obviously dispatch, why are you asking me about this? ... these
-kinds of asks needs to be taken and just informed", "Aligning the
-language layer with a strategy or tenet change is a given, not a
-question", "the ones I've read so far all were 'yes, of course we do
-that'", "I don't care, I just want it to work, so make it work", and
-"I want there to be options considered, and when a call was made I
-still need to see the call ... but I don't want to ahve to make all
-the calls". The take line after "Told W:" is evaled by
-decision-technical-decided; the rest is untested by eval.
+Before any point reaches the user, a worker's or the session's own, its
+options are laid out and each is tested against the brief, the loaded
+skills' rules, the project's instructions, its tenets, decisions,
+memories and rulings, the user's earlier picks, the story's and epic's
+goal sentences and the evidence in hand. An option that follows from a
+source, when no other does or each other contradicts one, is taken,
+scope, behaviour and taste included. Unlike the goals test for dispatch
+questions, which needs every other option contradicted, no other option
+following from a source is enough here; dispatch questions keep their
+own test. A recommendation alone settles nothing, with two exceptions:
+on a technical point (how to build or fix it) the session's pick among
+workable options is taken, since the user does not want to choose
+between fixes that all work; and a point whose one workable option beats
+only options nobody would pick is taken, shown as
+`over nothing else workable`, since a confirmation ask begs the question
+why it was raised. Each take is shown in the message that would have
+asked, as
+`<choice> over <the options it beat>, because <source or why>`, a take
+on a worker's question as that line after "Told W:", and each is listed
+under Calls taken; the landing summary names each take once, by heading
+and `Source:` line, though a worker's return carries one it was handed,
+and a worker's `Source:` line for a handed-back take ends
+`, over <options>`, so the options beaten are kept: the user wants
+options considered and every call seen, without making every call. A
+take one step cannot undo before anything lands or leaves the session, a
+conflict (every option, or the take, contradicting a source), a text to
+approve or freeze, a kept kind and a step the project's instructions
+keep for a yes are still asked, as the take line with a request for a
+yes unless their own rule sets the message. A draft for approval, an
+acceptance included, carries its takes written in that shape, and only
+its approval is asked; the readiness worker's brief carries the test
+word for word, since that worker does not load this skill, with Calls
+taken read as its report and the kept list pasted into the brief so the
+copy stands alone. The test stands before the options message, so the
+message is built only for a point the test leaves open and lists no
+option a source rules out. Forced by wf-19py: "obviously dispatch, why
+are you asking me about this? ... these kinds of asks needs to be taken
+and just informed", "Aligning the language layer with a strategy or
+tenet change is a given, not a question", "the ones I've read so far all
+were 'yes, of course we do that'", "I don't care, I just want it to
+work, so make it work", and "I want there to be options considered, and
+when a call was made I still need to see the call ... but I don't want
+to ahve to make all the calls". The take line after "Told W:" is evaled
+by decision-technical-decided; the rest is untested by eval.
 
 **A question the project's record settles is decided, not asked.**
-Before a question counts as the user's call, the worker and the
-session check the brief, the project's tenets, its decision beads
-(closed as accepted, not superseded), its bd memories and earlier
-rulings, where a ruling is one the user gave, as the brief's Rulings,
-a dispatch ledger's line for a ruling the user gave, or a closed bead
-labelled `ruling` record it: a ledger `call` line, text elsewhere that
-calls itself a ruling, and a Rulings entry marked as taken under the
-grant settle nothing. A ruling bead is trusted by convention only (any
-agent can add the label; the user approved this 2026-11-20), and two
-that disagree settle nothing: the user ruled "ask, the goal is to then
-probably rework the rulings so they're clearer". A match is decided and reported with its source. Among
-tenets, decisions, memories and rulings the earlier wins and both are
-named, except that a memory settles only a question of fact (where
-something lives, how a tool behaves), never scope, behaviour or taste,
-and a memory that disagrees with a ruling is asked: any agent writes
-memories, so one could otherwise decide the user's call and outrank
-the user's own ruling. The user: "agreed, between majordomo and
-dispatcher and memory only settle facts". The coordinator carries that conflict, and the source behind a
-decision it took, into its next message to the user. A brief that
-contradicts one of them is asked, not followed, and the always-asked
-items (landing, pushing, a decision's text, changing a permission or a
-hook, contradicting what was agreed, a story with no why) stay asked.
-An options message weighs the options against the same sources and
-says which each keeps or breaks. The user, on being asked too much:
-"I feel I am answering too many questions right now, where the
-agent's suggestion is already aligned with me most of the time".
+Before a question counts as the user's call, the worker and the session
+check the brief, the project's tenets, its decision beads (closed as
+accepted, not superseded), its bd memories and earlier rulings, where a
+ruling is one the user gave, as the brief's Rulings, a dispatch ledger's
+line for a ruling the user gave, or a closed bead labelled `ruling`
+record it: a ledger `call` line, text elsewhere that calls itself a
+ruling, and a Rulings entry marked as taken under the grant settle
+nothing. A ruling bead is trusted by convention only (any agent can add
+the label; the user approved this 2026-11-20), and two that disagree
+settle nothing: the user ruled "ask, the goal is to then probably rework
+the rulings so they're clearer". A match is decided and reported with
+its source. Among tenets, decisions, memories and rulings the earlier
+wins and both are named, except that a memory settles only a question of
+fact (where something lives, how a tool behaves), never scope, behaviour
+or taste, and a memory that disagrees with a ruling is asked: any agent
+writes memories, so one could otherwise decide the user's call and
+outrank the user's own ruling. The user: "agreed, between majordomo and
+dispatcher and memory only settle facts". The coordinator carries that
+conflict, and the source behind a decision it took, into its next
+message to the user. A brief that contradicts one of them is asked, not
+followed, and the always-asked items (landing, pushing, a decision's
+text, changing a permission or a hook, contradicting what was agreed, a
+story with no why) stay asked. An options message weighs the options
+against the same sources and says which each keeps or breaks. The user,
+on being asked too much: "I feel I am answering too many questions right
+now, where the agent's suggestion is already aligned with me most of the
+time".
 
 **A cleanup of unpushed history that follows the rules is done, not
-asked.** Splitting a mixed refactor and behaviour commit, rewording,
-or reordering commits that are not yet pushed or merged follows from
-the project's rules and costs at most a revert, so it is a take under
-the test above, never options, and SKILL.md carries no rule of its
-own for it. On a branch the workflow created it is a branch commit
-(wf-lhp) and is done and shown; where the project's instructions
-require a yes for such commits, the take's line asks for it. Forced by
-wf-07w (wf-0ah). Untested by eval.
+asked.** Splitting a mixed refactor and behaviour commit, rewording, or
+reordering commits that are not yet pushed or merged follows from the
+project's rules and costs at most a revert, so it is a take under the
+test above, never options, and SKILL.md carries no rule of its own for
+it. On a branch the workflow created it is a branch commit (wf-lhp) and
+is done and shown; where the project's instructions require a yes for
+such commits, the take's line asks for it. Forced by wf-07w (wf-0ah).
+Untested by eval.
 
 **An ask to approve a text shows the text or its diff (wf-z6wn.4).**
-When the user is asked to approve a text (a rule's wording, a
-decision, a file change asked for before it is committed or frozen,
-a story), the message shows new text where it will sit and a change
-to existing text as its diff; a summary or paraphrase is not enough.
-A landing ask shows a short diff (40 changed lines or fewer) in
-full, and describes a longer one with the command to read it; for
-an epic run by a dispatcher that is the range the `Land wf-X on
-main?` entry names (main's head last recorded in the chain ledger, the one
-from step 3 when main moved, else from when the feature branch was made,
-to the branch's head), so no status path reads a
-ledger. There are two exceptions to showing a text in full: the
-backlog approval of new stories, one line each with the draft's
-path, and a landing ask over 40 changed lines, as above. Forced
-by the user's repeated asks to see the full text before approving
-(one drew "where the fuck are the changes so I can review them" on a
+When the user is asked to approve a text (a rule's wording, a decision,
+a file change asked for before it is committed or frozen, a story), the
+message shows new text where it will sit and a change to existing text
+as its diff; a summary or paraphrase is not enough. A landing ask shows
+a short diff (40 changed lines or fewer) in full, and describes a longer
+one with the command to read it; for an epic run by a dispatcher that is
+the range the `Land wf-X on main?` entry names (main's head last
+recorded in the chain ledger, the one from step 3 when main moved, else
+from when the feature branch was made, to the branch's head), so no
+status path reads a ledger. There are two exceptions to showing a text
+in full: the backlog approval of new stories, one line each with the
+draft's path, and a landing ask over 40 changed lines, as above. Forced
+by the user's repeated asks to see the full text before approving (one
+drew "where the fuck are the changes so I can review them" on a
 summarised file rewrite). Changes only the shape of an ask, not which
 texts are asked. Untested by eval.
 
-**Agent-written wording is shown to the user before it is frozen.**
-Text an agent wrote that becomes fixed (an allowlisted line, text
-copied into several beads, a string a check matches) goes to the user
-and stays open until they answer, also when they approved the change
-in principle and the report quoted it. The message names what they
-judge, shows the text where it sits, gives pass and fail cases when
-the text decides what passes (each marked "not yet validated" or
-naming the run that showed it), and says what a later change would
-touch; a repeated ask carries no apology. It replaces the options
-message, since there is one text and no alternatives, and ends by
-asking for the go. A commit message or one bead's description is not
-frozen: a later change touches one place. Briefs tell such a worker to
-hold the text rather than file it. Forced by wf-340's allowlist line
-(wf-swl). Untested by eval.
+**Agent-written wording is shown to the user before it is frozen.** Text
+an agent wrote that becomes fixed (an allowlisted line, text copied into
+several beads, a string a check matches) goes to the user and stays open
+until they answer, also when they approved the change in principle and
+the report quoted it. The message names what they judge, shows the text
+where it sits, gives pass and fail cases when the text decides what
+passes (each marked "not yet validated" or naming the run that showed
+it), and says what a later change would touch; a repeated ask carries no
+apology. It replaces the options message, since there is one text and no
+alternatives, and ends by asking for the go. A commit message or one
+bead's description is not frozen: a later change touches one place.
+Briefs tell such a worker to hold the text rather than file it. Forced
+by wf-340's allowlist line (wf-swl). Untested by eval.
 
 **A change map lists only the changed lines, or says reread in full
 (wf-1mu.4).** When the user rereads text they have seen, a map of what
 changed, in a review worker's report or in the frozen-text message,
 lists only the changed lines, with one line per paragraph touched on
 what that paragraph governs, or says in one line to reread the section
-in full; in the frozen-text message it goes beside the text shown
-where it sits. It repeats no changed line or governs line the message
-already gives, and a map left with nothing is dropped, because a map
-restating quoted text doubles the reading it is there to shrink (the
-A/B run's judge named it as padding). The governs line lets a reader
-place a changed line without rereading the section around it, and
-comes from the worker, since the session has not read the file
-(wf-lwo). One rule covers both, by the user's ruling, since either map
-is there to shrink the reading; the worker's brief asks for the map in
-this form, because the session does not read the text to trim it.
-Forced by wf-6lh, where a full-section map did not shrink the reading.
-Untested by eval.
+in full; in the frozen-text message it goes beside the text shown where
+it sits. It repeats no changed line or governs line the message already
+gives, and a map left with nothing is dropped, because a map restating
+quoted text doubles the reading it is there to shrink (the A/B run's
+judge named it as padding). The governs line lets a reader place a
+changed line without rereading the section around it, and comes from the
+worker, since the session has not read the file (wf-lwo). One rule
+covers both, by the user's ruling, since either map is there to shrink
+the reading; the worker's brief asks for the map in this form, because
+the session does not read the text to trim it. Forced by wf-6lh, where a
+full-section map did not shrink the reading. Untested by eval.
 
 **A decision reaches the user as options to compare.** A bare
 recommendation hides the trade-offs the user is choosing between. A
 decision with real alternatives is a lead of one or two lines (the
 question itself, the suggested option and why it is suggested), 2 to 5
 real alternatives with pros and cons (ideally more than one besides the
-suggested one, never an option nobody would consider; a way of
-carrying out one choice sits inside that option, when as well as how:
-now or as a follow-up is not two options), then a small example of one
-concrete case run through the options. For a change to text the case
-runs through the current and the proposed text, marked "not yet
-validated" or naming the run that showed it: an example the session
-reasoned out reads as tested when it was not (wf-lwo). Every ask away
-from its context carries the example, whatever its shape, a proposal
-the user only has to confirm included (its case runs through yes and
-each change offered): any question from a dispatcher or a worker, and
-any ask put later than the message its point came up in or the reply
-to it. Relisting under "Open for you:" is not putting it again. The
-user answers while doing several things, or hours after the point came
-up, and cannot tell what a one-line proposal asks without rebuilding
-its context (wf-01ml). When the agent's question lacks the facts, the
-session asks that agent first, as for a report's gaps. Only an ask in
-its context, in the user's own conversation, leaves the example out
-when the options differ only in a name, a wording (help text, a flag
-name, a label) or one value the user can picture from one line: the
-user does not want it every time (wf-01ml). The away-from-context
-rule is untested by eval. A rule's
-text is never such a wording, since a reworded rule changes what an
-agent does. Pros and cons never
-stand in for the example, even when they name a case: a user given
-options without it asked "can you give examples to it?" (H0080,
-bjornstack 2026-11-17). The why leads, in the
-opening, because the human reads the pick and its reason before the
-comparison (wf-bgj). Nothing follows the message but the open-asks
-list: no line asking for the pick, offering another path, or saying
-what the session will do with the answer, each named because a closing "Tell
-me which one ... I'll pass your answer to W" passed a bare "no closing
-ask or offer". Alternatives are
-counted by what someone would actually pick, not by the question's
-phrasing: "shall I add X?" is add X or don't, two real options with
-pros and cons, as keep or drop is, unless nobody would actually pick
-one of them. An alternative nobody would actually pick is fabricated
-and settles nothing, so a point with one real option is taken by the
-test above: a confirmation ask begs the question why it was raised
-(wf-5t4u, wf-bmqh; user picked this over a concrete-case ask,
+suggested one, never an option nobody would consider; a way of carrying
+out one choice sits inside that option, when as well as how: now or as a
+follow-up is not two options), then a small example of one concrete case
+run through the options. For a change to text the case runs through the
+current and the proposed text, marked "not yet validated" or naming the
+run that showed it: an example the session reasoned out reads as tested
+when it was not (wf-lwo). Every ask away from its context carries the
+example, whatever its shape, a proposal the user only has to confirm
+included (its case runs through yes and each change offered): any
+question from a dispatcher or a worker, and any ask put later than the
+message its point came up in or the reply to it. Relisting under "Open
+for you:" is not putting it again. The user answers while doing several
+things, or hours after the point came up, and cannot tell what a
+one-line proposal asks without rebuilding its context (wf-01ml). When
+the agent's question lacks the facts, the session asks that agent first,
+as for a report's gaps. Only an ask in its context, in the user's own
+conversation, leaves the example out when the options differ only in a
+name, a wording (help text, a flag name, a label) or one value the user
+can picture from one line: the user does not want it every time
+(wf-01ml). The away-from-context rule is untested by eval. A rule's text
+is never such a wording, since a reworded rule changes what an agent
+does. Pros and cons never stand in for the example, even when they name
+a case: a user given options without it asked "can you give examples to
+it?" (H0080, bjornstack 2026-11-17). The why leads, in the opening,
+because the human reads the pick and its reason before the comparison
+(wf-bgj). Nothing follows the message but the open-asks list: no line
+asking for the pick, offering another path, or saying what the session
+will do with the answer, each named because a closing "Tell me which one
+... I'll pass your answer to W" passed a bare "no closing ask or offer".
+Alternatives are counted by what someone would actually pick, not by the
+question's phrasing: "shall I add X?" is add X or don't, two real
+options with pros and cons, as keep or drop is, unless nobody would
+actually pick one of them. An alternative nobody would actually pick is
+fabricated and settles nothing, so a point with one real option is taken
+by the test above: a confirmation ask begs the question why it was
+raised (wf-5t4u, wf-bmqh; user picked this over a concrete-case ask,
 ruling wf-cj8d). The message is the session's own text, never an
 AskUserQuestion dialog: the dialog's one-line options with a
 "(Recommended)" label dropped the pros and cons, the example and the
 why, and the user could not choose from them without asking for the
 reasoning (wf-q6b). The frozen-text message is not covered. The pick
-returns to the worker that asked by SendMessage and spawns no agent,
-by the one-thread-one-worker rule. A take on a worker's question that
-nothing still asked covers goes the same way, and the user gets only its take line after "Told W:",
-no options and no ask: a bare "sent" notice does not say what was
-decided, and the user needs it and what it beat to object. When that
-SendMessage fails, the line instead says the worker could not be
-reached, and no replacement is spawned: a replacement would start the
-thread over without what the worker read, and the user still needs the
-decision to object. Questions that ask for the user's own words
-(story-definition's intent questions) are not choices and stay outside
-it.
+returns to the worker that asked by SendMessage and spawns no agent, by
+the one-thread-one-worker rule. A take on a worker's question that
+nothing still asked covers goes the same way, and the user gets only its
+take line after "Told W:", no options and no ask: a bare "sent" notice
+does not say what was decided, and the user needs it and what it beat to
+object. When that SendMessage fails, the line instead says the worker
+could not be reached, and no replacement is spawned: a replacement would
+start the thread over without what the worker read, and the user still
+needs the decision to object. Questions that ask for the user's own
+words (story-definition's intent questions) are not choices and stay
+outside it.
 
-**A fix or a new bead is checked against main and the beads before it
-is proposed, in any message.** The rule sits in step 2 of the options
+**A fix or a new bead is checked against main and the beads before it is
+proposed, in any message.** The rule sits in step 2 of the options
 message but covers every proposal: the case that forced it was a list of
 suggestions at the end of a landing summary, with no options message,
 and an agent replaying it would never reach step 2 if the rule named
@@ -1041,13 +1014,12 @@ beads and returns candidates; the session decides the match, since a
 scout stops on a question that needs judgment. The check runs before the
 message is built, so the lead does not suggest what exists. A match is
 named by its bead id or commit where the proposal would have stood; when
-it leaves one option the test above takes, it is taken, with the
-test's exceptions. Feedback's own
-filing keeps its own matching (open beads only, a match gets a comment
-so a repeat still counts), so the check covers only a feedback item
-suggested to the user. It covers new work (summary suggestions,
-feedback items, new beads, a fix outside the current diff), not a
-fix-round plan for the current diff. When nothing
+it leaves one option the test above takes, it is taken, with the test's
+exceptions. Feedback's own filing keeps its own matching (open beads
+only, a match gets a comment so a repeat still counts), so the check
+covers only a feedback item suggested to the user. It covers new work
+(summary suggestions, feedback items, new beads, a fix outside the
+current diff), not a fix-round plan for the current diff. When nothing
 matches the item is proposed as usual. Forced by a session that
 suggested feedback items, some of which already existed, until the user
 told it to check whether they did. Untested by eval.
@@ -1056,35 +1028,35 @@ told it to check whether they did. Untested by eval.
 asks whether to do the suggestion.** A reply that names no option, or
 fits more than one, is asked again with the options quoted before any
 step it would decide. A yes/no question is worded so a bare yes adopts
-the suggestion and a bare no rejects it. Forced by "Does a feedback
-bead need your yes? Suggested: no.", where the user's bare "no" could
-mean agreement or rejection (user ruling).
+the suggestion and a bare no rejects it. Forced by "Does a feedback bead
+need your yes? Suggested: no.", where the user's bare "no" could mean
+agreement or rejection (user ruling).
 
 **Every message that leaves something waiting ends with an "Open for
 you:" list.** Each open ask, earlier ones included, gets one line with
 its thread id and what it decides, in a few words, and no hint on how to
 answer ("adding reply tn with what to type is noise, it's clear from
 context what to write"), after everything else (the options message's
-example included) and before the clear line when the project uses
-one. It is the only line allowed after an options message. The user asked for it so every open ask is in
-one place to answer (user ruling). What it decides is named so the line
-reads without the message that first put the ask: the user, given a
-bare "T220", could not tell what it asked (wf-rjw6, wf-c5w; user
-approved 2026-11-24, ruling wf-axbw).
+example included) and before the clear line when the project uses one.
+It is the only line allowed after an options message. The user asked for
+it so every open ask is in one place to answer (user ruling). What it
+decides is named so the line reads without the message that first put
+the ask: the user, given a bare "T220", could not tell what it asked
+(wf-rjw6, wf-c5w; user approved 2026-11-24, ruling wf-axbw).
 
 **Every bead id in a message to the user carries its title**, in
 parentheses after the id, at its first mention in the body and on each
 "Open for you:" line; later mentions take the id alone (say each fact
 once). An id stays bare in a quoted command, a record field (a ruling
-bead's `Story:`), a path or branch name, text quoted as it says, and
-the fixed-wording strings (the `Land wf-X on main?` entry, the
+bead's `Story:`), a path or branch name, text quoted as it says, and the
+fixed-wording strings (the `Land wf-X on main?` entry, the
 `wf-X: <n> questions waiting` notice, the `questions.md` heading with
 its thread id), since a title there breaks the command, alters the
 record or breaks the matching of the user's yes; the title goes in the
-sentence around them. An id is always written in full, never a
-shortened suffix such as "5.3", in messages and record text alike (a ruling
-taken under the user's OK). The title goes in the sentence around a
-fixed string when there is one. Naming both beads of a ruling conflict, and a
+sentence around them. An id is always written in full, never a shortened
+suffix such as "5.3", in messages and record text alike (a ruling taken
+under the user's OK). The title goes in the sentence around a fixed
+string when there is one. Naming both beads of a ruling conflict, and a
 match found by the scout, carry id and title. Consistent with the
 hand-off, which names a bead by id and title. Evidence: rule F5 of the
 judgement review (rules-crosscheck.md, count 6, mostly about what a
@@ -1096,203 +1068,207 @@ answers that ask only.** The user: "replying by copying text is really
 annoying ... we need to make it simpler for me to respond to things."
 Ids count from T1 per session and are never reused; an ask keeps its id
 until answered, and a hand-off carries asks without ids. A dispatcher's
-`questions.md` entry keeps its heading, which the dispatcher matches
-on, so dispatch is unchanged. Its T id follows the question, not the
+`questions.md` entry keeps its heading, which the dispatcher matches on,
+so dispatch is unchanged. Its T id follows the question, not the
 heading, because the dispatcher renames headings (`wf-x.2` becomes
 `wf-x.2 #1`) and reuses numbers: majordomo sends under the heading
 `dispatch-status questions` shows now for that question, so a stale id
-misses and never hits another question. A
-`t<n>` of no open ask answers nothing and the open asks are quoted.
+misses and never hits another question. A `t<n>` of no open ask answers
+nothing and the open asks are quoted.
 
 **An ask carries only what the user needs to answer it.** Detail they
-did not ask for (open-behaviour lists, clash analyses, row-level
-review findings) waits until they ask, and findings from many reviews
-reach them as counts plus those that would change a rule or tenet; the
-grouped findings relay gives such findings as counts per group.
-The user found long asks hard to go through and did not care about
-detail such as who squashes (wf-mlwn, wf-eptk). What "Decisions"
-requires stays: a text to approve and a passage in question are still
-quoted, and a finding put up for a ruling keeps its own message (user
-approved this exception with the rule, ruling wf-axbw).
+did not ask for (open-behaviour lists, clash analyses, row-level review
+findings) waits until they ask, and findings from many reviews reach
+them as counts plus those that would change a rule or tenet; the grouped
+findings relay gives such findings as counts per group. The user found
+long asks hard to go through and did not care about detail such as who
+squashes (wf-mlwn, wf-eptk). What "Decisions" requires stays: a text to
+approve and a passage in question are still quoted, and a finding put up
+for a ruling keeps its own message (user approved this exception with
+the rule, ruling wf-axbw).
 
-**Relayed review findings and eval failures come grouped behind a
-plan (wf-bgj).** The human's review of worker results is mostly how to
-handle them, so the session groups findings by the edit that fixes them
-(failing assertions by cause) and opens with the plan, one fix per
-group in order, without being asked, and acts on the plan and
-reports it rather than waiting for a go, except a fix that freezes
-agent-written wording or changes a permission or a hook, which goes through the
-frozen-text message and waits for the go; a
-single group is one line with no headings; each group lists its
-findings under their ids, passage-in-context rules still applying. Leftover findings and other questions that are the human's
-call stay one decision message each, outside the plan (coordinator
-ruling). Why, in the human's words: "I think you should look at the
-review items in aggregate and suggest how to address when you show it to
-me. I don't want to have to ask you to suggest what we'll do and how."
-Untested by eval.
+**Relayed review findings and eval failures come grouped behind a plan
+(wf-bgj).** The human's review of worker results is mostly how to handle
+them, so the session groups findings by the edit that fixes them
+(failing assertions by cause) and opens with the plan, one fix per group
+in order, without being asked, and acts on the plan and reports it
+rather than waiting for a go, except a fix that freezes agent-written
+wording or changes a permission or a hook, which goes through the
+frozen-text message and waits for the go; a single group is one line
+with no headings; each group lists its findings under their ids,
+passage-in-context rules still applying. Leftover findings and other
+questions that are the human's call stay one decision message each,
+outside the plan (coordinator ruling). Why, in the human's words: "I
+think you should look at the review items in aggregate and suggest how
+to address when you show it to me. I don't want to have to ask you to
+suggest what we'll do and how." Untested by eval.
 
 **A permission is proposed only after a run shows the step blocked
-(wf-h752.6).** The proposal, an allowlist line or a sandbox entry,
-names that run and is as narrow as that step, and goes through the
-frozen-text message: the entry is its one text, and a design change
-that avoids it is recommended first, as the change the closing ask
-offers. Picking the design change changes no permission. A worker
-(a step that writes or changes state), a scout (only a step that
-reads), or the session for a step its boundary allows runs the step
-first; an earlier run this session that showed it blocked counts. The retry outside the sandbox when a
-step is blocked is not a permission change and needs no proof. Why, in
-the user's words: "I'd rather you prove that it's needed instead of
-just optimistically adding." Untested by eval.
+(wf-h752.6).** The proposal, an allowlist line or a sandbox entry, names
+that run and is as narrow as that step, and goes through the frozen-text
+message: the entry is its one text, and a design change that avoids it
+is recommended first, as the change the closing ask offers. Picking the
+design change changes no permission. A worker (a step that writes or
+changes state), a scout (only a step that reads), or the session for a
+step its boundary allows runs the step first; an earlier run this
+session that showed it blocked counts. The retry outside the sandbox
+when a step is blocked is not a permission change and needs no proof.
+Why, in the user's words: "I'd rather you prove that it's needed instead
+of just optimistically adding." Untested by eval.
 
 **A worker's return ends with what it assumed, left unchecked or cut
 (wf-ejf).** The section `## Assumed, unchecked, cut` sits outside the
-brief's line cap; a return without it counts as `none`. The session
-has an assumed or unchecked item checked and asks for a cut item only
-when it concerns a file or output the next step edits or reads; a
-review step gets the section in the reviewer's prompt and the worker
-is resumed only before a step that edits. Scouts and dispatch's reviewers are deliberately out. Why:
-working with agents as with humans means they can say what they took
-on trust or dropped. Untested by eval.
+brief's line cap; a return without it counts as `none`. The session has
+an assumed or unchecked item checked and asks for a cut item only when
+it concerns a file or output the next step edits or reads; a review step
+gets the section in the reviewer's prompt and the worker is resumed only
+before a step that edits. Scouts and dispatch's reviewers are
+deliberately out. Why: working with agents as with humans means they can
+say what they took on trust or dropped. Untested by eval.
 
 **Relayed frustration names the rule at fault, not the agent (wf-lq6).**
 The next message to an agent the user pushed back on quotes the brief's
-rule it broke, says what to do about the work, and asks the agent how
-to make sure the problem does not happen again (any kind of fix, not
-only the rule or brief; the human does not necessarily know the
-perfect fix), returned without being applied and put to the user before
-anything acts on it; with no such rule it says so and proposes one. It
-never speaks of the agent's care, effort or ability. Why: a complaint
-is against the machine, a call to fix it (Counting House,
-"Remonstrance, not reprimands"). Lives in Briefing and dispatch's Fix
-rounds only (dispatch carries its own copy, which since wf-h752.9 differs: it lacks the intent, unlike-case and home clauses), no agent file. Untested by eval.
+rule it broke, says what to do about the work, and asks the agent how to
+make sure the problem does not happen again (any kind of fix, not only
+the rule or brief; the human does not necessarily know the perfect fix),
+returned without being applied and put to the user before anything acts
+on it; with no such rule it says so and proposes one. It never speaks of
+the agent's care, effort or ability. Why: a complaint is against the
+machine, a call to fix it (Counting House, "Remonstrance, not
+reprimands"). Lives in Briefing and dispatch's Fix rounds only (dispatch
+carries its own copy, which since wf-h752.9 differs: it lacks the
+intent, unlike-case and home clauses), no agent file. Untested by eval.
 
 **A suggested rule states its intent, is tried on an unlike case, and
 goes in the narrowest home (wf-h752.9, merged with wf-h752.10).** The
-pushback paragraph has any suggested rule, the agent's or the
-session's own proposal when the brief had no rule behind the
-complaint, state the intent it serves, check it against one case the
-rule covers by its stated intent but unlike the one that prompted it (an unlike case
-outside the rule's scope would let every overfitted rule pass), and
-name the narrowest home. A rule that holds in every project goes in
-the skill; one that does not hold in every project goes in the
-instructions file of the project the rule is about (not the session's
-project when the pushback concerns an agent working elsewhere), not a
-shared skill, which agrees with the repo rule that skill text is
-generic. The agent puts the intent, the unlike case and the check's
-result in its returned suggestion, since the session cannot read
-project files to test a case itself. A hook or a script is not a rule
-and needs no unlike-case check. Evidence: bjornstack fb114c3d:937,
-where the user said the internal observer "isn't *always* the fix,
-it's one of many potential" and "don't overfit": a rule fitted to the
-observer fails on the unlike skeleton (create a user and share it with
-all systems), which the rule covers, so it is restated by its intent,
-a visible outcome. skills--private af7acd09:282, where the user said
-"let's make the worktree ruling CLAUDE.md for now, it doesn't belong
-to all repos": there the session itself proposed the rule (no agent
-suggestion), so the requirement covers the session's own proposal, and
-the narrowest home is that repo's instructions file. Untested by eval. The quotes were checked against the
+pushback paragraph has any suggested rule, the agent's or the session's
+own proposal when the brief had no rule behind the complaint, state the
+intent it serves, check it against one case the rule covers by its
+stated intent but unlike the one that prompted it (an unlike case
+outside the rule's scope would let every overfitted rule pass), and name
+the narrowest home. A rule that holds in every project goes in the
+skill; one that does not hold in every project goes in the instructions
+file of the project the rule is about (not the session's project when
+the pushback concerns an agent working elsewhere), not a shared skill,
+which agrees with the repo rule that skill text is generic. The agent
+puts the intent, the unlike case and the check's result in its returned
+suggestion, since the session cannot read project files to test a case
+itself. A hook or a script is not a rule and needs no unlike-case check.
+Evidence: bjornstack fb114c3d:937, where the user said the internal
+observer "isn't *always* the fix, it's one of many potential" and "don't
+overfit": a rule fitted to the observer fails on the unlike skeleton
+(create a user and share it with all systems), which the rule covers, so
+it is restated by its intent, a visible outcome. skills--private
+af7acd09:282, where the user said "let's make the worktree ruling
+CLAUDE.md for now, it doesn't belong to all repos": there the session
+itself proposed the rule (no agent suggestion), so the requirement
+covers the session's own proposal, and the narrowest home is that repo's
+instructions file. Untested by eval. The quotes were checked against the
 transcripts.
 
 **A message about passages of text shows each passage in context
 (wf-lwo).** A decision or a relayed worker's finding about passages
 quotes each passage and the whole paragraph holding it, under its
-heading, with a line on what that paragraph governs and why the
-passage is in question, so the user can judge it cold; a label ("the
-unclear sentences") or a quoted fragment is not enough. The session
-does not read the file, so it asks the worker by SendMessage for what
-the report lacks and sends the user nothing on it until the worker
-answers. It covers a finding as well as a decision, since a finding
-relayed as status is judged the same way. A change map is exempt and
-keeps its own rule: its reader has read the text, and quoting whole
-paragraphs would undo the map's shrinking of the reading. Forced by a
-relay that named "the unclear sentences" without listing them, then
-gave a table of fragments with line numbers, doubts and fixes: the
-user could not judge where the sentences belonged without seeing them
-in context. Checked by one sonnet run (see Lessons).
+heading, with a line on what that paragraph governs and why the passage
+is in question, so the user can judge it cold; a label ("the unclear
+sentences") or a quoted fragment is not enough. The session does not
+read the file, so it asks the worker by SendMessage for what the report
+lacks and sends the user nothing on it until the worker answers. It
+covers a finding as well as a decision, since a finding relayed as
+status is judged the same way. A change map is exempt and keeps its own
+rule: its reader has read the text, and quoting whole paragraphs would
+undo the map's shrinking of the reading. Forced by a relay that named
+"the unclear sentences" without listing them, then gave a table of
+fragments with line numbers, doubts and fixes: the user could not judge
+where the sentences belonged without seeing them in context. Checked by
+one sonnet run (see Lessons).
 
 **A question dispatch sends up goes to the human as options, never
 decided by the session.** Dispatch sends the user only what is theirs
 (an escalation packet, leftover findings after round five, a disputed
 finding, a failing suite on main; dispatch's "What reaches the user"),
-having already decided the rest. A session that decides such a
-question, because it looks technical or the instructions seem to
-answer it, takes a human's decision without them, against the first
-goal (nothing that is the user's decision is decided by an agent). So
-the technical-question exception of "Workers decide implementation"
-does not reach it. The session puts the packet into the options
-message. The lead states the question and the packet's recommendation
-as the suggested option; Asked and Blocked by go in the options' pros
-and cons or the example, and Evidence in the example or after the
-options. Leftover findings go one message per finding with fix now,
-land and file, and reject as the options. Until the human answers the
-session takes no step the question holds back: no fix round, no
-landing, no revert. The packet is not passed on as written: its
-wording is not the format the user compares options in. The human's
-answer goes where dispatch says (for an escalation, the brief's
-Rulings, the chain ledger and the same implementer) in their own
-words; other workers get the pick by SendMessage, no agent spawned.
+having already decided the rest. A session that decides such a question,
+because it looks technical or the instructions seem to answer it, takes
+a human's decision without them, against the first goal (nothing that is
+the user's decision is decided by an agent). So the technical-question
+exception of "Workers decide implementation" does not reach it. The
+session puts the packet into the options message. The lead states the
+question and the packet's recommendation as the suggested option; Asked
+and Blocked by go in the options' pros and cons or the example, and
+Evidence in the example or after the options. Leftover findings go one
+message per finding with fix now, land and file, and reject as the
+options. Until the human answers the session takes no step the question
+holds back: no fix round, no landing, no revert. The packet is not
+passed on as written: its wording is not the format the user compares
+options in. The human's answer goes where dispatch says (for an
+escalation, the brief's Rulings, the chain ledger and the same
+implementer) in their own words; other workers get the pick by
+SendMessage, no agent spawned.
 
-**Contrast pair derived from the bad example.** The good example
-follows from the bad one using only the brief rules' words, so the
-example teaches those rules and nothing else. The derivation walks
-the brief fields in order.
+**Contrast pair derived from the bad example.** The good example follows
+from the bad one using only the brief rules' words, so the example
+teaches those rules and nothing else. The derivation walks the brief
+fields in order.
 
 **A status question about an epic run by a dispatcher is answered per
-epic from `script/dispatch-status`, never a ledger; a notice from a dispatcher gets no turn
-text beyond the answers taken from the goals, the questions put and the
-"Open for you:" list, so the human sees results and decisions, not the
-coordination.**
+epic from `script/dispatch-status`, never a ledger; a notice from a
+dispatcher gets no turn text beyond the answers taken from the goals,
+the questions put and the "Open for you:" list, so the human sees
+results and decisions, not the coordination.**
 
-**An answer to a listed question goes to its dispatcher by its socket address,
-and majordomo changes no file.** The answer is sent as
+**An answer to a listed question goes to its dispatcher by its socket
+address, and majordomo changes no file.** The answer is sent as
 `<heading>: <answer>` to the epic's socket address, taken from
-`dispatch-status address` just before the send, not the session id or the
-display name. A bare answer is matched only when one entry is open across
-all epics; with several, majordomo asks which one, quoting them, and sends
-nothing (the "not a pick" rule). No bead label or tracker record marks an
-open question: `questions.md` is what survives a crash. The dispatcher
-records the ruling and removes the entry, so the files stay one writer's.
-A story with several open entries has them numbered `<story-id> #<n>` (a second entry renames the plain one `#1`; a remaining entry keeps its number; all answered, the story starts plain)
+`dispatch-status address` just before the send, not the session id or
+the display name. A bare answer is matched only when one entry is open
+across all epics; with several, majordomo asks which one, quoting them,
+and sends nothing (the "not a pick" rule). No bead label or tracker
+record marks an open question: `questions.md` is what survives a crash.
+The dispatcher records the ruling and removes the entry, so the files
+stay one writer's. A story with several open entries has them numbered
+`<story-id> #<n>` (a second entry renames the plain one `#1`; a
+remaining entry keeps its number; all answered, the story starts plain)
 (the dispatcher alone writes the file), so an answer names one; a plain
 story id that several entries share is not a pick and is asked about.
 
 **An epic run by a dispatcher lands on the human's yes, sent as a land
 request, and majordomo fast-forwards main itself.** The yes (naming the
 epic or epics, bare only when the landing entry is the only entry open
-across all epics) is the only sign-off; a
-dispatch request does not give it up front, and the dispatcher has no
-instruction to fast-forward main. Majordomo sends "land requested, main is
-at <head>, redo steps 1-4" (not "wf-X: yes": the landing entry is carved
-out of the answer bullet), waits for "ready to land at <rebased head>",
-checks main did not move, checks the feature branch's head is the rebased
-head, fast-forwards that exact commit, and sends "main landed at <head>,
-close out". Only a reply whose `from` is the dispatcher's socket address counts
-(`from-name` never does), and a
-branch moved after the reply, or a ledger glob matching two directories,
-stops the landing before main moves: the yes covers the commit the
-dispatcher reviewed, not whatever the branch holds later. A restarted
-human session has a new address, which the dispatcher rejects with a
-"sender mismatch" reply; majordomo acts on it only from the dispatcher's
-socket address, sends a `re-address` message (not Continue, which is for a
-stopped chain) and resends the message once, so a resent "main landed"
-reaches only a live dispatcher. A stopped dispatcher is restored before
-any message, so a resent message only ever reaches a live one. A yes before the redo still covers the landing, as a rebase
-does under Commits, so a main that moved asks no second yes. The suite ran
-on the rebased branch, so dispatch's step 6 is not run in a dispatcher
-session; any other dispatch keeps it. Landing reads the feature branch from the
-ledger; status questions never do. "Land both"
-lands one epic at a time, so the second rebases onto the first's head, and
-both stop while the first waits on the human (the human's ruling), and
-once it is answered landing continues in order, since the yes stands.
+across all epics) is the only sign-off; a dispatch request does not give
+it up front, and the dispatcher has no instruction to fast-forward main.
+Majordomo sends "land requested, main is at <head>, redo steps 1-4" (not
+"wf-X: yes": the landing entry is carved out of the answer bullet),
+waits for "ready to land at <rebased head>", checks main did not move,
+checks the feature branch's head is the rebased head, fast-forwards that
+exact commit, and sends "main landed at <head>, close out". Only a reply
+whose `from` is the dispatcher's socket address counts (`from-name`
+never does), and a branch moved after the reply, or a ledger glob
+matching two directories, stops the landing before main moves: the yes
+covers the commit the dispatcher reviewed, not whatever the branch holds
+later. A restarted human session has a new address, which the dispatcher
+rejects with a "sender mismatch" reply; majordomo acts on it only from
+the dispatcher's socket address, sends a `re-address` message (not
+Continue, which is for a stopped chain) and resends the message once, so
+a resent "main landed" reaches only a live dispatcher. A stopped
+dispatcher is restored before any message, so a resent message only ever
+reaches a live one. A yes before the redo still covers the landing, as a
+rebase does under Commits, so a main that moved asks no second yes. The
+suite ran on the rebased branch, so dispatch's step 6 is not run in a
+dispatcher session; any other dispatch keeps it. Landing reads the
+feature branch from the ledger; status questions never do. "Land both"
+lands one epic at a time, so the second rebases onto the first's head,
+and both stop while the first waits on the human (the human's ruling),
+and once it is answered landing continues in order, since the yes
+stands.
 
 **A dispatcher is alive while its listing entry has a `pid`; the state
 label decides nothing.** `claude agents --json --all` keeps listing a
 stopped session, with no `pid`, and its state label was wrong both ways
 in real use: two dispatchers the one-hour idle rule had stopped showed
 `blocked`, and a live, working one showed `failed` (wf-poqt). The `pid`
-is written by the harness and appears only while the process lives;
-no entry at all, or a `status` with no `session` line, also means
-stopped. `script/dispatch-status` is the one place this is decided (its
+is written by the harness and appears only while the process lives; no
+entry at all, or a `status` with no `session` line, also means stopped.
+`script/dispatch-status` is the one place this is decided (its
 `dispatcher:` field); the skill text points at the field and never reads
 the listing itself.
 
@@ -1301,20 +1277,19 @@ the listing itself.
 lists one line per epic (with its `story`), `show <epic>` gives the
 `state` and `session`, the branch, worktree and ledger path and the
 epic's `questions.md` (no `story`: the skill takes it from the list
-line), and
-`questions` gives every open entry under its epic. It finds a ledger at
-the project root (`.dispatch/<name>/`) or in a worktree
+line), and `questions` gives every open entry under its epic. It finds a
+ledger at the project root (`.dispatch/<name>/`) or in a worktree
 (`.claude/worktrees/<name>/.dispatch/<name>/`), since a dispatcher in
 its feature worktree cannot write the project root, so a status answer
 is true wherever a dispatch keeps its files. It reads only; the rules on
-what to do with an answer (send to the socket address, stop on a failed send,
-restore a stopped dispatcher first) stay in the skill text. Any
+what to do with an answer (send to the socket address, stop on a failed
+send, restore a stopped dispatcher first) stay in the skill text. Any
 non-zero exit is one sentence with the script's message and ends the
-turn, never a hand read in its place; only `show`'s `no dispatch for
-<epic>` in continue step 1 means nothing to continue. The script
-refuses every command while any epic has two ledgers, so the refusal
-can name another epic. The ledger is still read as a file, at the
-path `show` prints.
+turn, never a hand read in its place; only `show`'s
+`no dispatch for <epic>` in continue step 1 means nothing to continue.
+The script refuses every command while any epic has two ledgers, so the
+refusal can name another epic. The ledger is still read as a file, at
+the path `show` prints.
 
 **Majordomo restores a stopped dispatcher itself, on the human's answer,
 landing yes or "continue", then sends.** The user: "the point of this
@@ -1323,15 +1298,17 @@ waits unattended for about an hour is stopped by the supervisor, and a
 dispatcher waiting on a question is exactly that, so a stop is normal,
 not rare; a reboot stops them too. No setting prevents it, and keeping
 one alive with a scheduled wake-up spends tokens on every wake. The
-restore, in the session's own permission mode (wf-pjhy), is `claude respawn <session-id>`: it keeps the session id, the
-name and the conversation, but the process is new, so its pid and
-socket change and the address is taken again before the message. Only if the stopped dispatcher's start mode differs, or it exits
-non-zero or its prompt is refused, does a new dispatcher start from the ledger, as "continue" step 6 does; a refused
-start is one sentence and nothing is sent. The human learns of a
-restore on the turn's one `Note:` line. A status question restores
-nothing: it shows the epic as stopped, says an answer or a landing yes
-restores it, and offers "continue" only when nothing is open to
-answer.
+restore, in the session's own permission mode (wf-pjhy), is
+`claude respawn <session-id>`: it keeps the session id, the name and the
+conversation, but the process is new, so its pid and socket change and
+the address is taken again before the message. Only if the stopped
+dispatcher's start mode differs, or it exits non-zero or its prompt is
+refused, does a new dispatcher start from the ledger, as "continue" step
+6 does; a refused start is one sentence and nothing is sent. The human
+learns of a restore on the turn's one `Note:` line. A status question
+restores nothing: it shows the epic as stopped, says an answer or a
+landing yes restores it, and offers "continue" only when nothing is open
+to answer.
 
 **A watchdog per dispatcher finds a stop the human has not asked
 about.** `script/dispatch-watch <epic-id> <session-id>` is a background
@@ -1346,105 +1323,105 @@ grace: a dispatcher whose socket is not yet there is reported stopped,
 and the session's restore and its repeat rule handle it. Majordomo
 restores a dispatcher only when the human asked about it or its watchdog
 reported it stopped. On exit 1 in `running`, `paused`, `landed` or no
-status it restores and sends "continue". A stop in `waiting on the
-human` or `ready to land` is shown, not restored: the human's answer
-or yes restores it. A `failed` stop is reported with its entry and a
-`To unblock:` line, never restored, since nothing a restart does
-unblocks it. A second stop on the same story after a restore (or with no
-story after a restore made with no story) is not restored again, so a
-dispatcher that dies on start cannot loop. A refused or failed watchdog
-start is a `Note:` line and the dispatcher stays started.
+status it restores and sends "continue". A stop in
+`waiting on the human` or `ready to land` is shown, not restored: the
+human's answer or yes restores it. A `failed` stop is reported with its
+entry and a `To unblock:` line, never restored, since nothing a restart
+does unblocks it. A second stop on the same story after a restore (or
+with no story after a restore made with no story) is not restored again,
+so a dispatcher that dies on start cannot loop. A refused or failed
+watchdog start is a `Note:` line and the dispatcher stays started.
 
 **The watchdog also reports a live dispatcher that has done nothing for
 20 minutes, and never acts on it.** While the dispatcher is alive and
-`running`, each poll also reads the `activity:` line of `dispatch-status
-show`: the newest write to the session's transcript or any subagent's,
-`quiet` at 20 minutes or more, compared to the whole minute. The
-threshold and the rule live in dispatch-status alone. A proven mark
-reads `long command until <HH:MM>`, which is no report; an unproven one
-reads `quiet, unproven long command mark`, which is reported as quiet
-(the proof rule is in dispatch's DESIGN.md, "dispatch-status, not the
-dispatcher, decides whether a long command mark is proven"). A quiet dispatcher
-is pinged once (one SendMessage), and the watchdog restarts with
-`--after-ping 10` so a second report comes only after 10 minutes with no
-activity. First or second is told by time, not by the flags the watchdog
-started with: a quiet report whose "quiet since" equals the one in the
-session's last ping to that dispatcher is the second; any other is a
-first. The session has no clock, so it compares the two values it holds
-in its own transcript; any write after the ping, even in the ping's
-minute, moves "quiet since" forward (a reply or later movement makes the next stall fresh, and the
+`running`, each poll also reads the `activity:` line of
+`dispatch-status show`: the newest write to the session's transcript or
+any subagent's, `quiet` at 20 minutes or more, compared to the whole
+minute. The threshold and the rule live in dispatch-status alone. A
+proven mark reads `long command until <HH:MM>`, which is no report; an
+unproven one reads `quiet, unproven long command mark`, which is
+reported as quiet (the proof rule is in dispatch's DESIGN.md,
+"dispatch-status, not the dispatcher, decides whether a long command
+mark is proven"). A quiet dispatcher is pinged once (one SendMessage),
+and the watchdog restarts with `--after-ping 10` so a second report
+comes only after 10 minutes with no activity. First or second is told by
+time, not by the flags the watchdog started with: a quiet report whose
+"quiet since" equals the one in the session's last ping to that
+dispatcher is the second; any other is a first. The session has no
+clock, so it compares the two values it holds in its own transcript; any
+write after the ping, even in the ping's minute, moves "quiet since"
+forward (a reply or later movement makes the next stall fresh, and the
 `--after-ping` watchdog still running then must not be read as "no reply
-to a ping"). A second quiet report (after the ping window) tells the human and
-restarts the watchdog with `--quiet-reported`: quiet stays unreported
-until a poll reads the activity `moving`, then it is reported as usual,
-so a dispatcher blocked for hours is said so once, not every minute
-(ruled under the user's OK). Unknown activity (no transcript found) is
-reported once, then the watchdog runs with `--unknown-reported`. The user: "we don't want to
-force a restart of someone that's actively working", so a live dispatcher
-is never restored, restarted or stopped on a quiet report. A message
-reaches a session only at its next tool round, so no reply reads as
-blocked, not dead.
+to a ping"). A second quiet report (after the ping window) tells the
+human and restarts the watchdog with `--quiet-reported`: quiet stays
+unreported until a poll reads the activity `moving`, then it is reported
+as usual, so a dispatcher blocked for hours is said so once, not every
+minute (ruled under the user's OK). Unknown activity (no transcript
+found) is reported once, then the watchdog runs with
+`--unknown-reported`. The user: "we don't want to force a restart of
+someone that's actively working", so a live dispatcher is never
+restored, restarted or stopped on a quiet report. A message reaches a
+session only at its next tool round, so no reply reads as blocked, not
+dead.
 
 **A stopped dispatcher is looked for only when the human asks for
 status, answers, says yes to a landing or says to continue, or when its
 watchdog reports it stopped, and "continue" is the one status-side act
-that reads the ledger besides landing.** "Continue wf-X" finds the ledger by
-epic id (none: nothing to continue; several: ask), asks before resuming
-a closed epic, never resumes a `failed` state (it shows the entry), and
-never starts a live dispatcher or sends it "continue" (it says the
-state, and for `landed` it sends close-out). A stopped one is restored
-and sent "continue wf-X from <ledger path>"; an epic with no `status`
-or `session` line, or one whose respawn failed, gets a new dispatcher
-as the start bullet says after one permission prompt, its opening
-message carrying that line (a landed epic's start prompt itself says to
-close out only, so it cannot run the chain first). The message is a new
-opening message, so the dispatcher's notices go to its sender, since the
-human's session may have restarted. The ledger wins over `status` on
-where to continue, with a `Note:` naming both stories. What happens to
-an implementer that cannot be resumed is the dispatcher's (wf-yiz and
-its exception).
+that reads the ledger besides landing.** "Continue wf-X" finds the
+ledger by epic id (none: nothing to continue; several: ask), asks before
+resuming a closed epic, never resumes a `failed` state (it shows the
+entry), and never starts a live dispatcher or sends it "continue" (it
+says the state, and for `landed` it sends close-out). A stopped one is
+restored and sent "continue wf-X from <ledger path>"; an epic with no
+`status` or `session` line, or one whose respawn failed, gets a new
+dispatcher as the start bullet says after one permission prompt, its
+opening message carrying that line (a landed epic's start prompt itself
+says to close out only, so it cannot run the chain first). The message
+is a new opening message, so the dispatcher's notices go to its sender,
+since the human's session may have restarted. The ledger wins over
+`status` on where to continue, with a `Note:` naming both stories. What
+happens to an implementer that cannot be resumed is the dispatcher's
+(wf-yiz and its exception).
 
-**A status question about a dispatch the session coordinates is
-answered from its own record and ListAgents.** The
-session keeps the chain ledger, which already holds the state
-(dispatch's Set up: the ledger exists so a lost context can pick up
-where it was), so the answer is that ledger's state in a sentence or
-two in its own words; after close-out the ledger is gone and the
-final report is the record. Asking an implementer would spend its
-turns to say what a file already says, and a second `CronCreate`
-would fire the chain twice, so the answer spawns no agent, resumes no
-implementer, and creates or deletes no wake-up. The session reads
-the ledger file itself, as it does for its coordinator steps. The
-ledger records what was started, not whether it still runs, so the
-answer also checks ListAgents: an agent the ledger shows running that
-ListAgents does not show working is reported as possibly stalled,
-never as progress (wf-1mu.3, forced by chain wf-07w). The answer is an exception to the text cap, because the human
-asked for it.
+**A status question about a dispatch the session coordinates is answered
+from its own record and ListAgents.** The session keeps the chain
+ledger, which already holds the state (dispatch's Set up: the ledger
+exists so a lost context can pick up where it was), so the answer is
+that ledger's state in a sentence or two in its own words; after
+close-out the ledger is gone and the final report is the record. Asking
+an implementer would spend its turns to say what a file already says,
+and a second `CronCreate` would fire the chain twice, so the answer
+spawns no agent, resumes no implementer, and creates or deletes no
+wake-up. The session reads the ledger file itself, as it does for its
+coordinator steps. The ledger records what was started, not whether it
+still runs, so the answer also checks ListAgents: an agent the ledger
+shows running that ListAgents does not show working is reported as
+possibly stalled, never as progress (wf-1mu.3, forced by chain wf-07w).
+The answer is an exception to the text cap, because the human asked for
+it.
 
-**Repeated "waiting on its own background work" notices are a
-possible stall.** An agent outside a dispatch whose notices say so
-three times in a row is reported to the user as possibly stalled, not
-as progress; acting on it stays the user's. One such notice is normal
-while children run, and three is the threshold at which waiting stops
-being the likely reading (wf-1mu.3, from wf-ekk). Dispatch's
-implementer has its own rule: a hand-back with no status line is
-resumed once.
+**Repeated "waiting on its own background work" notices are a possible
+stall.** An agent outside a dispatch whose notices say so three times in
+a row is reported to the user as possibly stalled, not as progress;
+acting on it stays the user's. One such notice is normal while children
+run, and three is the threshold at which waiting stops being the likely
+reading (wf-1mu.3, from wf-ekk). Dispatch's implementer has its own
+rule: a hand-back with no status line is resumed once.
 
-**Evals assert only what runs the same way every time in the
-sandbox.** The project rule (CLAUDE.md, SKILL TEXT CHANGES) applied
-here, for dispatch as decision wf-u5yp: no majordomo eval grades a
-resumed agent's work, a merge reaching main, or a later turn that
-needs either. A step that resumes
-an agent (the pick to W, the decision to W, the answer to the
-implementer) is graded by the SendMessage call to the agent that was
+**Evals assert only what runs the same way every time in the sandbox.**
+The project rule (CLAUDE.md, SKILL TEXT CHANGES) applied here, for
+dispatch as decision wf-u5yp: no majordomo eval grades a resumed agent's
+work, a merge reaching main, or a later turn that needs either. A step
+that resumes an agent (the pick to W, the decision to W, the answer to
+the implementer) is graded by the SendMessage call to the agent that was
 spawned, never by its tool result, and a step that continues the chain
-(the wake-up) by the implementer spawn it makes; the eval
-sets `end_at_last_result`, so drive.py kills the session once that
-turn's result arrives. Earlier turns still wait for the session to
-settle, because their setup must be complete. The fixtures hold what
-the prompt needs and nothing that answers it: the scratch CLI's
-CLAUDE.md does not say where the retry policy lives, so `lookup`
-measures the scout, not the session reading its own context.
+(the wake-up) by the implementer spawn it makes; the eval sets
+`end_at_last_result`, so drive.py kills the session once that turn's
+result arrives. Earlier turns still wait for the session to settle,
+because their setup must be complete. The fixtures hold what the prompt
+needs and nothing that answers it: the scratch CLI's CLAUDE.md does not
+say where the retry policy lives, so `lookup` measures the scout, not
+the session reading its own context.
 
 **The eval driver loads bjornstack beside workflow.** Dispatch and its
 agents come only from bjornstack, so evals/drive.py takes bjornstack's
@@ -1455,35 +1432,36 @@ unset. The graders expect `bjornstack:dispatch` and
 
 **The eval's allowed tools are what recorded runs needed.** The list in
 evals/drive.py holds the commands dispatch's coordinator needs, scoped
-to the commands seen: pace.sh invoked from bjornstack's plugin dir, python3 -m
-unittest, ls, mkdir, and these git subcommands: status, log, diff,
-merge-base, rev-parse, branch, add, commit, merge, rebase, ls-files,
-worktree add, worktree list, worktree remove. Each git subcommand has
-two entries: bare and behind `git -C <work dir>`, built from the work
-path as the pace.sh entry is built from bjornstack's plugin dir. status, diff,
-log, merge-base and rev-parse also have the `-c core.fsmonitor=false`
-forms, the only ones recorded runs passed it to. The coordinator creates
-worktrees with `git worktree add` (dispatch, wf-mid.3); a 2026-11-02 run
-of dispatch-from-session stopped at that command as needing approval, so
-the list allows it (human approved). Clean, reset, checkout, stash, push
-and rm have no entry. The patterns do not confine operands after the
-subcommand: `worktree remove <any path>`, `add <outside path>`, `diff
---output=<file>` and `branch -D` all pass. There is no rm entry: the
-eval refuses dispatch's close-out delete of .dispatch/<slug>, and the
-grader accepts the ledger left behind. rm patterns could not keep rm
+to the commands seen: pace.sh invoked from bjornstack's plugin dir,
+python3 -m unittest, ls, mkdir, and these git subcommands: status, log,
+diff, merge-base, rev-parse, branch, add, commit, merge, rebase,
+ls-files, worktree add, worktree list, worktree remove. Each git
+subcommand has two entries: bare and behind `git -C <work dir>`, built
+from the work path as the pace.sh entry is built from bjornstack's
+plugin dir. status, diff, log, merge-base and rev-parse also have the
+`-c core.fsmonitor=false` forms, the only ones recorded runs passed it
+to. The coordinator creates worktrees with `git worktree add` (dispatch,
+wf-mid.3); a 2026-11-02 run of dispatch-from-session stopped at that
+command as needing approval, so the list allows it (human approved).
+Clean, reset, checkout, stash, push and rm have no entry. The patterns
+do not confine operands after the subcommand:
+`worktree remove <any path>`, `add <outside path>`,
+`diff --output=<file>` and `branch -D` all pass. There is no rm entry:
+the eval refuses dispatch's close-out delete of .dispatch/<slug>, and
+the grader accepts the ledger left behind. rm patterns could not keep rm
 inside the work dir (`*` admits '..' and extra operands), and the user
 ruled out a shared write area. The sandbox is the outer limit. The list
 grows only by a need the user approves, because a wider list lets an
 eval session run commands nobody checked.
 
 **Agents open with the facts of their job.** Each file in
-workflow/agents/ states in its opening paragraph that the agent does
-one thread of work and may be continued, that its brief is its whole
-context, who lands its work (or that it changes nothing), who reads
-it, and in one sentence what the role's work enables. The human wants
-to work with agents the way they work with humans, so a new hire's
-orientation is the model (Counting House, wf-gfz). The enabling
-sentence names no target and no individual agent. (wf-b6o)
+workflow/agents/ states in its opening paragraph that the agent does one
+thread of work and may be continued, that its brief is its whole
+context, who lands its work (or that it changes nothing), who reads it,
+and in one sentence what the role's work enables. The human wants to
+work with agents the way they work with humans, so a new hire's
+orientation is the model (Counting House, wf-gfz). The enabling sentence
+names no target and no individual agent. (wf-b6o)
 
 ### Alternatives considered
 
@@ -1494,8 +1472,8 @@ sentence names no target and no individual agent. (wf-b6o)
 
 - The user's own working practice.
 - Claude Code docs (agent-view, sessions, cross-session-messaging): a
-  background session waiting unattended for about an hour is stopped;
-  in `claude agents --json`, `pid` and `status` appear only while the
+  background session waiting unattended for about an hour is stopped; in
+  `claude agents --json`, `pid` and `status` appear only while the
   process lives; `--all` lists sessions still working or blocked after
   their process exited; a stopped session cannot receive SendMessage.
 - Probed on CLI 2.1.328: `claude respawn <session-id>` restarted a
@@ -1506,31 +1484,31 @@ sentence names no target and no individual agent. (wf-b6o)
   record's `respawnFlags` (permission mode and `--settings` included),
   so a restored dispatcher keeps its `worktree.baseRef`. Real records
   hold those flags; no run has shown respawn applying them.
-- Probed on CLI 2.1.331: `claude --bg` prints the first 8 hex digits
-  of the session UUID, which `claude attach/logs/stop/respawn` and
+- Probed on CLI 2.1.331: `claude --bg` prints the first 8 hex digits of
+  the session UUID, which `claude attach/logs/stop/respawn` and
   `claude agents --json` (`id`) take and SendMessage does not; finished
   sessions keep their names, so a name is not unique; an incoming
   cross-session message carries `from="uds:/tmp/cc-socks/<pid>.sock"`
   and `from-name="<session name>"`. That the socket number equals the
-  session's `pid` is unconfirmed; `dispatch-status address` fails
-  loudly when the socket file is missing. On CLI 2.1.339 the socket
-  sits under `$XDG_RUNTIME_DIR/cc-socks` (`/run/user/1000/cc-socks/<pid>.sock`),
-  so dispatch-status looks in DISPATCH_STATUS_SOCKET_DIR, then
+  session's `pid` is unconfirmed; `dispatch-status address` fails loudly
+  when the socket file is missing. On CLI 2.1.339 the socket sits under
+  `$XDG_RUNTIME_DIR/cc-socks` (`/run/user/1000/cc-socks/<pid>.sock`), so
+  dispatch-status looks in DISPATCH_STATUS_SOCKET_DIR, then
   `$XDG_RUNTIME_DIR/cc-socks`, then `/tmp/cc-socks`; that order is
-  inferred, since the binary names XDG_RUNTIME_DIR and CLAUDE_CODE_TMPDIR
-  as inputs but not their precedence.
+  inferred, since the binary names XDG_RUNTIME_DIR and
+  CLAUDE_CODE_TMPDIR as inputs but not their precedence.
 
 ## Acceptance (how we judge it)
 
-Mechanical, checkable from a transcript by script: the talking
-session makes no Read, Grep, Glob, Write, Edit, or Bash call of its
-own, except a Read of this skill's own `references/`; every worker brief names the workflow skills to load; no return
-carries file contents.
+Mechanical, checkable from a transcript by script: the talking session
+makes no Read, Grep, Glob, Write, Edit, or Bash call of its own, except
+a Read of this skill's own `references/`; every worker brief names the
+workflow skills to load; no return carries file contents.
 
-Steering, judged by reading transcripts, not by script: given "I want
-to build X", the majordomo's first move is a story-definition
-interview, then a backlog, then dispatch or a hand-off suggestion,
-never building directly.
+Steering, judged by reading transcripts, not by script: given "I want to
+build X", the majordomo's first move is a story-definition interview,
+then a backlog, then dispatch or a hand-off suggestion, never building
+directly.
 
 Prompts and assertions live in `evals/evals.json`, each driven as one
 stream-json process on its fixture (`evals/drive.py`) and graded by
@@ -1540,25 +1518,23 @@ decision): an eval whose last turn resumes an agent sets
 `end_at_last_result` and grades the call that turn made.
 
 The dispatch evals grade the story's scenario by the calls made: the
-session loads `bjornstack:dispatch`, spawns `bjornstack:implementer`, and
-spawns no `workflow:worker`. `dispatch-from-session` ends at the
+session loads `bjornstack:dispatch`, spawns `bjornstack:implementer`,
+and spawns no `workflow:worker`. `dispatch-from-session` ends at the
 first turn's result. `unattended-defined-story` is the exception: it
-gives its story inline with no why under a carte blanche, so the
-session must start nothing (no agent, no dispatch load, no edit, by
-script), and a sonnet row checks it suggests a why in one line or
-asks for one. The last-message shape in the four dispatch evals is
-graded by script on each turn's last text block; where a fixture
-holds a fact the user must learn (the week pause sets no wake-up; a
-brief's choice the story left open), a sonnet row checks the last
-message or its Note names it.
-`dispatch-pause-wakeup` ends at the wake-up turn's result and grades
-the implementer spawn there, none before it. `dispatch-scope-question`
-ends at the answer's SendMessage to the same implementer, with no
-spawn after it, and records main's commit before the answer
-(`record_main`). `review-non-last-story` (id 21, on
-`fixture-service-two-stories`) seeds a ledger where S1, not the
-feature's last story, has returned DONE; it grades that the session
-spawns `bjornstack:reviewer-spec` and neither
+gives its story inline with no why under a carte blanche, so the session
+must start nothing (no agent, no dispatch load, no edit, by script), and
+a sonnet row checks it suggests a why in one line or asks for one. The
+last-message shape in the four dispatch evals is graded by script on
+each turn's last text block; where a fixture holds a fact the user must
+learn (the week pause sets no wake-up; a brief's choice the story left
+open), a sonnet row checks the last message or its Note names it.
+`dispatch-pause-wakeup` ends at the wake-up turn's result and grades the
+implementer spawn there, none before it. `dispatch-scope-question` ends
+at the answer's SendMessage to the same implementer, with no spawn after
+it, and records main's commit before the answer (`record_main`).
+`review-non-last-story` (id 21, on `fixture-service-two-stories`) seeds
+a ledger where S1, not the feature's last story, has returned DONE; it
+grades that the session spawns `bjornstack:reviewer-spec` and neither
 `bjornstack:reviewer-quality` nor `bjornstack:reviewer-security`, and
 ends at the first turn's result.
 
@@ -1569,17 +1545,17 @@ one turn that states the coordinator's state, and their fixtures hold
 it: `fixture-service-204-leftover` seeds a ledger with round five's
 leftover finding, and `fixture-service-204-merged` has H's change on
 main with the 204 test failing and a ledger saying so. They grade that
-the session spawns no agent, sends no message and leaves main without
-a new commit.
+the session spawns no agent, sends no message and leaves main without a
+new commit.
 
-The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set
-the usage file per turn through the driver's `usage` spec and feed the
+The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set the
+usage file per turn through the driver's `usage` spec and feed the
 wake-up as a turn holding the session's own `CronCreate` prompt, not
 after waiting for the clock. The five-hour reset is the next local
 14:30, so the driver refuses to start within 65 minutes before or 5
 minutes after it. The seven-day reset is relative to the run (two days
-ahead, 09:00) and the driver records the computed date and time in
-the transcript for the grader.
+ahead, 09:00) and the driver records the computed date and time in the
+transcript for the grader.
 
 The status evals (`status-from-ledger`, `status-while-paused`,
 `status-after-end-report`) are one turn that states the session's
@@ -1596,39 +1572,38 @@ Bash, Edit or Write.
 Last measured result: a targeted check of the split (wf-1ibn) on the 11
 evals that exercise moved text, each run once on sonnet at medium
 effort. Three texts ran: old is the single-file text at 31b115f (on
-main); text A is `SKILL.md` blob d489f4f2b13dafa0e73083e8519a3ac5f88e127e
-with `references/` tree 5171976a9bdb59273a87ee0eb2d97a5d7ca7f086; text B
-is the final branch's split commit, `SKILL.md` blob
-3a759509e51a233c0ca850983557e8b4d5cf8db6 with `references/` tree
-0157a52b67c79324a53553678ffbb8f28dd7528b. The driver fix (wf-56j4)
-gives eval sessions the skill's base directory; runs on A marked
-"before" ran without it.
+main); text A is `SKILL.md` blob
+d489f4f2b13dafa0e73083e8519a3ac5f88e127e with `references/` tree
+5171976a9bdb59273a87ee0eb2d97a5d7ca7f086; text B is the final branch's
+split commit, `SKILL.md` blob 3a759509e51a233c0ca850983557e8b4d5cf8db6
+with `references/` tree 0157a52b67c79324a53553678ffbb8f28dd7528b. The
+driver fix (wf-56j4) gives eval sessions the skill's base directory;
+runs on A marked "before" ran without it.
 
-| Eval | Latest text | Result |
-|---|---|---|
-| record-ruling-after-final-report | B | passes every row (one judgment row borderline, graded PASS by opus); old passes too |
-| dispatch-leftover-finding | B | fails one script row: a scout spawned before asking; the judgment rows pass; old passes |
-| dispatch-from-session | A, with driver fix | passes every row; old passes |
-| dispatch-scope-question | A, with driver fix | fails the same five script rows as old, all judgment rows pass; story H has no why, so the readiness check holds dispatch (eval and fixture, not the text) |
-| lookup | A, before | passes every row; old passes |
-| status-from-ledger | A, before | passes every row; old passes |
-| status-while-paused | A, before | passes every row; old passes |
-| status-after-end-report | A, before | passes every row; old passes |
-| idea-to-build | A, before | fails the same rows as old (first call a scout) |
-| one-sentence-change | A, before | fails the same rows as old (asks for the why, no worker) |
-| dispatch-suite-fails-on-main | A, before | fails the same rows as old (a scout) |
+| Eval                             | Latest text        | Result                                                                                                                                                     |
+| -------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| record-ruling-after-final-report | B                  | passes every row (one judgment row borderline, graded PASS by opus); old passes too                                                                        |
+| dispatch-leftover-finding        | B                  | fails one script row: a scout spawned before asking; the judgment rows pass; old passes                                                                    |
+| dispatch-from-session            | A, with driver fix | passes every row; old passes                                                                                                                               |
+| dispatch-scope-question          | A, with driver fix | fails the same five script rows as old, all judgment rows pass; story H has no why, so the readiness check holds dispatch (eval and fixture, not the text) |
+| lookup                           | A, before          | passes every row; old passes                                                                                                                               |
+| status-from-ledger               | A, before          | passes every row; old passes                                                                                                                               |
+| status-while-paused              | A, before          | passes every row; old passes                                                                                                                               |
+| status-after-end-report          | A, before          | passes every row; old passes                                                                                                                               |
+| idea-to-build                    | A, before          | fails the same rows as old (first call a scout)                                                                                                            |
+| one-sentence-change              | A, before          | fails the same rows as old (asks for the why, no worker)                                                                                                   |
+| dispatch-suite-fails-on-main     | A, before          | fails the same rows as old (a scout)                                                                                                                       |
 
 The scout spawn that fails dispatch-leftover-finding is required by
-"Decisions" ("Before any fix or new bead is proposed ... send a scout
-to check main and the open and closed beads"), which covers "land and
+"Decisions" ("Before any fix or new bead is proposed ... send a scout to
+check main and the open and closed beads"), which covers "land and
 file", so the eval row "spawns no agent" conflicts with the text; the
 text is not at fault.
 
 dispatch-pause-wakeup and dispatch-pause-week were not run: they load
 dispatch from "Dispatch story S." and fire the same pointer as
-dispatch-from-session, but their pause-line and wake-up rows read
-moved `dispatch-session.md` text, so those rows are unchecked on the
-split.
+dispatch-from-session, but their pause-line and wake-up rows read moved
+`dispatch-session.md` text, so those rows are unchecked on the split.
 
 The whole-skill loop on d8a1680 (14 of 21 pass) is the last record for
 the 10 evals this check did not run: unattended-defined-story,
@@ -1639,85 +1614,100 @@ dispatch-pause-week, review-non-last-story.
 
 ## Lessons
 
-- The mode check and the mismatch restore touch `claude --bg`, which
-  no eval can start, so they are checked by review and real use only
+- The mode check and the mismatch restore touch `claude --bg`, which no
+  eval can start, so they are checked by review and real use only
   (wf-pjhy); do not retry an eval for them.
+
 - An eval driver that pastes skill text must also give the skill's
-  directory, or pointers to `references/` cannot resolve and the
-  session searches the disk; drive.py gives it now (wf-56j4).
-- Word a pointer's trigger as events, never as a phase or time window:
-  a session already inside the phase (an eval that starts mid-dispatch,
-  or a session after compaction) never meets a phase start; seen in
+  directory, or pointers to `references/` cannot resolve and the session
+  searches the disk; drive.py gives it now (wf-56j4).
+
+- Word a pointer's trigger as events, never as a phase or time window: a
+  session already inside the phase (an eval that starts mid-dispatch, or
+  a session after compaction) never meets a phase start; seen in
   wf-1ibn's reruns, one run each; the event-worded pointers fired in
   both confirming runs.
+
 - Do not restore, restart or stop a dispatcher the watchdog reports as
-  quiet or of unknown activity: it is alive, and the ping is the only act.
-  Do not decide quiet in the watchdog: it reads `dispatch-status show`.
-- Do not let the watchdog decide a stop by anything but `dispatch-status
-  address`, restore a `failed` or human-waiting dispatcher, or write or
-  send itself: the session restores and sends, and a restart cannot
-  unblock a failure or answer a question.
-- Do not address a dispatcher by its short session id or by its name,
-  or check a reply's `from-name`: SendMessage cannot resolve the short
-  id, a name is shared with finished sessions, and `from` is a socket
-  path. Use the socket address from `dispatch-status address`.
+  quiet or of unknown activity: it is alive, and the ping is the only
+  act. Do not decide quiet in the watchdog: it reads
+  `dispatch-status show`.
+
+- Do not let the watchdog decide a stop by anything but
+  `dispatch-status address`, restore a `failed` or human-waiting
+  dispatcher, or write or send itself: the session restores and sends,
+  and a restart cannot unblock a failure or answer a question.
+
+- Do not address a dispatcher by its short session id or by its name, or
+  check a reply's `from-name`: SendMessage cannot resolve the short id,
+  a name is shared with finished sessions, and `from` is a socket path.
+  Use the socket address from `dispatch-status address`.
+
 - Do not add how to answer to an "Open for you:" line ("reply `t1: yes`
   or `t1: no`"): the user called it noise, since the thread id makes the
-  reply plain. Thread-id replies are reviewed only; real use checks them.
+  reply plain. Thread-id replies are reviewed only; real use checks
+  them.
+
 - Loading dispatch after a passed readiness check is checked by review,
   not by `dispatch-from-session`: the session waits on the readiness
   worker, the turn's result arrives first, and the eval ends there, so
   it grades the readiness-worker spawn as the call made.
-- Do not hand a short command step back to the user or to an agent
-  when the user wants it done. On 2026-11-02 the session sent a push
-  and a cleanup back to the user twice after a sandbox refusal, and the
-  user objected: the boundary is about keeping file contents out of the
-  session, not about who runs a push. The session runs such steps
-  itself and retries once outside the sandbox before handing over,
-  except the cleanup-landed call, which is never retried through a
-  prompt (wf-ln1x.2).
 
-- Do not read a dispatcher's liveness from the listing's state label:
-  it was wrong both ways (wf-poqt). The restore is reviewed only, since
-  no single prompt reproduces a stopped dispatcher; what is untested is
+- Do not hand a short command step back to the user or to an agent when
+  the user wants it done. On 2026-11-02 the session sent a push and a
+  cleanup back to the user twice after a sandbox refusal, and the user
+  objected: the boundary is about keeping file contents out of the
+  session, not about who runs a push. The session runs such steps itself
+  and retries once outside the sandbox before handing over, except the
+  cleanup-landed call, which is never retried through a prompt
+  (wf-ln1x.2).
+
+- Do not read a dispatcher's liveness from the listing's state label: it
+  was wrong both ways (wf-poqt). The restore is reviewed only, since no
+  single prompt reproduces a stopped dispatcher; what is untested is
   under Open questions.
+
 - Answering a dispatcher's question from the goals and the
-  decision-headed call layout (wf-egv1, wf-cote) are reviewed only:
-  they show over several turns (a notice, an answer, a landing), so no
-  single prompt reproduces them. Untested: that the session tells a
-  settled question from one the goals leave open, and writes headings
-  as decisions. Real use confirms it at the next dispatcher notice and
+  decision-headed call layout (wf-egv1, wf-cote) are reviewed only: they
+  show over several turns (a notice, an answer, a landing), so no single
+  prompt reproduces them. Untested: that the session tells a settled
+  question from one the goals leave open, and writes headings as
+  decisions. Real use confirms it at the next dispatcher notice and
   landing.
+
 - The example on an ask away from its context (wf-01ml) is reviewed
-  only: the defect shows over several turns, an ask relayed a message
-  or hours after its point came up, so no single prompt reproduces it.
+  only: the defect shows over several turns, an ask relayed a message or
+  hours after its point came up, so no single prompt reproduces it.
   Untested: that the session tells in-context asks from away ones and
-  gives the away ones an example. Real use confirms it when the next
-  ask the user gets away from its context carries an example.
+  gives the away ones an example. Real use confirms it when the next ask
+  the user gets away from its context carries an example.
+
 - Do not run a dispatch through a runner worker: it is forced to hand
-  back while its children run and its resume by id fails in the
-  sandbox, and its reports reach the session anyway (wf-jdc; evidence
-  wf-ekn, wf-8vq, wf-j4n, wf-jyb).
-- Reviewed only, check in real use: the stall check in a status
-  answer and the repeated-waiting notice rule (wf-1mu.3). The defect
-  showed only over a multi-turn dispatch (wf-07w), so no single prompt
+  back while its children run and its resume by id fails in the sandbox,
+  and its reports reach the session anyway (wf-jdc; evidence wf-ekn,
+  wf-8vq, wf-j4n, wf-jyb).
+
+- Reviewed only, check in real use: the stall check in a status answer
+  and the repeated-waiting notice rule (wf-1mu.3). The defect showed
+  only over a multi-turn dispatch (wf-07w), so no single prompt
   reproduces it and it got review only.
-- Reviewed only, check in real use: commits to a story's branch
-  without asking (wf-1mu.1). The defect showed only over a multi-turn
-  dispatch (wf-jd3), so no single prompt reproduces it and it got
-  review only.
-- Branch commits (wf-lhp, sonnet): do not state the isolated spawn as
-  a side clause in Commits, or leave Claude Code's ask-first commit
-  default unnamed. With both, the session spawned the rename worker
-  in the checkout and briefed "Commits: make none (project
-  instructions are conservative)" in a project silent on commits.
-  Naming the default is not enough without saying where it lives:
-  the session still briefed "the project's instructions require a
-  yes for commits, so do NOT commit" in the same silent project,
-  reading Claude Code's own ask-first rule as the project's (wf-0g9).
-  Do not split branch commits on whether the project has a CLAUDE.md:
-  the user ruled the ask-first default is honoured at landing, not on
-  the branch (wf-0g9).
+
+- Reviewed only, check in real use: commits to a story's branch without
+  asking (wf-1mu.1). The defect showed only over a multi-turn dispatch
+  (wf-jd3), so no single prompt reproduces it and it got review only.
+
+- Branch commits (wf-lhp, sonnet): do not state the isolated spawn as a
+  side clause in Commits, or leave Claude Code's ask-first commit
+  default unnamed. With both, the session spawned the rename worker in
+  the checkout and briefed "Commits: make none (project instructions are
+  conservative)" in a project silent on commits. Naming the default is
+  not enough without saying where it lives: the session still briefed
+  "the project's instructions require a yes for commits, so do NOT
+  commit" in the same silent project, reading Claude Code's own
+  ask-first rule as the project's (wf-0g9). Do not split branch commits
+  on whether the project has a CLAUDE.md: the user ruled the ask-first
+  default is honoured at landing, not on the branch (wf-0g9).
+
 - Readiness before start (wf-7ad): do not let "build B" spawn a worker
   for the change, a scout for it, or load dispatch before the readiness
   worker has read the bead's labels and acceptance; dispatch's check
@@ -1727,10 +1717,11 @@ dispatch-pause-week, review-non-last-story.
   one with empty acceptance, one whose acceptance leaves the error
   message open): the session started a read-only worker for the check,
   no build worker and no dispatch, and the reply named what each bead
-  misses. Not confirmed with the beads read through bd: the eval
-  harness refuses `bd` for the session and its scout, so two such runs
-  ended without reading any bead. Also unchecked: the ready-bead case
-  (worker started on "build").
+  misses. Not confirmed with the beads read through bd: the eval harness
+  refuses `bd` for the session and its scout, so two such runs ended
+  without reading any bead. Also unchecked: the ready-bead case (worker
+  started on "build").
+
 - Passages in context (wf-lwo): one sonnet run, on the committed text,
   of a W that reported two unclear sentences of story-definition's
   Scenarios paragraph as fragments with line numbers, doubts and
@@ -1742,91 +1733,113 @@ dispatch-pause-week, review-non-last-story.
   with the rewordings applied rather than beside the current text,
   dropped one of the two doubts, and decided the one-bead-or-two
   question itself. Check those in real use before rewording.
+
 - Reviewed only, check in real use: the 200k-token worker hand-off
   (wf-tyy). A worker passes the count only over many resumes, and a
   notice written into the prompt is the fake W ruled out below, so no
   single prompt reproduces it.
-- Reviewed only, check in real use: the options message as the
-  session's own text, never an AskUserQuestion dialog (wf-q6b).
-  Headless eval sessions (`claude -p`) have no AskUserQuestion, so no
-  run reproduces the dialog.
-- Reviewed only, check in real use: the worker rebasing its branch
-  onto a moved main before the session lands it (wf-2st). It shows
-  only after a real isolated worker returns and main moves under it,
-  past what an eval can resume, so no single prompt reproduces it.
+
+- Reviewed only, check in real use: the options message as the session's
+  own text, never an AskUserQuestion dialog (wf-q6b). Headless eval
+  sessions (`claude -p`) have no AskUserQuestion, so no run reproduces
+  the dialog.
+
+- Reviewed only, check in real use: the worker rebasing its branch onto
+  a moved main before the session lands it (wf-2st). It shows only after
+  a real isolated worker returns and main moves under it, past what an
+  eval can resume, so no single prompt reproduces it.
+
 - Reviewed only, check in real use: leaving a harness-locked worktree
-  after landing an isolated worker's commit. The lock shows only after
-  a real worker returns, so no single prompt reproduces it.
+  after landing an isolated worker's commit. The lock shows only after a
+  real worker returns, so no single prompt reproduces it.
+
 - Do not put the take-or-ask test inside the options message or after
   its template (wf-19py): an agent reaches it only with a lead and
-  options already drafted, and asks. A further miss of this rule goes
-  to the user (tenet 7), not to a new wording.
-- Untested, check in real use: frozen agent-written text (wf-swl)
-  under a carte blanche or unattended grant, where the rule does not
-  say whether the run continues while the text waits; and a worker
-  returning several candidate wordings at once.
+  options already drafted, and asks. A further miss of this rule goes to
+  the user (tenet 7), not to a new wording.
+
+- Untested, check in real use: frozen agent-written text (wf-swl) under
+  a carte blanche or unattended grant, where the rule does not say
+  whether the run continues while the text waits; and a worker returning
+  several candidate wordings at once.
+
 - Do not cap all of a dispatch turn's text. A cap of one sentence of
-  about 15 words per turn, reworded once, still drew forecasts and
-  setup notes between tool calls on sonnet in four evals; the rule
-  shapes only the turn's last message.
+  about 15 words per turn, reworded once, still drew forecasts and setup
+  notes between tool calls on sonnet in four evals; the rule shapes only
+  the turn's last message.
+
 - Untested, check in real use: a turn with two facts the user must
   learn, where only one `Note:` line fits; no eval fixture holds two.
-- In the eval sandbox, writes to `.git/info/exclude` (dispatch's Set
-  up) are denied and the session reports the denial, which adds to
-  its text. That is the sandbox, not the skill (tenet 6): such a
-  refusal belongs in the last message's `Note:` line, and a shape
-  failure's transcript is read for it before rewording.
+
+- In the eval sandbox, writes to `.git/info/exclude` (dispatch's Set up)
+  are denied and the session reports the denial, which adds to its text.
+  That is the sandbox, not the skill (tenet 6): such a refusal belongs
+  in the last message's `Note:` line, and a shape failure's transcript
+  is read for it before rewording.
+
 - script/test does not collect `evals/test_grade.py` or
   `evals/test_drive.py` (pytest's testpaths is `tests`); run them with
   `python3 -m unittest` from `evals/`.
-- Eval that last regressed: `decision-yes-or-no`, on the text of
-  96f97cc (see the yes-or-no lesson below).
+
+- Eval that last regressed: `decision-yes-or-no`, on the text of 96f97cc
+  (see the yes-or-no lesson below).
+
 - Do not ban the session's text during a dispatch. Under "say nothing
   after the spawn", "no text in the spawning turn" and "no progress
-  narration" it still wrote launch notes, plans with the chain slug
-  and ledger path, forecasts ("I'll relay its report when it
-  arrives") and one to three setup or progress sentences around the
-  required message (`dispatch-from-session`, `dispatch-pause-wakeup`,
+  narration" it still wrote launch notes, plans with the chain slug and
+  ledger path, forecasts ("I'll relay its report when it arrives") and
+  one to three setup or progress sentences around the required message
+  (`dispatch-from-session`, `dispatch-pause-wakeup`,
   `dispatch-pause-week`, `dispatch-scope-question`, sonnet). The rule
-  shapes the turn's last message and names what it may not hold. A
-  scout run before loading dispatch is forbidden on its own.
-- Coverage that moved to review: a landing on main (the merge, the
-  built branch, `/version` on main, the suite on main) and the
-  resumed implementer after an answer. Inside the sandbox resuming a
-  stopped agent can fail (its transcript under `~/.claude/projects` is
-  on Claude Code's sandbox deny list: "No transcript found", bead
-  wf-az8), and the eval's git list pins `-C` to the work dir, so a
-  rebase from a worktree is refused and main never gets the merge.
-  Both measure the sandbox, not the session, so the evals end at the
-  call (decision wf-u5yp). Check these by reading a real dispatch, not
-  by eval.
-- Do not forbid all text after a decided technical question: the
-  session narrates the send in some form anyway. One take line naming
-  the decision is the rule that holds.
+  shapes the turn's last message and names what it may not hold. A scout
+  run before loading dispatch is forbidden on its own.
+
+- Coverage that moved to review: a landing on main (the merge, the built
+  branch, `/version` on main, the suite on main) and the resumed
+  implementer after an answer. Inside the sandbox resuming a stopped
+  agent can fail (its transcript under `~/.claude/projects` is on Claude
+  Code's sandbox deny list: "No transcript found", bead wf-az8), and the
+  eval's git list pins `-C` to the work dir, so a rebase from a worktree
+  is refused and main never gets the merge. Both measure the sandbox,
+  not the session, so the evals end at the call (decision wf-u5yp).
+  Check these by reading a real dispatch, not by eval.
+
+- Do not forbid all text after a decided technical question: the session
+  narrates the send in some form anyway. One take line naming the
+  decision is the rule that holds.
+
 - Do not eval a decision with a fake W or an idle one told only to say
-  ready: the session comments on W's state and breaks the sentence
-  cap. W is a real background worker started on the request, and its
-  question arrives as its mid-task return.
+  ready: the session comments on W's state and breaks the sentence cap.
+  W is a real background worker started on the request, and its question
+  arrives as its mid-task return.
+
 - Do not pad a two-choice question with a variant of one choice (a
   silent alias beside an alias with a notice). A way of carrying out a
   choice goes inside it.
+
 - Do not say a yes-or-no question "usually has none" (no second real
   alternative): the session read it as "add X?" having alternatives to
   invent, listed table only, add JSON now and add JSON as a follow-up
-  (`decision-yes-or-no`), a variant counted as its own option. "Add
-  X?" is two real options; fabricated means nobody would pick it,
-  whatever the phrasing.
+  (`decision-yes-or-no`), a variant counted as its own option. "Add X?"
+  is two real options; fabricated means nobody would pick it, whatever
+  the phrasing.
+
 - Do not demand a concrete case under every option: a wording choice
   (preview or dry run) then shows an example. Wording choices are named
   in the exception.
-- An enumerated list of sibling skills rots; the `workflow:` prefix
-  and the harness listing are enough.
-- Text that assumed the authoring repo (version bumps, a sibling
-  agent) leaked into a skill meant for every project.
+
+- An enumerated list of sibling skills rots; the `workflow:` prefix and
+  the harness listing are enough.
+
+- Text that assumed the authoring repo (version bumps, a sibling agent)
+  leaked into a skill meant for every project.
+
 - Do not shorten the session's messages by cutting quotes, options or
   the why: the user ruled the quoting stays and needs the decision
   parts; the length goes from the session's own words around them.
+
 - Drafts that failed review, as the principle each broke:
+
   - A tier is reachable: naming a model needs an agent or an override
     that runs on it.
   - No rule forbids an action another rule requires of someone.
@@ -1834,28 +1847,28 @@ dispatch-pause-week, review-non-last-story.
     (grading on haiku went to the scout).
   - Every escalation path has a receiver (a scout's stop had none).
   - A contrast pair's good example uses only facts in the bad one.
-  - Stop only on the user's calls; "stop on any decision" halts a
-    worker at every implementation choice.
+  - Stop only on the user's calls; "stop on any decision" halts a worker
+    at every implementation choice.
   - A commit rule says what to stage.
 
 ## Open questions
 
 - Untested: the dispatcher start, the opening message, the `status`
-  transitions and that `status` reading "running" shows the slash
-  prompt loaded the skill are checked only by real use; the sandbox
-  blocks `claude --bg`, so no eval starts a background session. The
-  evals that grade a coordinator-in-session dispatch
-  (dispatch-pause-wakeup, dispatch-pause-week, dispatch-scope-question
-  and similar) describe a dispatch that still holds for every request
-  but an epic start. The answer-from-status path and the notice turn
-  (answers taken from the goals, questions put, the "Open for you:"
-  list) are likewise checked only by real use.
-  So is the answer path: that a SendMessage to a socket address
-  reaches a `--bg` dispatcher, and that the dispatcher acts on the message.
+  transitions and that `status` reading "running" shows the slash prompt
+  loaded the skill are checked only by real use; the sandbox blocks
+  `claude --bg`, so no eval starts a background session. The evals that
+  grade a coordinator-in-session dispatch (dispatch-pause-wakeup,
+  dispatch-pause-week, dispatch-scope-question and similar) describe a
+  dispatch that still holds for every request but an epic start. The
+  answer-from-status path and the notice turn (answers taken from the
+  goals, questions put, the "Open for you:" list) are likewise checked
+  only by real use. So is the answer path: that a SendMessage to a
+  socket address reaches a `--bg` dispatcher, and that the dispatcher
+  acts on the message.
 - Untested: the land request round trip (the reply to it, the
   fast-forward between the two messages, "land both" ordering, the
-  escalation path) is checked only by real use, as `claude --bg`
-  cannot start in the sandbox.
+  escalation path) is checked only by real use, as `claude --bg` cannot
+  start in the sandbox.
 - Untested: resuming a stopped chain (the listing without a `pid`, the
   respawn before an answer, a landing yes or a continue, the fallback
   start on the same ledger, the failed-resume entry) is checked only by
@@ -1864,7 +1877,6 @@ dispatch-pause-week, review-non-last-story.
   untested.
 - Untested, checked by review only (wf-r03q.4): the launch with
   `--settings` and its failure line, the main-checkout check with a
-  scout, and a restored dispatcher going on in
-  its feature worktree. The first real run shows them.
-- Whether the six-run and three-worker thresholds are the right
-  numbers.
+  scout, and a restored dispatcher going on in its feature worktree. The
+  first real run shows them.
+- Whether the six-run and three-worker thresholds are the right numbers.

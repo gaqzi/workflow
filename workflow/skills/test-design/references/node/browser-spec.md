@@ -2,7 +2,8 @@
 
 A Playwright spec for a page with three sliders, a results card, and URL
 plus localStorage persistence. Copy the structure; the bodies of the
-observer, driver, and opener are left out because they are page-specific.
+observer, driver, and opener are left out because they are
+page-specific.
 
 ```js
 // water-mixer.browser.spec.js
@@ -118,4 +119,3 @@ test.describe("remembering the settings", () => {
   });
 });
 ```
-

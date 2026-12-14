@@ -11,9 +11,9 @@ Interpret the argument as:
 1. **File path**: review that file.
 2. **Package or directory path**: every test file under it, using the
    language's test-file pattern.
-3. **Blank**: run `git diff --name-only HEAD` and keep the test files. If
-   none, try `git diff --name-only HEAD~1`. If still none, ask which files
-   to review.
+3. **Blank**: run `git diff --name-only HEAD` and keep the test files.
+   If none, try `git diff --name-only HEAD~1`. If still none, ask which
+   files to review.
 
 For each test file, also read the implementation it tests, so the layer
 classification can be checked against the real code.
@@ -27,9 +27,9 @@ Review the whole file only when asked, or when there are no changes.
 For every test:
 
 1. Classify it: solitary, sociable, or black-box integration. Check that
-   the code under test matches the layer: a solitary test of impure code,
-   or a sociable test with a real collaborator, is a layer violation and
-   the most important finding.
+   the code under test matches the layer: a solitary test of impure
+   code, or a sociable test with a real collaborator, is a layer
+   violation and the most important finding.
 2. Check the state-object rules and the writing rules from `SKILL.md`.
 3. Check the language-specific rules from the conventions file.
 
@@ -41,13 +41,13 @@ violation in every situation.
 Keep it short. Every sentence identifies a problem or shows the fix. No
 restating rules, no preamble, no summary.
 
-**Files reviewed**: one line or a short list, with the scope (changed-only
-or full).
+**Files reviewed**: one line or a short list, with the scope
+(changed-only or full).
 
 **Violations**: grouped as **Layer**, **State**, **Style**. Omit empty
 groups. For each:
 
-> **[rule name]**, `file:line`
-> What is wrong and the concrete fix, with a snippet where it helps.
+> **[rule name]**, `file:line` What is wrong and the concrete fix, with
+> a snippet where it helps.
 
 If there are none, say "No violations found." and stop.

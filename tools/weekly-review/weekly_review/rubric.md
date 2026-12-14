@@ -13,12 +13,13 @@ per question answered, with `sub` 1, 2, ...; otherwise `sub` is 1. Use
 exactly the field names and values below.
 
 Common fields (every object):
+
 - `id`, `sub`
 - `turn_type`: one of
-  - `decision`: the user answers a question, option list, "Open for
-    you" list, or approval request the agent put in `agent_before` (or
-    an AskUserQuestion dialog). Still `decision` when the answer rejects
-    or redirects what was asked.
+  - `decision`: the user answers a question, option list, "Open for you"
+    list, or approval request the agent put in `agent_before` (or an
+    AskUserQuestion dialog). Still `decision` when the answer rejects or
+    redirects what was asked.
   - `pushback`: no question was being answered; the user rejects or
     corrects what the agent proposed, said or did.
   - `preference`: no question being answered; the user states how they
@@ -32,6 +33,7 @@ Common fields (every object):
     the harness).
 
 Fields for `decision` objects, in addition:
+
 - `asked`: what the question was about, one of
   - `commit_land`: approval to commit, land, merge, push, squash, bump
   - `freeze_text`: approval of text about to be frozen (wording of a
@@ -64,11 +66,12 @@ Fields for `decision` objects, in addition:
     (rec = no and the user supplies content or picks among unranked
     options)
   - `unclear`
-- `mechanism`: `skill_message` (a structured message a skill
-  prescribes: "Open for you:", numbered asks, "Not safe to clear",
-  "reply go", landing approval blocks), `ask_dialog` (AskUserQuestion),
-  `bare_proceed` (a plain "Shall I proceed? / Want me to...?" at the
-  end of prose), `other`.
+- `mechanism`: `skill_message` (a structured message a skill prescribes:
+  "Open for you:", numbered asks, "Not safe to clear", "reply go",
+  landing approval blocks), `ask_dialog` (AskUserQuestion),
+  `bare_proceed` (a plain "Shall I proceed? / Want me to...?" at the end
+  of prose), `other`.
 
 Constraints:
+
 - Judge from the text only; do not open other files.

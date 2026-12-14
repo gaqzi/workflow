@@ -1,19 +1,24 @@
 # `a.*` Test Builder Pattern
 
-Detailed reference for creating and using shared test builders. See the Factories section in `SKILL.md` for when a factory graduates to a builder, and `conventions.md` for the options pattern it grows out of.
+Detailed reference for creating and using shared test builders. See the
+Factories section in `SKILL.md` for when a factory graduates to a
+builder, and `conventions.md` for the options pattern it grows out of.
 
 ## The `test/a/` package convention
 
-Place shared builders in a `test/a/` package. The package name `a` makes test code read naturally:
+Place shared builders in a `test/a/` package. The package name `a` makes
+test code read naturally:
 
 ```go
 review := a.Review().IsValid().IsSaved().Build()
 cause := a.ContributingCause().WithName("Third Party Outage").Build()
 ```
 
-The `a.` prefix reads like an article — "a review", "a contributing cause". This also gives excellent IDE discoverability: type `a.` and see all available builders.
+The `a.` prefix reads like an article — "a review", "a contributing
+cause". This also gives excellent IDE discoverability: type `a.` and see
+all available builders.
 
----
+______________________________________________________________________
 
 ## Builder anatomy
 
@@ -29,16 +34,23 @@ func Review() *BuilderReview {
 }
 ```
 
-The constructor calls the most common concerns so that `a.Review().Build()` returns a usable, realistic object. Tests that need specific states override from there.
+The constructor calls the most common concerns so that
+`a.Review().Build()` returns a usable, realistic object. Tests that need
+specific states override from there.
 
 ### Concern methods
 
-Concern methods set groups of related fields to put the object into a meaningful state. Name them as adjectives or state descriptions:
+Concern methods set groups of related fields to put the object into a
+meaningful state. Name them as adjectives or state descriptions:
 
-- **`IsValid()`** — sets all required/validated fields to passing values. Does NOT set persistence fields (ID, timestamps).
-- **`IsSaved()`** — sets a static ID and timestamps, representing an object that has been persisted.
-- **`IsNotSaved()`** — clears ID and timestamps, representing a new unsaved object.
-- **`IsInvalid()`** — returns the object in a state that fails validation (typically zeroed out).
+- **`IsValid()`** — sets all required/validated fields to passing
+  values. Does NOT set persistence fields (ID, timestamps).
+- **`IsSaved()`** — sets a static ID and timestamps, representing an
+  object that has been persisted.
+- **`IsNotSaved()`** — clears ID and timestamps, representing a new
+  unsaved object.
+- **`IsInvalid()`** — returns the object in a state that fails
+  validation (typically zeroed out).
 
 ```go
 func (b *BuilderReview) IsValid() *BuilderReview {
@@ -63,7 +75,9 @@ func (b *BuilderReview) IsNotSaved() *BuilderReview {
 }
 ```
 
-Concerns are composable — `IsValid().IsSaved()` gives a valid, persisted object. `IsValid().IsNotSaved()` gives a valid object ready to be saved for the first time.
+Concerns are composable — `IsValid().IsSaved()` gives a valid, persisted
+object. `IsValid().IsNotSaved()` gives a valid object ready to be saved
+for the first time.
 
 **Start with panicking stubs** for concerns you haven't implemented yet:
 
@@ -73,7 +87,8 @@ func (b *BuilderItem) IsApproved() *BuilderItem {
 }
 ```
 
-This forces you to implement the concern when you first need it, rather than guessing.
+This forces you to implement the concern when you first need it, rather
+than guessing.
 
 ### `With*` field modifiers
 
@@ -91,7 +106,10 @@ func (b *BuilderReview) WithURL(url string) *BuilderReview {
 }
 ```
 
-Add `With*` methods as tests need them. **If you find yourself constructing raw struct literals in a test because the builder is missing a `With*` method, add the method** — don't work around the builder.
+Add `With*` methods as tests need them. **If you find yourself
+constructing raw struct literals in a test because the builder is
+missing a `With*` method, add the method** — don't work around the
+builder.
 
 ### `Modify()` escape hatch
 
@@ -106,11 +124,13 @@ func (b *BuilderReview) Modify(fns ...func(r *reviewing.Review)) *BuilderReview 
 }
 ```
 
-If you find yourself using `Modify()` for the same field across multiple tests, extract it into a `With*` method.
+If you find yourself using `Modify()` for the same field across multiple
+tests, extract it into a `With*` method.
 
 ### `Build()`
 
-Returns the final constructed object. No `*testing.T` parameter — builders are pure data construction, not assertion.
+Returns the final constructed object. No `*testing.T` parameter —
+builders are pure data construction, not assertion.
 
 ```go
 func (b *BuilderReview) Build() reviewing.Review {
@@ -120,13 +140,15 @@ func (b *BuilderReview) Build() reviewing.Review {
 
 ### No comments on builder methods
 
-Builder methods are self-documenting through their names. Don't add doc comments.
+Builder methods are self-documenting through their names. Don't add doc
+comments.
 
----
+______________________________________________________________________
 
 ## Composing nested builders
 
-When a domain object contains other domain objects, create separate builders and compose them:
+When a domain object contains other domain objects, create separate
+builders and compose them:
 
 ```go
 // Nested builder for a relationship
@@ -168,11 +190,12 @@ review := a.Review().
     Build()
 ```
 
----
+______________________________________________________________________
 
 ## Static UUIDs
 
-Use static UUIDs for reproducibility. Each builder should have its own unique static UUID so that objects are distinguishable in test output:
+Use static UUIDs for reproducibility. Each builder should have its own
+unique static UUID so that objects are distinguishable in test output:
 
 ```go
 func (b *BuilderReview) IsSaved() *BuilderReview {
@@ -186,7 +209,8 @@ func (b *BuilderCause) IsSaved() *BuilderCause {
 }
 ```
 
-When you need a random UUID in tests (e.g., for uniqueness), provide a helper:
+When you need a random UUID in tests (e.g., for uniqueness), provide a
+helper:
 
 ```go
 func UUID() uuid.UUID {
@@ -194,11 +218,12 @@ func UUID() uuid.UUID {
 }
 ```
 
----
+______________________________________________________________________
 
 ## Smell: raw struct literals
 
-If a builder exists for a type and you're constructing that type with a raw struct literal in a test, that's a smell:
+If a builder exists for a type and you're constructing that type with a
+raw struct literal in a test, that's a smell:
 
 ```go
 // SMELL — builder exists but not used. What fields matter here?
@@ -208,21 +233,24 @@ expected := reviewing.Review{ID: id, URL: "http://example.com/"}
 expected := a.Review().WithID(id).WithURL("http://example.com/").Build()
 ```
 
-The builder version is clearer because it starts from known defaults and only shows the override. If the `With*` method doesn't exist, add it to the builder rather than falling back to raw struct literals.
+The builder version is clearer because it starts from known defaults and
+only shows the override. If the `With*` method doesn't exist, add it to
+the builder rather than falling back to raw struct literals.
 
----
+______________________________________________________________________
 
 ## Creating a new builder
 
 When creating a builder for a new domain type:
 
-1. Create the file in `test/a/<entityname>.go`
-2. Define the `Builder<EntityName>` struct holding the entity
-3. Create the constructor that calls `IsValid().IsSaved()` (or whatever the common default concerns are)
-4. Implement `IsValid()` — set all required/validated fields
-5. Implement `IsSaved()` — set a static UUID and timestamps
-6. Implement `IsNotSaved()` — clear persistence fields
-7. Add `With*` methods for fields that tests will commonly customize
-8. Add `Modify()` for the escape hatch
-9. Add `Build()` to return the entity
+01. Create the file in `test/a/<entityname>.go`
+02. Define the `Builder<EntityName>` struct holding the entity
+03. Create the constructor that calls `IsValid().IsSaved()` (or whatever
+    the common default concerns are)
+04. Implement `IsValid()` — set all required/validated fields
+05. Implement `IsSaved()` — set a static UUID and timestamps
+06. Implement `IsNotSaved()` — clear persistence fields
+07. Add `With*` methods for fields that tests will commonly customize
+08. Add `Modify()` for the escape hatch
+09. Add `Build()` to return the entity
 10. Add `IsInvalid()` if tests need to verify validation failures

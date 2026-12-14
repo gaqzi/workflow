@@ -1,14 +1,21 @@
 # Mock conventions for sociable tests
 
-Go idioms for the sociable layer in `SKILL.md`: a coordinator with every direct collaborator mocked, verified through its output. The layer rules (no mocks in solitary tests, all collaborators or none, output over calls, no default responses) live there; this file is how they look in Go and what to flag in coordinators.
+Go idioms for the sociable layer in `SKILL.md`: a coordinator with every
+direct collaborator mocked, verified through its output. The layer rules
+(no mocks in solitary tests, all collaborators or none, output over
+calls, no default responses) live there; this file is how they look in
+Go and what to flag in coordinators.
 
----
+______________________________________________________________________
 
 ## Rules
 
 ### Mock Rule 1: Mock direct collaborators, not transitive dependencies
 
-Don't reach past your collaborator to mock its internal dependency. Mock the collaborator itself. If you're passing a mock into a constructor that isn't your direct dependency, you know too much about that collaborator's internals.
+Don't reach past your collaborator to mock its internal dependency. Mock
+the collaborator itself. If you're passing a mock into a constructor
+that isn't your direct dependency, you know too much about that
+collaborator's internals.
 
 ```go
 // BAD — reaching into catalog's and offers' internals
@@ -21,11 +28,14 @@ s := cart.NewService(
 s := cart.NewService(mockCatalogService, mockOffersService)
 ```
 
----
+______________________________________________________________________
 
 ### Mock Rule 2: Coordinator test count heuristic — investigate if significantly above ~2 tests per collaborator
 
-For a coordinator with N collaborators, roughly 2N tests is typical (one happy path, one error per collaborator). If you significantly exceed this, investigate — it usually means business logic has leaked into the coordinator.
+For a coordinator with N collaborators, roughly 2N tests is typical (one
+happy path, one error per collaborator). If you significantly exceed
+this, investigate — it usually means business logic has leaked into the
+coordinator.
 
 ```
 Collaborators: filter, report, store
@@ -33,23 +43,30 @@ Expected: ~6 tests
 Actual: 15 → SMELL: investigate whether computation is mixed with coordination
 ```
 
-This is a heuristic, not a hard ceiling. A collaborator with multiple distinct error modes may legitimately need more tests. But "15 tests for 3 collaborators" warrants a design review.
+This is a heuristic, not a hard ceiling. A collaborator with multiple
+distinct error modes may legitimately need more tests. But "15 tests for
+3 collaborators" warrants a design review.
 
----
+______________________________________________________________________
 
 ### Mock Rule 3: Max 3–4 collaborators per coordinator
 
-More than 3–4 dependencies suggests some collaborators are tightly coupled and should be combined, or that the coordinator is doing too much.
+More than 3–4 dependencies suggests some collaborators are tightly
+coupled and should be combined, or that the coordinator is doing too
+much.
 
----
+______________________________________________________________________
 
 ## Coordinator smells
 
-These are patterns in production code that make coordinator tests painful. When you see them during a review, flag them — they indicate business logic is leaking into coordination.
+These are patterns in production code that make coordinator tests
+painful. When you see them during a review, flag them — they indicate
+business logic is leaking into coordination.
 
 ### Smell 1: If-statements beyond error handling
 
-In a coordinator, the only acceptable `if` is `if err != nil`. Other conditionals mean business logic has leaked into the coordination layer.
+In a coordinator, the only acceptable `if` is `if err != nil`. Other
+conditionals mean business logic has leaked into the coordination layer.
 
 ```go
 // BAD — filtering logic in coordinator
@@ -71,11 +88,14 @@ func (r *CommentReport) Create(comments []Comment, out io.Writer) error {
 }
 ```
 
----
+______________________________________________________________________
 
 ### Smell 2: Collaborating with passed-in objects
 
-If a coordinator calls methods on an argument (beyond reading fields), that argument is a hidden collaborator. Extract the behavior into a named, injectable dependency so it can be tested separately and mocked in the coordinator test.
+If a coordinator calls methods on an argument (beyond reading fields),
+that argument is a hidden collaborator. Extract the behavior into a
+named, injectable dependency so it can be tested separately and mocked
+in the coordinator test.
 
 ```go
 // BAD — calling methods on the passed-in review
@@ -113,13 +133,19 @@ preparer := func(r Review) Review { return r } // just pass through
 svc := NewService(mockStore, preparer)
 ```
 
-The key insight: by making `PrepareBeforeSave` a function type, the logic lives in `DefaultPrepareBeforeSave` which is tested as business logic (with real inputs/outputs, no mocks). The coordinator test configures `prepareBeforeSave` to return a distinctive review and checks that the store received it, verified through what comes back rather than through call assertions.
+The key insight: by making `PrepareBeforeSave` a function type, the
+logic lives in `DefaultPrepareBeforeSave` which is tested as business
+logic (with real inputs/outputs, no mocks). The coordinator test
+configures `prepareBeforeSave` to return a distinctive review and checks
+that the store received it, verified through what comes back rather than
+through call assertions.
 
----
+______________________________________________________________________
 
 ### Smell 3: Global/package-level collaborators
 
-Global dependencies are hidden collaborators that can't be mocked. Inject them instead.
+Global dependencies are hidden collaborators that can't be mocked.
+Inject them instead.
 
 ```go
 // BAD — validate is a package-level dependency
@@ -135,15 +161,21 @@ func (s *Service) Save(ctx context.Context, review Review) error {
 }
 ```
 
-**Exception**: Logging and metrics — and only those two — are acceptable as globals in coordinators because the trade-off of injecting them rarely pays off. Every other global dependency must be injected. "The scope is small" or "it's only used here" is not a valid reason to keep a global — the point is testability and explicit dependencies, not scope size.
+**Exception**: Logging and metrics — and only those two — are acceptable
+as globals in coordinators because the trade-off of injecting them
+rarely pays off. Every other global dependency must be injected. "The
+scope is small" or "it's only used here" is not a valid reason to keep a
+global — the point is testability and explicit dependencies, not scope
+size.
 
----
+______________________________________________________________________
 
 ## Mock style
 
 ### Prefer function types for single-method dependencies
 
-When a dependency has only one method, a function type is simpler than an interface. Less boilerplate to mock, less ceremony to implement.
+When a dependency has only one method, a function type is simpler than
+an interface. Less boilerplate to mock, less ceremony to implement.
 
 ```go
 // VERBOSE — interface for one method
@@ -162,7 +194,9 @@ fetcher := func(code string) (Product, error) {
 
 ### Use `mock.Test(t)` with testify mocks
 
-When using `testify/mock`, always call `.Test(t)` after creating the mock. Without it, unexpected calls cause panics instead of clean test failures.
+When using `testify/mock`, always call `.Test(t)` after creating the
+mock. Without it, unexpected calls cause panics instead of clean test
+failures.
 
 ```go
 // BAD — unexpected calls will panic
@@ -177,9 +211,15 @@ m.On("Fetch", "banana").Return(Product{}, nil)
 
 ### Builder pattern for complex mock setups
 
-For coordinators with several collaborators or multi-step interactions, raw `.On()` calls become unreadable fast. Use a builder that reads as a sequence of events — what happened, in what order, and what was the outcome. This is the same principle as the `a.*` builders for domain objects (see `builders.md`), applied to coordinator test setup.
+For coordinators with several collaborators or multi-step interactions,
+raw `.On()` calls become unreadable fast. Use a builder that reads as a
+sequence of events — what happened, in what order, and what was the
+outcome. This is the same principle as the `a.*` builders for domain
+objects (see `builders.md`), applied to coordinator test setup.
 
-**When to use**: inline mocks are fine for 1–2 simple collaborators. Reach for a builder when the mock setup obscures what the test is actually verifying.
+**When to use**: inline mocks are fine for 1–2 simple collaborators.
+Reach for a builder when the mock setup obscures what the test is
+actually verifying.
 
 Simple case — the service got a review, then getting the trigger failed:
 
@@ -194,7 +234,8 @@ result, err := service.Execute(ctx, review.ID)
 require.ErrorIs(t, err, reviewing.ErrTriggerNotFound, "expected trigger lookup failure to propagate")
 ```
 
-Complex case — the full happy path with data flowing through multiple collaborators:
+Complex case — the full happy path with data flowing through multiple
+collaborators:
 
 ```go
 service := newService().
@@ -214,7 +255,10 @@ require.NoError(t, err, "expected full execution to succeed")
 require.Equal(t, expectedResult, result, "expected result to reflect updated trigger")
 ```
 
-The builder reads as a story: get a review, get its trigger, update the bound trigger action, save the action, save the modified review. Each step encodes both which collaborator is called and what data it receives or returns.
+The builder reads as a story: get a review, get its trigger, update the
+bound trigger action, save the action, save the modified review. Each
+step encodes both which collaborator is called and what data it receives
+or returns.
 
 Implementation sketch:
 
@@ -251,4 +295,5 @@ func (b *serviceBuilder) Build(t *testing.T) *reviewing.Service {
 }
 ```
 
-`Build(t)` takes the testing.T so it can call `.Test(t)` on all mocks internally — unexpected calls become test failures, not panics.
+`Build(t)` takes the testing.T so it can call `.Test(t)` on all mocks
+internally — unexpected calls become test failures, not panics.

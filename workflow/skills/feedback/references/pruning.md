@@ -18,8 +18,8 @@ reads: it edits no file, files no bead, and runs no command that writes.
 
 ## Grounds
 
-Exactly three: a rule becomes a pruning candidate when it is said in
-two places, could be enforced by a script, or is contradicted by later
+Exactly three: a rule becomes a pruning candidate when it is said in two
+places, could be enforced by a script, or is contradicted by later
 feedback. The rule lies inside the named skill or glob; its second place
 may lie anywhere in the target repo. Before naming two places, read the
 design record of each skill holding one: a pair it records as a
@@ -44,6 +44,6 @@ Rank by words saved, most first. Show them beside the rule candidates.
 
 ## What the user picks
 
-Every candidate is the user's pick: put each to the user and apply
-none. Text the skill's design record marks superseded is no candidate:
-whoever edits the skill must already remove it.
+Every candidate is the user's pick: put each to the user and apply none.
+Text the skill's design record marks superseded is no candidate: whoever
+edits the skill must already remove it.
