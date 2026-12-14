@@ -1,0 +1,34 @@
+{
+  "09e3fab0": {
+    "sessionId": "09e3fab0-1111-4222-8333-444455556666",
+    "respawnFlags": [
+      "--permission-mode",
+      "bypassPermissions",
+      "--settings",
+      "{\"worktree\":{\"baseRef\":\"head\"}}",
+      "-n",
+      "dispatcher-wf-d5c"
+    ]
+  },
+  "other-name": {
+    "sessionId": "22222222-2222-4222-8222-222222222222",
+    "respawnFlags": [
+      "--permission-mode",
+      "plan",
+      "-n",
+      "other"
+    ]
+  },
+  "bbbb2222": {
+    "sessionId": "33333333-3333-4333-8333-333333333333",
+    "respawnFlags": [
+      "--model",
+      "opus",
+      "-n",
+      "no-mode"
+    ]
+  },
+  "cccc3333": {
+    "sessionId": "44444444-4444-4444-8444-444444444444"
+  }
+}

@@ -14,7 +14,8 @@ Each turn below may also end with at most the `Note:` line its own
 bullet sets (for an answer or landing turn, the restore bullet's), and
 a turn that starts a watchdog with the
 `Note: no watchdog for <epic-id>: <reason>.` the watchdog bullet sets.
-A status answer's is the answer the "where are we?" bullet below sets.
+The mode check's message replaces the last message of any turn that
+would start or restore a dispatcher. A status answer's is the answer the "where are we?" bullet below sets.
 An answer turn's, one in which the human answers a listed question, is
 the line `<heading>: answer sent to dispatcher-<epic-id>.`, or the
 question, the could-not-be-restored sentence or the one failure sentence
@@ -81,12 +82,12 @@ ends with the "Open for you:" list alone.
   reached by the socket address the next bullet gives. For it, do not load
   `bjornstack:dispatch`, coordinate it, or spawn a `workflow:worker` to
   run it. The start: from your own working directory run
-  `cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
+  `cd <project> && claude --bg --permission-mode <mode> --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
   where `<project>` is the project root (`--bg` has no cwd flag); the
   trailing `as dispatcher` is a marker, and the setting makes the
   worktree of each story's implementer start at the dispatcher's
-  feature worktree head. Run the main-checkout check (next bullet)
-  first. The sandbox blocks `claude --bg`,
+  feature worktree head. Run the mode check, then the
+  main-checkout check, first. The sandbox blocks `claude --bg`,
   so the start costs the human one permission prompt; that is recorded,
   not worked around. If the human refuses it, or the command exits
   non-zero or refuses `--settings`, that one sentence, with the
@@ -123,6 +124,18 @@ ends with the "Open for you:" list alone.
   continue changes the pid, so after one the address is taken again.
   A reply counts as the dispatcher's only when its `from` equals the
   address the send it replies to used; `from-name` is never the check.
+- The mode check comes before every start and restore of a dispatcher.
+  Read this session's mode from its harness context; only `auto`,
+  `dontAsk` and `bypassPermissions` go on, and that mode, never a fixed
+  value, is `<mode>` in every start command. Otherwise nothing starts
+  and the last message is exactly, for a mode it cannot name, "Not
+  starting dispatcher-<epic-id>: this session cannot tell its
+  permission mode. Say which mode it is in (auto, dontAsk or
+  bypassPermissions), or switch to one of them and ask again."; for
+  `plan`, `manual`, `default` or `acceptEdits`, "Not starting
+  dispatcher-<epic-id>: this session is in <mode> mode, where a
+  dispatcher cannot run unattended. Switch it to auto, dontAsk or
+  bypassPermissions, then ask again."
 - The main-checkout check comes before every start of a dispatcher and
   every restore of one (the restore bullet, continue step 6), because
   a dispatcher stands in its feature worktree and runs none. Run
@@ -183,20 +196,18 @@ ends with the "Open for you:" list alone.
 - Restoring a stopped dispatcher comes before any message the
   answer, landing or continue bullet sends it, whenever `dispatch-status`
   (run before sending) shows it `dispatcher:stopped`. Run the
-  main-checkout check, then
-  `claude respawn <session-id>`, with the session id in its `status`.
-  The sandbox may block it, as it blocks `claude --bg`: then it costs
-  the human one permission prompt, which is recorded, not worked
-  around. `claude respawn` takes no settings, so the restored
-  dispatcher has no `worktree.baseRef`; its stories' Base lines keep
-  their bases right. When it exits 0, the dispatcher is back with its
+  mode check and the main-checkout check, then
+  `dispatch-status start-mode <session-id>`, with the session id in
+  its `status`. When it prints this session's mode, run
+  `claude respawn <session-id>`. A restore may cost one permission
+  prompt, recorded, not worked around. When it exits 0, the dispatcher is back with its
   conversation under the same session id and goes on in its feature
   worktree: take its address with `dispatch-status address <session-id>
   --wait 10`, since the new process may not have its socket yet, send the
   message to it, and end the turn's last message with the line
   `Note: dispatcher-<epic-id> had stopped; restored with its conversation.`
   If that address or the send fails, say so in one sentence and stop,
-  with nothing sent and no second fallback. When `claude respawn` exits non-zero or its prompt is
+  with nothing sent and no second fallback. When `start-mode` shows another mode or `none`, or `claude respawn` exits non-zero or its prompt is
   refused, start a new dispatcher as the continue bullet's step 6 does,
   its opening message carrying "continue <epic-id> from <ledger
   path>", then send the
@@ -415,10 +426,10 @@ ends with the "Open for you:" list alone.
      whatever its `state`: in `landed` its continue checks main and
      closes out itself. Its entries stay. A `<dir> no-status` line has
      no dispatcher: step 6.
-  6. When there is no `status` or it has no `session` line, or `claude respawn` exits
+  6. When there is no `status` or it has no `session` line, or `start-mode` shows another mode or `none`, or `claude respawn` exits
      non-zero or its prompt is refused, a new dispatcher is started as the first bullet says, the
-     launch command unchanged, `--settings` included, after the
-     main-checkout check and the same one permission prompt,
+     launch command unchanged, `--permission-mode` and `--settings` included, after the
+     mode check, the main-checkout check and the same one permission prompt,
      and its opening message carries the line "continue <epic-id> from
      <ledger path>". When `state` is `landed`, the start prompt is
      instead `/bjornstack:dispatch <epic-id> as dispatcher, close out

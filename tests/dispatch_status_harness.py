@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 RECORDING = Path(__file__).resolve().parent / "fixtures/claude_agents.json"
+JOB_RECORDS = Path(__file__).resolve().parent / "fixtures/job_records.json"
 
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "Quinn",
@@ -36,6 +37,19 @@ def agents_listing(*overrides):
             del merged["pid"]
         listing.append(merged)
     return listing
+
+
+def jobs_dir_from_recording(root):
+    """A jobs dir of the recorded job records, one `<name>/state.json` each.
+
+    tests/fixtures/job_records.json maps a directory name to the record in it;
+    tests/test_job_record_contract.py checks that shape against the real
+    ~/.claude/jobs.
+    """
+    for name, record in json.loads(JOB_RECORDS.read_text()).items():
+        (root / name).mkdir(parents=True)
+        (root / name / "state.json").write_text(json.dumps(record))
+    return root
 
 
 def status_file(epic, session, state, story=None, extra_lines=()):

@@ -1354,3 +1354,37 @@ def test_run_proven_needs_a_readable_line_of_20_minutes_for_the_same_command(
     long_commands, command, want
 ):
     assert ds.run_proven(long_commands, command) == want
+
+
+# start_mode: the flags are a job record's respawnFlags list.
+
+
+@pytest.mark.parametrize(
+    "flags, want",
+    [
+        (
+            ["--permission-mode", "bypassPermissions", "-n", "dispatcher-wf-d5c"],
+            "bypassPermissions",
+        ),
+        (
+            ["-n", "dispatcher-wf-d5c", "--permission-mode", "acceptEdits"],
+            "acceptEdits",
+        ),
+        (["--permission-mode=plan", "-n", "dispatcher-wf-d5c"], "plan"),
+        (["-n", "dispatcher-wf-d5c"], "none"),
+        ([], "none"),
+        (None, "none"),
+        (["-n", "x", "--permission-mode"], "none"),
+    ],
+    ids=[
+        "value after the flag",
+        "flag after other flags",
+        "equals form",
+        "flag absent",
+        "empty flags",
+        "no flags recorded",
+        "flag with no value",
+    ],
+)
+def test_start_mode(flags, want):
+    assert ds.start_mode(flags) == want, "expected the --permission-mode value or none"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads every dispatch's state and open questions; writes nothing.
 
-Usage: dispatch-status [show <epic> | questions | address <session-id> [--wait <seconds>]]
+Usage: dispatch-status [show <epic> | questions | start-mode <session-id> | address <session-id> [--wait <seconds>]]
 
 Finds the main checkout from the current directory (any worktree works), then
 reads each dispatch's status file and questions.md wherever the ledger sits:
@@ -12,6 +12,12 @@ reads each dispatch's status file and questions.md wherever the ledger sits:
 the socket dir is DISPATCH_STATUS_SOCKET_DIR when set, else $XDG_RUNTIME_DIR/cc-socks
 when XDG_RUNTIME_DIR is set, else /tmp/cc-socks, where Claude Code puts it.
 `--wait <seconds>` retries the whole lookup once a second for that long.
+
+`start-mode <session-id>` prints the --permission-mode value the session was
+started with, or `none`, read from the job record (state.json) whose sessionId
+is, or starts with, the given id. Records sit in ~/.claude/jobs/<dir>/, or in
+DISPATCH_STATUS_JOBS_DIR when set. It needs no git repository. A session with
+no record fails with exit 1 and one stderr line.
 
 The list needs pids from `claude agents`; a listing with none (sandboxed) fails.
 In the list, `dispatcher:alive` means the session has a listed pid and a
@@ -281,6 +287,17 @@ def questions_text(entries):
     return "\n\n".join(sections)
 
 
+def start_mode(flags):
+    """The --permission-mode value in a job record's respawnFlags, or "none"."""
+    flags = flags or []
+    for index, flag in enumerate(flags):
+        if flag == "--permission-mode" and index + 1 < len(flags):
+            return flags[index + 1]
+        if flag.startswith("--permission-mode="):
+            return flag.partition("=")[2]
+    return "none"
+
+
 def run(command, cwd=None):
     return subprocess.run(command, capture_output=True, text=True, cwd=cwd)
 
@@ -332,7 +349,10 @@ def list_agents():
     return json.loads(result.stdout)
 
 
-USAGE = "usage: dispatch-status [show <epic> | questions | address <session-id> [--wait <seconds>]]"
+USAGE = (
+    "usage: dispatch-status [show <epic> | questions | start-mode <session-id> "
+    "| address <session-id> [--wait <seconds>]]"
+)
 BLIND_MESSAGE = (
     "dispatch-status: the claude agents listing carries no pids "
     "(sandboxed?); run it outside the sandbox"
@@ -424,6 +444,29 @@ def newest_write(status):
     return datetime.fromtimestamp(max(times)) if times else None
 
 
+def jobs_dir():
+    default = Path.home() / ".claude/jobs"
+    return Path(os.environ.get("DISPATCH_STATUS_JOBS_DIR", default))
+
+
+def find_job_record(session):
+    for path in sorted(jobs_dir().glob("*/state.json")):
+        try:
+            record = json.loads(path.read_text())
+        except (OSError, ValueError) as error:
+            fail(f"dispatch-status: unreadable job record {path}: {error}")
+        id_ = record.get("sessionId") if isinstance(record, dict) else None
+        if isinstance(id_, str) and id_.startswith(session):
+            return record
+    fail(f"no job record for {session} in {jobs_dir()}")
+
+
+def print_start_mode(session):
+    if not SAFE_SESSION.fullmatch(session):
+        fail(f"dispatch-status: unsafe session id {session}")
+    print(start_mode(find_job_record(session).get("respawnFlags")))
+
+
 def list_socket_files():
     try:
         return set(os.listdir(socket_dir(os.environ)))
@@ -437,6 +480,11 @@ def main(argv):
         if parsed is None:
             fail(USAGE)
         print_address(*parsed)
+        return
+    if argv and argv[0] == "start-mode":
+        if len(argv) != 2:
+            fail(USAGE)
+        print_start_mode(argv[1])
         return
     root = main_checkout()
     entries = discover(root)

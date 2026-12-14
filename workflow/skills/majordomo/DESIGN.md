@@ -69,7 +69,7 @@ Everything else goes to a scout or a worker.
 it the session does not load `bjornstack:dispatch` and does not
 coordinate it. It starts a background Claude session per epic, named
 `dispatcher-<epic-id>` (a display name only), with
-`cd <project> && claude --bg --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
+`cd <project> && claude --bg --permission-mode <mode> --settings '{"worktree":{"baseRef":"head"}}' -n dispatcher-<epic-id> "/bjornstack:dispatch <epic-id> as dispatcher"`,
 and addresses it by its socket, `dispatch-status address <session-id>`
 (wf-zv2z), the session id being the one `claude --bg` prints. The setting
 makes the worktree of each story's isolated implementer start at the
@@ -93,6 +93,22 @@ start; dispatch's own checks run in the dispatcher. Routing keys on the
 type the readiness worker reports (epic or not), not on the session's
 own reading of the bead. The start prompt
 carries the dispatcher marker (dispatch's DESIGN.md holds the rule).
+
+**A dispatcher runs in its coordinator's permission mode (wf-pjhy).**
+`<mode>` is the session's own mode from its harness context, never a
+fixed value. Claude Code holds a cross-session message between
+sessions in different permission modes until someone approves it, and
+a background session has no one to approve, so the hold expires
+undelivered and the dispatcher never learns its session id or its
+coordinator's address. Only `auto`, `dontAsk` and `bypassPermissions`
+let a dispatcher run unattended; a session in `plan`, `manual`,
+`default` or `acceptEdits`, or one that cannot name its mode, starts
+nothing and says so in one fixed message. A restore compares the
+stopped dispatcher's start mode (`dispatch-status start-mode`, read
+from `respawnFlags` in its job record) with the session's: the same
+mode restores with `claude respawn`; another mode or none starts a new
+dispatcher from the ledger, since `claude respawn` takes no permission
+mode.
 
 **Majordomo knows a dispatcher only through a written contract.**
 `references/dispatch-contract.md` lists where a dispatch's ledger
@@ -1270,10 +1286,10 @@ waits unattended for about an hour is stopped by the supervisor, and a
 dispatcher waiting on a question is exactly that, so a stop is normal,
 not rare; a reboot stops them too. No setting prevents it, and keeping
 one alive with a scheduled wake-up spends tokens on every wake. The
-restore is `claude respawn <session-id>`: it keeps the session id, the
+restore, in the session's own permission mode (wf-pjhy), is `claude respawn <session-id>`: it keeps the session id, the
 name and the conversation, but the process is new, so its pid and
-socket change and the address is taken again before the message. Only if it exits non-zero or its prompt is refused does a new
-dispatcher start from the ledger, as "continue" step 6 does; a refused
+socket change and the address is taken again before the message. Only if the stopped dispatcher's start mode differs, or it exits
+non-zero or its prompt is refused, does a new dispatcher start from the ledger, as "continue" step 6 does; a refused
 start is one sentence and nothing is sent. The human learns of a
 restore on the turn's one `Note:` line. A status question restores
 nothing: it shows the epic as stopped, says an answer or a landing yes
@@ -1449,6 +1465,10 @@ sentence names no target and no individual agent. (wf-b6o)
   stopped dispatcher with the same session id, name and conversation,
   reachable by SendMessage within seconds; it was run outside the
   sandbox, so whether the sandbox blocks it is untested.
+- Inferred, not probed (wf-pjhy): `claude respawn` replays the job
+  record's `respawnFlags` (permission mode and `--settings` included),
+  so a restored dispatcher keeps its `worktree.baseRef`. Real records
+  hold those flags; no run has shown respawn applying them.
 - Probed on CLI 2.1.331: `claude --bg` prints the first 8 hex digits
   of the session UUID, which `claude attach/logs/stop/respawn` and
   `claude agents --json` (`id`) take and SendMessage does not; finished
@@ -1582,6 +1602,9 @@ dispatch-pause-week, review-non-last-story.
 
 ## Lessons
 
+- The mode check and the mismatch restore touch `claude --bg`, which
+  no eval can start, so they are checked by review and real use only
+  (wf-pjhy); do not retry an eval for them.
 - An eval driver that pastes skill text must also give the skill's
   directory, or pointers to `references/` cannot resolve and the
   session searches the disk; drive.py gives it now (wf-56j4).
@@ -1800,7 +1823,7 @@ dispatch-pause-week, review-non-last-story.
   untested.
 - Untested, checked by review only (wf-r03q.4): the launch with
   `--settings` and its failure line, the main-checkout check with a
-  scout, and a restored dispatcher (no `worktree.baseRef`) going on in
+  scout, and a restored dispatcher going on in
   its feature worktree. The first real run shows them.
 - Whether the six-run and three-worker thresholds are the right
   numbers.

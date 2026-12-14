@@ -39,6 +39,7 @@ import pytest
 from dispatch_status_harness import (
     agents_listing,
     git,
+    jobs_dir_from_recording,
     status_file,
     transcript,
     write_ledger,
@@ -607,3 +608,94 @@ def test_the_socket_directory_without_overrides_is_tmp_cc_socks(tmp_path):
         result.stdout,
         "/tmp/cc-socks/999999.sock" in result.stderr,
     ) == (True, "", True)
+
+
+FULL_ID = "09e3fab0-1111-4222-8333-444455556666"
+
+
+def jobs_dir_with(tmp_path, name, state_text):
+    jobs = tmp_path / "jobs"
+    (jobs / name).mkdir(parents=True, exist_ok=True)
+    (jobs / name / "state.json").write_text(state_text)
+    return jobs
+
+
+def run_start_mode(tmp_path, jobs, session):
+    return run_script(
+        tmp_path,
+        tmp_path,
+        ["start-mode", session],
+        env={"DISPATCH_STATUS_JOBS_DIR": str(jobs), "PATH": "/nonexistent"},
+    )
+
+
+def test_start_mode_prints_the_permission_mode_from_the_stopped_dispatchers_record(
+    tmp_path,
+):
+    jobs = jobs_dir_from_recording(tmp_path / "jobs")
+
+    assert run_start_mode(tmp_path, jobs, "09e3fab0") == (0, "bypassPermissions\n", "")
+
+
+def test_start_mode_finds_a_record_by_full_session_id_in_any_directory(tmp_path):
+    jobs = jobs_dir_from_recording(tmp_path / "jobs")
+
+    assert run_start_mode(tmp_path, jobs, "22222222-2222-4222-8222-222222222222") == (
+        0,
+        "plan\n",
+        "",
+    )
+
+
+def test_start_mode_prints_none_for_a_record_without_the_flag(tmp_path):
+    jobs = jobs_dir_from_recording(tmp_path / "jobs")
+
+    assert run_start_mode(tmp_path, jobs, "33333333") == (0, "none\n", "")
+
+
+def test_start_mode_without_a_record_for_the_session_fails_naming_it_and_the_jobs_dir(
+    tmp_path,
+):
+    jobs = jobs_dir_from_recording(tmp_path / "jobs")
+
+    assert run_start_mode(tmp_path, jobs, "deadbeef") == (
+        1,
+        "",
+        f"no job record for deadbeef in {jobs}\n",
+    )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [["start-mode"], ["start-mode", "09e3fab0", "extra"]],
+    ids=["no session", "two sessions"],
+)
+def test_start_mode_with_other_than_one_session_is_a_usage_error_listing_the_command(
+    tmp_path, args
+):
+    code, stdout, stderr = run_script(tmp_path, tmp_path, args)
+
+    assert (
+        code,
+        stdout,
+        "start-mode <session-id>" in stderr,
+        "not in a git repository" in stderr,
+    ) == (1, "", True, False)
+
+
+def test_start_mode_with_an_unreadable_record_fails_in_one_stderr_line(tmp_path):
+    jobs = jobs_dir_with(tmp_path, "09e3fab0", "{not json")
+
+    code, stdout, stderr = run_start_mode(tmp_path, jobs, "09e3fab0")
+
+    assert (code, stdout, len(stderr.splitlines())) == (1, "", 1)
+
+
+def test_start_mode_refuses_an_unsafe_session_id_with_nothing_printed(tmp_path):
+    jobs = jobs_dir_with(tmp_path, "09e3fab0", json.dumps({"sessionId": FULL_ID}))
+
+    assert run_start_mode(tmp_path, jobs, "x;id") == (
+        1,
+        "",
+        "dispatch-status: unsafe session id x;id\n",
+    )
