@@ -62,6 +62,17 @@ TOKEN = "0123456789abcdef0123456789abcdef"
 TOKEN_HASH = "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9"
 WRONG_TOKEN = "fedcba9876543210fedcba9876543210"
 NOT_THIS_TAB = "review: not this queue's review tab\n"
+WHOAMI_CALL = ("whoami",)
+NO_SESSION = (
+    "review: not inside Rex (REX_SESSION is unset and rex whoami gave no session_id);"
+    " run this session in a Rex pane,"
+    " or set REX_SESSION and REX_BLOCK from rex whoami --json run in that pane"
+)
+NO_BLOCK = (
+    "review: not inside Rex (REX_BLOCK is unset and rex whoami gave no block_id);"
+    " run this session in a Rex pane,"
+    " or set REX_SESSION and REX_BLOCK from rex whoami --json run in that pane"
+)
 
 
 class ScriptedTerminal:
@@ -81,6 +92,9 @@ class ScriptedTerminal:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+    def whoami(self):
+        return self._answer(("whoami",))
 
     def open_review_tab(self, session, label, argv):
         return self._answer(("open_review_tab", session, label, list(argv)))
@@ -596,6 +610,186 @@ def test_another_project_gets_its_own_tab_in_the_requesters_session_with_its_own
     )
 
 
+def whoami_gives(session_id, block_id):
+    return {"session_id": session_id, "block_id": block_id}
+
+
+def outside_rex_env(tmp_path, **overrides):
+    return environment(tmp_path, REX_SESSION=None, REX_BLOCK=None, **overrides)
+
+
+def test_open_finds_its_session_and_pane_from_rex_whoami_when_neither_variable_is_set(
+    helper, tmp_path, workdir
+):
+    env = outside_rex_env(tmp_path)
+    terminal = ScriptedTerminal(
+        whoami=whoami_gives("S1", "B1"),
+        session_name="planning",
+        find_review_tab=None,
+        open_review_tab="w9",
+        place_tab_after_asker=None,
+        active_pane="O1",
+    )
+
+    got = run(helper, open_argv(), env, terminal)
+
+    assert got == opened(
+        workdir,
+        terminal_calls=[
+            WHOAMI_CALL,
+            SESSION_NAME_CALL,
+            FIND_CALL,
+            OPEN_CALL,
+            place_call(),
+            ACTIVE_CALL,
+        ],
+    )
+
+
+def test_a_set_block_variable_wins_over_the_block_rex_whoami_gives(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path, REX_SESSION=None, REX_BLOCK="B2")
+    terminal = ScriptedTerminal(
+        whoami=whoami_gives("S1", "B1"),
+        session_name="planning",
+        find_review_tab=None,
+        open_review_tab="w9",
+        place_tab_after_asker=None,
+        active_pane="O1",
+    )
+
+    got = run(helper, open_argv(), env, terminal)
+
+    assert got == opened(
+        workdir,
+        terminal_calls=[
+            WHOAMI_CALL,
+            SESSION_NAME_CALL,
+            FIND_CALL,
+            OPEN_CALL,
+            place_call(block="B2"),
+            ACTIVE_CALL,
+        ],
+        items=[new_item(workdir, block="B2")],
+    )
+
+
+def test_a_set_session_variable_wins_over_the_session_rex_whoami_gives(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path, REX_SESSION="S2", REX_BLOCK=None)
+    terminal = ScriptedTerminal(
+        whoami=whoami_gives("S1", "B1"),
+        session_name="build",
+        find_review_tab=None,
+        open_review_tab="w9",
+        place_tab_after_asker=None,
+        active_pane="O1",
+    )
+
+    got = run(helper, open_argv(), env, terminal)
+
+    assert got == opened(
+        workdir,
+        terminal_calls=[
+            WHOAMI_CALL,
+            ("session_name", "S2"),
+            FIND_CALL,
+            (
+                "open_review_tab",
+                "S2",
+                "review: proj-x (1) from build",
+                [HELPER, "edit", "<item>", TOKEN],
+            ),
+            ("place_tab_after_asker", "S2", "B1", "w9"),
+            ("active_pane", "S2"),
+        ],
+        items=[new_item(workdir, session="S2", session_name="build")],
+    )
+
+
+@pytest.mark.parametrize(
+    "env_overrides, answer, stderr",
+    [
+        pytest.param(
+            {"REX_SESSION": None},
+            whoami_gives(None, "B1"),
+            NO_SESSION,
+            id="a_session_variable_unset_and_whoami_gives_no_session_id",
+        ),
+        pytest.param(
+            {"REX_BLOCK": None},
+            whoami_gives("S1", None),
+            NO_BLOCK,
+            id="a_block_variable_unset_and_whoami_gives_no_block_id",
+        ),
+        pytest.param(
+            {"REX_SESSION": None, "REX_BLOCK": None},
+            whoami_gives(None, None),
+            NO_SESSION,
+            id="both_unset_and_whoami_gives_neither_reports_the_session_first",
+        ),
+    ],
+)
+def test_open_refuses_when_a_variable_is_unset_and_rex_whoami_does_not_give_the_field(
+    helper, tmp_path, workdir, env_overrides, answer, stderr
+):
+    env = environment(tmp_path, **env_overrides)
+    terminal = ScriptedTerminal(whoami=answer)
+
+    got = run(helper, open_argv(), env, terminal)
+
+    assert got == refused(stderr + "\n", 1, terminal_calls=[WHOAMI_CALL])
+
+
+@pytest.mark.parametrize(
+    "env_overrides, stderr",
+    [
+        pytest.param({"REX_SESSION": None}, NO_SESSION, id="a_session_variable_unset"),
+        pytest.param({"REX_BLOCK": None}, NO_BLOCK, id="a_block_variable_unset"),
+        pytest.param(
+            {"REX_SESSION": None, "REX_BLOCK": None},
+            NO_SESSION,
+            id="both_unset_reports_the_session_first",
+        ),
+    ],
+)
+def test_open_refuses_when_rex_whoami_fails_and_a_variable_is_unset(
+    helper, tmp_path, workdir, env_overrides, stderr
+):
+    env = environment(tmp_path, **env_overrides)
+    terminal = ScriptedTerminal(
+        whoami=helper.TerminalError("rex whoami failed: exit 1")
+    )
+
+    got = run(helper, open_argv(), env, terminal)
+
+    assert got == refused(stderr + "\n", 1, terminal_calls=[WHOAMI_CALL])
+
+
+@pytest.mark.parametrize(
+    "argv, project",
+    [
+        pytest.param(open_argv(), None, id="before_the_git_check"),
+        pytest.param(
+            open_argv(file="nope.md"), PROJECT_PATH, id="before_a_missing_file"
+        ),
+    ],
+)
+def test_open_reports_a_session_it_cannot_find_before_the_git_check_and_the_file(
+    helper, tmp_path, workdir, argv, project
+):
+    env = environment(tmp_path, REX_SESSION=None)
+    terminal = ScriptedTerminal(
+        whoami=helper.TerminalError("rex whoami failed: exit 1")
+    )
+
+    got = run(helper, argv, env, terminal, project=project)
+
+    assert got == refused(NO_SESSION + "\n", 1, terminal_calls=[WHOAMI_CALL])
+
+
 def test_open_outside_a_git_repository_refuses_and_takes_no_terminal_action(
     helper, tmp_path, workdir
 ):
@@ -610,13 +804,6 @@ def test_open_outside_a_git_repository_refuses_and_takes_no_terminal_action(
 @pytest.mark.parametrize(
     "argv, env_overrides, stderr, code",
     [
-        pytest.param(
-            open_argv(),
-            {"REX_SESSION": None},
-            "review: not inside Rex (REX_SESSION is unset)\n",
-            1,
-            id="the_missing_session_is_reported_before_the_git_check",
-        ),
         pytest.param(
             open_argv(file="nope.md"),
             {},
@@ -750,27 +937,6 @@ def test_a_tab_closed_by_hand_is_replaced_with_a_label_for_the_session_of_the_pr
 @pytest.mark.parametrize(
     "argv, env_overrides, stderr, code",
     [
-        pytest.param(
-            open_argv(),
-            {"REX_SESSION": None},
-            "review: not inside Rex (REX_SESSION is unset)\n",
-            1,
-            id="without_a_session_open_refuses",
-        ),
-        pytest.param(
-            open_argv(),
-            {"REX_BLOCK": None},
-            "review: not inside Rex (REX_BLOCK is unset)\n",
-            1,
-            id="without_a_block_open_refuses",
-        ),
-        pytest.param(
-            open_argv(file="nope.md"),
-            {"REX_SESSION": None},
-            "review: not inside Rex (REX_SESSION is unset)\n",
-            1,
-            id="the_missing_session_is_reported_before_a_missing_file",
-        ),
         pytest.param(
             open_argv(file="nope.md"),
             {},
@@ -2936,8 +3102,6 @@ def test_replace_points_the_held_item_at_the_new_file_and_queues_it(
 RELEASE_USAGE = "usage: review release <id>"
 REPLACE_USAGE = "usage: review replace <id> <file>"
 DISPATCH_USAGE = "usage: review open|held|release|replace ..."
-NOT_IN_REX_BLOCK = "review: not inside Rex (REX_BLOCK is unset)"
-NOT_IN_REX_SESSION = "review: not inside Rex (REX_SESSION is unset)"
 
 
 @pytest.mark.parametrize(
@@ -3007,20 +3171,6 @@ NOT_IN_REX_SESSION = "review: not inside Rex (REX_SESSION is unset)"
         ),
         pytest.param([], {}, DISPATCH_USAGE, 2, id="no_subcommand"),
         pytest.param(["frobnicate"], {}, DISPATCH_USAGE, 2, id="an_unknown_subcommand"),
-        pytest.param(
-            ["release", "2"],
-            {"REX_BLOCK": None},
-            NOT_IN_REX_BLOCK,
-            1,
-            id="release_outside_rex",
-        ),
-        pytest.param(
-            ["replace"],
-            {"REX_SESSION": None},
-            NOT_IN_REX_SESSION,
-            1,
-            id="replace_outside_rex_is_refused_before_its_usage",
-        ),
     ],
 )
 def test_release_and_replace_refuse_before_any_terminal_action_or_write(
@@ -3187,22 +3337,6 @@ def test_open_queues_the_held_items_of_a_gone_pane_again(helper, tmp_path, workd
     "argv, env_overrides, project, stderr, code",
     [
         pytest.param(
-            ["held"],
-            {"REX_SESSION": None},
-            PROJECT_PATH,
-            NOT_IN_REX_SESSION,
-            1,
-            id="outside_rex_without_a_session",
-        ),
-        pytest.param(
-            ["held"],
-            {"REX_BLOCK": None},
-            PROJECT_PATH,
-            NOT_IN_REX_BLOCK,
-            1,
-            id="outside_rex_without_a_block",
-        ),
-        pytest.param(
             ["held", "x"],
             {},
             PROJECT_PATH,
@@ -3217,14 +3351,6 @@ def test_open_queues_the_held_items_of_a_gone_pane_again(helper, tmp_path, workd
             "review: not in a git repository",
             2,
             id="outside_a_git_repository",
-        ),
-        pytest.param(
-            ["held", "x"],
-            {"REX_BLOCK": None},
-            None,
-            NOT_IN_REX_BLOCK,
-            1,
-            id="outside_rex_is_refused_before_the_arguments_and_git",
         ),
         pytest.param(
             ["held", "x"],
@@ -4457,3 +4583,144 @@ def test_edit_and_wait_in_the_old_form_without_a_token_are_a_usage_error(
     got = run(helper, argv(directory), env, terminal, vim)
 
     assert replace(got, stderr="") == outcome(exit_code=2, items=[first(workdir)])
+
+
+@pytest.mark.parametrize(
+    "argv, env_overrides, stderr",
+    [
+        pytest.param(
+            ["held"], {"REX_SESSION": None}, NO_SESSION, id="held_without_a_session"
+        ),
+        pytest.param(
+            ["held"], {"REX_BLOCK": None}, NO_BLOCK, id="held_without_a_block"
+        ),
+        pytest.param(
+            ["release", "2"],
+            {"REX_BLOCK": None},
+            NO_BLOCK,
+            id="release_without_a_block",
+        ),
+        pytest.param(
+            ["replace", "2", "b2.md"],
+            {"REX_SESSION": None},
+            NO_SESSION,
+            id="replace_without_a_session",
+        ),
+        pytest.param(
+            ["replace"],
+            {"REX_SESSION": None},
+            NO_SESSION,
+            id="replace_is_refused_before_its_usage",
+        ),
+        pytest.param(
+            ["release"],
+            {"REX_BLOCK": None},
+            NO_BLOCK,
+            id="release_is_refused_before_its_usage",
+        ),
+        pytest.param(
+            ["held", "x"],
+            {"REX_BLOCK": None},
+            NO_BLOCK,
+            id="held_is_refused_before_its_arguments",
+        ),
+    ],
+)
+def test_held_release_and_replace_refuse_when_rex_whoami_fails_and_a_variable_is_unset(
+    helper, tmp_path, workdir, argv, env_overrides, stderr
+):
+    env = environment(tmp_path, **{**P_ENV, **env_overrides})
+    store(env, first(workdir), notes=FIRST_NOTES)
+    store(env, p_second(workdir, **HELD), item_id="i2")
+    terminal = ScriptedTerminal(
+        whoami=helper.TerminalError("rex whoami failed: exit 1")
+    )
+
+    got = run(helper, argv, env, terminal, project=None)
+
+    assert got == outcome(
+        exit_code=1,
+        stderr=stderr + "\n",
+        terminal_calls=[WHOAMI_CALL],
+        items=[first(workdir), p_second(workdir, **HELD)],
+    )
+
+
+def test_held_finds_its_session_and_pane_from_rex_whoami(helper, tmp_path, workdir):
+    env = outside_rex_env(tmp_path)
+    waiting_with_two_held(workdir, env)
+    store(env, fourth(workdir, **HELD), item_id="i4")
+    terminal = ScriptedTerminal(
+        whoami=whoami_gives("S1", "B7"),
+        find_review_tab=found_tab(helper),
+        pane_exists=True,
+    )
+
+    got = run(helper, held_argv(), env, terminal)
+
+    assert got == outcome(
+        stdout=(
+            f"2\twf-B: second\t{workdir / 'b.md'}\n3\twf-C: third\t{workdir / 'c.md'}\n"
+        ),
+        terminal_calls=[
+            WHOAMI_CALL,
+            FIND_CALL,
+            ("pane_exists", "S1", "B7"),
+            ("pane_exists", "S1", "B8"),
+        ],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, **HELD),
+            p_third(workdir, **HELD),
+            fourth(workdir, **HELD),
+        ],
+    )
+
+
+def test_release_finds_its_session_and_pane_from_rex_whoami(helper, tmp_path, workdir):
+    env = outside_rex_env(tmp_path)
+    waiting_with_two_held(workdir, env)
+    terminal = ScriptedTerminal(
+        whoami=whoami_gives("S1", "B7"),
+        find_review_tab=found_tab(helper),
+        pane_exists=True,
+    )
+
+    got = run(helper, release_argv("3"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: released 3\n",
+        terminal_calls=[WHOAMI_CALL, FIND_CALL, ("pane_exists", "S1", "B7")],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(workdir, **HELD),
+            p_third(workdir, state="queued", held_for="wf-A: first"),
+        ],
+    )
+
+
+def test_replace_finds_its_session_and_pane_from_rex_whoami(helper, tmp_path, workdir):
+    env = outside_rex_env(tmp_path)
+    waiting_with_two_held(workdir, env)
+    terminal = ScriptedTerminal(
+        whoami=whoami_gives("S1", "B7"),
+        find_review_tab=found_tab(helper),
+        pane_exists=True,
+    )
+
+    got = run(helper, replace_argv("2", "b2.md"), env, terminal)
+
+    assert got == outcome(
+        stdout="review: replaced 2\n",
+        terminal_calls=[WHOAMI_CALL, FIND_CALL, ("pane_exists", "S1", "B7")],
+        items=[
+            first(workdir, state="submitted"),
+            p_second(
+                workdir,
+                state="queued",
+                held_for="wf-A: first",
+                file=str(workdir / "b2.md"),
+            ),
+            p_third(workdir, **HELD),
+        ],
+    )

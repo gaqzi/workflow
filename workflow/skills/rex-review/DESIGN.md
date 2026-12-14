@@ -202,8 +202,9 @@ the asking pane.
   to use rex we need to trust those, it's working as designed and
   intended; fixing that security problem would break the functionality").
   `review open` trusts `REX_SESSION` and `REX_BLOCK` from the caller's
-  environment (`scripts/review` :188-192, :1082). And
-  `file_problem` says whether a sandbox-denied path exists (:887-895),
+  environment (`pane_of_asker` in `scripts/review`), and falls back to
+  `rex whoami --json` for one that is unset. And
+  `file_problem` says whether a sandbox-denied path exists,
   existence only, never contents. Tenet 9 defers both.
 
 ## Not verified

@@ -560,3 +560,51 @@ def test_the_markers_are_the_helpers_bytes_and_cost_no_rex_call(helper):
         ),
         [],
     )
+
+
+def test_whoami_runs_rex_whoami_json_and_returns_the_session_and_block_ids(helper):
+    runner = ScriptedRunner(
+        helper.RunResult(
+            code=0,
+            stdout='{"account": "ba", "session_id": "S1", "window_id": "w1", "block_id": "B1"}',
+            stderr="",
+        )
+    )
+
+    got = helper.RexTerminal(runner).whoami()
+
+    assert (got, runner.calls) == (
+        {"session_id": "S1", "block_id": "B1"},
+        [(["rex", "whoami", "--json"], None)],
+    )
+
+
+def test_whoami_gives_no_ids_when_rex_prints_none_as_outside_a_pane(helper):
+    runner = ScriptedRunner(
+        helper.RunResult(code=0, stdout='{"account": "ba", "pid": 7}', stderr="")
+    )
+
+    got = helper.RexTerminal(runner).whoami()
+
+    assert got == {"session_id": None, "block_id": None}
+
+
+def test_whoami_fails_when_rex_exits_non_zero(helper):
+    runner = ScriptedRunner(helper.RunResult(code=1, stdout="", stderr="boom"))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).whoami()
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        pytest.param("not json", id="not_json"),
+        pytest.param("[]", id="a_list"),
+    ],
+)
+def test_whoami_fails_when_rex_prints_something_unparseable(helper, stdout):
+    runner = ScriptedRunner(helper.RunResult(code=0, stdout=stdout, stderr=""))
+
+    with pytest.raises(helper.TerminalError):
+        helper.RexTerminal(runner).whoami()

@@ -31,6 +31,11 @@ block's program status record is parsed from them: the last OSC 7501 record
 wins, a clear record removes it, and the record holds
 state, kind, app, id and msg (the base64 decoded as UTF-8). The port's
 waiting_marker(thread) and clear_marker() are the helper's bytes.
+whoami() answers what the process would learn from `rex whoami --json`:
+{"session_id": ..., "block_id": ...}. Until a test calls set_whoami it
+answers as a process outside any pane, which rex still answers: both ids are
+None (checked by the contract suite). A failing rex whoami is not modelled;
+ScriptedTerminal feeds a TerminalError for it.
 Nothing else is modelled: no layout inside a tab, no focus changes beyond these.
 
 The state lives in a file because the helper and the vim it starts are
@@ -69,6 +74,17 @@ def _empty_state():
 class FakeTerminal:
     def __init__(self, state_path):
         self._path = Path(state_path)
+
+    def set_whoami(self, session, block):
+        """Test setup: whoami answers the session id and block id, either None."""
+        with self._changing() as state:
+            state["whoami"] = {"session_id": session, "block_id": block}
+
+    def whoami(self):
+        answer = self._read().get("whoami")
+        if answer is None:
+            return {"session_id": None, "block_id": None}
+        return dict(answer)
 
     def add_session(self, session, name=None):
         """Test setup: a session that already has its first tab, which is active.

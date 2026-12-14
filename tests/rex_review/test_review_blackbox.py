@@ -61,6 +61,11 @@ SESSION = "S"
 BLOCK = "P"
 PROJECT = "proj-bb"
 NOTES_TYPED = "T1: cut step 3"
+NOT_IN_REX = (
+    "review: not inside Rex (REX_SESSION is unset and rex whoami gave no session_id);"
+    " run this session in a Rex pane,"
+    " or set REX_SESSION and REX_BLOCK from rex whoami --json run in that pane\n"
+)
 ABORT_PASTE = "\x1b[200~# wf-X: Rex review\nreview: aborted, no notes\x1b[201~\r"
 
 
@@ -104,9 +109,7 @@ class Refusal:
 
 def refusal(**overrides):
     clean = Refusal(
-        run=run(
-            code=1, stdout="", stderr="review: not inside Rex (REX_SESSION is unset)\n"
-        ),
+        run=run(code=1, stdout="", stderr=NOT_IN_REX),
         fake_state=None,
     )
     return replace(clean, **overrides)
@@ -416,6 +419,46 @@ def test_open_outside_rex_is_refused_and_touches_nothing(sandbox):
     )
 
     assert got == refusal(fake_state=before)
+
+
+@dataclass(frozen=True)
+class Located:
+    opened: Run
+    tabs: list
+    received_by_the_pane_whoami_named: str
+    received_by_the_other_pane: str
+
+
+def test_open_finds_its_session_and_pane_from_rex_whoami_without_the_variables(
+    sandbox,
+):
+    sandbox.fake.set_whoami(SESSION, "Q")
+
+    opened = review_cli(
+        sandbox,
+        "open",
+        "plan.md",
+        "--thread",
+        THREAD,
+        REX_SESSION=None,
+        REX_BLOCK=None,
+    )
+    tabs = labels(sandbox)
+    type_into_the_review_tab(sandbox, "\x1b:wq\r")
+
+    got = Located(
+        opened=opened,
+        tabs=tabs,
+        received_by_the_pane_whoami_named=sandbox.fake.received(SESSION, "Q"),
+        received_by_the_other_pane=sandbox.fake.received(SESSION, BLOCK),
+    )
+
+    assert got == Located(
+        opened=run(),
+        tabs=["Terminal", "review: proj-bb (1) from S"],
+        received_by_the_pane_whoami_named=review().received,
+        received_by_the_other_pane="",
+    )
 
 
 def test_q_bang_then_the_next_open_sends_the_abort_notice_exactly_once(sandbox):

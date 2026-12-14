@@ -185,11 +185,33 @@ def file_path_is_valid(path):
     return not any(ord(char) < 0x20 or ord(char) == 0x7F for char in path)
 
 
-def environment_refusal(env):
-    for name in ("REX_SESSION", "REX_BLOCK"):
-        if not env.get(name):
-            return Refusal(f"review: not inside Rex ({name} is unset)", 1)
-    return None
+def not_inside_rex_refusal(variable, field):
+    return Refusal(
+        f"review: not inside Rex ({variable} is unset and rex whoami gave no {field});"
+        " run this session in a Rex pane, or set REX_SESSION and REX_BLOCK"
+        " from rex whoami --json run in that pane",
+        1,
+    )
+
+
+def pane_of_asker(env, terminal):
+    """Return ((session, block), None), or (None, refusal) outside Rex.
+
+    A set variable wins; rex whoami is asked only when one is unset.
+    """
+    session, block = env.get("REX_SESSION"), env.get("REX_BLOCK")
+    if not session or not block:
+        try:
+            answer = terminal.whoami()
+        except TerminalError:
+            answer = {}
+        session = session or answer.get("session_id")
+        block = block or answer.get("block_id")
+    if not session:
+        return None, not_inside_rex_refusal("REX_SESSION", "session_id")
+    if not block:
+        return None, not_inside_rex_refusal("REX_BLOCK", "block_id")
+    return (session, block), None
 
 
 def file_refusal(path_as_given, problem):
@@ -559,11 +581,25 @@ class RexTerminal:
     """The terminal port, in Rex. Real-Rex runs confirmed every call: one at
     374218b, then the feature-end runs with Remote Control on (ruling wf-cj8y).
     The first failed on spellings that were then fixed; the next passed 52
-    needs_rex cases, 2 skipped. The Remote Control off refusal is unrun
+    needs_rex cases, 2 skipped. The whoami cases ran at b077c79 and passed.
+    The Remote Control off refusal is unrun
     (list: tests/rex_review/contract/worlds.py)."""
 
     def __init__(self, run=run_command):
         self._run = run
+
+    def whoami(self):
+        result = self._checked(["rex", "whoami", "--json"])
+        try:
+            answer = json.loads(result.stdout)
+        except ValueError as err:
+            raise TerminalError(f"cannot read rex whoami: {err}") from err
+        if not isinstance(answer, dict):
+            raise TerminalError(f"unknown rex whoami shape: {result.stdout!r}")
+        return {
+            "session_id": answer.get("session_id"),
+            "block_id": answer.get("block_id"),
+        }
 
     def open_review_tab(self, session, label, argv):
         result = self._checked(
@@ -916,8 +952,8 @@ def git_project():
     return main_checkout(done.stdout.strip(), os.getcwd())
 
 
-def open_refusal(args, env, project):
-    refusal = environment_refusal(env)
+def open_refusal(args, env, terminal, project):
+    pane, refusal = pane_of_asker(env, terminal)
     if refusal:
         return refusal, None
     parsed = parse_open_args(args)
@@ -934,7 +970,7 @@ def open_refusal(args, env, project):
     checkout = project()
     if checkout is None:
         return not_in_git_refusal(), None
-    return None, (file, thread, checkout)
+    return None, (file, thread, checkout, pane)
 
 
 def needs_settling(item, tab_found):
@@ -1074,12 +1110,11 @@ def mark_closing(queue):
 
 
 def open_review(args, env, terminal, helper_path, new_token, out, err, project, root):
-    refusal, parsed = open_refusal(args, env, project)
+    refusal, parsed = open_refusal(args, env, terminal, project)
     if refusal:
         return refuse(refusal, err)
-    file, thread, checkout = parsed
+    file, thread, checkout, (session, block) = parsed
     project_of_asker = Path(checkout).name
-    session, block = env["REX_SESSION"], env["REX_BLOCK"]
     asker_session_name = terminal.session_name(session)
     queue = root / queue_key(checkout)
     with locked(queue):
@@ -1324,7 +1359,7 @@ def open_waiting_tab(
 
 
 def held_review(args, env, terminal, helper_path, new_token, out, err, project, root):
-    refusal = environment_refusal(env)
+    pane, refusal = pane_of_asker(env, terminal)
     if refusal:
         return refuse(refusal, err)
     if args:
@@ -1333,7 +1368,7 @@ def held_review(args, env, terminal, helper_path, new_token, out, err, project, 
     if checkout is None:
         return refuse(not_in_git_refusal(), err)
     project_of_asker = Path(checkout).name
-    session, block = env["REX_SESSION"], env["REX_BLOCK"]
+    session, block = pane
     queue = root / queue_key(checkout)
     with locked(queue):
         try:
@@ -1376,7 +1411,7 @@ def held_review(args, env, terminal, helper_path, new_token, out, err, project, 
 def release_or_replace(
     parsed,
     new_file,
-    env,
+    pane,
     terminal,
     helper_path,
     new_token,
@@ -1395,7 +1430,7 @@ def release_or_replace(
     if checkout is None:
         return refuse(not_in_git_refusal(), err)
     project_of_asker = Path(checkout).name
-    session, block = env["REX_SESSION"], env["REX_BLOCK"]
+    session, block = pane
     queue = root / queue_key(checkout)
     with locked(queue):
         try:
@@ -1433,7 +1468,7 @@ def release_or_replace(
 def release_review(
     args, env, terminal, helper_path, new_token, out, err, project, root
 ):
-    refusal = environment_refusal(env)
+    pane, refusal = pane_of_asker(env, terminal)
     if refusal:
         return refuse(refusal, err)
     seq = parse_release_args(args)
@@ -1442,7 +1477,7 @@ def release_review(
     return release_or_replace(
         seq,
         None,
-        env,
+        pane,
         terminal,
         helper_path,
         new_token,
@@ -1457,7 +1492,7 @@ def release_review(
 def replace_review(
     args, env, terminal, helper_path, new_token, out, err, project, root
 ):
-    refusal = environment_refusal(env)
+    pane, refusal = pane_of_asker(env, terminal)
     if refusal:
         return refuse(refusal, err)
     parsed = parse_replace_args(args)
@@ -1469,7 +1504,7 @@ def replace_review(
     return release_or_replace(
         seq,
         file,
-        env,
+        pane,
         terminal,
         helper_path,
         new_token,

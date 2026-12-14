@@ -39,8 +39,11 @@ skipped:
 - The writer block of RexWorld has a tab of its own, W4, which tab_order leaves
   out because FakeWorld's writer is the asker's block.
 
-Still unrun against real Rex: the Remote Control off cases ("not accepting
-actions").
+The whoami cases ran against real Rex at b077c79 (`rex whoami --json` run with
+REX_BLOCK set to the asker block and REX_SESSION unset, then with neither set,
+as outside any pane: the answer has session_id and block_id, and with no
+variable set it exits 0 with neither key). Still unrun against real Rex: the
+Remote Control off cases ("not accepting actions").
 
 Remote Control cannot be toggled from the CLI. To run the Remote Control off
 cases against real Rex, turn it off by hand in Rex Settings, under Rex Server,
@@ -136,6 +139,16 @@ class FakeWorld:
         """The fake closes the tab at once, as Rex does when the command exits."""
         tab_id = self.fake.open_review_tab(SESSION, label, REVIEW_ARGV)
         self.fake.close_tab(SESSION, tab_id)
+
+    def terminal_in_the_asker_pane(self):
+        """A terminal whose process runs in the asker block, as `rex whoami` sees it."""
+        self.fake.set_whoami(SESSION, ASKER)
+        return self.fake
+
+    def terminal_outside_any_pane(self):
+        """A terminal whose process runs in no pane, which rex whoami still answers."""
+        self.fake.set_whoami(None, None)
+        return self.fake
 
     def close(self):
         pass
@@ -313,6 +326,31 @@ class RexWorld:
     def require_remote_control_on(self):
         if remote_control_is_off():
             pytest.skip("Remote Control is off for this run")
+
+    def terminal_in_the_asker_pane(self):
+        """RexTerminal whose child processes have only REX_BLOCK, the asker's."""
+        return load_helper().RexTerminal(
+            run=self._run_in_env({"REX_BLOCK": self.asker})
+        )
+
+    def terminal_outside_any_pane(self):
+        """RexTerminal whose child processes have neither REX_BLOCK nor REX_SESSION."""
+        return load_helper().RexTerminal(run=self._run_in_env({}))
+
+    def _run_in_env(self, pane_variables):
+        env = {
+            k: v for k, v in os.environ.items() if k not in ("REX_BLOCK", "REX_SESSION")
+        }
+        env.update(pane_variables)
+        helper = load_helper()
+
+        def run(argv, stdin=None):
+            done = subprocess.run(
+                argv, input=stdin, capture_output=True, text=True, check=False, env=env
+            )
+            return helper.RunResult(done.returncode, done.stdout, done.stderr)
+
+        return run
 
     def close(self):
         subprocess.run(["rex", "kill", self.session, self.other_session], check=False)

@@ -468,3 +468,19 @@ def test_a_block_that_writes_the_clear_marker_after_the_waiting_marker_has_no_st
     got = world.program_status()
 
     assert got is None
+
+
+def test_whoami_in_a_pane_gives_the_session_and_the_block(world):
+    terminal = world.terminal_in_the_asker_pane()
+
+    got = terminal.whoami()
+
+    assert got == {"session_id": world.session, "block_id": world.asker}
+
+
+def test_whoami_outside_any_pane_gives_no_ids(world):
+    terminal = world.terminal_outside_any_pane()
+
+    got = terminal.whoami()
+
+    assert got == {"session_id": None, "block_id": None}
