@@ -464,7 +464,33 @@ def not_this_tab_refusal():
     return Refusal("review: not this queue's review tab", 2)
 
 
-def vim_environment(item, directory, helper_path, token):
+ASK_LINE = re.compile(r"^(?:#+\s*[Tt](\d+):|[Tt](\d+):\s*$)")
+
+
+def seed_reply_lines(text):
+    """The notes' reply lines: bare lowercase t<n>:, once each, in file order.
+
+    An ask is a heading "#... T<n>: ..." or a line that is only "t<n>:".
+    """
+    seeds = []
+    for line in text.splitlines():
+        match = ASK_LINE.match(line)
+        if not match:
+            continue
+        seed = f"t{match.group(1) or match.group(2)}:"
+        if seed not in seeds:
+            seeds.append(seed)
+    return seeds
+
+
+def read_seed_lines(path):
+    try:
+        return seed_reply_lines(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def vim_environment(item, directory, helper_path, token, seed_lines):
     return {
         "REVIEW_HELPER": helper_path,
         "REVIEW_ITEM": str(directory),
@@ -472,6 +498,7 @@ def vim_environment(item, directory, helper_path, token):
         "REVIEW_NOTES": str(directory / "notes.md"),
         "REVIEW_THREAD": item["thread"],
         "REVIEW_TOKEN": token,
+        "REVIEW_SEED": " ".join(seed_lines),
     }
 
 
@@ -1324,7 +1351,16 @@ def run_tab(
         try:
             hung_up = vim(
                 vim_argv(item, vim_script),
-                {**env, **vim_environment(item, directory, helper_path, token)},
+                {
+                    **env,
+                    **vim_environment(
+                        item,
+                        directory,
+                        helper_path,
+                        token,
+                        read_seed_lines(item["file"]),
+                    ),
+                },
             )
         except OSError as error:
             print(f"review: cannot run vim: {error}", file=err)

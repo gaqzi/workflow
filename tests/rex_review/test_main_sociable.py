@@ -1762,7 +1762,7 @@ def hung_up():
     return True
 
 
-def vim_call(env, item_id, shown):
+def vim_call(env, item_id, shown, seed=""):
     """One vim run: its argv and the REVIEW_* variables for the item `shown`."""
     directory = queue_dir(env) / item_id
     return (
@@ -1774,6 +1774,7 @@ def vim_call(env, item_id, shown):
             "REVIEW_NOTES": str(directory / "notes.md"),
             "REVIEW_THREAD": shown["thread"],
             "REVIEW_TOKEN": TOKEN,
+            "REVIEW_SEED": seed,
         },
     )
 
@@ -1791,6 +1792,26 @@ def test_edit_runs_vim_on_the_item_and_returns_when_nothing_is_queued(
     assert got == outcome(
         terminal_calls=[send_call("# wf-A: first\nT1", block="B7"), FIND_CALL],
         vim_calls=[vim_call(env, ITEM_ID, first(workdir))],
+        items=[first(workdir, state="submitted")],
+    )
+
+
+def test_edit_seeds_vim_with_the_reply_lines_of_the_items_file(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path)
+    (workdir / "plan.md").write_text(
+        "## T16: Keep gherkin?\n\n## T11: a\n\n## T12: b\n\n## T13: c\n"
+    )
+    store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal(find_review_tab=None, send_notes_to_asker=None)
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[send_call("# wf-A: first\nT1", block="B7"), FIND_CALL],
+        vim_calls=[vim_call(env, ITEM_ID, first(workdir), seed="t16: t11: t12: t13:")],
         items=[first(workdir, state="submitted")],
     )
 

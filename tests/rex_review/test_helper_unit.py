@@ -34,7 +34,9 @@ Names the helper must export (the design these tests pin):
   queued_message(thread, count) -> str
   no_such_file_message() -> str
   queue_unreadable_refusal(queue_path) -> Refusal
-  vim_environment(item, directory, helper_path, token) -> dict   the six REVIEW_* variables
+  vim_environment(item, directory, helper_path, token, seed_lines) -> dict   the seven REVIEW_* variables; REVIEW_SEED is the seed lines joined by spaces
+  seed_reply_lines(text) -> list[str]             the reply lines to seed the notes with: bare lowercase "t<n>:", once each, in file order
+  read_seed_lines(path) -> list[str]              seed_reply_lines of the utf-8 file, [] when it cannot be read or decoded
   token_hash(token) -> str                        the sha256 hex of the token
   token_matches(token, stored_hash) -> bool       False for None or an empty token; else the hash of the token equals stored_hash
   vim_argv(item, vim_script) -> list
@@ -602,6 +604,14 @@ def test_next_seq_is_one_after_the_highest_seq(helper, items, want):
     assert helper.next_seq(items) == want
 
 
+def test_notes_message_drops_only_trailing_blank_lines_keeping_unanswered_replies(
+    helper,
+):
+    got = helper.notes_message("# T\n\nt16: yes\n\nt11:\n\n", "T")
+
+    assert got == "# T\n\nt16: yes\n\nt11:"
+
+
 def test_queued_message_names_the_thread_and_the_count(helper):
     got = helper.queued_message("wf-B: second", 3)
 
@@ -620,7 +630,7 @@ def test_queue_unreadable_refusal_names_the_queue_with_exit_two(helper):
     assert shape(got) == ("review: cannot read queue /s/rex-review/S1", 2)
 
 
-def test_vim_environment_is_the_six_review_variables(helper):
+def test_vim_environment_is_the_seven_review_variables(helper):
     item = {"file": "/work/plan.md", "thread": THREAD}
 
     got = helper.vim_environment(
@@ -628,6 +638,7 @@ def test_vim_environment_is_the_six_review_variables(helper):
         Path("/s/rex-review/S1/i1"),
         "/plugins/rex-review/scripts/review",
         "0123456789abcdef0123456789abcdef",
+        ["t16:", "t11:"],
     )
 
     assert got == {
@@ -637,7 +648,65 @@ def test_vim_environment_is_the_six_review_variables(helper):
         "REVIEW_NOTES": "/s/rex-review/S1/i1/notes.md",
         "REVIEW_THREAD": THREAD,
         "REVIEW_TOKEN": "0123456789abcdef0123456789abcdef",
+        "REVIEW_SEED": "t16: t11:",
     }
+
+
+def test_vim_environment_seed_is_empty_for_no_seed_lines(helper):
+    item = {"file": "/work/plan.md", "thread": THREAD}
+
+    got = helper.vim_environment(item, Path("/s/i1"), "/h/review", "tok", [])
+
+    assert got["REVIEW_SEED"] == ""
+
+
+SEED_CASES = [
+    pytest.param(
+        "## T16: Keep gherkin?\n## T11: a\n## T12: b\n## T13: c\n",
+        ["t16:", "t11:", "t12:", "t13:"],
+        id="ask headings seed one line each in file order",
+    ),
+    pytest.param("T3:\nt4:  \nT3:\n", ["t3:", "t4:"], id="bare lines seed once each"),
+    pytest.param(
+        "### Details\n- T2 wf-x (Swap the parser): ...\nT5 (call): ...\n",
+        [],
+        id="lines that are not asks seed nothing",
+    ),
+    pytest.param(
+        "#t7: x\n# t8:\n", ["t7:", "t8:"], id="heading marks of any depth and spacing"
+    ),
+    pytest.param(
+        "## T9: x\nT9:\n", ["t9:"], id="a heading and a bare line of one ask seed once"
+    ),
+    pytest.param(
+        "t16: yes\nT5: call\n",
+        [],
+        id="answers and prose lines that only start with t<n>: seed nothing",
+    ),
+]
+
+
+@pytest.mark.parametrize("text, want", SEED_CASES)
+def test_seed_reply_lines_are_the_asks_of_the_text(helper, text, want):
+    assert helper.seed_reply_lines(text) == want
+
+
+def test_read_seed_lines_reads_the_file_as_utf8(helper, tmp_path):
+    path = tmp_path / "asks.md"
+    path.write_text("## T1: caf\u00e9?\n", encoding="utf-8")
+
+    assert helper.read_seed_lines(path) == ["t1:"]
+
+
+def test_read_seed_lines_is_empty_for_a_missing_file(helper, tmp_path):
+    assert helper.read_seed_lines(tmp_path / "gone.md") == []
+
+
+def test_read_seed_lines_is_empty_for_a_file_that_is_not_utf8(helper, tmp_path):
+    path = tmp_path / "asks.md"
+    path.write_bytes(b"## T1: \xff\xfe\n")
+
+    assert helper.read_seed_lines(path) == []
 
 
 def test_token_hash_is_the_sha256_hex_of_the_token(helper):

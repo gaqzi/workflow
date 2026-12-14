@@ -130,6 +130,14 @@ the asking pane.
 
 - Notes are sent as written; only trailing blank lines are dropped.
 
+- The notes file opens with the header, then one bare lowercase `t<n>:`
+  line per ask of the reviewed file (a heading `#... T<n>:` or a line
+  that is only `t<n>:`, any case), in file order, once each, each
+  followed by a blank line; the cursor ends the first one, else it is on
+  line 2. The helper computes the lines (`seed_reply_lines`) and passes
+  them to vim as REVIEW_SEED, because pure functions get fast tests and
+  vim tests are slow.
+
 - The file argument of `open` and `replace` is refused as usage (exit 2)
   when its absolute path has a control character (below 0x20 or 0x7f),
   before the existence check: the path is pasted into a terminal.

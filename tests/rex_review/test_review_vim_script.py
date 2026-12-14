@@ -62,7 +62,8 @@ function! Probe(timer)
         \\ 'notes_winfixheight': getwinvar(l:notes, '&winfixheight'),
         \\ 'notes_first_line': getbufline(winbufnr(l:notes), 1)[0],
         \\ 'cursor_line': line('.'),
-        \\ 'notes_line_count': line('$'),
+        \\ 'cursor_col': col('.'),
+        \\ 'notes_lines': getbufline(winbufnr(l:notes), 1, '$'),
         \\ 'mode': mode(),
         \\ })], $PROBE_OUT)
   qa!
@@ -84,7 +85,8 @@ class Layout:
     notes_winfixheight: bool
     notes_first_line: str
     cursor_line: int
-    notes_line_count: int
+    cursor_col: int
+    notes_lines: list
     mode: str
 
 
@@ -101,7 +103,8 @@ def layout(**overrides):
         notes_winfixheight=True,
         notes_first_line=f"# {THREAD}",
         cursor_line=2,
-        notes_line_count=2,
+        cursor_col=1,
+        notes_lines=[f"# {THREAD}", ""],
         mode="n",
     )
     return replace(clean, **overrides)
@@ -155,7 +158,9 @@ def workdir(tmp_path):
     return tmp_path
 
 
-def run_editor(editor, workdir, extra_args, keys="", thread=THREAD, stub_env=None):
+def run_editor(
+    editor, workdir, extra_args, keys="", thread=THREAD, stub_env=None, seed=""
+):
     (workdir / "keys").write_text(keys)
     env = {
         "PATH": os.environ["PATH"],
@@ -167,6 +172,7 @@ def run_editor(editor, workdir, extra_args, keys="", thread=THREAD, stub_env=Non
         "REVIEW_FILE": str(workdir / "plan.md"),
         "REVIEW_NOTES": str(workdir / "notes.md"),
         "REVIEW_THREAD": thread,
+        "REVIEW_SEED": seed,
         "STUB_LOG": str(workdir / "calls.log"),
         "PROBE_OUT": str(workdir / "probe.json"),
         **(stub_env or {}),
@@ -212,13 +218,14 @@ def observe_written(editor, workdir, keys=":qa!\r", stub_env=None):
     return Written(sequences=re.findall(r"\x1b\]7501;.*?\x1b\\", text))
 
 
-def observe_layout(editor, workdir, thread=THREAD, keys=""):
+def observe_layout(editor, workdir, thread=THREAD, keys="", seed=""):
     run_editor(
         editor,
         workdir,
         [],
         keys=f"{keys}:source {workdir / 'probe.vim'}\r",
         thread=thread,
+        seed=seed,
     )
     seen = json.loads((workdir / "probe.json").read_text())
     return Layout(
@@ -348,7 +355,29 @@ def test_the_review_opens_the_file_above_and_a_headed_notes_window_below(
 def test_the_notes_header_is_the_thread_text(editor, workdir):
     got = observe_layout(editor, workdir, thread="wf-B: next")
 
-    assert got == layout(notes_first_line="# wf-B: next")
+    assert got == layout(
+        notes_first_line="# wf-B: next", notes_lines=["# wf-B: next", ""]
+    )
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_seeded_reply_lines_follow_the_header_and_the_cursor_ends_the_first(
+    editor, workdir
+):
+    got = observe_layout(editor, workdir, seed="t16: t11: t12:")
+
+    assert got == layout(
+        cursor_line=3,
+        cursor_col=4,
+        notes_lines=[f"# {THREAD}", "", "t16:", "", "t11:", "", "t12:", ""],
+    )
+
+
+@pytest.mark.parametrize("editor", EDITORS)
+def test_no_seed_leaves_the_cursor_on_line_two(editor, workdir):
+    got = observe_layout(editor, workdir, seed="")
+
+    assert got == layout(cursor_line=2, cursor_col=1)
 
 
 CTRL_D, CTRL_U, CTRL_E, CTRL_Y = "\x04", "\x15", "\x05", "\x19"

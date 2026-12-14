@@ -1,6 +1,7 @@
 " The review window: the file above, read-only; a notes window below.
 " Run by `review edit` through `vim -S`, with REVIEW_HELPER, REVIEW_ITEM,
-" REVIEW_FILE, REVIEW_NOTES, REVIEW_THREAD and REVIEW_TOKEN set. Works in vim and nvim.
+" REVIEW_FILE, REVIEW_NOTES, REVIEW_THREAD, REVIEW_TOKEN and REVIEW_SEED set (the
+" reply lines to seed the notes with, space separated). Works in vim and nvim.
 " At startup the helper's mark command runs; its output, when it succeeds, is
 " written raw to the terminal. A failing mark marks nothing and never stops the
 " review.
@@ -18,9 +19,17 @@ set cpo&vim
 setlocal readonly nomodifiable
 
 execute 'botright 10split ' . fnameescape($REVIEW_NOTES)
-call setline(1, ['# ' . $REVIEW_THREAD, ''])
+let s:seed = split($REVIEW_SEED, ' ')
+let s:notes_lines = ['# ' . $REVIEW_THREAD, '']
+for s:reply in s:seed
+  call extend(s:notes_lines, [s:reply, ''])
+endfor
+call setline(1, s:notes_lines)
 setlocal winfixheight
-call cursor(2, 1)
+call cursor(empty(s:seed) ? 2 : 3, 1)
+if !empty(s:seed)
+  normal! $
+endif
 let s:notes_buffer = bufnr('%')
 let s:outcome = 'abandoned'
 
