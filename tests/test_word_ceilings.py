@@ -27,6 +27,7 @@ CEILINGS = {
     "workflow/skills/beads-workflow/SKILL.md": 2374,
     "workflow/skills/commit-style/SKILL.md": 1460,
     "workflow/skills/feedback/SKILL.md": 5378,
+    "workflow/skills/feedback/references/covered.md": 369,
     "workflow/skills/feedback/references/pruning.md": 377,
     "workflow/skills/hear-me-out/SKILL.md": 1081,
     "workflow/skills/majordomo/SKILL.md": 8000,

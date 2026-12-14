@@ -30,8 +30,9 @@ Goals, in priority order:
 
 Non-goals:
 
-- Writing or applying a rule. The review proposes candidates and writes
-  nothing; the rule is the user's to make.
+- Writing or applying a rule. The review proposes candidates, and its
+  only write is a close the user approved of a bead shipped text already
+  covers; the rule is the user's to make.
 - Moving an item between repos. The user moves a `feedback:uncovered`
   bead to the skills repo or an engineering skill's repo by hand when
   reviewing.
@@ -254,30 +255,48 @@ Non-goals:
   definitions name no engineering skill by name: the generic-feedback
   eval treats such a name as identifying.
 - The feedback review runs only on the user's request (review the
-  feedback, distill feedback, triage feedback) and only reads. It reads
-  every open bead labelled `feedback` and `triage`: in the target
-  through `target-bd`, and in each repo the user names, else the
-  session's project, each with `bd -C <repo>` (then each bead's
-  comments), reading once each set of repos whose `.beads/metadata.json`
-  `project_id` is equal, since on the shared Dolt server each project is
-  its own database and a worktree shares its repo's; a repo whose
-  `project_id` equals the target's is read once, through `target-bd`.
-  The `bd -C` is an exception to wf-0hx, ruled by the user on 2026-11-20
-  for the feedback review's reads across repos only: "keep the bd -C for
-  these reads, the review across repos is a special case so I'm okay
-  with this exception for now and good to keep it focused on this one
-  use-case and not general." No other call in SKILL.md uses it. A named
-  repo without its own `.beads`, or a failed call, stops the run with
-  what failed and shows no groups: a count missing a repo would
-  undercount. Each bead is one kind (uncovered, project item, skill
-  item) and is grouped only within its kind, uncovered and project items
-  together; a candidate shows its category counts, blocks without a
-  `Category:` line as unrecorded. Beads are grouped by preference with
-  Filing's grouping test over titles and Rule guesses; a group's count
-  is its Situation blocks. A group of three or more (tenet 5's
-  threshold) is put to the user with its rule, tier, count, bead ids and
-  verbatim user words; the rest get one line each. It files, comments,
-  relabels, moves and applies nothing.
+  feedback, distill feedback, triage feedback), and its only write is a
+  close the user approved (next paragraph). It reads every open bead
+  labelled `feedback` and `triage`: in the target through `target-bd`,
+  and in each repo the user names, else the session's project, each with
+  `bd -C <repo>` (then each bead's comments), reading once each set of
+  repos whose `.beads/metadata.json` `project_id` is equal, since on the
+  shared Dolt server each project is its own database and a worktree
+  shares its repo's; a repo whose `project_id` equals the target's is
+  read once, through `target-bd`. The `bd -C` is an exception to wf-0hx,
+  ruled by the user on 2026-11-20 for the feedback review's reads across
+  repos only: "keep the bd -C for these reads, the review across repos
+  is a special case so I'm okay with this exception for now and good to
+  keep it focused on this one use-case and not general." No other call
+  in SKILL.md uses it. A named repo without its own `.beads`, or a
+  failed call, stops the run with what failed and shows no groups: a
+  count missing a repo would undercount. Each bead is one kind
+  (uncovered, project item, skill item) and is grouped only within its
+  kind, uncovered and project items together; a candidate shows its
+  category counts, blocks without a `Category:` line as unrecorded.
+  Beads are grouped by preference with Filing's grouping test over
+  titles and Rule guesses; a group's count is its Situation blocks. A
+  group of three or more (tenet 5's threshold) is put to the user with
+  its rule, tier, count, bead ids and verbatim user words; the rest get
+  one line each. It files, comments, relabels, moves and applies
+  nothing.
+- Before grouping, the review sets aside each bead whose `Rule guess:` a
+  text on main fully states, in the bead's repo or in the target holding
+  its `Skill:`, shown one line each as
+  `<repo> <bead-id>: <rule guess> — <file:line> "<quote>"` and left out
+  of the groups and their counts (wf-31py: "keeps triage to what is
+  still open"; the user agreed to closing two such beads in a triage).
+  Only full cover is offered: a partly covered bead is still open work.
+  A bead closes only on the user's yes naming its id, with reason
+  `Covered on main: <file:line>. User agreed <YYYY-MM-DD>.`, so the bead
+  itself says what covers it and who agreed. Every close runs through
+  `target-bd` with `FEEDBACK_REPO` set to the bead's repo, never
+  `bd -C`: wf-0hx holds for writes, and the wf-knhl exception covers the
+  review's reads only. Closes run in the order shown and the first that
+  fails stops the rest, reporting which bead and repo failed and which
+  closed (wf-clc: no half-applied state the user cannot read). The
+  procedure is `references/covered.md`, so SKILL.md stays under its word
+  ceiling. Untested beyond review.
 - The review also returns pruning candidates (wf-ccb2: "I have felt a
   pain of just adding more and more and more rules and layers, when we
   really need to every so often review and reconsider what we have"),
@@ -529,8 +548,8 @@ and real use:
 
 - The review over two repos, one a worktree of the other, reads one
   database; with three Situations of one preference it shows one
-  candidate with its tier and writes nothing. A named repo without
-  `.beads` stops it before any read.
+  candidate with its tier and, with no bead covered, writes nothing. A
+  named repo without `.beads` stops it before any read.
 
 - "Land the plane" records feedback in any session: after the user
   rejected a proposal made with test-design loaded, "Good, let's land
