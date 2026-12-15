@@ -89,6 +89,8 @@ def installed(**overrides):
                 "script/decisions",
                 ".beads/PRIME.md#block",
                 "CLAUDE.md#block",
+                "script/fmt",
+                "script/fmt.d/markdown",
             ),
             stamp_hashes_are_64_hex=True,
             script_context_is_the_releases=True,

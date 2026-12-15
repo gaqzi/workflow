@@ -31,6 +31,7 @@ MANAGED_FILES = (
 )
 LONG_AGO = 1_000_000_000
 INSTALLED_AREAS = areas_file("api", "web")
+TOOL_VERSIONS = "uv 0.11.20\n"
 OWN_NOTES = "# Our own notes\n"
 FOREIGN_CONTEXT = "#!/bin/sh\n# script/context of a release no chain knows\n"
 
@@ -68,6 +69,16 @@ class RepoBuilder:
         self._steps = []
         self._root_mode = None
         self._beads_dir = True
+        self._tool_versions = TOOL_VERSIONS
+
+    def with_tool_versions(self, text):
+        """.tool-versions holds exactly this text; the default names uv, which the formatter script needs."""
+        self._tool_versions = text
+        return self
+
+    def without_tool_versions(self):
+        self._tool_versions = None
+        return self
 
     def without_beads_dir(self):
         """The repo root has no .beads at all, as before the first bd init."""
@@ -293,6 +304,11 @@ class RepoBuilder:
         self._steps.append(write)
         return self
 
+    def with_mode(self, relative, mode):
+        """After the steps before it, the existing file has this mode."""
+        self._steps.append(lambda root: (root / relative).chmod(mode))
+        return self
+
     def with_fifo(self, relative):
         """After the steps before it, relative is a FIFO, so reading it blocks."""
 
@@ -385,6 +401,8 @@ class RepoBuilder:
         (root / ".claude").mkdir()
         self._write(root / "CLAUDE.md", *self._claude_md, mode=self._claude_md_mode)
         self._write(root / ".claude" / "settings.json", *self._settings)
+        if self._tool_versions is not None:
+            (root / ".tool-versions").write_text(self._tool_versions)
         for step in self._steps:
             step(root)
         os.chmod(root, self._root_mode or 0o755)

@@ -20,13 +20,21 @@ from pathlib import PurePosixPath
 
 import pytest
 
-from project_setup.scripts import SKILL_DIR, release_dir
+from project_setup.scripts import REPO_ROOT, SKILL_DIR, release_dir
 
 EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
 ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
 FIRST_RELEASE = "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3"
-PREVIOUS_RELEASE = "3984ba4161872352fc3100adc6afea795e6439ceaa979d7fbbb9ecf169df5c1c"
+PREVIOUS_RELEASE = "33afaab5a955d168585684d256312ad7a86badcb5e6b23a604cb05349cf6f4ea"
+KEYS = [
+    "script/context",
+    "script/decisions",
+    ".beads/PRIME.md#block",
+    "CLAUDE.md#block",
+    "script/fmt",
+    "script/fmt.d/markdown",
+]
 
 
 @dataclass(frozen=True)
@@ -127,7 +135,7 @@ def test_the_release_name_is_the_sha256_of_its_shipped_files_in_key_order():
 
     got = shipped(list(release_manifest()["files"]), read_from_release)
 
-    assert got == Shipped(4, 4, current)
+    assert got == Shipped(6, 6, current)
 
 
 def test_the_manifest_state_of_a_first_release_with_a_note():
@@ -165,3 +173,21 @@ def test_the_first_release_has_no_predecessor_and_a_possessive_note():
     )
 
     assert got == Manifest(True, True, False, 1, 0)
+
+
+def test_the_current_release_ships_its_files_in_this_order():
+    got = list(release_manifest()["files"])
+
+    assert got == KEYS
+
+
+def test_the_release_ships_the_repos_script_fmt_byte_for_byte():
+    got = read_from_release("files/script/fmt")
+
+    assert got == (REPO_ROOT / "script" / "fmt").read_bytes()
+
+
+def test_the_release_note_names_the_uv_line_to_add_by_hand():
+    got = release_manifest()["note"]
+
+    assert "a uv line in .tool-versions" in got

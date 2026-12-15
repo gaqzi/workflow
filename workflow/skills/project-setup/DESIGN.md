@@ -43,7 +43,8 @@ Non-goals:
   `tests/project_setup/test_install_*_blackbox.py`; a model editing
   those files could not be.
 - Shipped versus repo-owned. Shipped text is identical in every repo:
-  `script/context`, `script/decisions`, and the bodies of two marked
+  `script/context`, `script/decisions`, the markdown formatter
+  `script/fmt` and `script/fmt.d/markdown`, and the bodies of two marked
   blocks (`.beads/PRIME.md`, `CLAUDE.md`). They are copied into the
   repo, not called from the plugin, so a collaborator or CI without the
   plugin can run them and a repo stamped on an older release keeps that
@@ -58,16 +59,31 @@ Non-goals:
   stamp is the one place a release is named. A missing marker pair on a
   stamped repo is a mismatch.
 - Stamp. `.beads/workflow-project-setup.json` holds the release and the
-  hash of each of the four shipped things, written by the installer
-  only. On a stamped repo the installer hashes them and refuses on any
-  mismatch, naming each. Its release and files mean "the repo's files
-  come from this release" and move only at the upgrade's last write,
-  which also removes `migrated`. After each migration that completes,
-  the upgrade writes only an optional `migrated`, the last release whose
-  migration completed, so a failed run names the files' release and the
-  migrations done, and a retry runs only the migrations after
-  `migrated`. A stamp is already at a release only when it names it and
-  has no `migrated`.
+  hash of each shipped thing (the six: the four scripts and the two
+  blocks), written by the installer only. On a stamped repo the
+  installer hashes only the four it manages (script/context,
+  script/decisions and the two blocks) and refuses on any mismatch,
+  naming each; the formatter files are not checked until update ships
+  (wf-5gs.6). Its release and files mean "the repo's files come from
+  this release" and move only at the upgrade's last write, which also
+  removes `migrated`. After each migration that completes, the upgrade
+  writes only an optional `migrated`, the last release whose migration
+  completed, so a failed run names the files' release and the migrations
+  done, and a retry runs only the migrations after `migrated`. A stamp
+  is already at a release only when it names it and has no `migrated`.
+- Formatter precondition. A fresh install of a release that holds
+  `files/script/fmt` needs a `.tool-versions` line whose first field is
+  `uv`, since `script/fmt.d/markdown` runs a pinned mdformat through
+  `uvx`, so the repo needs no pyproject. The formatter's transitive
+  dependencies are frozen with `uvx --exclude-newer`, and that date
+  moves with the pin. The check is the last one before the first write,
+  after every other refusal and the beads, hooks and backup plans, so a
+  repo without uv is left untouched. The last output line tells the
+  maintainer to call `script/fmt` from `script/test`. An upgrade does
+  not install `script/fmt*` yet (wf-5gs.6), so a stamp may lack a
+  release's formatter keys until update works: the stamp an upgrade
+  writes lists `script/fmt` and `script/fmt.d/markdown` only when the
+  stamp it replaces listed them.
 - Releases. A release is the sha256 of its shipped files; there is no
   version number. Each carries a note and an optional migrate for data
   the installer does not own. A release with a migrate or a manual step

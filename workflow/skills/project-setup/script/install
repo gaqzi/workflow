@@ -14,6 +14,18 @@
 #     is not a regular file byte-identical to the release's, or when
 #     .beads/ or script/ is not writable (or, if absent, cannot be created
 #     because the repo root is not writable).
+#     A release that holds files/script/fmt also ships the formatter,
+#     script/fmt and script/fmt.d/markdown, copied executable and checked like
+#     the two scripts above (differing file, symlink, unwritable), plus a
+#     refusal when script/fmt.d exists and is not a writable searchable
+#     directory. Then, as the last check before the first write (after the
+#     beads, hooks and backup plans), it refuses unless .tool-versions has a
+#     line whose first field is uv ("nothing was written"), since
+#     script/fmt.d/markdown runs mdformat through uv. The last line of the
+#     output is then a notice to call script/fmt from script/test.
+#     An upgrade does not install script/fmt* yet (wf-5gs.6): the stamp it
+#     writes lists script/fmt and script/fmt.d/markdown only when the stamp
+#     it replaces listed them.
 #   - Stamp present: it first refuses unless the four files it manages
 #     (script/context, script/decisions and the marked blocks of
 #     .beads/PRIME.md and CLAUDE.md) still hash to the stamp's values, then
@@ -159,7 +171,7 @@ keys_unlike_stamp() {
 # The scripts, in order, that exist in the repo and are not regular files
 # byte-identical to the release's; one per line.
 scripts_unlike_release() {
-  for key in script/context script/decisions; do
+  for key in $(shipped_scripts); do
     if [ -e "$to/$key" ]; then
       if [ ! -f "$to/$key" ] || ! cmp -s "$to/$key" "$files/$key"; then
         echo "$key"
@@ -171,7 +183,7 @@ scripts_unlike_release() {
 # Refuses, before anything is written, when a managed file that exists cannot
 # be written by this user.
 require_managed_files_writable() {
-  for key in .beads/PRIME.md script/context script/decisions; do
+  for key in .beads/PRIME.md $(shipped_scripts); do
     if [ -e "$to/$key" ] && [ ! -w "$to/$key" ]; then
       echo "install: $(printf '%s' "$to/$key" | tr -d '\n\r') must be writable by this user; nothing was written" >&2
       exit 1
@@ -214,6 +226,19 @@ files=$releases/$release/files
 manifest=$releases/$release/release.json
 [ -f "$manifest" ] || { echo "install: release $release not found" >&2; exit 1; }
 
+# A release that holds files/script/fmt ships the formatter too: script/fmt and
+# script/fmt.d/markdown. fmt_fresh is set when this run installs it (no stamp).
+fmt_ships=
+[ ! -f "$files/script/fmt" ] || fmt_ships=1
+fmt_fresh=
+[ -z "$fmt_ships" ] || [ -e "$stamp" ] || fmt_fresh=1
+# The scripts a fresh install places, relative to the repo, one per line.
+shipped_scripts() {
+  echo script/context
+  echo script/decisions
+  [ -z "$fmt_fresh" ] || { echo script/fmt; echo script/fmt.d/markdown; }
+}
+
 printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
   { echo "install: --areas must be a JSON document whose .areas is an object" >&2; exit 2; }
 printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
@@ -231,7 +256,7 @@ if [ -f "$prime" ] && [ -n "$(find "$prime" -links +1)" ]; then
   exit 3
 fi
 
-for managed in script script/context script/decisions .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
+for managed in script $(shipped_scripts) $([ -z "$fmt_fresh" ] || echo script/fmt.d) .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -317,6 +342,11 @@ else
   # install reports an unwritable managed file before a differing script.
   require_fresh_files_regular
   require_managed_files_writable
+  if [ -n "$fmt_fresh" ] && [ -e "$to/script/fmt.d" ] &&
+    { [ ! -d "$to/script/fmt.d" ] || [ ! -w "$to/script/fmt.d" ] || [ ! -x "$to/script/fmt.d" ]; }; then
+    echo "install: script/fmt.d must be a directory this user can write to and search; nothing was written" >&2
+    exit 1
+  fi
   unlike=$(scripts_unlike_release)
   if [ -n "$unlike" ]; then
     echo "refusing: these already exist and differ from release $(short_name "$release"):" >&2
@@ -470,10 +500,26 @@ run_beads_writes() {
     done
 }
 
+# Refuses, before any write, a fresh install of the formatter into a repo whose
+# .tool-versions has no line starting with the field uv: script/fmt.d/markdown
+# runs mdformat through uv.
+require_uv() {
+  [ -n "$fmt_fresh" ] || return 0
+  if [ ! -f "$to/.tool-versions" ] || ! awk '$1 == "uv" { found = 1 } END { exit !found }' "$to/.tool-versions"; then
+    echo "install: .tool-versions names no uv, which script/fmt.d/markdown runs mdformat through; add a uv line and run install again; nothing was written" >&2
+    exit 1
+  fi
+}
+
+beads_step=
 if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then
+  beads_step=1
   plan_hooks
   plan_beads
   refuse_unanswered_backup
+fi
+require_uv
+if [ -n "$beads_step" ]; then
   run_beads_writes
   run_hooks_step
   run_backup_step
@@ -645,6 +691,10 @@ fi
 write_failed=
 cat "$context_staged" > "$to/script/context" || write_failed=context
 [ -n "$write_failed" ] || cat "$decisions_staged" > "$to/script/decisions" || write_failed=decisions
+if [ -z "$write_failed" ] && [ -n "$fmt_fresh" ]; then
+  mkdir -p "$to/script/fmt.d" && cat "$files/script/fmt" > "$to/script/fmt" || write_failed=fmt
+  [ -n "$write_failed" ] || cat "$files/script/fmt.d/markdown" > "$to/script/fmt.d/markdown" || write_failed=fmt.d/markdown
+fi
 if [ -n "$write_failed" ]; then
   if [ -n "$stamped" ]; then
     restore_repo
@@ -663,6 +713,7 @@ fi
 # they match the old stamp.
 [ -z "$stamped" ] || restore_on_exit=1
 chmod +x "$to/script/context" "$to/script/decisions"
+[ -z "$fmt_fresh" ] || chmod +x "$to/script/fmt" "$to/script/fmt.d/markdown"
 
 {
   echo '<!-- workflow:project-setup -->'
@@ -723,7 +774,18 @@ if [ -z "$stamped" ]; then
 fi
 
 if [ -e "$stamp" ]; then cp -p "$stamp" "$stamp_final"; else chmod 644 "$stamp_final"; fi
-jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp_final"
+if [ -n "$stamped" ]; then
+  # An upgrade writes no formatter files, so the new stamp lists them only if the old one did,
+  # and then with the old hashes, so the stamp keeps describing the files on disk.
+  jq --arg r "$release" --slurpfile old "$stamp" '
+    ($old[0].files // {}) as $was |
+    {release: $r, files: (.files | with_entries(
+      if .key | IN("script/fmt", "script/fmt.d/markdown") then
+        (.key as $k | select($was | has($k)) | .value = $was[$k])
+      else . end))}' "$manifest" > "$stamp_final"
+else
+  jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp_final"
+fi
 mv "$stamp_final" "$stamp"
 restore_on_exit=
 
@@ -742,3 +804,4 @@ fi
 if [ ! -f "$to/.claude/settings.json" ] || ! jq -e '[.hooks.SessionStart[]?.hooks[]? | select(.command == "bd prime --hook-json")] | length > 0' "$to/.claude/settings.json" >/dev/null 2>&1; then
   echo 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json'
 fi
+[ -z "$fmt_fresh" ] || echo "script/fmt installed: call it from script/test so CI checks the markdown"
