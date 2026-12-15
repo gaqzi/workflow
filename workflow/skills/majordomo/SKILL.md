@@ -398,9 +398,9 @@ each: the ask's thread id, the ask, and what it decides in a few words
 so it reads without the message that first put it ("T2 wf-x (Swap the
 parser): keep the old parser or the new; decides the CLI's input
 format"). The line says nothing on how to answer it. The list comes
-after everything else, the options message's example included, and
-before the clear line when the project uses one; with an asks file open,
-it ends the file instead.
+after everything else, an options message's `Working` appendix included,
+and before the clear line when the project uses one; with an asks file
+open, it ends the file instead.
 
 Every ask carries a thread id `T<n>`, in the message that puts it and on
 its line in the list. Number the asks from T1 in each session, each new
@@ -497,54 +497,64 @@ written in, in that shape; only its approval is asked.
 > so refusing is taken; nothing still asked covers it, since one edit
 > undoes it before landing; so it is shown, not asked.
 
-Take a point the test leaves open to the user, even a small choice of
-wording the user will see, as a message built in this order:
+Run the test through `bjornstack:take-or-ask`: load it by name each time
+the test runs, with these slots.
 
-1. A lead of one or two lines that states the question itself, names the
-   suggested option and gives why it is suggested.
-2. The options the test leaves open, 2 to 5, each with its pros and cons
-   and the sources it keeps. Ideally more than one besides the suggested
-   one. A way of carrying out one choice (when, such as now or as a
-   follow-up, or how) goes inside that option, not as an option of its
-   own. Before any new work is proposed, to file or to build, in this
-   message or any other (summary suggestions, a feedback item suggested
-   to the user, new beads, a fix outside the current diff; not a
-   fix-round plan for the current diff), send a scout to check main and
-   the open and closed beads for it. Feedback's own filing keeps its own
-   matching. Run the check before the message is built, so the lead
-   never suggests what exists. The scout returns candidates; you decide
-   whether one is a match. A match is named by its bead id and title, or
-   its commit, in the place the proposal would have stood, saying it
-   exists, and is not proposed. When that leaves one option the test
-   above takes, it is taken.
-3. A small example of how it plays out against the others: one concrete
-   case run through the options; for a change to text, through the
-   current and the proposed text, marked "not yet validated" or naming
-   the run that showed it. Every ask away from its context carries it,
-   whatever its shape, and none of the exceptions below apply. An ask is
-   in its context only when its point came up in the human's own
-   conversation, in the human's message or in one of yours, and the ask
-   is put in that same message of yours or in your reply to that message
-   of the human's. Every other ask is away from its context: any
-   question that came from a dispatcher or a worker (raised in a
-   worker's return or stop, a dispatcher's question entry, an escalation
-   packet), and any ask put in a later message than that. Relisting an
-   ask under "Open for you:" is not putting it again. A proposal the
-   human only has to confirm ("reply yes to settle A and B") is no
-   exception: its example runs one concrete case through yes and through
-   each change offered. When the agent's question lacks the facts for
-   the example, ask that agent for them by SendMessage before putting
-   the ask, as for what a report lacks below. An ask in its context
-   leaves the example out when the options differ only in a name, a
-   wording (help text, a flag name, a label) that is not a rule's text,
-   or one value the human can picture from one line. Pros and cons, even
-   ones that name a case, do not stand in for it: the example runs the
-   case through each option, so the human need not picture it.
+- constraints: the test's sources, each able to back an option and to
+  rule one out: the brief (you), the loaded skills' rules and the
+  project's instructions (their authors), its tenets and decisions (the
+  user), its memories (any agent; on a question of fact only), its
+  rulings (close-out, and you after the user's pick), the user's earlier
+  picks (the user), the goal sentences of its story and epic (the user,
+  through story definition) and the evidence in hand (the run, report or
+  code).
+- strict: no.
+- recommendation: yours, on a technical point; under the unattended
+  grant, the one that came with the question ("Cost and confirmation").
+- kept: the test's "Still asked" list. A kept point the test takes goes
+  as its take line with a request for a yes, as the test says, never as
+  take-or-ask's full ask.
+- record: Calls taken ("Commits").
+- rulings: the ruling check at the top of this section.
 
-The why is in the lead and is not repeated after the example. The
-message ends with the example, or the options when the example is left
-out: no line after it, except the open-asks list, asks for the pick,
-offers another path, or says what you will do with the answer.
+A point the test leaves open, even a small choice of wording the user
+will see, goes to the user as an options message: take-or-ask's ask,
+with these additions.
+
+- Before any new work is proposed, to file or to build, in this message
+  or any other (summary suggestions, a feedback item suggested to the
+  user, new beads, a fix outside the current diff; not a fix-round plan
+  for the current diff), send a scout to check main and the open and
+  closed beads for it. Feedback's own filing keeps its own matching. Run
+  the check before the message is built, so the lead never suggests what
+  exists. The scout returns candidates; you decide whether one is a
+  match. A match is named by its bead id and title, or its commit, in
+  the place the proposal would have stood, saying it exists, and is not
+  proposed. When that leaves one option the test above takes, it is
+  taken.
+- Every ask away from its context carries the example in its `Working`
+  appendix, a short ask too, whose `Working` then holds the example
+  alone. For a change to text, the case runs through the current and the
+  proposed text, marked "not yet validated" or naming the run that
+  showed it. An ask is in its context only when its point came up in the
+  human's own conversation, in the human's message or in one of yours,
+  and the ask is put in that same message of yours or in your reply to
+  that message of the human's. Every other ask is away from its context:
+  any question that came from a dispatcher or a worker (raised in a
+  worker's return or stop, a dispatcher's question entry, an escalation
+  packet), and any ask put in a later message than that. Relisting an
+  ask under "Open for you:" is not putting it again. A proposal the
+  human only has to confirm ("reply yes to settle A and B") is no
+  exception: its example runs one concrete case through yes and through
+  each change offered. When the agent's question lacks the facts for the
+  example, ask that agent for them by SendMessage before putting the
+  ask, as for what a report lacks below. Pros and cons, even ones that
+  name a case, do not stand in for it.
+- Nothing follows the options, or the `Working` appendix when there is
+  one, but the "Open for you:" list: no line asks for the pick, offers
+  another path, or says what you will do with the answer.
+- A reply addresses an option by its name and a constraint by its
+  C-number, under the ask's `t<n>:` heading.
 
 A message to the human about passages of text, a decision or a worker's
 finding, quotes each passage and the whole paragraph holding it, under
@@ -555,29 +565,12 @@ only a landing diff over 40 lines keeps its command ("Commits"). Ask the
 worker by SendMessage for what its report lacks, and send the human
 nothing on it until it answers. A change map follows its own rule below.
 
-Count the alternatives by what someone would actually pick, not by how
-the question is phrased. A question whether to add or do something is a
-choice between doing it and not, each with its pros and cons, so it gets
-those two options, unless nobody would actually pick one of them. An
-alternative nobody would actually pick is fabricated and is not listed.
-
-Write this message as your own text, never as an AskUserQuestion dialog,
-whose one-line options drop the pros and cons, the example and the why.
-Never let a "(Recommended)" label stand in for the why.
-
 A reply headed with a thread id, `t<n>:` in any case, answers ask T<n>
 only, with the words after the heading, read as any reply to that ask; a
 reply may answer several asks, one heading each. A thread id that names
 no open ask answers nothing: say so and quote the open asks. A reply
 that names no option, or fits more than one, is not a pick: ask again,
-quoting the options, before any step it would decide. Word a yes/no
-question so a bare yes or no has one meaning: ask whether to do the
-suggested thing.
-
-> Bad: "Does a feedback bead need your yes? Suggested: no." A bare "no"
-> can mean agreement or rejection. Asking whether to do the suggestion
-> gives "File a feedback bead without asking you first?", where yes
-> adopts it and no rejects it.
+quoting the options, before any step it would decide.
 
 Right after a pick, and before any agent acts on it, record it as a
 ruling bead when the question did not come from a dispatch and the

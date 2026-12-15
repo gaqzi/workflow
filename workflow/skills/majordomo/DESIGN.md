@@ -955,103 +955,112 @@ the reading; the worker's brief asks for the map in this form, because
 the session does not read the text to trim it. Forced by wf-6lh, where a
 full-section map did not shrink the reading. Untested by eval.
 
-**A decision reaches the user as options to compare.** A bare
-recommendation hides the trade-offs the user is choosing between. A
-decision with real alternatives is a lead of one or two lines (the
-question itself, the suggested option and why it is suggested), 2 to 5
-real alternatives with pros and cons (ideally more than one besides the
-suggested one, never an option nobody would consider; a way of carrying
-out one choice sits inside that option, when as well as how: now or as a
-follow-up is not two options), then a small example of one concrete case
-run through the options. For a change to text the case runs through the
-current and the proposed text, marked "not yet validated" or naming the
-run that showed it: an example the session reasoned out reads as tested
-when it was not (wf-lwo). Every ask away from its context carries the
-example, whatever its shape, a proposal the user only has to confirm
-included (its case runs through yes and each change offered): any
-question from a dispatcher or a worker, and any ask put later than the
-message its point came up in or the reply to it. Relisting under "Open
-for you:" is not putting it again. The user answers while doing several
-things, or hours after the point came up, and cannot tell what a
-one-line proposal asks without rebuilding its context (wf-01ml). When
-the agent's question lacks the facts, the session asks that agent first,
-as for a report's gaps. Only an ask in its context, in the user's own
-conversation, leaves the example out when the options differ only in a
-name, a wording (help text, a flag name, a label) or one value the user
-can picture from one line: the user does not want it every time
-(wf-01ml). The away-from-context rule is untested by eval. A rule's text
-is never such a wording, since a reworded rule changes what an agent
-does. Pros and cons never stand in for the example, even when they name
-a case: a user given options without it asked "can you give examples to
-it?" (H0080, bjornstack 2026-11-17). The why leads, in the opening,
-because the human reads the pick and its reason before the comparison
-(wf-bgj). Nothing follows the message but the open-asks list: no line
-asking for the pick, offering another path, or saying what the session
-will do with the answer, each named because a closing "Tell me which one
-... I'll pass your answer to W" passed a bare "no closing ask or offer".
-Alternatives are counted by what someone would actually pick, not by the
-question's phrasing: "shall I add X?" is add X or don't, two real
-options with pros and cons, as keep or drop is, unless nobody would
-actually pick one of them. An alternative nobody would actually pick is
-fabricated and settles nothing, so a point with one real option is taken
-by the test above: a confirmation ask begs the question why it was
-raised (wf-5t4u, wf-bmqh; user picked this over a concrete-case ask,
-ruling wf-cj8d). The message is the session's own text, never an
-AskUserQuestion dialog: the dialog's one-line options with a
-"(Recommended)" label dropped the pros and cons, the example and the
-why, and the user could not choose from them without asking for the
-reasoning (wf-q6b). The frozen-text message is not covered. The pick
-returns to the worker that asked by SendMessage and spawns no agent, by
-the one-thread-one-worker rule. A take on a worker's question that
-nothing still asked covers goes the same way, and the user gets only its
-take line after "Told W:", no options and no ask: a bare "sent" notice
-does not say what was decided, and the user needs it and what it beat to
+**A decision reaches the user as options to compare, in
+bjornstack:take-or-ask's ask (wf-79gb).** A bare recommendation hides
+the trade-offs the user is choosing between. SKILL.md loads take-or-ask
+by name wherever its take test runs and fills its six slots: the test's
+sources as constraints, each able to back and to rule out, with a memory
+on a question of fact only (wf-n0xk); not strict, since the test takes
+an option that follows from a source when no other does; your
+recommendation on a technical point, or under the grant the one that
+came with the question; the test's still-asked list as kept; Calls taken
+as the record; and the ruling check as the rulings. A point the test
+leaves open goes as take-or-ask's ask: a lead with the question, the
+suggested option and why; the constraint list; one line per option; and
+a `Working` appendix holding the check lines, pros and cons and one
+concrete example. The lead's order, the counting of real alternatives,
+the yes/no wording, the never-a-dialog rule and the short ask with no
+example now come from take-or-ask, one copy for majordomo and dispatch;
+the owner: "I don't want to force all of workflow into bjornstack so
+majordomo definitely belongs here", so the shared rules moved, not the
+skill. The test itself, the scout check before proposing new work,
+thread replies, passage quoting, approval texts and the asked and kept
+lists stay majordomo's. A kept point the test takes goes as its take
+line with a request for a yes, never as take-or-ask's full ask, which
+step 5 would otherwise give it: the test's own wording keeps it, and the
+take line is what the user rejects. Nothing follows the options, or the
+`Working` appendix, but the "Open for you:" list: no line asking for the
+pick, offering another path, or saying what the session will do with the
+answer, each named because a closing "Tell me which one ... I'll pass
+your answer to W" passed a bare "no closing ask or offer"; take-or-ask
+bans only a line that asks again. A reply names an option by its name
+and a constraint by its C-number under the ask's `t<n>:` heading,
+following the thread ids already in use (a call under the user's ruling
+of 2026-12-15, "I don't care, I just want it to work, so make it work").
+
+**An ask away from its context carries its example even as a short ask,
+a deliberate addition on top of take-or-ask.** Take-or-ask's short ask
+(options that differ only in a name, a wording that is not a rule's
+text, or one value) holds no example. Majordomo keeps one, in the ask's
+`Working` appendix, for every ask away from its context: any question
+from a dispatcher or a worker, and any ask put later than the message
+its point came up in or the reply to it. For a change to text the case
+runs through the current and the proposed text, marked "not yet
+validated" or naming the run that showed it: an example the session
+reasoned out reads as tested when it was not (wf-lwo). A proposal the
+user only has to confirm is included (its case runs through yes and each
+change offered). Relisting under "Open for you:" is not putting it
+again. The user answers while doing several things, or hours after the
+point came up, and cannot tell what a one-line proposal asks without
+rebuilding its context (wf-01ml). When the agent's question lacks the
+facts, the session asks that agent first, as for a report's gaps. Pros
+and cons never stand in for the example: a user given options without it
+asked "can you give examples to it?" (H0080, bjornstack 2026-11-17).
+Kept over dropping the example, because wf-79gb's acceptance keeps "the
+example for asks away from their context". The pick returns to the
+worker that asked by SendMessage and spawns no agent, by the
+one-thread-one-worker rule. A take on a worker's question that nothing
+still asked covers goes the same way, and the user gets only its take
+line after "Told W:", no options and no ask: a bare "sent" notice does
+not say what was decided, and the user needs it and what it beat to
 object. When that SendMessage fails, the line instead says the worker
 could not be reached, and no replacement is spawned: a replacement would
 start the thread over without what the worker read, and the user still
 needs the decision to object. Questions that ask for the user's own
 words (story-definition's intent questions) are not choices and stay
-outside it.
+outside it. Untested by eval.
 
 **A fix or a new bead is checked against main and the beads before it is
-proposed, in any message.** The rule sits in step 2 of the options
-message but covers every proposal: the case that forced it was a list of
-suggestions at the end of a landing summary, with no options message,
-and an agent replaying it would never reach step 2 if the rule named
-only offered options. A scout looks at main and the open and closed
-beads and returns candidates; the session decides the match, since a
-scout stops on a question that needs judgment. The check runs before the
-message is built, so the lead does not suggest what exists. A match is
-named by its bead id or commit where the proposal would have stood; when
-it leaves one option the test above takes, it is taken, with the test's
-exceptions. Feedback's own filing keeps its own matching (open beads
-only, a match gets a comment so a repeat still counts), so the check
-covers only a feedback item suggested to the user. It covers new work
-(summary suggestions, feedback items, new beads, a fix outside the
-current diff), not a fix-round plan for the current diff. When nothing
-matches the item is proposed as usual. Forced by a session that
-suggested feedback items, some of which already existed, until the user
-told it to check whether they did. Untested by eval.
+proposed, in any message.** The rule sits in the options message's
+additions but covers every proposal: the case that forced it was a list
+of suggestions at the end of a landing summary, with no options message,
+and an agent replaying it would never reach the options message's
+additions if the rule named only offered options. A scout looks at main
+and the open and closed beads and returns candidates; the session
+decides the match, since a scout stops on a question that needs
+judgment. The check runs before the message is built, so the lead does
+not suggest what exists. A match is named by its bead id or commit where
+the proposal would have stood; when it leaves one option the test above
+takes, it is taken, with the test's exceptions. Feedback's own filing
+keeps its own matching (open beads only, a match gets a comment so a
+repeat still counts), so the check covers only a feedback item suggested
+to the user. It covers new work (summary suggestions, feedback items,
+new beads, a fix outside the current diff), not a fix-round plan for the
+current diff. When nothing matches the item is proposed as usual. Forced
+by a session that suggested feedback items, some of which already
+existed, until the user told it to check whether they did. Untested by
+eval.
 
-**A reply is a pick only when it names one option; a yes/no question
-asks whether to do the suggestion.** A reply that names no option, or
-fits more than one, is asked again with the options quoted before any
-step it would decide. A yes/no question is worded so a bare yes adopts
-the suggestion and a bare no rejects it. Forced by "Does a feedback bead
-need your yes? Suggested: no.", where the user's bare "no" could mean
-agreement or rejection (user ruling).
+**A reply is a pick only when it names one option.** A reply that names
+no option, or fits more than one, is asked again with the options quoted
+before any step it would decide. Forced by "Does a feedback bead need
+your yes? Suggested: no.", where the user's bare "no" could mean
+agreement or rejection (user ruling); the yes/no wording that answers it
+is take-or-ask's lead.
 
 **Every message that leaves something waiting ends with an "Open for
 you:" list.** Each open ask, earlier ones included, gets one line with
 its thread id and what it decides, in a few words, and no hint on how to
 answer ("adding reply tn with what to type is noise, it's clear from
-context what to write"), after everything else (the options message's
-example included) and before the clear line when the project uses one.
-It is the only line allowed after an options message. The user asked for
-it so every open ask is in one place to answer (user ruling). What it
-decides is named so the line reads without the message that first put
-the ask: the user, given a bare "T220", could not tell what it asked
-(wf-rjw6, wf-c5w; user approved 2026-11-24, ruling wf-axbw).
+context what to write"), after everything else (an options message's
+`Working` appendix included) and before the clear line when the project
+uses one. It is the only line allowed after an options message, kept
+last over take-or-ask's "Last in the message" for its appendix, because
+wf-79gb's acceptance keeps the asked list. The user asked for it so
+every open ask is in one place to answer (user ruling). What it decides
+is named so the line reads without the message that first put the ask:
+the user, given a bare "T220", could not tell what it asked (wf-rjw6,
+wf-c5w; user approved 2026-11-24, ruling wf-axbw).
 
 **Every bead id in a message to the user carries its title**, in
 parentheses after the id, at its first mention in the body and on each
@@ -1803,10 +1812,10 @@ dispatch-pause-week, review-non-last-story.
   after landing an isolated worker's commit. The lock shows only after a
   real worker returns, so no single prompt reproduces it.
 
-- Do not put the take-or-ask test inside the options message or after
-  its template (wf-19py): an agent reaches it only with a lead and
-  options already drafted, and asks. A further miss of this rule goes to
-  the user (tenet 7), not to a new wording.
+- Do not put the take test inside the options message or after its
+  template (wf-19py): an agent reaches it only with a lead and options
+  already drafted, and asks. A further miss of this rule goes to the
+  user (tenet 7), not to a new wording.
 
 - Untested, check in real use: frozen agent-written text (wf-swl) under
   a carte blanche or unattended grant, where the rule does not say
