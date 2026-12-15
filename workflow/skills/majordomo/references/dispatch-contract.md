@@ -2,10 +2,9 @@
 
 What majordomo and a dispatcher know of each other: the files a
 dispatcher writes, which majordomo and `dispatch-status` read, and the
-messages that pass between majordomo and the dispatcher. A dispatcher is
-a background session running dispatch for one epic, started with the
-prompt `/bjornstack:dispatch <epic-id> as dispatcher`. Anything not
-listed here is the dispatcher's own and majordomo relies on none of it.
+messages between them. A dispatcher is a background session running
+dispatch for one epic. Anything not listed here is the dispatcher's own
+and majordomo relies on none of it.
 
 ## Where the files sit
 
@@ -19,19 +18,18 @@ followed by a slug:
   dispatchers had worktrees.
 
 The directory holds `ledger.md`, and beside it `status`, `questions.md`,
-`calls.md` and `long-commands`. The ledger path is the absolute path of
-`ledger.md`. Majordomo reads `ledger.md` only to find the feature branch
-when landing and the first story not recorded as landed when continuing;
-its format is otherwise the dispatcher's. Close-out deletes `status`,
-`questions.md`, `calls.md` and `long-commands` with the ledger.
+`calls.md` and `long-commands`, which close-out deletes with the ledger.
+The ledger path is the absolute path of `ledger.md`. Majordomo reads
+`ledger.md` only to find the feature branch when landing and the first
+story not recorded as landed when continuing; its format is otherwise
+the dispatcher's.
 
 ## status
 
-Small, and rewritten whole on every change to any field, so it never
-shows a state the chain has left. It is absent until the dispatcher's
-first write; `dispatch-status` then shows the directory as
-`<dir> no-status`. One field per line, `<field>: <value>`, in this
-order:
+Rewritten whole on every change, so it never shows a state the chain has
+left. It is absent until the dispatcher's first write; `dispatch-status`
+then shows the directory as `<dir> no-status`. One field per line,
+`<field>: <value>`, in this order:
 
 ```
 epic: <epic-id>
@@ -49,14 +47,12 @@ long command until: 14:45 <command>
   opening message has arrived.
 - `state`: one of the states below.
 - `story`: the story in flight; absent when none runs.
-- `questions`: the number of entries in `questions.md`, 0 when it is
-  absent.
+- `questions`: entries in `questions.md`, 0 when it is absent.
 - `written`: the local time the file was written, to the minute.
 - `long command until`: present only just before a command that
   `long-commands` records as running 20 minutes or more; `<HH:MM>` is
-  the start time plus the longest recorded run of that command, then a
-  space and the command. Dropped at the next write after the command
-  ends.
+  the start time plus the longest recorded run of that command. Dropped
+  at the next write after the command ends.
 
 The six states:
 
@@ -82,22 +78,21 @@ Category: <category>
 
 The heading is the story id, or `<story-id> #<n>` when that story has
 several open entries; the epic id for the landing entry and for a
-landing escalation. A story's lone entry keeps the plain id. Each entry
-starts at a line beginning `## `; `dispatch-status` splits and counts
-entries by those lines.
+landing escalation. Each entry starts at a line beginning `## `;
+`dispatch-status` splits and counts entries by those lines.
 
 The landing entry is `## <epic>: Land <epic> on main?`, category
 `commit-land`. Its recommendation is yes, with the review and suite
 result as the why; its alternative is not now. It names the path of
 `calls.md`, quotes each call no rule settled with all its lines, and
-gives the count of the rest, or says there are none. It names the diff
-to show as `<main head>..<branch head>`, both as commit hashes.
+names each rule-settled call by its heading and `Source:` line, or says
+there are none. It names the diff as `<main head>..<branch head>`, both
+commit hashes.
 
 ## calls.md
 
-Every call the dispatcher took without asking. One entry per call, a
-`## ` heading with its lines as plain text below it and no other heading
-inside it:
+Every call the dispatcher took without asking, one `## ` heading each,
+its lines plain text below it, no other heading inside:
 
 ```
 ## <story id>: <the decision taken>
@@ -106,13 +101,20 @@ Rests on: "<the goal sentence, verbatim>" (<the story or epic it is quoted from>
 Example: <one concrete case and how it goes under the decision>
 Asked: <the question as asked>
 Why: <the recommendation's why and who gave it>
-Source: no rule
+Checked: <an option not taken>: contradicts "<quote>" (<where>)
+Source: no rule, over <the options it beat>
 ```
 
-`Rests on:` reads `Rests on: no goal sentence, the recommendation only`
-when no goal sentence backs the call. A call a rule settled has one line
-under its heading instead, `Source: <the rule's file:line or bead id>`.
-A call is never counted in `questions` and is never answered.
+With no goal sentence behind it,
+`Rests on: no goal sentence, the recommendation only`. `Checked:` lines,
+one per option not taken, are in take-or-ask's record form. A call a
+rule settled has only `Checked:` lines and
+`Source: <the rule's file:line or bead id>, over <the options it beat>`.
+`, over nothing else workable` ends a `Source:` line when nothing else
+was listed. A guess is headed
+`## <story id>: Guess: <the decision taken>`, with
+`Rests on: no goal sentence, a best guess; unknown: <what was lacking>`.
+A call is never counted in `questions` or answered.
 
 ## long-commands
 
@@ -131,9 +133,9 @@ except the start prompts. Each is named by its exact first line.
   `/bjornstack:dispatch <epic-id> as dispatcher, close out after main landed at <head>`.
 - Opening message: no fixed first line. It carries the dispatcher's own
   session id and says the sender is the human's session, the address for
-  notices and replies. It may also carry the line
-  `continue <epic-id> from <ledger path>` and the line
-  `Grant: unattended`. The dispatcher replies nothing.
+  notices and replies. It may also carry the lines
+  `continue <epic-id> from <ledger path>` and `Grant: unattended`. The
+  dispatcher replies nothing.
 - Continue: `continue <epic-id> from <ledger path>`, with the line
   `Grant: unattended` when the grant is in force; without it the chain
   is under no grant.
@@ -151,8 +153,6 @@ except the start prompts. Each is named by its exact first line.
 The sender of the latest opening message, Continue or Re-address is the
 recorded address of the human's session. The dispatcher acts on an
 Answer, Land request, Main landed or quiet ping only from that address.
-Continue and Re-address are acted on only when `<ledger path>` is the
-dispatcher's own.
 
 ## Messages majordomo receives
 

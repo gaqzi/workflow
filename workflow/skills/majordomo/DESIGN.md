@@ -587,8 +587,11 @@ the user's call ("Decisions"); the `asked:<category>` values
 ("Commits" and `dispatch-contract.md`'s "calls.md"); and the
 always-asked group of the unattended grant's kept list ("Cost and
 confirmation"). A change to any copy changes the others in the same
-commit. The user: "if duplication is more reliable, then do that and
-just record the duplication and when it should be kept up-to-date".
+commit. Where bjornstack:take-or-ask holds the rule a copy restates (the
+calls layout's `Checked:` record form and `, over` ending), take-or-ask
+is the source the copies follow, and a change there is carried into
+them. The user: "if duplication is more reliable, then do that and just
+record the duplication and when it should be kept up-to-date".
 
 **One unattended grant, defined once.** "Cost and confirmation" defines
 it and every other mention points there, except two copies of the kept
@@ -618,18 +621,25 @@ headed `## <story id>: <the decision taken>`, one rule in a decision
 title's form, never the question: for a call no rule settled, `Impact:`,
 `Rests on:` (a goal sentence verbatim with its story or epic, or
 `no goal sentence, the recommendation only`), `Example:`, `Asked:`,
-`Why:` and `Source: no rule`; one `Source:` line for a rule-settled one,
-with or without the grant, or a take ("A point that follows from a
-source"), whose `Source:` line also names the options it beat. No other
-heading sits inside an entry, so a folded view shows one line per call
-(wf-cote; the user: "The heading should be the outcomes so I can quickly
-see what was decided", "the sentence here should be in the same format
-as the decision bead titles"). A worker stops and asks as before;
-majordomo hands each call it takes back to the worker, with its why, in
-the brief or follow-up that answers the question, the worker's return
-lists it with the rule-settled calls, and majordomo keeps no separate
-copy, so a call is quoted once. The landing message or summary quotes
-the former and counts the latter; the yes covers only calls so shown,
+`Why:`, one `Checked:` line per option not taken and
+`Source: no rule, over <the options it beat>`; for a rule-settled one,
+with or without the grant, its `Checked:` lines and a `Source:` line
+ending the same way; a guess is headed `Guess:`, otherwise as a call no
+rule settled, and its `Rests on:` names what was unknown. The layout is
+bjornstack dispatch's, so the two records read alike, with `Checked:`
+lines in take-or-ask's record form: the options a call beat, and why,
+show beside it (wf-79gb). No other heading sits inside an entry, so a
+folded view shows one line per call (wf-cote; the user: "The heading
+should be the outcomes so I can quickly see what was decided", "the
+sentence here should be in the same format as the decision bead
+titles"). A worker stops and asks as before; majordomo hands each call
+it takes back to the worker, with its why, in the brief or follow-up
+that answers the question, the worker's return lists it with the
+rule-settled calls, and majordomo keeps no separate copy, so a call is
+quoted once. The landing message or summary quotes the former; a
+dispatcher's landing entry names each rule-settled call by its heading
+and `Source:` line, as dispatch's does, where majordomo's own summary
+still counts them (`landing.md`); the yes covers only calls so shown,
 and majordomo files a follow-up for one the user overrules with it. The
 user: "my fear overall is that I just accept what the agents say without
 ever looking". Untested by eval.

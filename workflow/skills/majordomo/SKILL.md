@@ -747,17 +747,17 @@ Calls taken. A call a rule settled (a question that would otherwise go
 to the human, answered by a tenet, decision, memory or ruling; not
 pacing or ordinary choices), with or without the grant, and a call taken
 under the grant on a recommendation, under a standing OK or from the
-goals ("Decisions"), and a take ("Decisions"), is written in one layout:
-a heading `## <story id>: <the decision taken>`, the decision written as
-one rule that reads on its own, in the form of a decision's title, never
-the question, with its lines as plain text below it and no other heading
-inside it, so a folded view shows one line per call. Before you write a
-call, read the "calls.md" section of `references/dispatch-contract.md`
-in this skill's directory and follow its layout; a take's `Source:` line
-ends `, over <the options it beat>`. Outside a dispatch, the landing ask
-also lists your takes by heading and `Source:` line. A goal sentence is
-a sentence of the epic's or the story's description (its story sentence
-or its why) or of its acceptance, as the story tracker holds it.
+goals ("Decisions"), and a take or a guess ("Decisions"), is written in
+one layout: a heading `## <story id>: <the decision taken>`, the
+decision written as one rule that reads on its own, in the form of a
+decision's title, never the question, with its lines as plain text below
+it and no other heading inside it, so a folded view shows one line per
+call. Before you write a call, read the "calls.md" section of
+`references/dispatch-contract.md` in this skill's directory and follow
+its layout. Outside a dispatch, the landing ask also lists your takes by
+heading and `Source:` line. A goal sentence is a sentence of the epic's
+or the story's description (its story sentence or its why) or of its
+acceptance, as the story tracker holds it.
 
 A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where the project's instructions require a

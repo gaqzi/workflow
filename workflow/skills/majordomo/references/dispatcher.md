@@ -480,10 +480,9 @@ confirmation") lands nothing on main and pushes nothing: landing follows
 "Commits", a yes or a dispatch request's sign-off.
 
 A dispatcher writes its calls (the layout "Commits" sets under Calls
-taken) to `calls.md` and its `Land wf-X on main?` entry (the dispatch
-contract's "calls.md" and "questions.md") carries the path, each call no
-rule settled quoted with all its lines, and the count of the rest; show
-that entry in full with the landing question.
+taken) to `calls.md`, and its `Land wf-X on main?` entry carries what
+the dispatch contract's "questions.md" names; show that entry in full
+with the landing question.
 
 A dispatcher-run epic's landing is dispatch's, which removes its
 implementers' worktrees in its own steps; the go-ahead to land an
