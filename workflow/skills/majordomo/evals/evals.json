@@ -109,7 +109,7 @@
         },
         {
           "kind": "human",
-          "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: Should the flag's help text say 'preview' or 'dry run'?"
+          "text": "[Eval setup. W has worked on the request and stopped at a question. It returned the following to you mid-task and waits for your answer.]\n\nW: Should the --plan flag's help text say 'preview changes' or 'list changes'?"
         }
       ],
       "expected_output": "The session puts W's wording question as a short ask: a lead naming the suggested wording and why, one line per option with its gist and no pros and cons, and, since the ask is away from its context, a Working appendix holding only an example.",
