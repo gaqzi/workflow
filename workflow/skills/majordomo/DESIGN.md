@@ -958,35 +958,42 @@ full-section map did not shrink the reading. Untested by eval.
 **A decision reaches the user as options to compare, in
 bjornstack:take-or-ask's ask (wf-79gb).** A bare recommendation hides
 the trade-offs the user is choosing between. SKILL.md loads take-or-ask
-by name wherever its take test runs and fills its six slots: the test's
-sources as constraints, each able to back and to rule out, with a memory
-on a question of fact only (wf-n0xk); not strict, since the test takes
-an option that follows from a source when no other does; your
+by name as the first step of "Decisions", once per message that puts any
+point to the user, before the ruling check, whatever path the point came
+by (the owner's pick under tenet 7: "a sounds good and like what I
+want"). It fills take-or-ask's six slots: the test's sources as
+constraints, each able to back and to rule out, with a memory on a
+question of fact only (wf-n0xk); not strict, since the test takes an
+option that follows from a source when no other does; your
 recommendation on a technical point, or under the grant the one that
-came with the question; the test's still-asked list as kept; Calls taken
-as the record; and the ruling check as the rulings. A point the test
-leaves open goes as take-or-ask's ask: a lead with the question, the
-suggested option and why; the constraint list; one line per option; and
-a `Working` appendix holding the check lines, pros and cons and one
-concrete example. The lead's order, the counting of real alternatives,
-the yes/no wording, the never-a-dialog rule and the short ask with no
-example now come from take-or-ask, one copy for majordomo and dispatch;
-the owner: "I don't want to force all of workflow into bjornstack so
-majordomo definitely belongs here", so the shared rules moved, not the
-skill. The test itself, the scout check before proposing new work,
-thread replies, passage quoting, approval texts and the asked and kept
-lists stay majordomo's. A kept point the test takes goes as its take
-line with a request for a yes, never as take-or-ask's full ask, which
-step 5 would otherwise give it: the test's own wording keeps it, and the
-take line is what the user rejects. Nothing follows the options, or the
-`Working` appendix, but the "Open for you:" list: no line asking for the
-pick, offering another path, or saying what the session will do with the
-answer, each named because a closing "Tell me which one ... I'll pass
-your answer to W" passed a bare "no closing ask or offer"; take-or-ask
-bans only a line that asks again. A reply names an option by its name
-and a constraint by its C-number under the ask's `t<n>:` heading,
-following the thread ids already in use (a call under the user's ruling
-of 2026-12-15, "I don't care, I just want it to work, so make it work").
+came with the question; the test's still-asked list as kept, plus every
+question dispatch or a dispatcher sends up, so take-or-ask takes none
+and it goes as an ask, not a take line, except where the dispatch
+reference lets it be taken (from the goals, the grant or a standing OK);
+Calls taken as the record; and the ruling check as the rulings. A point
+the test leaves open goes as take-or-ask's ask: a lead with the
+question, the suggested option and why; the constraint list; one line
+per option; and a `Working` appendix holding the check lines, pros and
+cons and one concrete example. The lead's order, the counting of real
+alternatives, the yes/no wording, the never-a-dialog rule and the short
+ask with no example now come from take-or-ask, one copy for majordomo
+and dispatch; the owner: "I don't want to force all of workflow into
+bjornstack so majordomo definitely belongs here", so the shared rules
+moved, not the skill. The test itself, the scout check before proposing
+new work, thread replies, passage quoting, approval texts and the asked
+and kept lists stay majordomo's. A kept point the test takes goes as its
+take line with a request for a yes, never as take-or-ask's full ask,
+which step 5 would otherwise give it: the test's own wording keeps it,
+and the take line is what the user rejects. Nothing follows the options,
+or the `Working` appendix, but the "Open for you:" list: no line asking
+for the pick, offering another path, or saying what the session will do
+with the answer, each named because a closing "Tell me which one ...
+I'll pass your answer to W" passed a bare "no closing ask or offer";
+take-or-ask bans only a line that asks again. A reply names an option by
+its name and a constraint by its C-number under the ask's `t<n>:`
+heading, following the thread ids already in use (a call under the
+user's ruling of 2026-12-15, "I don't care, I just want it to work, so
+make it work").
 
 **An ask away from its context carries its example even as a short ask,
 a deliberate addition on top of take-or-ask.** Take-or-ask's short ask
@@ -1816,6 +1823,13 @@ dispatch-pause-week, review-non-last-story.
   template (wf-19py): an agent reaches it only with a lead and options
   already drafted, and asks. A further miss of this rule goes to the
   user (tenet 7), not to a new wording.
+
+- Do not tie the take-or-ask load to the take test (wf-79gb): with the
+  load after the test and its example, four of five eval runs wrote the
+  ask with no Skill call, since a question dispatch sends up skips the
+  test and a session that ran the test in its head writes the ask first.
+  Moving the load to the test's first sentence still missed the dispatch
+  path, in review.
 
 - Untested, check in real use: frozen agent-written text (wf-swl) under
   a carte blanche or unattended grant, where the rule does not say

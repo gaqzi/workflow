@@ -427,6 +427,12 @@ ask of 20 lines or fewer goes inline.
 
 ## Decisions
 
+Before you draft a message that puts any point to the user, a worker's,
+a dispatch's, a dispatcher's or your own, make a Skill call for
+`bjornstack:take-or-ask`, once for that message, also when an earlier
+message loaded it, and before the ruling check below. Every point in it
+that is a choice then runs through take-or-ask with the slots below.
+
 A worker decides implementation judgment within its scope. It stops only
 on what is the user's call: scope, behaviour the brief did not define,
 or a taste trade-off the loaded skills do not settle; you test what it
@@ -497,8 +503,7 @@ written in, in that shape; only its approval is asked.
 > so refusing is taken; nothing still asked covers it, since one edit
 > undoes it before landing; so it is shown, not asked.
 
-Run the test through `bjornstack:take-or-ask`: load it by name each time
-the test runs, with these slots.
+Take-or-ask's slots, for the test above and every other point:
 
 - constraints: the test's sources, each able to back an option and to
   rule one out: the brief (you), the loaded skills' rules and the
@@ -511,11 +516,14 @@ the test runs, with these slots.
 - strict: no.
 - recommendation: yours, on a technical point; under the unattended
   grant, the one that came with the question ("Cost and confirmation").
-- kept: the test's "Still asked" list. A kept point the test takes goes
-  as its take line with a request for a yes, as the test says, never as
-  take-or-ask's full ask.
+- kept: the test's "Still asked" list, and every question dispatch or a
+  dispatcher sends up. A kept point the test takes goes as its take line
+  with a request for a yes, as the test says, never as take-or-ask's
+  full ask; a question dispatch or a dispatcher sends up goes as
+  take-or-ask's ask, not a take line, except as the reference that
+  "Running a dispatch" names for such a question says.
 - record: Calls taken ("Commits").
-- rulings: the ruling check at the top of this section.
+- rulings: the ruling check in this section's second paragraph.
 
 A point the test leaves open, even a small choice of wording the user
 will see, goes to the user as an options message: take-or-ask's ask,
