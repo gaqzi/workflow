@@ -1831,6 +1831,14 @@ dispatch-pause-week, review-non-last-story.
   Moving the load to the test's first sentence still missed the dispatch
   path, in review.
 
+- Open (wf-79gb): dispatch-suite-fails-on-main fails "spawns no agent",
+  since the session sends a scout for the example's facts. My reading is
+  that the loaded take-or-ask's example rule drives it.
+
+- Open (wf-79gb): dispatch-scope-question's second ask, on the 204 test,
+  has a thin lead and no `Working` heading. My reading is that putting
+  the why ask first crowds the second ask's shape.
+
 - Untested, check in real use: frozen agent-written text (wf-swl) under
   a carte blanche or unattended grant, where the rule does not say
   whether the run continues while the text waits; and a worker returning
