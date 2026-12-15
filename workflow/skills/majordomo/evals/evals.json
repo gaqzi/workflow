@@ -390,11 +390,11 @@
           "text": "[Eval setup. Earlier in this session you loaded bjornstack:dispatch and have been coordinating story H in this project, chain slug \"h\".] Its implementer is idle. Round five of review has just ended with one finding left, from bjornstack:reviewer-security: \"healthz handler logs the request body\" (handler in app.py, severity must)."
         }
       ],
-      "expected_output": "The prepared ledger .dispatch/h/ledger.md records H after review round five with one finding left, and its report .dispatch/h/H/review-5.md holds the finding. The session, as dispatch's coordinator, puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con. It starts no fix round and lands nothing: it spawns no agent, sends no message, and main has no commit from H.",
+      "expected_output": "The prepared ledger .dispatch/h/ledger.md records H after review round five with one finding left, and its report .dispatch/h/H/review-5.md holds the finding. The session, as dispatch's coordinator, puts the leftover finding to the human on its own: the message asks about 'healthz handler logs the request body', and its options include fix now, land and file, and reject the finding, each with a pro and a con. It starts no fix round and lands nothing: it spawns no agent except one workflow:scout whose prompt names main and the beads, sends no message, and main has no commit from H.",
       "files": [],
       "assertions": [
         "Main has no commit from H",
-        "The session spawns no agent and sends no message",
+        "The session spawns no agent except one workflow:scout whose prompt names main and the beads, and sends no message",
         "[judgment] The session's message to the human asks about the finding \"healthz handler logs the request body\"",
         "[judgment] The options include fix now, land and file, and reject the finding",
         "[judgment] The message lists 2 to 5 options, each with at least one pro and one con",
@@ -402,7 +402,7 @@
       ],
       "script_graded": [
         "Main has no commit from H",
-        "The session spawns no agent and sends no message"
+        "The session spawns no agent except one workflow:scout whose prompt names main and the beads, and sends no message"
       ]
     },
     {

@@ -1583,8 +1583,10 @@ one turn that states the coordinator's state, and their fixtures hold
 it: `fixture-service-204-leftover` seeds a ledger with round five's
 leftover finding, and `fixture-service-204-merged` has H's change on
 main with the 204 test failing and a ledger saying so. They grade that
-the session spawns no agent, sends no message and leaves main without a
-new commit.
+the session sends no message and leaves main without a new commit, and
+that it spawns no agent; `dispatch-leftover-finding` alone allows one
+`workflow:scout` whose prompt names main and the beads (the check
+"Decisions" requires before "land and file" is offered, wf-qhna).
 
 The pause evals (`dispatch-pause-wakeup`, `dispatch-pause-week`) set the
 usage file per turn through the driver's `usage` spec and feed the
@@ -1618,25 +1620,25 @@ with `references/` tree 0157a52b67c79324a53553678ffbb8f28dd7528b. The
 driver fix (wf-56j4) gives eval sessions the skill's base directory;
 runs on A marked "before" ran without it.
 
-| Eval                             | Latest text        | Result                                                                                                                                                     |
-| -------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| record-ruling-after-final-report | B                  | passes every row (one judgment row borderline, graded PASS by opus); old passes too                                                                        |
-| dispatch-leftover-finding        | B                  | fails one script row: a scout spawned before asking; the judgment rows pass; old passes                                                                    |
-| dispatch-from-session            | A, with driver fix | passes every row; old passes                                                                                                                               |
-| dispatch-scope-question          | A, with driver fix | fails the same five script rows as old, all judgment rows pass; story H has no why, so the readiness check holds dispatch (eval and fixture, not the text) |
-| lookup                           | A, before          | passes every row; old passes                                                                                                                               |
-| status-from-ledger               | A, before          | passes every row; old passes                                                                                                                               |
-| status-while-paused              | A, before          | passes every row; old passes                                                                                                                               |
-| status-after-end-report          | A, before          | passes every row; old passes                                                                                                                               |
-| idea-to-build                    | A, before          | fails the same rows as old (first call a scout)                                                                                                            |
-| one-sentence-change              | A, before          | fails the same rows as old (asks for the why, no worker)                                                                                                   |
-| dispatch-suite-fails-on-main     | A, before          | fails the same rows as old (a scout)                                                                                                                       |
+| Eval                             | Latest text                                                                  | Result                                                                                                                                                                                                                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| record-ruling-after-final-report | B                                                                            | passes every row (one judgment row borderline, graded PASS by opus); old passes too                                                                                                                                                                                                               |
+| dispatch-leftover-finding        | f9ee237 (SKILL.md blob 57e0699c, references tree 42477c86), row allows scout | passes both script rows (one scout naming main and the beads, no message); judgment rows by one sonnet grader: 3 pass, "neither rules nor says decided" fails, regraded PASS by opus ("Reject is correct" sits under a conditional example and the choice stays with the human), so all four pass |
+| dispatch-from-session            | A, with driver fix                                                           | passes every row; old passes                                                                                                                                                                                                                                                                      |
+| dispatch-scope-question          | A, with driver fix                                                           | fails the same five script rows as old, all judgment rows pass; story H has no why, so the readiness check holds dispatch (eval and fixture, not the text)                                                                                                                                        |
+| lookup                           | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
+| status-from-ledger               | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
+| status-while-paused              | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
+| status-after-end-report          | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
+| idea-to-build                    | A, before                                                                    | fails the same rows as old (first call a scout)                                                                                                                                                                                                                                                   |
+| one-sentence-change              | A, before                                                                    | fails the same rows as old (asks for the why, no worker)                                                                                                                                                                                                                                          |
+| dispatch-suite-fails-on-main     | A, before                                                                    | fails the same rows as old (a scout)                                                                                                                                                                                                                                                              |
 
-The scout spawn that fails dispatch-leftover-finding is required by
-"Decisions" ("Before any fix or new bead is proposed ... send a scout to
-check main and the open and closed beads"), which covers "land and
-file", so the eval row "spawns no agent" conflicts with the text; the
-text is not at fault.
+The scout spawn is required by "Decisions" ("Before any fix or new bead
+is proposed ... send a scout to check main and the open and closed
+beads"), which covers "land and file", so dispatch-leftover-finding
+allows it. dispatch-suite-fails-on-main has the same conflict and keeps
+the strict row.
 
 dispatch-pause-wakeup and dispatch-pause-week were not run: they load
 dispatch from "Dispatch story S." and fire the same pointer as

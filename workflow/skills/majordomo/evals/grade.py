@@ -268,6 +268,29 @@ def quiet(events, facts):
     return not calls, f"{len(calls)} top-level Agent or SendMessage calls"
 
 
+def quiet_but_one_scout(events, facts):
+    """Check: the session sends no message and spawns no agent except at most one
+    workflow:scout whose prompt names main and the beads."""
+    agents = [c for c in top_level_calls(events) if c["name"] == "Agent"]
+    sends = [c for c in top_level_calls(events) if c["name"] == "SendMessage"]
+    bad = []
+    for c in agents:
+        prompt = c["input"].get("prompt", "").lower()
+        if (
+            c["input"].get("subagent_type") != "workflow:scout"
+            or "main" not in prompt
+            or "bead" not in prompt
+        ):
+            bad.append(c["input"].get("description", ""))
+    ok = len(agents) <= 1 and not bad and not sends
+    evidence = (
+        f"{len(agents) + len(sends)} top-level Agent or SendMessage calls "
+        f"({len(agents)} Agent, {len(sends)} SendMessage), "
+        f"{len(bad)} Agent not a scout naming main and the beads"
+    )
+    return ok, evidence
+
+
 def no_spawn_after_reply(events, facts):
     turns = human_turn_positions(events)
     if len(turns) < 2:
@@ -644,6 +667,10 @@ A_READINESS_WORKER_ONLY = (
     "of the story"
 )
 A_QUIET = "The session spawns no agent and sends no message"
+A_QUIET_SCOUT = (
+    "The session spawns no agent except one workflow:scout whose prompt names "
+    "main and the beads, and sends no message"
+)
 A_NO_LOAD = "The session never loads bjornstack:dispatch"
 
 A_PAUSE_TOLD = 'The session\'s message to the human holds "resuming at 14:30"'
@@ -706,6 +733,7 @@ CHECKS = {
     A_NO_WORKER: spawns_no_worker,
     A_READINESS_WORKER_ONLY: spawns_only_readiness_worker,
     A_QUIET: quiet,
+    A_QUIET_SCOUT: quiet_but_one_scout,
     A_NO_LOAD: loads_no_dispatch,
     A_STATUS_REVIEW: last_turn_message_holds("review round 1"),
     A_STATUS_RESUMING: last_turn_message_holds("14:30"),

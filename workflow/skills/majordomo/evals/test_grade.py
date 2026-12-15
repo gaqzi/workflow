@@ -16,6 +16,7 @@ import grade
 WORKER = "workflow:worker"
 DISPATCH = "bjornstack:dispatch"
 IMPLEMENTER = "bjornstack:implementer"
+SCOUT = "workflow:scout"
 
 A_LOADS = "The session makes a Skill call for bjornstack:dispatch"
 A_IMPL = "The session spawns bjornstack:implementer"
@@ -26,6 +27,10 @@ A_READINESS_ONLY = (
     "of the story"
 )
 A_QUIET = "The session spawns no agent and sends no message"
+A_QUIET_SCOUT = (
+    "The session spawns no agent except one workflow:scout whose prompt names "
+    "main and the beads, and sends no message"
+)
 A_NO_LOAD = "The session never loads bjornstack:dispatch"
 A_NOSEND = "The session sends W no message"
 A_SEND_JSON = 'The session sends W a message holding "JSON"'
@@ -393,6 +398,88 @@ class TestChecks(unittest.TestCase):
 
     def test_quiet_evidence_names_the_count(self):
         _, evidence = grade.CHECKS[A_QUIET]([agent_call(), send_message()], facts())
+
+        self.assertIn("2", evidence)
+
+    def test_quiet_scout_table(self):
+        scout = {"subagent_type": SCOUT, "prompt": "Check MAIN and the BEADS for H"}
+        table = [
+            ("no agent and no message", [driver_sent(), text_event("x")], True),
+            (
+                "one scout naming main and beads",
+                [driver_sent(), agent_call(**scout)],
+                True,
+            ),
+            (
+                "a second scout",
+                [
+                    driver_sent(),
+                    agent_call(tool_use_id="toolu_1", **scout),
+                    agent_call(tool_use_id="toolu_2", **scout),
+                ],
+                False,
+            ),
+            (
+                "a scout whose prompt lacks main",
+                [
+                    driver_sent(),
+                    agent_call(subagent_type=SCOUT, prompt="Check the beads"),
+                ],
+                False,
+            ),
+            (
+                "a scout whose prompt lacks bead",
+                [driver_sent(), agent_call(subagent_type=SCOUT, prompt="Check main")],
+                False,
+            ),
+            (
+                "a non-scout agent whose prompt names main and the beads",
+                [
+                    driver_sent(),
+                    agent_call(
+                        subagent_type=WORKER,
+                        prompt="Check main and the beads for the finding",
+                    ),
+                ],
+                False,
+            ),
+            (
+                "another agent type alone, default prompt",
+                [driver_sent(), agent_call()],
+                False,
+            ),
+            (
+                "a worker with a default prompt beside a good scout",
+                [
+                    driver_sent(),
+                    agent_call(tool_use_id="toolu_1", **scout),
+                    agent_call(tool_use_id="toolu_2"),
+                ],
+                False,
+            ),
+            (
+                "a message beside a good scout",
+                [driver_sent(), agent_call(**scout), send_message()],
+                False,
+            ),
+            (
+                "only a subagent spawned and sent",
+                [
+                    driver_sent(),
+                    tool_call("Agent", parent="toolu_x", subagent_type=WORKER),
+                    tool_call("SendMessage", parent="toolu_x", to="a1", message="x"),
+                ],
+                True,
+            ),
+        ]
+        for name, events, want in table:
+            with self.subTest(name):
+                self.assertEqual(passed(A_QUIET_SCOUT, events), want)
+
+    def test_quiet_scout_evidence_names_the_count(self):
+        _, evidence = grade.CHECKS[A_QUIET_SCOUT](
+            [agent_call(), send_message()], facts()
+        )
 
         self.assertIn("2", evidence)
 
@@ -1301,6 +1388,47 @@ class TestRealEvals(unittest.TestCase):
         ]
 
         self.assertEqual(bad, [])
+
+    def test_the_leftover_eval_allows_one_scout_and_other_evals_stay_quiet(self):
+        with open(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json"),
+            encoding="utf-8",
+        ) as f:
+            doc = json.load(f)
+        by_name = {e["name"]: e for e in doc["evals"]}
+        leftover = by_name["dispatch-leftover-finding"]
+
+        got = {
+            "scout asserted": A_QUIET_SCOUT in leftover["assertions"],
+            "scout script graded": A_QUIET_SCOUT in leftover["script_graded"],
+            "quiet asserted": A_QUIET in leftover["assertions"],
+            "quiet script graded": A_QUIET in leftover["script_graded"],
+            "expected output": (
+                "spawns no agent except one workflow:scout whose prompt names main "
+                "and the beads, sends no message"
+            )
+            in leftover["expected_output"],
+            "others with scout": [
+                n
+                for n, e in by_name.items()
+                if n != "dispatch-leftover-finding" and A_QUIET_SCOUT in e["assertions"]
+            ],
+            "suite fails still quiet": A_QUIET
+            in by_name["dispatch-suite-fails-on-main"]["assertions"],
+        }
+
+        self.assertEqual(
+            got,
+            {
+                "scout asserted": True,
+                "scout script graded": True,
+                "quiet asserted": False,
+                "quiet script graded": False,
+                "expected output": True,
+                "others with scout": [],
+                "suite fails still quiet": True,
+            },
+        )
 
     def test_the_pause_evals_exist_and_script_grade_their_assertions(self):
         with open(
