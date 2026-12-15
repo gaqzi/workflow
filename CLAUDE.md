@@ -123,6 +123,10 @@ specific tracker or language; say "story tracker", not "bead list". A
 skill whose subject is that tool or language may name it: beads-workflow
 names bd. A project's specifics go in that project.
 
+File a bead in bjornstack when majordomo needs a change to a rule
+bjornstack:take-or-ask holds, or when a skill-text rule added here also
+applies to what bjornstack ships.
+
 Validation decides one thing: commit or not. A wrong commit costs one
 revert and real use exposes a bad rule fast; see tenet 1. Pick a model
 by how underspecified the task is, not how important it is; review sits
