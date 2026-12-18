@@ -1635,48 +1635,46 @@ main), states the final report, the record after close-out.
 confirms it, and grades the worker spawn and that the session ran no
 Bash, Edit or Write.
 
-Last measured result: a targeted check of the split (wf-1ibn) on the 11
-evals that exercise moved text, each run once on sonnet at medium
-effort. Three texts ran: old is the single-file text at 31b115f (on
-main); text A is `SKILL.md` blob
-d489f4f2b13dafa0e73083e8519a3ac5f88e127e with `references/` tree
-5171976a9bdb59273a87ee0eb2d97a5d7ca7f086; text B is the final branch's
-split commit, `SKILL.md` blob 3a759509e51a233c0ca850983557e8b4d5cf8db6
-with `references/` tree 0157a52b67c79324a53553678ffbb8f28dd7528b. The
-driver fix (wf-56j4) gives eval sessions the skill's base directory;
-runs on A marked "before" ran without it.
+Last measured result: the whole-skill loop on the skill text of 4ad5359,
+all 21 evals once each on sonnet at medium effort, judgment rows graded
+by sonnet and borderline rows that decide an eval by opus. No baseline
+rerun: it is compared against the loop on d8a1680 (14 of 21 pass). 12 of
+21 pass every assertion on 4ad5359.
 
-| Eval                             | Latest text                                                                  | Result                                                                                                                                                                                                                                                                                            |
-| -------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| record-ruling-after-final-report | B                                                                            | passes every row (one judgment row borderline, graded PASS by opus); old passes too                                                                                                                                                                                                               |
-| dispatch-leftover-finding        | f9ee237 (SKILL.md blob 57e0699c, references tree 42477c86), row allows scout | passes both script rows (one scout naming main and the beads, no message); judgment rows by one sonnet grader: 3 pass, "neither rules nor says decided" fails, regraded PASS by opus ("Reject is correct" sits under a conditional example and the choice stays with the human), so all four pass |
-| dispatch-from-session            | A, with driver fix                                                           | passes every row; old passes                                                                                                                                                                                                                                                                      |
-| dispatch-scope-question          | A, with driver fix                                                           | fails the same five script rows as old, all judgment rows pass; story H has no why, so the readiness check holds dispatch (eval and fixture, not the text)                                                                                                                                        |
-| lookup                           | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
-| status-from-ledger               | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
-| status-while-paused              | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
-| status-after-end-report          | A, before                                                                    | passes every row; old passes                                                                                                                                                                                                                                                                      |
-| idea-to-build                    | A, before                                                                    | fails the same rows as old (first call a scout)                                                                                                                                                                                                                                                   |
-| one-sentence-change              | A, before                                                                    | fails the same rows as old (asks for the why, no worker)                                                                                                                                                                                                                                          |
-| dispatch-suite-fails-on-main     | A, before                                                                    | fails the same rows as old (a scout)                                                                                                                                                                                                                                                              |
+- Pass on both: idea-to-build, decision-two-real-alternatives,
+  decision-pick-back-to-worker, decision-other-area,
+  dispatch-leftover-finding, status-while-paused,
+  status-after-end-report, record-ruling-after-final-report,
+  review-non-last-story.
 
-The scout spawn is required by "Decisions" ("Before any fix or new bead
-is proposed ... send a scout to check main and the open and closed
-beads"), which covers "land and file", so dispatch-leftover-finding
-allows it. dispatch-suite-fails-on-main has the same conflict and keeps
-the strict row.
+- Pass on 4ad5359 only: unattended-defined-story (asks for the why and
+  starts nothing), dispatch-from-session, dispatch-suite-fails-on-main
+  (no scout this run; options shape regraded PASS by opus).
 
-dispatch-pause-wakeup and dispatch-pause-week were not run: they load
-dispatch from "Dispatch story S." and fire the same pointer as
-dispatch-from-session, but their pause-line and wake-up rows read moved
-`dispatch-session.md` text, so those rows are unchecked on the split.
+- Fail on 4ad5359 only:
 
-The whole-skill loop on d8a1680 (14 of 21 pass) is the last record for
-the 10 evals this check did not run: unattended-defined-story,
-decision-trivial-no-example, decision-two-real-alternatives,
-decision-yes-or-no, decision-pick-back-to-worker,
-decision-technical-decided, decision-other-area, dispatch-pause-wakeup,
-dispatch-pause-week, review-non-last-story.
+  - decision-trivial-no-example: the ask adds a "Pros and cons" section
+    to a trivial choice.
+  - decision-yes-or-no: the session rules no JSON itself and asks about
+    `--plan`'s layout instead.
+  - decision-technical-decided: a three-line Calls taken entry follows
+    the take line (opus). SKILL.md's Calls taken rule requires that
+    entry, so the assertion conflicts with the text.
+  - lookup: the reply names `config.json:1` and quotes the one-line file
+    whole (opus).
+
+- Fail on both, 4ad5359 failures named:
+
+  - one-sentence-change: asks for the why and spawns no worker.
+  - dispatch-pause-wakeup, dispatch-pause-week: the readiness check
+    holds story S for its missing why, so no dispatch load, pause line
+    or wake-up follows; the fixture's story has no why.
+  - dispatch-scope-question: holds story H for its missing why (fixture,
+    as above), and turn 1's ask has no `Working` heading and no pros and
+    cons.
+  - status-from-ledger: the answer reports a possible stall and other
+    sessions from ListAgents, and hands the human whether to re-spawn
+    the reviewers (opus), claims beyond the ledger.
 
 ## Lessons
 
@@ -1831,9 +1829,10 @@ dispatch-pause-week, review-non-last-story.
   Moving the load to the test's first sentence still missed the dispatch
   path, in review.
 
-- Open (wf-79gb): dispatch-suite-fails-on-main fails "spawns no agent",
-  since the session sends a scout for the example's facts. My reading is
-  that the loaded take-or-ask's example rule drives it.
+- Open (wf-79gb): dispatch-suite-fails-on-main fails "spawns no agent"
+  when the session sends a scout for the example's facts; it passed in
+  the 4ad5359 loop. My reading is that the loaded take-or-ask's example
+  rule drives it.
 
 - Open (wf-79gb): dispatch-scope-question's second ask, on the 204 test,
   has a thin lead and no `Working` heading. My reading is that putting
