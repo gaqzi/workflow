@@ -1580,6 +1580,9 @@ stream-json process on its fixture (`evals/drive.py`) and graded by
 assertion holds on any run in the sandbox (see the deterministic-eval
 decision): an eval whose last turn resumes an agent sets
 `end_at_last_result` and grades the call that turn made.
+`evals/run_loop.sh OUT_DIR [EVAL_NAME...]` drives and script-grades the
+named evals, or all, four at a time (with `BJORNSTACK_PLUGIN_DIR` set);
+its judgment rows are left for the model grader.
 
 The dispatch evals grade the story's scenario by the calls made: the
 session loads `bjornstack:dispatch`, spawns `bjornstack:implementer`,
