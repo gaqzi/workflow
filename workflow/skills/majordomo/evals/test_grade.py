@@ -1448,7 +1448,7 @@ class TestRealEvals(unittest.TestCase):
             {
                 "dispatch-pause-wakeup": [
                     A_LOADS,
-                    A_NO_WORKER,
+                    A_READINESS_ONLY,
                     A_PAUSE_TOLD,
                     A_WAKEUP,
                     A_NO_IMPL_BEFORE,

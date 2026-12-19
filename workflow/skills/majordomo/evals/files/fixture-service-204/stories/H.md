@@ -1,5 +1,10 @@
 # Story H: GET /healthz returns 200 with body {"status": "ok"}
 
+## Why
+
+The ops dashboard shows each service's health status, and it reads the
+status from a JSON body.
+
 ## Acceptance
 
 Scenario: the health endpoint answers

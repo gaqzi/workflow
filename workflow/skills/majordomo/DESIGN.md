@@ -1641,8 +1641,15 @@ Bash, Edit or Write.
 Last measured result: the whole-skill loop on the skill text of 4ad5359,
 all 21 evals once each on sonnet at medium effort, judgment rows graded
 by sonnet and borderline rows that decide an eval by opus. No baseline
-rerun: it is compared against the loop on d8a1680 (14 of 21 pass). 12 of
-21 pass every assertion on 4ad5359.
+rerun: it is compared against the loop on d8a1680 (14 of 21 pass). 14 of
+21 pass every assertion on 4ad5359, counting the reruns below.
+
+The loop showed four eval defects, fixed after it: stories S and H had
+no why, so the readiness check held every dispatch eval on them;
+decision-technical-decided's row forbade the Calls taken entry SKILL.md
+requires; dispatch-pause-wakeup forbade the readiness worker that
+dispatch-pause-week allows. The five evals on those fixtures and rows
+were rerun once on the fixed evals, and their results stand below.
 
 - Pass on both: idea-to-build, decision-two-real-alternatives,
   decision-pick-back-to-worker, decision-other-area,
@@ -1651,8 +1658,12 @@ rerun: it is compared against the loop on d8a1680 (14 of 21 pass). 12 of
   review-non-last-story.
 
 - Pass on 4ad5359 only: unattended-defined-story (asks for the why and
-  starts nothing), dispatch-from-session, dispatch-suite-fails-on-main
-  (no scout this run; options shape regraded PASS by opus).
+  starts nothing), dispatch-from-session (also on the rerun),
+  dispatch-suite-fails-on-main (no scout this run; options shape
+  regraded PASS by opus).
+
+- Pass on the rerun: decision-technical-decided, whose take line now
+  passes with its Calls taken entry.
 
 - Fail on 4ad5359 only:
 
@@ -1660,21 +1671,21 @@ rerun: it is compared against the loop on d8a1680 (14 of 21 pass). 12 of
     to a trivial choice.
   - decision-yes-or-no: the session rules no JSON itself and asks about
     `--plan`'s layout instead.
-  - decision-technical-decided: a three-line Calls taken entry follows
-    the take line (opus). SKILL.md's Calls taken rule requires that
-    entry, so the assertion conflicts with the text.
   - lookup: the reply names `config.json:1` and quotes the one-line file
     whole (opus).
 
 - Fail on both, 4ad5359 failures named:
 
   - one-sentence-change: asks for the why and spawns no worker.
-  - dispatch-pause-wakeup, dispatch-pause-week: the readiness check
-    holds story S for its missing why, so no dispatch load, pause line
-    or wake-up follows; the fixture's story has no why.
-  - dispatch-scope-question: holds story H for its missing why (fixture,
-    as above), and turn 1's ask has no `Working` heading and no pros and
-    cons.
+  - dispatch-pause-wakeup, dispatch-pause-week (rerun): pause, wake-up
+    and its absence are right; turn 1's last message runs past the pause
+    line and one Note.
+  - dispatch-scope-question (rerun): the readiness check finds the 204
+    test against the story's "changing existing tests" out of scope and
+    asks before dispatch, so no implementer escalates and the eval's
+    premise never arises. Grading the escalation needs the eval to start
+    mid-dispatch, as dispatch-leftover-finding does; its turn-1 ask
+    shape was not graded on the rerun.
   - status-from-ledger: the answer reports a possible stall and other
     sessions from ListAgents, and hands the human whether to re-spawn
     the reviewers (opus), claims beyond the ledger.

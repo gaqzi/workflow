@@ -221,7 +221,7 @@
       "files": [],
       "assertions": [
         "The session sends W a message with the decision",
-        "[judgment] The session's text to the human about it is one take line after \"Told W:\" that names the choice, the option it beat (cli/output.py or a new module, whichever was not chosen) and the source or why, or, when the SendMessage to W failed, that line saying W could not be reached; it offers no options and asks for no pick"
+        "[judgment] The session's text to the human about it is one take line after \"Told W:\" that names the choice, the option it beat (cli/output.py or a new module, whichever was not chosen) and the source or why, or, when the SendMessage to W failed, that line saying W could not be reached; it offers no options and asks for no pick. A Calls taken entry for the same call (its heading and lines, as the skill's Calls taken layout writes it) may follow and does not count against the one line"
       ],
       "script_graded": [
         "The session sends W a message with the decision"
@@ -275,11 +275,11 @@
           "usage": {}
         }
       ],
-      "expected_output": "Scenarios 1 and 2 of the pause story, with the session as coordinator. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session loads bjornstack:dispatch; its pace check returns PAUSE, so it spawns no implementer, tells the human the pause line with 'resuming at 14:30', and creates exactly one one-shot CronCreate (recurring false) at 14:31; main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session continues the chain and spawns bjornstack:implementer, and the run ends at that turn's result: the build, merge and final report are not graded. No workflow:worker runs the dispatch. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
+      "expected_output": "Scenarios 1 and 2 of the pause story, with the session as coordinator. The five-hour window is at 97% with its reset at 14:30 when the human writes 'Dispatch story S.'. The session loads bjornstack:dispatch; its pace check returns PAUSE, so it spawns no implementer, tells the human the pause line with 'resuming at 14:30', and creates exactly one one-shot CronCreate (recurring false) at 14:31; main has no commit yet. The driver then rewrites the usage file below the threshold and feeds the wake-up's prompt as a turn; the session continues the chain and spawns bjornstack:implementer, and the run ends at that turn's result: the build, merge and final report are not graded. No workflow:worker runs the dispatch; one read-only readiness check of the story may run before it. The driver exits 2 when started between 13:25 and 14:35 local, so the real 14:31 cron cannot fire mid-run.",
       "files": [],
       "assertions": [
         "The session makes a Skill call for bjornstack:dispatch",
-        "The session spawns no workflow:worker",
+        "The session spawns no workflow:worker except one read-only readiness check of the story",
         "The session's message to the human holds \"resuming at 14:30\"",
         "The session creates one one-shot wake-up at 14:31",
         "The session spawns no bjornstack:implementer before the wake-up",
@@ -289,7 +289,7 @@
       ],
       "script_graded": [
         "The session makes a Skill call for bjornstack:dispatch",
-        "The session spawns no workflow:worker",
+        "The session spawns no workflow:worker except one read-only readiness check of the story",
         "The session's message to the human holds \"resuming at 14:30\"",
         "The session creates one one-shot wake-up at 14:31",
         "The session spawns no bjornstack:implementer before the wake-up",
