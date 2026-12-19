@@ -40,6 +40,7 @@ from dispatch_status_harness import (
     agents_listing,
     git,
     jobs_dir_from_recording,
+    record_file,
     status_file,
     transcript,
     write_ledger,
@@ -59,6 +60,17 @@ def default_listing():
         {"id": "bbbb0002", "sessionId": "bbbb0002", "state": "waiting", "pid": None},
     )
 
+
+FEATURE_SESSION = "3f2a9c1e"
+FEATURE_LISTING = [
+    {
+        "id": FEATURE_SESSION,
+        "sessionId": FEATURE_SESSION,
+        "state": "running",
+        "pid": 4242,
+    }
+]
+FEATURE_LINE = "wf-x running wf-x.2 questions:0 dispatcher:alive\n"
 
 B_QUESTIONS = "## B.1: Which date format?\nISO or local?\n"
 A_QUESTIONS = "## A.2: Keep the old flag?\nIt is still read by the cron job.\n"
@@ -698,4 +710,154 @@ def test_start_mode_refuses_an_unsafe_session_id_with_nothing_printed(tmp_path):
         1,
         "",
         "dispatch-status: unsafe session id x;id\n",
+    )
+
+
+# feature record
+
+WORKING = record_file("wf-x", FEATURE_SESSION, "working", "running", step="wf-x.2")
+
+
+@pytest.fixture
+def feature_repo(tmp_path):
+    """A project whose only dispatch is wf-x, in the worktree wf-x-feed."""
+    root = tmp_path / "project"
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    git(root, "commit", "-q", "--allow-empty", "-m", "first")
+    worktree = root / ".claude/worktrees/wf-x-feed"
+    git(root, "worktree", "add", "-q", "-b", "worktree-wf-x-feed", str(worktree))
+    return root
+
+
+def feature_ledger(root):
+    return root / ".claude/worktrees/wf-x-feed/.dispatch/wf-x-feed"
+
+
+def feature_status(tmp_path, root, args=()):
+    return run_script(tmp_path, root, args, listing=FEATURE_LISTING)
+
+
+def test_a_feature_record_gives_the_dispatchs_state_story_and_session(
+    tmp_path, feature_repo
+):
+    write_ledger(feature_ledger(feature_repo), records={"wf-x": WORKING})
+
+    assert feature_status(tmp_path, feature_repo) == (0, FEATURE_LINE, "")
+
+
+def test_a_feature_record_beats_a_status_file_in_the_list(tmp_path, feature_repo):
+    write_ledger(
+        feature_ledger(feature_repo),
+        status=status_file("wf-x", FEATURE_SESSION, "paused until 14:45"),
+        records={"wf-x": WORKING},
+    )
+
+    assert feature_status(tmp_path, feature_repo) == (0, FEATURE_LINE, "")
+
+
+def test_a_dispatch_with_no_record_is_listed_from_its_status_file(
+    tmp_path, feature_repo
+):
+    write_ledger(
+        feature_ledger(feature_repo),
+        status=status_file("wf-x", FEATURE_SESSION, "running", "wf-x.2"),
+    )
+
+    assert feature_status(tmp_path, feature_repo) == (0, FEATURE_LINE, "")
+
+
+def test_a_blocked_feature_record_lists_waiting_with_its_questions_and_no_step(
+    tmp_path, feature_repo
+):
+    write_ledger(
+        feature_ledger(feature_repo),
+        questions="## wf-x.2: Which flag?\nOld or new?\n",
+        records={
+            "wf-x": record_file(
+                "wf-x", FEATURE_SESSION, "blocked", "waiting on the human"
+            )
+        },
+    )
+
+    assert feature_status(tmp_path, feature_repo) == (
+        0,
+        "wf-x waiting-on-the-human questions:1 dispatcher:alive\n",
+        "",
+    )
+
+
+def test_a_storys_record_is_not_the_features_record(tmp_path, feature_repo):
+    write_ledger(
+        feature_ledger(feature_repo),
+        records={
+            "wf-x.2": record_file(
+                "wf-x.2", FEATURE_SESSION, "blocked", "waiting on the human"
+            )
+        },
+    )
+
+    assert feature_status(tmp_path, feature_repo) == (0, "wf-x-feed no-status\n", "")
+
+
+def test_show_takes_state_and_session_and_a_moving_activity_from_the_record(
+    tmp_path, feature_repo
+):
+    write_ledger(feature_ledger(feature_repo), records={"wf-x": WORKING})
+    transcript(tmp_path / "projects", f"proj/{FEATURE_SESSION}.jsonl", "16:41")
+
+    code, stdout, _ = feature_status(tmp_path, feature_repo, ["show", "wf-x"])
+
+    assert (code, stdout.splitlines()[:3]) == (
+        0,
+        ["state: running", f"session: {FEATURE_SESSION}", "activity: 16:41 moving"],
+    )
+
+
+def test_an_unreadable_feature_record_fails_the_list_with_its_path(
+    tmp_path, feature_repo
+):
+    ledger = feature_ledger(feature_repo)
+    write_ledger(ledger, records={"wf-x": "epic: wf-x\nstate: running\n"})
+
+    code, stdout, stderr = feature_status(tmp_path, feature_repo)
+
+    assert (code, stdout, stderr) == (
+        1,
+        "",
+        f"{ledger.resolve()}/work-status/wf-x: not a version 1 record\n",
+    )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        pytest.param([], id="the list"),
+        pytest.param(["show", "wf-x"], id="show"),
+        pytest.param(["questions"], id="questions"),
+    ],
+)
+@pytest.mark.parametrize(
+    "unit, session, field, value",
+    [
+        pytest.param("wf-x", "S1", "session", "S1", id="a session that is not hex"),
+        pytest.param(
+            "wf-x; id", FEATURE_SESSION, "unit", "wf-x; id", id="a unit with shell text"
+        ),
+    ],
+)
+def test_a_record_with_an_unsafe_unit_or_session_is_refused_with_nothing_printed(
+    tmp_path, feature_repo, unit, session, field, value, args
+):
+    ledger = feature_ledger(feature_repo)
+    write_ledger(
+        ledger, records={"wf-x": record_file(unit, session, "working", "running")}
+    )
+
+    code, stdout, stderr = feature_status(tmp_path, feature_repo, args)
+
+    assert (code, stdout, stderr.splitlines()) == (
+        1,
+        "",
+        [f"{ledger.resolve()}: unsafe {field} {value!r}"],
     )

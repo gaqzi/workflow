@@ -60,9 +60,51 @@ def status_file(epic, session, state, story=None, extra_lines=()):
     return "\n".join(lines) + "\n"
 
 
-def write_ledger(ledger_dir, status=None, questions=None):
+def record_file(
+    unit,
+    session,
+    standing,
+    state,
+    step=None,
+    waiting_on="human",
+    why="1 questions",
+    answer_in="77aa88bb",
+    extra=(),
+):
+    """The text of a version 1 work-status record of a dispatcher.
+
+    A working record carries a step; a blocked one carries waiting on, why and
+    answer in. `extra` lines go at the end.
+    """
+    lines = [
+        "version: 1",
+        f"unit: {unit}",
+        f"title: Feature {unit}",
+        "mode: dispatcher",
+        "project: /project",
+        f"session: {session}",
+        "session pid: 4242",
+        f"standing: {standing}",
+        f"state: {state}",
+        "asked: 2026-12-19T10:00",
+    ]
+    if standing == "working" and step is not None:
+        lines.append(f"step: {step}")
+    if standing == "blocked":
+        lines += [
+            f"waiting on: {waiting_on}",
+            f"why: {why}",
+            f"answer in: {answer_in}",
+        ]
+    return "\n".join([*lines, *extra]) + "\n"
+
+
+def write_ledger(ledger_dir, status=None, questions=None, records=None):
     ledger_dir.mkdir(parents=True)
     (ledger_dir / "ledger.md").write_text("# ledger\n")
+    for unit, text in (records or {}).items():
+        (ledger_dir / "work-status").mkdir(exist_ok=True)
+        (ledger_dir / "work-status" / unit).write_text(text)
     if status is not None:
         (ledger_dir / "status").write_text(status)
     if questions is not None:

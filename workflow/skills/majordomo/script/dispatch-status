@@ -4,9 +4,15 @@
 Usage: dispatch-status [show <epic> | questions | start-mode <session-id> | address <session-id> [--wait <seconds>]]
 
 Finds the main checkout from the current directory (any worktree works), then
-reads each dispatch's status file and questions.md wherever the ledger sits:
+reads each dispatch's records and questions.md wherever the ledger sits:
 .dispatch/<name>/ at the project root, or
 .claude/worktrees/<name>/.dispatch/<name>/ in a worktree.
+
+The feature record, the version 1 file in the ledger's work-status/ directory
+named for the unit the ledger directory's name starts with, is the source of
+state, story and session. The status file is the source of the long command mark,
+and of everything when there is no feature record. A work-status file of that
+name that is no version 1 record fails with exit 1 and one stderr line.
 
 `address <session-id>` prints uds:<socket-dir>/<pid>.sock for a running session;
 the socket dir is DISPATCH_STATUS_SOCKET_DIR when set, else $XDG_RUNTIME_DIR/cc-socks
@@ -56,6 +62,36 @@ def parse_status(text):
         if sep:
             fields[key] = value
     return fields
+
+
+def record_fields(text):
+    """The fields of a version 1 record, or None when the text does not open with `version: 1`."""
+    lines = text.splitlines()
+    if not lines or lines[0] != "version: 1":
+        return None
+    return parse_status(text)
+
+
+def feature_record_name(dir_name, names):
+    """The longest name that dir_name starts with, followed by a dash, or None."""
+    matching = [name for name in names if dir_name.startswith(name + "-")]
+    return max(matching, key=len) if matching else None
+
+
+def effective_status(record, status):
+    """The status fields a dispatch is read by: the record's, plus the status file's long command mark."""
+    if record is None:
+        return status
+    effective = {
+        "epic": record["unit"],
+        "state": record["state"],
+        "session": record["session"],
+    }
+    if record.get("standing") == "working" and "step" in record:
+        effective["story"] = state_word(record["step"])
+    if status is not None and "long command until" in status:
+        effective["long command until"] = status["long command until"]
+    return effective
 
 
 def state_word(state):
@@ -150,13 +186,20 @@ def unsafe_ids(entries, branches=None):
         ledger = entry["ledger"]
         if not SAFE_NAME.fullmatch(entry["dir"]):
             messages.append(f"{ledger}: unsafe directory name {entry['dir']!r}")
+        record = entry.get("record")
         status = entry["status"]
+        if record is not None:
+            if not SAFE_NAME.fullmatch(record["unit"]):
+                messages.append(f"{ledger}: unsafe unit {record['unit']!r}")
+            if not SAFE_SESSION.fullmatch(record["session"]):
+                messages.append(f"{ledger}: unsafe session {record['session']!r}")
+        elif status is not None:
+            if "epic" in status and not SAFE_NAME.fullmatch(status["epic"]):
+                messages.append(f"{ledger}: unsafe epic {status['epic']!r}")
+            if "session" in status and not SAFE_SESSION.fullmatch(status["session"]):
+                messages.append(f"{ledger}: unsafe session {status['session']!r}")
         if status is None:
             continue
-        if "epic" in status and not SAFE_NAME.fullmatch(status["epic"]):
-            messages.append(f"{ledger}: unsafe epic {status['epic']!r}")
-        if "session" in status and not SAFE_SESSION.fullmatch(status["session"]):
-            messages.append(f"{ledger}: unsafe session {status['session']!r}")
         branch = branches.get(entry["worktree"]) if entry["worktree"] else None
         if branch is not None and not SAFE_BRANCH.fullmatch(branch):
             messages.append(f"{ledger}: unsafe branch {branch!r}")
@@ -314,11 +357,27 @@ def read_optional(path):
     return path.read_text() if path.is_file() else None
 
 
+def read_record(ledger_dir):
+    records = ledger_dir / "work-status"
+    names = [path.name for path in records.iterdir() if path.is_file()] if records.is_dir() else []
+    name = feature_record_name(ledger_dir.name, names)
+    if name is None:
+        return None
+    path = records / name
+    record = record_fields(path.read_text())
+    if record is None:
+        fail(f"{path}: not a version 1 record")
+    return record
+
+
 def read_dispatch(ledger_dir, worktree):
     status_text = read_optional(ledger_dir / "status")
+    status = parse_status(status_text) if status_text is not None else None
+    record = read_record(ledger_dir)
     return {
         "dir": ledger_dir.name,
-        "status": parse_status(status_text) if status_text is not None else None,
+        "status": effective_status(record, status),
+        "record": record,
         "questions": read_optional(ledger_dir / "questions.md"),
         "long_commands": read_optional(ledger_dir / "long-commands"),
         "ledger": str(ledger_dir),

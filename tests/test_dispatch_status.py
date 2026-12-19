@@ -65,6 +65,7 @@ def dispatch(**overrides):
     return {
         "dir": "A-alpha",
         "status": status(),
+        "record": None,
         "questions": None,
         "long_commands": None,
         "ledger": f"{ROOT}/.dispatch/A-alpha",
@@ -1388,3 +1389,278 @@ def test_run_proven_needs_a_readable_line_of_20_minutes_for_the_same_command(
 )
 def test_start_mode(flags, want):
     assert ds.start_mode(flags) == want, "expected the --permission-mode value or none"
+
+
+# feature record
+
+WFX_LEDGER = f"{ROOT}/.claude/worktrees/wf-x-feed/.dispatch/wf-x-feed"
+RECORD_TEXT = (
+    "version: 1\nunit: wf-x\ntitle: Feature wf-x\nmode: dispatcher\n"
+    "project: /project\nsession: 3f2a9c1e\nsession pid: 4242\n"
+    "standing: working\nstate: running\nasked: 2026-12-19T10:00\nstep: wf-x.2\n"
+)
+
+
+def record(**overrides):
+    return {
+        "version": "1",
+        "unit": "wf-x",
+        "title": "Feature wf-x",
+        "mode": "dispatcher",
+        "project": "/project",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "working",
+        "state": "running",
+        "asked": "2026-12-19T10:00",
+        "step": "wf-x.2",
+        **overrides,
+    }
+
+
+def blocked_record():
+    return {key: value for key, value in record().items() if key != "step"} | {
+        "standing": "blocked",
+        "state": "waiting on the human",
+        "waiting on": "human",
+        "why": "1 questions",
+        "answer in": "77aa88bb",
+    }
+
+
+def wf_x(**overrides):
+    return dispatch(
+        **{
+            "dir": "wf-x-feed",
+            "record": record(),
+            "status": {
+                "epic": "wf-x",
+                "state": "running",
+                "session": "3f2a9c1e",
+                "story": "wf-x.2",
+            },
+            "ledger": WFX_LEDGER,
+            "worktree": f"{ROOT}/.claude/worktrees/wf-x-feed",
+            **overrides,
+        }
+    )
+
+
+def test_the_default_feature_record_is_listed_as_the_running_alive_wf_x():
+    assert (
+        ds.list_line(wf_x(), listing(agent_entry(sessionId="3f2a9c1e")), SOCKETS)
+        == "wf-x running wf-x.2 questions:0 dispatcher:alive"
+    )
+
+
+# record_fields
+
+
+def test_record_fields_reads_every_line_of_a_version_1_record():
+    assert ds.record_fields(RECORD_TEXT) == record()
+
+
+def test_record_fields_keeps_a_value_that_holds_a_colon():
+    text = RECORD_TEXT + "why: waits until 14:30\n"
+
+    assert ds.record_fields(text)["why"] == "waits until 14:30"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("epic: wf-x\nstate: running\n", id="a status file"),
+        pytest.param("version: 2\nunit: wf-x\n", id="another version"),
+        pytest.param("unit: wf-x\nversion: 1\n", id="version not on the first line"),
+        pytest.param("", id="an empty file"),
+    ],
+)
+def test_record_fields_of_a_text_that_does_not_open_with_version_1_is_none(text):
+    assert ds.record_fields(text) is None
+
+
+# feature_record_name
+
+
+@pytest.mark.parametrize(
+    "dir_name, names, want",
+    [
+        pytest.param(
+            "wf-x-feed", ["wf-x"], "wf-x", id="the unit the dir is named after"
+        ),
+        pytest.param(
+            "wf-x-feed", ["wf-x.2"], None, id="a story's record is not a prefix"
+        ),
+        pytest.param(
+            "wf-x-feed", ["wf-x.2", "wf-x"], "wf-x", id="the feature among stories"
+        ),
+        pytest.param("wf-x-feed", ["wf-xy"], None, id="a longer id is no prefix"),
+        pytest.param("wf-x-feed", [], None, id="no records"),
+        pytest.param("wf-x-feed", ["wf", "wf-x"], "wf-x", id="the longest prefix wins"),
+        pytest.param("wf-x", ["wf-x"], None, id="the dir name alone has no dash after"),
+    ],
+)
+def test_feature_record_name_picks_the_unit_the_dir_name_starts_with(
+    dir_name, names, want
+):
+    assert ds.feature_record_name(dir_name, names) == want
+
+
+# effective_status
+
+
+def test_effective_status_without_a_record_is_the_status_unchanged():
+    assert ds.effective_status(None, status()) == status()
+
+
+def test_effective_status_without_either_is_none():
+    assert ds.effective_status(None, None) is None
+
+
+def test_effective_status_of_a_working_record_takes_unit_state_session_and_step():
+    assert ds.effective_status(record(), status(epic="other", state="paused")) == {
+        "epic": "wf-x",
+        "state": "running",
+        "session": "3f2a9c1e",
+        "story": "wf-x.2",
+    }
+
+
+def test_effective_status_hyphenates_a_step_that_is_no_story():
+    got = ds.effective_status(record(step="feature review round 2"), None)
+
+    assert got["story"] == "feature-review-round-2"
+
+
+def test_a_step_that_is_no_story_is_hyphenated_in_the_list_line():
+    effective = ds.effective_status(record(step="feature review round 2"), None)
+
+    assert (
+        ds.list_line(
+            wf_x(status=effective), listing(agent_entry(sessionId="3f2a9c1e")), SOCKETS
+        )
+        == "wf-x running feature-review-round-2 questions:0 dispatcher:alive"
+    )
+
+
+def test_effective_status_of_a_blocked_record_has_no_story():
+    assert ds.effective_status(blocked_record(), status()) == {
+        "epic": "wf-x",
+        "state": "waiting on the human",
+        "session": "3f2a9c1e",
+    }
+
+
+def test_effective_status_of_a_working_record_without_a_step_has_no_story():
+    without_step = {k: v for k, v in record().items() if k != "step"}
+
+    assert "story" not in ds.effective_status(without_step, None)
+
+
+def test_effective_status_keeps_the_long_command_mark_of_the_status():
+    mark = "17:30 make slow"
+
+    assert ds.effective_status(record(), status(**{"long command until": mark})) == {
+        "epic": "wf-x",
+        "state": "running",
+        "session": "3f2a9c1e",
+        "story": "wf-x.2",
+        "long command until": mark,
+    }
+
+
+def test_the_record_wins_over_a_paused_status_in_the_list_line():
+    effective = ds.effective_status(
+        record(), status(epic="wf-x", state="paused until 14:45")
+    )
+
+    assert (
+        ds.list_line(
+            wf_x(status=effective), listing(agent_entry(sessionId="3f2a9c1e")), SOCKETS
+        )
+        == "wf-x running wf-x.2 questions:0 dispatcher:alive"
+    )
+
+
+def test_a_blocked_record_lists_waiting_with_its_questions_and_no_step():
+    effective = ds.effective_status(blocked_record(), None)
+
+    assert (
+        ds.list_line(
+            wf_x(record=blocked_record(), status=effective, questions=B_ENTRY),
+            listing(agent_entry(sessionId="3f2a9c1e")),
+            SOCKETS,
+        )
+        == "wf-x waiting-on-the-human questions:1 dispatcher:alive"
+    )
+
+
+def test_show_lines_of_a_dispatch_with_a_record_and_no_status_take_state_and_session():
+    lines = ds.show_lines(wf_x(), {}, ACTIVITY)
+
+    assert lines[:3] == ["state: running", "session: 3f2a9c1e", ACTIVITY]
+
+
+def test_activity_of_a_dispatch_with_a_record_and_no_status_is_moving_not_unknown():
+    effective = ds.effective_status(record(), None)
+
+    assert (
+        ds.activity_line(effective, at("16:41"), at("16:50"))
+        == "activity: 16:41 moving"
+    )
+
+
+def test_activity_of_a_record_reads_the_long_command_mark_from_the_status():
+    effective = ds.effective_status(
+        record(), status(**{"long command until": "17:30 make slow"})
+    )
+
+    assert (
+        ds.activity_line(effective, at("16:00"), at("17:00"), "25 make slow")
+        == "activity: 16:00 long command until 17:30"
+    )
+
+
+# unsafe_ids of a record
+
+
+def test_unsafe_ids_finds_nothing_in_a_safe_feature_record():
+    assert ds.unsafe_ids([wf_x()]) == []
+
+
+@pytest.mark.parametrize(
+    "entry, want",
+    [
+        pytest.param(
+            wf_x(record=record(unit="wf x; id")),
+            [f"{WFX_LEDGER}: unsafe unit 'wf x; id'"],
+            id="a unit with shell text",
+        ),
+        pytest.param(
+            wf_x(record=record(session="S1")),
+            [f"{WFX_LEDGER}: unsafe session 'S1'"],
+            id="a session that is not hex",
+        ),
+        pytest.param(
+            wf_x(record=record(unit="-x", session="S1")),
+            [f"{WFX_LEDGER}: unsafe unit '-x'", f"{WFX_LEDGER}: unsafe session 'S1'"],
+            id="both, unit first",
+        ),
+    ],
+)
+def test_unsafe_ids_refuses_an_unsafe_unit_or_session_of_a_record(entry, want):
+    assert ds.unsafe_ids([entry]) == want
+
+
+def test_unsafe_ids_does_not_check_the_status_file_of_a_dispatch_with_a_record():
+    entry = wf_x(status=status(epic="x; id", session="S1"))
+
+    assert ds.unsafe_ids([entry]) == []
+
+
+def test_unsafe_ids_refuses_an_unsafe_branch_of_the_worktree_of_a_record():
+    entry = wf_x()
+
+    assert ds.unsafe_ids([entry], {entry["worktree"]: "x$(id)"}) == [
+        f"{WFX_LEDGER}: unsafe branch 'x$(id)'"
+    ]
