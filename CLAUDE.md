@@ -198,11 +198,13 @@ merge does not bump. The bump and the push of main happen during "land
 the plane", not before: one bump covers every landing of the session, at
 the highest level any of them calls for. Whoever lands a change on main
 names in their report the bump level it calls for (patch, minor or
-major), or says no bump is needed when the change touches nothing the
-plugin ships (nothing under workflow/, such as only tests, script/, docs
-or CLAUDE.md). Levels follow semver: patch for a fix or wording, minor
-for a new skill, agent, or rule an agent would apply differently, major
-for a change that breaks how a skill is invoked.
+major), or says no bump is needed when the change touches nothing an
+installed plugin loads or runs (skill text, references, agents, hooks,
+manifests or a script a skill calls), such as only tests, evals,
+DESIGN.md, script/, docs or CLAUDE.md. Levels follow semver: patch for a
+fix or wording, minor for a new skill, agent, or rule an agent would
+apply differently, major for a change that breaks how a skill is
+invoked.
 
 ## ENDING A SESSION
 
