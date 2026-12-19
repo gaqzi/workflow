@@ -1525,6 +1525,31 @@ work with agents the way they work with humans, so a new hire's
 orientation is the model (Counting House, wf-gfz). The enabling sentence
 names no target and no individual agent. (wf-b6o)
 
+**Each worker thread has a status record, written by majordomo.**
+Majordomo loads bjornstack:work-status by name at each worker spawn and
+hand-off and runs write-record; the worker writes none, and a scout gets
+none (a scout is one lookup, not a thread). The format is bjornstack's,
+so SKILL.md names only the field values majordomo chooses. One dir per
+session, `.dispatch/majordomo-<session id>`, over one dir per thread:
+fewer dirs for Docket to glob. It is named after the id current at the
+write, and its records are cleared at a session hand-off
+(references/findings-and-handoff.md), over a first id kept after a
+/clear: the hand-off already carries what is in flight, and a session
+that dies without one shows as stopped through the listing's session
+check. The dir holds no ledger.md, so dispatch-status lists no thread as
+a dispatch. Unit id: the bead id, else `worker-<slug>`, over a counter,
+because a slug needs no memory of earlier ids; a colliding slug in the
+session's own dir refreshes that record, the same thread. The slug is
+cut to 40 characters so the record's path and the listing's line stay
+short (owner approved, 2026-12-18). mode is `in-session`, the
+interface's only value that fits a worker. The step is the spawn's Agent
+description, already written and one line. A writer exit 1 or 2 gets one
+Note: line and the thread goes on, as bjornstack's dispatch does. The
+session-id lookup is among majordomo's own commands because everything
+else goes to a scout (owner approved, 2026-12-18). The hand-off clearing
+sits in findings-and-handoff.md because SKILL.md sends hand-off drafting
+there (owner approved, 2026-12-18). (wf-fy66.1)
+
 ### Alternatives considered
 
 - Forking for context-heavy threads, and an index of every installed
