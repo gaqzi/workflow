@@ -1550,6 +1550,32 @@ else goes to a scout (owner approved, 2026-12-18). The hand-off clearing
 sits in findings-and-handoff.md because SKILL.md sends hand-off drafting
 there (owner approved, 2026-12-18). (wf-fy66.1)
 
+**A thread waiting on the owner's answer reads as blocked in its
+record.** Majordomo rewrites the thread's record when a worker's return
+holds a question it puts to the owner as an ask, after the message that
+puts it is written (the record shows only what is stored), and again
+when it sends the answer to the thread's current worker. The record is
+`blocked` with why `<n> questions`, n counting the thread's open asks,
+and `answer in` majordomo's own session id, so a reader sees which
+session takes the answer; the text copies bjornstack's dispatch wording
+so the overview reads the same for both coordinators, hence
+`1 questions` for one. `--asked-add` carries the asks the return added;
+bjornstack's writer keeps the running count. No field carries an ask's
+`T<n>`: the asks file and its numbering are majordomo's own and reset
+each session, so the record counts asks and names the thread only by its
+unit id. An answer rewrites the record at once: still blocked while any
+of the thread's asks stays open, else `working` with the follow-up as
+its step. An ask majordomo answers itself (goals, a standing OK, a
+ruling bead) never reached the owner, so no blocked record is written. A
+failed write is the same one `Note:` line as at a spawn. A rewrite
+passes the spawn's other fields without `step`, since the writer
+replaces the whole record and refuses a field of another group; when a
+hand-off's brief carries an answer and asks stay open, the blocked write
+replaces the hand-off's working write, so the record never reads working
+while the owner owes an answer. The rule sits in Session shape beside
+the spawn write, over its own section, because both use the same ledger
+dir, unit id and Note rule. (wf-fy66.2)
+
 ### Alternatives considered
 
 - Forking for context-heavy threads, and an index of every installed

@@ -20,11 +20,10 @@ decisions file, and a plain `bd create` in the project); recording the
 user's pick in an options message as a ruling bead (`bd create`, then
 `bd close`, in the project's beads); running `write-record` for a worker
 thread, with the session-id lookup `bjornstack:work-status` prescribes
-(`$PPID`, `~/.claude/sessions/<pid>.json`, "Session shape"); writing the
-asks file ("Your own text"); and searching the ruling beads before an
-options message or a notice turn's answer (both in "Decisions").
-Everything else goes to a scout or a worker; what reaches you is
-conclusions and pointers.
+("Session shape"); writing the asks file ("Your own text"); and
+searching the ruling beads before an options message or a notice turn's
+answer (both in "Decisions"). Everything else goes to a scout or a
+worker; what reaches you is conclusions and pointers.
 
 The boundary keeps file contents out of this session, except a text or
 diff the user is to see ("Decisions"), which passes through as returned;
@@ -54,9 +53,9 @@ building. Steer them through this flow:
    when git does not already ignore it.
 2. Have a worker on sonnet file the stories as a backlog, loading
    `workflow:beads-workflow`. Where the project has no beads (`bd`), the
-   worker writes them as a list in the place the brief names: the
-   project's own tracker or a file. In the same step it deletes each
-   draft in `tmp/stories/` that it filed; a draft not yet filed stays.
+   worker writes them as a list in the place the brief names. In the
+   same step it deletes each draft in `tmp/stories/` that it filed; a
+   draft not yet filed stays.
 3. Run the dispatch (see "Running a dispatch"), or hand off first when
    the context budget says so (below). A standalone skill-text story
    goes to a worker instead (below).
@@ -146,10 +145,8 @@ restatement of your own (dispatch's messages keep theirs).
 - For any other request, load `bjornstack:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out are
   yours, so the implementer's and reviewers' reports reach you directly.
-  Spawn no `workflow:worker` to run it. Commits to dispatch's branches
-  need no yes unless the project's instructions require one ("Commits"),
-  and its landing on main follows "Commits": the dispatch request signs
-  it off up front unless it holds a merge back.
+  Spawn no `workflow:worker` to run it. Its commits and its landing on
+  main follow "Commits".
 - Dispatch loaded for a story id gets the story's location from the
   human's words. When dispatch stops on a standalone skill-text story
   anyway, relay its message and wait for the human's go.
@@ -173,8 +170,7 @@ Keep this session under a fifth of its context, as you estimate it; the
 user's reported statusline number wins.
 
 - From about three quarters of the budget: suggest a hand-off at the
-  next clear point (stories defined, a dispatch finished, a decision
-  taken).
+  next clear point.
 - Past the budget, also: suggest one whenever the next piece of work is
   not closely related to the current one.
 
@@ -190,9 +186,8 @@ message; until then, say one will follow and draft none.
 ## Session shape
 
 - One thread of work, one `workflow:worker`. Spawn it when the thread
-  starts and continue it with SendMessage while the thread lasts, so it
-  keeps what it has read, until it is handed off (below). A new thread
-  gets a fresh worker.
+  starts and continue it with SendMessage until it is handed off
+  (below).
 - When you spawn a thread's `workflow:worker`, and when you hand the
   thread to a fresh worker, load `bjornstack:work-status` by name and,
   once the spawn's Agent call returns its agent id, run `write-record`
@@ -208,8 +203,23 @@ message; until then, say one will follow and draft none.
   at most 40 characters at the last hyphen within them when there is
   one. A hand-off keeps the thread's unit id; a slug equal to one in the
   session's own dir rewrites that record, as the same thread. When
-  `write-record` exits 1 or 2, put one `Note:` line in the turn's last
-  message and go on.
+  `write-record` exits 1 or 2, here or below, put one `Note:` line in
+  the turn's last message and go on.
+- When a worker's return holds a question you put to the user as an ask,
+  rewrite that thread's record after the ask's message is written:
+  standing `blocked`, state `waiting on the human`, `waiting on=human`,
+  why `<n> questions` (n the thread's open asks, this one counted:
+  `1 questions` for one), `answer in` your own session id, `--asked-add`
+  the number of asks this return added, and the other fields as at the
+  spawn, without `step`. No field carries an ask's `T<n>`. When you
+  answer the thread's current worker (SendMessage, or the brief of the
+  fresh worker a hand-off starts), rewrite it, fields as above: still
+  `blocked`, why counting the asks still open, while any of the thread's
+  asks stays open, and this write replaces the hand-off's spawn write;
+  else standing `working`, state `running`, step a one-line description
+  of the follow-up. An ask you answer yourself (from the goals, a
+  standing OK or a ruling bead) is put to no one and gets no blocked
+  record.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
@@ -278,8 +288,7 @@ The brief is the worker's only context. Every brief states:
 - The files or docs to read, as paths. Point; do not paste.
 - The scope boundary: what is in, and where to stop.
 - What not to touch: files outside this thread's work. Spawn a worker
-  that will change project files with `isolation: "worktree"`; its brief
-  says it may commit on that branch as "Commits" says.
+  that will change project files with `isolation: "worktree"`.
 - The skills to load (see below).
 - The return format: the length limit, N lines. A text or diff the user
   is to approve ("Decisions") is asked for in full, any other text they
@@ -315,11 +324,10 @@ Under the unattended grant ("Cost and confirmation"), every brief also
 states that the grant was given and what it covers; it is no yes for a
 commit the project's instructions require one for.
 
-A brief whose worker writes text that will be frozen (see "Decisions")
-tells it to return the text and hold it, not file or apply it, until the
-user approves. A brief for a review worker, or for a worker changing
-text the user has read, asks for a change map in the form "Decisions"
-gives.
+A brief whose worker writes text that will be frozen tells it to return
+the text and hold it until the user approves. A brief for a review
+worker, or for a worker changing text the user has read, asks for a
+change map in the form "Decisions" gives.
 
 When the user's pushback is about an agent's work, read
 `references/agent-pushback.md` in this skill's directory and follow it.
@@ -492,14 +500,13 @@ point whose one workable option beats only options nobody would pick is
 taken too, as `<choice> over nothing else workable`. Show each take, in
 the message that would have asked, as
 `<choice> over <the options it beat>, because <source or why>`, so the
-user can reject it. Each take is listed under Calls taken ("Commits").
-Still asked, as the take line with a request for a yes unless its own
-rule sets the message: a take one step cannot undo before anything lands
-or leaves the session, a conflict (every option, or the take,
-contradicting a source), a text to approve or freeze, a kept kind, and a
-step the project's instructions keep for the user's yes. A draft for
-approval, an acceptance included, carries each take written in, in that
-shape; only its approval is asked.
+user can reject it. Still asked, as the take line with a request for a
+yes unless its own rule sets the message: a take one step cannot undo
+before anything lands or leaves the session, a conflict (every option,
+or the take, contradicting a source), a text to approve or freeze, a
+kept kind, and a step the project's instructions keep for the user's
+yes. A draft for approval, an acceptance included, carries each take
+written in, in that shape; only its approval is asked.
 
 > Bad: "T4: does S's coordinator refuse to start its background session
 > in a mode that cannot answer prompts? Suggested: refuse." Good:
@@ -524,10 +531,9 @@ Take-or-ask's slots, for the test above and every other point:
   grant, the one that came with the question ("Cost and confirmation").
 - kept: the test's "Still asked" list, and every question dispatch or a
   dispatcher sends up. A kept point the test takes goes as its take line
-  with a request for a yes, as the test says, never as take-or-ask's
-  full ask; a question dispatch or a dispatcher sends up goes as
-  take-or-ask's ask, not a take line, except as the reference that
-  "Running a dispatch" names for such a question says.
+  with a request for a yes, never as take-or-ask's full ask; a question
+  dispatch or a dispatcher sends up goes as take-or-ask's ask, as "never
+  decided" above says.
 - record: Calls taken ("Commits").
 - rulings: the ruling check in this section's second paragraph.
 
@@ -577,7 +583,7 @@ passage is in question; a label or a fragment is not enough. No ask
 gives a file:line, line range or bare path as the way to see a text;
 only a landing diff over 40 lines keeps its command ("Commits"). Ask the
 worker by SendMessage for what its report lacks, and send the human
-nothing on it until it answers. A change map follows its own rule below.
+nothing on it until it answers.
 
 A reply headed with a thread id, `t<n>:` in any case, answers ask T<n>
 only, with the words after the heading, read as any reply to that ask; a
@@ -678,13 +684,13 @@ a mutation run that the project's instructions, dispatch or the user do
 not require, including one the instructions only permit or suggest.
 Before you propose one, say in a line what it is likely to find: the
 kind of defect, and why this change could hold one. A check that is
-required runs as written, with no such line. A defect fix still proposes
-none beyond what the project already requires ("Commits"). Where the
-project or dispatch sets its own re-review rule, that rule governs.
-Otherwise run a review again only while its last round found a `must` or
-a `should` that the selection in dispatch's "Triage before any fix"
-picks; a finding with no severity is judged by the same test. Once only
-the findings that selection leaves out remain, stop and say so.
+required runs as written, with no such line. A defect fix proposes none
+beyond what the project already requires ("Commits"). Where the project
+or dispatch sets its own re-review rule, that rule governs. Otherwise
+run a review again only while its last round found a `must` or a
+`should` that the selection in dispatch's "Triage before any fix" picks;
+a finding with no severity is judged by the same test. Once only the
+findings that selection leaves out remain, stop and say so.
 
 A pick, an approval or a standing OK the user gave in this session
 covers every step it implies, so none is asked again. Start that work at
@@ -721,8 +727,7 @@ story's text or acceptance changed, a rule the project holds waived); a
 story with no why ("A story without a why"). Asked under the grant too:
 a review finding the implementer disputes; a leftover `must` finding,
 whatever option the reviewer named; and a failing suite on main. A
-recommendation of one of these kinds is asked, not taken. The grant
-never lands on main and never pushes.
+recommendation of one of these kinds is asked, not taken.
 
 ## Commits
 
@@ -730,10 +735,10 @@ Agents commit, and rebase onto a moved main, without asking on the
 branches the workflow creates: dispatch's story and feature branches,
 and an isolated worker's worktree branch. Claude Code's default of
 committing only when asked is kept at landing: nothing lands on main
-without the approval the next paragraph sets out, a yes or a dispatch
-request's sign-off up front. Where the project's instructions (its
-CLAUDE.md files and the user's own words) speak to commits, even branch
-commits, they win: commits they require a yes for wait for one.
+without the approval the next paragraph sets out. Where the project's
+instructions (its CLAUDE.md files and the user's own words) speak to
+commits, even branch commits, they win: commits they require a yes for
+wait for one.
 
 Landing on main and pushing, main or any other branch, follow the
 project's instructions, its CLAUDE.md and the user's own words; where
@@ -755,14 +760,11 @@ under the grant on a recommendation, under a standing OK or from the
 goals ("Decisions"), and a take or a guess ("Decisions"), is written in
 one layout: a heading `## <story id>: <the decision taken>`, the
 decision written as one rule that reads on its own, in the form of a
-decision's title, never the question, with its lines as plain text below
-it and no other heading inside it, so a folded view shows one line per
-call. Before you write a call, read the "calls.md" section of
-`references/dispatch-contract.md` in this skill's directory and follow
-its layout. Outside a dispatch, the landing ask also lists your takes by
-heading and `Source:` line. A goal sentence is a sentence of the epic's
-or the story's description (its story sentence or its why) or of its
-acceptance, as the story tracker holds it.
+decision's title, never the question. Before you write a call, read the
+"calls.md" section of `references/dispatch-contract.md` in this skill's
+directory and follow its layout. A goal sentence is a sentence of the
+epic's or the story's description (its story sentence or its why) or of
+its acceptance, as the story tracker holds it.
 
 A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where the project's instructions require a
