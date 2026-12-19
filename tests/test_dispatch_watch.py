@@ -203,6 +203,18 @@ def test_parse_address_reads_the_exit_and_message(code, stderr, want):
             ("landed", None),
             id="the epic's line is picked out of several",
         ),
+        pytest.param(
+            "E",
+            ["E running E.1 questions:0 dispatcher:in-session"],
+            "in-session",
+            id="a line ending dispatcher:in-session has no dispatcher",
+        ),
+        pytest.param(
+            "E",
+            ["E waiting-on-the-human questions:1 dispatcher:in-session"],
+            "in-session",
+            id="an in-session line with no story has no dispatcher",
+        ),
     ],
 )
 def test_find_entry_picks_the_epics_line_from_the_listing(epic, lines, want):
@@ -287,6 +299,21 @@ def test_stop_line_names_the_state_the_dispatcher_stopped_in(entry, want):
             {"address": "stopped", "entry": None, "seen": True},
             ("E: dispatch closed out, watch ended", 0),
             id="a closed out dispatch is not a stop",
+        ),
+        pytest.param(
+            {"entry": "in-session"},
+            ("E: not run by a dispatcher", 2),
+            id="an in-session dispatch is refused with exit 2",
+        ),
+        pytest.param(
+            {"address": "stopped", "entry": "in-session"},
+            ("E: not run by a dispatcher", 2),
+            id="an in-session dispatch is refused before the stopped check",
+        ),
+        pytest.param(
+            {"entry": "in-session", "seen": True},
+            ("E: not run by a dispatcher", 2),
+            id="an in-session dispatch is refused even when seen before",
         ),
         pytest.param(
             {"address": "stopped"},

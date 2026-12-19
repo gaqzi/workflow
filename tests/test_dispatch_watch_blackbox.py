@@ -34,6 +34,7 @@ import pytest
 from dispatch_status_harness import (
     agents_listing,
     git,
+    record_file,
     status_file,
     transcript,
     write_ledger,
@@ -329,6 +330,42 @@ def test_a_quiet_dispatcher_stays_unreported_while_the_ping_window_is_open(watch
     assert watch.start(
         *WATCH_E, "--after-ping", "10", "--started", "17:00"
     ).quiet_after(3) == (True, "")
+
+
+def feature_ledger(watch, unit, text):
+    write_ledger(watch.root / f".dispatch/{unit}-feed", records={unit: text})
+
+
+def test_a_dispatch_whose_record_is_rewritten_as_landed_has_closed_out(watch):
+    feature_ledger(
+        watch,
+        "wf-x",
+        record_file("wf-x", "aaaa0001", "working", "running", step="wf-x.2"),
+    )
+    watch.start("wf-x", "aaaa0001", "--every", "0.05").wait_for_calls(3)
+
+    record = watch.root / ".dispatch/wf-x-feed/work-status/wf-x"
+    staged = record.with_suffix(".tmp")
+    staged.write_text(record_file("wf-x", "aaaa0001", "landed", "landed"))
+    os.replace(staged, record)
+
+    assert watch.result() == (0, "wf-x: dispatch closed out, watch ended\n", "")
+
+
+def test_an_in_session_dispatch_is_refused_on_standard_output(watch):
+    feature_ledger(
+        watch,
+        "wf-y",
+        record_file(
+            "wf-y", "77aa88bb", "working", "running", step="wf-y.1", mode="in-session"
+        ),
+    )
+
+    assert watch.start("wf-y", "77aa88bb", "--every", "0.05").result() == (
+        2,
+        "wf-y: not run by a dispatcher\n",
+        "",
+    )
 
 
 @pytest.mark.parametrize(

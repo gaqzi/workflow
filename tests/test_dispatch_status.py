@@ -572,6 +572,7 @@ def test_show_lines_of_an_epic_in_a_worktree():
     assert ds.show_lines(dispatch_b(), branches, ACTIVITY) == [
         "state: waiting on the human",
         "session: bbbb0002",
+        "mode: none",
         ACTIVITY,
         "branch: worktree-B-beta",
         "worktree: /repo/.claude/worktrees/B-beta",
@@ -583,6 +584,7 @@ def test_show_lines_of_a_ledger_at_the_project_root_say_unknown():
     assert ds.show_lines(dispatch(), {}, ACTIVITY) == [
         "state: running",
         "session: aaaa0001",
+        "mode: none",
         ACTIVITY,
         "branch: unknown",
         "worktree: unknown",
@@ -596,9 +598,9 @@ def test_show_lines_of_a_status_with_no_session_say_none():
     assert ds.show_lines(entry, {}, ACTIVITY)[1] == "session: none"
 
 
-def test_show_lines_puts_the_activity_line_right_after_the_session_line():
-    assert ds.show_lines(dispatch(), {}, "activity: unknown")[1:3] == [
-        "session: aaaa0001",
+def test_show_lines_puts_the_activity_line_right_after_the_mode_line():
+    assert ds.show_lines(dispatch(), {}, "activity: unknown")[2:4] == [
+        "mode: none",
         "activity: unknown",
     ]
 
@@ -613,6 +615,7 @@ def test_show_text_puts_the_questions_verbatim_after_the_lines():
     assert ds.show_text(dispatch_b(), branches, ACTIVITY) == (
         "state: waiting on the human\n"
         "session: bbbb0002\n"
+        "mode: none\n"
         f"{ACTIVITY}\n"
         "branch: worktree-B-beta\n"
         "worktree: /repo/.claude/worktrees/B-beta\n"
@@ -625,6 +628,7 @@ def test_show_text_without_a_questions_file_ends_after_the_lines():
     assert ds.show_text(dispatch(), {}, ACTIVITY) == (
         "state: running\n"
         "session: aaaa0001\n"
+        "mode: none\n"
         f"{ACTIVITY}\n"
         "branch: unknown\n"
         "worktree: unknown\n"
@@ -1598,7 +1602,12 @@ def test_a_blocked_record_lists_waiting_with_its_questions_and_no_step():
 def test_show_lines_of_a_dispatch_with_a_record_and_no_status_take_state_and_session():
     lines = ds.show_lines(wf_x(), {}, ACTIVITY)
 
-    assert lines[:3] == ["state: running", "session: 3f2a9c1e", ACTIVITY]
+    assert lines[:4] == [
+        "state: running",
+        "session: 3f2a9c1e",
+        "mode: dispatcher",
+        ACTIVITY,
+    ]
 
 
 def test_activity_of_a_dispatch_with_a_record_and_no_status_is_moving_not_unknown():
@@ -1663,4 +1672,70 @@ def test_unsafe_ids_refuses_an_unsafe_branch_of_the_worktree_of_a_record():
 
     assert ds.unsafe_ids([entry], {entry["worktree"]: "x$(id)"}) == [
         f"{WFX_LEDGER}: unsafe branch 'x$(id)'"
+    ]
+
+
+# landed and in-session records
+
+LANDED_RECORD = {key: value for key, value in record().items() if key != "step"} | {
+    "standing": "landed",
+    "state": "landed",
+    "main at": "4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a",
+}
+
+
+def test_a_dispatch_whose_record_is_landed_is_left_out_of_the_listing():
+    assert ds.listed_dispatches([wf_x(record=LANDED_RECORD), dispatch()]) == [
+        dispatch()
+    ]
+
+
+def test_a_dispatch_whose_record_is_working_stays_in_the_listing():
+    assert ds.listed_dispatches([wf_x()]) == [wf_x()]
+
+
+def test_a_dispatch_with_a_record_in_session_lists_dispatcher_in_session():
+    in_session = record(
+        mode="in-session", session="77aa88bb", step="wf-y.1", unit="wf-y"
+    )
+    effective = ds.effective_status(in_session, None)
+
+    assert (
+        ds.list_line(
+            wf_x(record=in_session, status=effective),
+            listing(agent_entry(sessionId="77aa88bb")),
+            SOCKETS,
+        )
+        == "wf-y running wf-y.1 questions:0 dispatcher:in-session"
+    )
+
+
+def test_an_in_session_dispatch_is_not_looked_up_as_alive_or_stopped():
+    in_session = record(mode="in-session")
+
+    assert (
+        ds.list_line(wf_x(record=in_session), listing(), set())
+        == "wf-x running wf-x.2 questions:0 dispatcher:in-session"
+    )
+
+
+def test_show_lines_print_the_mode_of_the_record_right_after_the_session_line():
+    assert ds.show_lines(wf_x(), {}, ACTIVITY)[1:4] == [
+        "session: 3f2a9c1e",
+        "mode: dispatcher",
+        ACTIVITY,
+    ]
+
+
+def test_show_lines_print_an_in_session_mode():
+    assert ds.show_lines(wf_x(record=record(mode="in-session")), {}, ACTIVITY)[2] == (
+        "mode: in-session"
+    )
+
+
+def test_show_lines_of_a_dispatch_with_no_feature_record_say_mode_none():
+    assert ds.show_lines(dispatch(), {}, ACTIVITY)[1:4] == [
+        "session: aaaa0001",
+        "mode: none",
+        ACTIVITY,
     ]

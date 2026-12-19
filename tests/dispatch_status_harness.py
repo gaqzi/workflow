@@ -70,17 +70,19 @@ def record_file(
     why="1 questions",
     answer_in="77aa88bb",
     extra=(),
+    mode="dispatcher",
+    main_at="4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a",
 ):
     """The text of a version 1 work-status record of a dispatcher.
 
     A working record carries a step; a blocked one carries waiting on, why and
-    answer in. `extra` lines go at the end.
+    answer in; a landed one carries `main at`. `extra` lines go at the end.
     """
     lines = [
         "version: 1",
         f"unit: {unit}",
         f"title: Feature {unit}",
-        "mode: dispatcher",
+        f"mode: {mode}",
         "project: /project",
         f"session: {session}",
         "session pid: 4242",
@@ -96,6 +98,8 @@ def record_file(
             f"why: {why}",
             f"answer in: {answer_in}",
         ]
+    if standing == "landed":
+        lines.append(f"main at: {main_at}")
     return "\n".join([*lines, *extra]) + "\n"
 
 

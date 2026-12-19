@@ -30,7 +30,12 @@ In the list, `dispatcher:alive` means the session has a listed pid and a
 `<pid>.sock` file sits in the socket dir; a crash that leaves a pid listed but
 removes the socket file reads as stopped. A missing socket dir means no sockets.
 
-`show <epic>` also prints `activity: <HH:MM> moving|quiet` after the session:
+A record whose standing is landed is left out of the list; `show` still prints
+it. A record whose mode is in-session ends its list line with
+`dispatcher:in-session` (no dispatcher to look up).
+
+`show <epic>` prints `mode: <mode>` from the record (`none` with no record)
+after the session: line, and also prints `activity: <HH:MM> moving|quiet` after the session:
 line, or `activity: unknown`. A quiet dispatcher whose status holds a
 `long command until: <HH:MM> <command>` line reads `activity: <HH:MM> long
 command until <HH:MM>` when the ledger's `long-commands` file has a line
@@ -148,6 +153,21 @@ def epic_of(entry):
     return entry["status"].get("epic", entry["dir"])
 
 
+def record_mode(entry):
+    """The mode the entry's feature record names, or "none" with no record."""
+    record = entry.get("record")
+    return record["mode"] if record else "none"
+
+
+def listed_dispatches(entries):
+    """The entries the listing shows: those whose record has not landed."""
+    return [
+        entry
+        for entry in entries
+        if not (entry.get("record") and entry["record"].get("standing") == "landed")
+    ]
+
+
 def list_line(entry, agents, socket_files):
     status = entry["status"]
     if status is None:
@@ -156,6 +176,9 @@ def list_line(entry, agents, socket_files):
     if "story" in status:
         parts.append(status["story"])
     parts.append(f"questions:{count_questions(entry['questions'] or '')}")
+    if record_mode(entry) == "in-session":
+        parts.append("dispatcher:in-session")
+        return " ".join(parts)
     alive = is_alive(status.get("session"), agents, socket_files)
     parts.append(f"dispatcher:{'alive' if alive else 'stopped'}")
     return " ".join(parts)
@@ -310,6 +333,7 @@ def show_lines(entry, branches, activity):
     return [
         f"state: {status['state'] if status else 'no-status'}",
         f"session: {(status or {}).get('session', 'none')}",
+        f"mode: {record_mode(entry)}",
         activity,
         f"branch: {branches.get(worktree, 'unknown') if worktree else 'unknown'}",
         f"worktree: {worktree or 'unknown'}",
@@ -562,7 +586,7 @@ def main(argv):
         if listing_is_blind(agents):
             fail(BLIND_MESSAGE)
         socket_files = list_socket_files()
-        for entry in sort_dispatches(entries):
+        for entry in sort_dispatches(listed_dispatches(entries)):
             print(list_line(entry, agents, socket_files))
     elif argv[0] == "show" and len(argv) == 2:
         found = find_dispatches(argv[1], entries)

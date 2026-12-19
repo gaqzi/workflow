@@ -178,6 +178,7 @@ def test_show_gives_one_epic_in_full_with_its_questions(tmp_path, repo):
         (
             "state: waiting on the human\n"
             "session: bbbb0002\n"
+            "mode: none\n"
             "activity: unknown\n"
             "branch: worktree-B-beta\n"
             f"worktree: {worktree.resolve()}\n"
@@ -808,9 +809,14 @@ def test_show_takes_state_and_session_and_a_moving_activity_from_the_record(
 
     code, stdout, _ = feature_status(tmp_path, feature_repo, ["show", "wf-x"])
 
-    assert (code, stdout.splitlines()[:3]) == (
+    assert (code, stdout.splitlines()[:4]) == (
         0,
-        ["state: running", f"session: {FEATURE_SESSION}", "activity: 16:41 moving"],
+        [
+            "state: running",
+            f"session: {FEATURE_SESSION}",
+            "mode: dispatcher",
+            "activity: 16:41 moving",
+        ],
     )
 
 
@@ -860,4 +866,49 @@ def test_a_record_with_an_unsafe_unit_or_session_is_refused_with_nothing_printed
         1,
         "",
         [f"{ledger.resolve()}: unsafe {field} {value!r}"],
+    )
+
+
+# landed and in-session records
+
+LANDED = record_file("wf-x", FEATURE_SESSION, "landed", "landed")
+
+
+def test_a_landed_epic_is_left_out_of_the_listing(tmp_path, feature_repo):
+    write_ledger(feature_ledger(feature_repo), records={"wf-x": LANDED})
+
+    assert feature_status(tmp_path, feature_repo) == (0, "", "")
+
+
+def test_show_of_a_landed_epic_still_prints_it_with_its_mode(tmp_path, feature_repo):
+    write_ledger(feature_ledger(feature_repo), records={"wf-x": LANDED})
+
+    code, stdout, _ = feature_status(tmp_path, feature_repo, ["show", "wf-x"])
+
+    assert (code, stdout.splitlines()[:3]) == (
+        0,
+        ["state: landed", f"session: {FEATURE_SESSION}", "mode: dispatcher"],
+    )
+
+
+def test_an_in_session_dispatch_lists_with_no_dispatcher(tmp_path, repo):
+    write_ledger(
+        repo / ".dispatch/wf-y-fix",
+        records={
+            "wf-y": record_file(
+                "wf-y",
+                "77aa88bb",
+                "working",
+                "running",
+                step="wf-y.1",
+                mode="in-session",
+            )
+        },
+    )
+
+    code, stdout, _ = run_script(tmp_path, repo)
+
+    assert code == 0
+    assert (
+        "wf-y running wf-y.1 questions:0 dispatcher:in-session" in stdout.splitlines()
     )

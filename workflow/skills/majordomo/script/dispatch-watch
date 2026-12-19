@@ -21,6 +21,10 @@ prints exactly one line, then exits:
   exit 2  dispatch-status failed ("<epic>: dispatch-status failed: <message>"),
           or the arguments are bad (one usage line)
 
+An epic whose list line ends dispatcher:in-session is not run by a dispatcher:
+the watch prints "<epic>: not run by a dispatcher" and exits 2, before any
+stopped check.
+
 A stopped dispatcher is one whose session has no listed pid or no socket.
 While the dispatcher is alive and running, each poll also runs
 `dispatch-status show <epic>` and reads its `activity:` line. Quiet counts only
@@ -65,6 +69,8 @@ def find_entry(epic, lines):
         tokens = line.split()
         if not tokens:
             continue
+        if tokens[0] == epic and tokens[-1] == "dispatcher:in-session":
+            return "in-session"
         if tokens[0] == epic:
             state = tokens[1].replace("-", " ")
             has_story = len(tokens) > 2 and not tokens[2].startswith("questions:")
@@ -119,6 +125,8 @@ def step(
     """One poll's decision: (line, exit code, seen); no line means keep polling."""
     if isinstance(address, tuple):
         return f"{epic}: dispatch-status failed: {address[1]}", 2, seen
+    if entry == "in-session":
+        return f"{epic}: not run by a dispatcher", 2, seen
     if entry is None and seen:
         return f"{epic}: dispatch closed out, watch ended", 0, seen
     if address == "stopped":
