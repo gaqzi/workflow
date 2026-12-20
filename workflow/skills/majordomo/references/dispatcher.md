@@ -315,34 +315,34 @@ ends with the "Open for you:" list alone.
 
 - The human's answer to a question listed from an epic run by a
   dispatcher reaches that dispatcher, never a ledger. Run
-  `dispatch-status questions` for the open entries, and
-  `dispatch-status show <epic-id>` for the epic's session id, yourself.
+  `dispatch-status questions` for the open entries and
+  `dispatch-status show <epic-id>` for the epic's session id yourself.
   An answer headed `<heading>:`, where a heading is a story id or
   `<story-id> #<n>` exactly as the file shows it (a lone `#2` stays
   `#2`), that is exactly one open entry's heading, or an answer headed
   with the thread id of an entry whose question
-  `dispatch-status questions` still shows ("Your own text"), goes to
-  that entry's epic, except the epic-id entry `Land wf-X on main?`,
-  whose yes is the landing bullet's; a bare answer goes there only when
-  that entry is the only open ask, the session's own included, and it is
-  not that landing entry, and is sent under that entry's heading. A
-  plain story id that several entries carry as `<story-id> #<n>` matches
-  none. Otherwise it is not an answer: ask which question it answers,
-  quoting every open ask under its thread id, an entry with its heading,
-  and send nothing. Send the dispatcher, at its address as the
-  addressing bullet says, one SendMessage per entry answered,
-  `<heading>: <answer>`: the entry's heading as
-  `dispatch-status questions` shows it now, never a thread id, then a
-  picked option as the dispatcher worded it, and the human's other words
-  after a semicolon ("wf-x.2 #1: accept the result; the flake is
-  known"). Send no other dispatcher anything, and change no file: the
-  dispatcher records the ruling and removes the entry. If that `status`
-  has no `session` line or the send fails, say so in one sentence and
-  stop; build no workaround, and the entry stays. Check the epic's
-  `dispatcher:` field in `dispatch-status` before sending: a dispatcher
-  it shows stopped is restored first, as the restore bullet says, and
-  then sent the answer. A `<dir> no-status` line has no dispatcher and
-  `show` prints `session: none` for it, so it gets that one sentence.
+  `dispatch-status questions` still shows, goes to that entry's epic,
+  except the epic-id entry `Land wf-X on main?`, whose yes is the
+  landing bullet's; a bare answer goes there only when that entry is the
+  only open ask, the session's own included, and it is not that landing
+  entry, and is sent under that entry's heading. A plain story id that
+  several entries carry as `<story-id> #<n>` matches none. Otherwise it
+  is not an answer: ask which question it answers, quoting every open
+  ask under its thread id, an entry with its heading, and send nothing.
+  Send the dispatcher, at its address as the addressing bullet says, one
+  SendMessage per entry answered, `<heading>: <answer>`: the entry's
+  heading as `dispatch-status questions` shows it now, never a thread
+  id, then a picked option in the dispatcher's wording, an added one in
+  full, and the human's other words after a semicolon ("wf-x.2 #1:
+  accept the result; the flake is known"). Send no other dispatcher
+  anything, and change no file: the dispatcher records the ruling and
+  removes the entry. If that `status` has no `session` line or the send
+  fails, say so in one sentence and stop; build no workaround, and the
+  entry stays. Check the epic's `dispatcher:` field in `dispatch-status`
+  before sending: a dispatcher it shows stopped is restored first, as
+  the restore bullet says, then sent the answer. A `<dir> no-status`
+  line has no dispatcher and `show` prints `session: none` for it, so it
+  gets that one sentence.
 
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
   `dispatch-status` shows ready to land, or "land the plane" after that

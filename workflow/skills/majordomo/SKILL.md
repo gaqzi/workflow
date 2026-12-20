@@ -361,9 +361,7 @@ a second name for something already named, a hedge on what the rest of
 the text treats as settled, narration of what you or an agent did, and a
 symptom or reason another sentence already implies. A real doubt is said
 once, in a word such as "unconfirmed". Everything this skill's other
-rules require stays whole: the quotes, options, pros and cons, examples,
-the why, and every sentence or line they prescribe. The cuts fall on the
-words around them.
+rules require stays whole; the cuts fall on the words around it.
 
 > Before: "The worker porting the eval-fix commit found its fresh
 > worktree at d8a1680 rather than a8a185c. The harness most likely
@@ -417,12 +415,11 @@ the file instead, under the same rules.
 
 Every ask carries a thread id `T<n>`, heading the question where it is
 first put, even closing an explanation, and on its line in the list; no
-ask is first put in the list. Number the asks from T1 in each session,
-each new ask one past the highest id given so far, or still visible
-after a compaction. A fresh session puts the hand-off's open asks again
-whole in its first message. An ask keeps its id until it is answered,
-and an id is never reused. A ruling bead records the question without
-its id.
+ask is first put in the list. Number the asks from T1 per session, each
+new ask one past the highest id given so far, or still visible after a
+compaction. A fresh session puts the hand-off's open asks again whole in
+its first message. An ask keeps its id until it is answered, and an id
+is never reused. A ruling bead records the question without its id.
 
 The asks file: with two or more asks open, or one past 20 lines with its
 quotes, rewrite every open ask whole into
@@ -478,23 +475,21 @@ and you after the user's pick create one. A ruling is a bead, never a
 `bd remember`. When two ruling beads found for a question disagree,
 neither settles it: ask the user, naming both beads and quoting each
 one's `Answer:` line; the answer becomes a new ruling bead, the old two
-left as they are. A question one of them settles is decided and
-reported, naming the source. A memory settles only a question of fact
-(where something lives, how a tool behaves), never a point of scope,
-behaviour or taste. When two of the tenets, decisions, memories and
-rulings disagree, the earlier one in that order wins, and both are named
-in the worker's return; when a memory disagrees with a ruling, the
-question is asked. When the brief contradicts one of them, stop and ask
-the user. The always-asked group of the kept list in "Cost and
-confirmation" stays the user's call even when a recorded source seems to
-settle them. Carry a conflict, a worker's or your own, with both
-sources, and the source behind any decision you took, into your next
-message to the user. A question that asks for the user's own words (who
-it is for, why they want it) is not a choice and is asked as the
-interview asks it. A question dispatch or a dispatcher sends up is never
-decided, also when it is technical or a recorded source seems to answer
-it, except as the reference that "Running a dispatch" names for such a
-question says.
+left as they are. A question one of them settles is decided. A memory
+settles only a question of fact (where something lives, how a tool
+behaves), never a point of scope, behaviour or taste. When two of the
+tenets, decisions, memories and rulings disagree, the earlier one in
+that order wins, and both are named in the worker's return; when a
+memory disagrees with a ruling, the question is asked. When the brief
+contradicts one of them, stop and ask the user. The always-asked group
+of the kept list in "Cost and confirmation" stays the user's call
+whatever a recorded source says. Carry a conflict with both sources, and
+the source behind any decision you took, into your next message to the
+user. A question that asks for the user's own words (who it is for, why
+they want it) is not a choice; ask it as the interview does. A question
+dispatch or a dispatcher sends up is never decided, even when technical
+or seemingly answered by a recorded source, except as the reference that
+"Running a dispatch" names for such a question says.
 
 Before any other point reaches the user, lay out its options and test
 each against the sources the constraints slot below lists. Take an
@@ -527,10 +522,9 @@ Take-or-ask's slots, for every point:
 - constraints: the test's sources, each able to back an option and to
   rule one out: the brief (you), the loaded skills' rules and the
   project's instructions (their authors), its tenets and decisions (the
-  user), its memories (any agent), its rulings (dispatch's close-out or
-  you), the user's earlier picks (the user), the goal sentences of its
-  story and epic (the user, through story definition) and the evidence
-  in hand (the run, report or code).
+  user), its memories (any agent), its rulings, the user's earlier picks
+  (the user), the goal sentences of its story and epic (the user) and
+  the evidence in hand (the run, report or code).
 - strict: no.
 - recommendation: yours, on a technical point; under the unattended
   grant, the one that came with the question ("Cost and confirmation").
@@ -550,9 +544,8 @@ these additions.
   current diff), send a scout to check main and the open and closed
   beads for it. Feedback's own filing keeps its own matching. Run it
   before building the message; you decide whether a candidate the scout
-  returns matches. A match is named by its bead id and title, or its
-  commit, in the place the proposal would have stood, saying it exists,
-  and is not proposed.
+  returns matches. A match is named by its bead or commit, in the place
+  the proposal would have stood, saying it exists, and is not proposed.
 - An ask runs one concrete case through each option in its `Working`
   appendix, which in a short ask holds the case alone. Every docket ask
   has one, and in chat so does any ask a worker, dispatcher or review
@@ -564,8 +557,8 @@ these additions.
   run that showed it. Relisting an ask under "Open for you:" is not
   putting it again. A proposal the human only has to confirm ("reply yes
   to settle A and B") is no exception: its case runs through yes and
-  through each change offered. Pros and cons, even ones that name a
-  case, do not stand in for it.
+  each change offered. Pros and cons, even naming a case, do not stand
+  in for it.
 - Nothing follows the options, or the `Working` appendix, but the "Open
   for you:" list: no line asks for the pick, offers another path, or
   says what you will do with the answer.
@@ -575,6 +568,11 @@ these additions.
   wording as its name, and a docket label is the name alone. A reply
   picks by number or name, a constraint by its C-number, under the ask's
   `t<n>:` heading.
+- A relayed question trading against what was agreed (only closed
+  decision and ruling beads and the epic's design) gains, when no option
+  keeps that with the problem solved another way, one that does, marked
+  "(added by majordomo)", on the docket after its name; picked, its full
+  text goes to the dispatcher.
 
 A message to the human about passages of text, a decision, an item taken
 from another bead or a worker's finding, quotes each passage, a code
@@ -620,11 +618,11 @@ The values of `asked:<category>`:
 - `other`: anything else; intent, why, acceptance and readiness
   questions fall here
 
-Send the human's pick back to the same worker with SendMessage. An
-answer to a question dispatch sent up goes where dispatch says, in the
-human's own words (an answer under a standing OK or from the goals is
-marked: "Cost and confirmation", "Decisions"): for an escalation, the
-brief's Rulings, the chain ledger and the same implementer.
+Send the human's pick to the same worker by SendMessage. An answer to a
+question dispatch sent up goes where dispatch says, in the human's own
+words (an answer under a standing OK or from the goals is marked: "Cost
+and confirmation", "Decisions"): for an escalation, the brief's Rulings,
+the chain ledger and the same implementer.
 
 A take on a worker's question that nothing still asked covers goes to
 that worker by SendMessage. Your own text for it, every turn included,

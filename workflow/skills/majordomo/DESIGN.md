@@ -1252,6 +1252,21 @@ ask continuing a thread says what that thread is about: "this ask came
 to me referencing theme 4 but no context of what that meant". Untested
 by eval.
 
+**A relayed question trading against what was agreed gains an option
+that keeps it (wf-f0az).** When no option keeps what closed decision
+beads, ruling beads or the epic's design agreed with the problem solved
+another way, the session adds one, marked "(added by majordomo)", and a
+pick of it reaches the dispatcher as its full text, since the dispatcher
+has no such option to match a name against (wf-790b). Agreement is read
+from those records, not the session's memory of the chat, because they
+are where it is recorded. A check on a relayed option set, not a rule
+for the session's own asks, since bjornstack:take-or-ask step 2 already
+asks "whether another option keeps that". Forced by the XDG_STATE_HOME
+finding, where the owner "couldn't figure out what option gave me what I
+wanted" (wf-tzig). Why: "Asks reach me without the source text, a
+concrete case or the option of keeping what was agreed, so I can't
+decide them cold and each one costs a round trip."
+
 **An ask on an item taken from another bead, or on a code comment,
 quotes its source (wf-ezie).** The passage rule names an item taken from
 another bead and a code comment, quoted with the whole paragraph or
