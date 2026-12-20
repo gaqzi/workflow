@@ -422,13 +422,19 @@ decision are in beads, there is no hand-off and the closing message says
 "Nothing to hand off", because a hand-off repeating what beads record
 reads as unfinished work (wf-swzv, wf-ea3i: "that handoff, there's
 nothing to do? why make a handoff?"). Checked by one run of wf-ea3i's
-prompt. Untested by eval. While a story of a dispatch chain is in flight
-no hand-off is suggested and the session does not stop for the context
-budget, however far past it, because a hand-off then restarts work the
-user wants finished; that also holds while the story is parked, since
-its implementer can be resumed only from the session that spawned it. A
-story is in flight from its implementer's spawn until it lands on the
-feature branch, and the feature review counts as one, from its
+prompt. Before suggesting a hand-off the session finishes each approved
+landing, push or story field update and gets each unapproved ready
+landing asked and answered first, so the next session does not start on
+quick unfinished work (wf-tfce, wf-llpl: "why restart with unfinished
+work that should be quick to finish?"); only steps that need no new yes
+are finished, as the readiness review narrowed it. Checked by one run of
+wf-llpl's prompt. Untested by eval. While a story of a dispatch chain is
+in flight no hand-off is suggested and the session does not stop for the
+context budget, however far past it, because a hand-off then restarts
+work the user wants finished; that also holds while the story is parked,
+since its implementer can be resumed only from the session that spawned
+it. A story is in flight from its implementer's spawn until it lands on
+the feature branch, and the feature review counts as one, from its
 reviewers' spawn until the feature lands on main; the usage-window pause
 still applies, and a wake-up it set dies with the session, so the fresh
 session's dispatch re-checks pacing and sets its own. At a story

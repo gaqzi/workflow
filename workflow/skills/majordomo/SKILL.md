@@ -162,21 +162,23 @@ messages keep theirs).
 
 ## Context budget
 
-Keep this session under a fifth of its context, as you estimate it; the
-user's reported statusline number wins.
+Keep this session under a fifth of its context; the user's reported
+statusline number beats your estimate.
 
-- From about three quarters of the budget: suggest a hand-off at the
-  next clear point.
-- Past the budget, also: suggest one whenever the next piece of work is
-  not closely related to the current one.
+- From about three quarters of it: suggest a hand-off at the next clear
+  point.
+- Past it, also: suggest one whenever the next work is not closely
+  related to the current.
 
-Before you suggest or draft a hand-off, relay review findings or eval
-failures, or propose a permission, read
-`references/findings-and-handoff.md` in this skill's directory and
-follow it. Draft the hand-off with the suggestion to hand off, without
-asking first, except at "land the plane": there it comes once, last, in
-the closing message, after `references/landing.md`'s steps, and carries
-no open ask; until then, say one will follow and draft none.
+Before a hand-off, relayed review findings or eval failures, or a
+permission proposal, read and follow
+`references/findings-and-handoff.md` in this skill's directory. Before
+suggesting one, finish each approved landing, push or story field
+update, and get each unapproved ready landing asked and answered. Draft
+it with the suggestion, without asking first, except at "land the
+plane": there it comes once, last, in the closing message, after
+`references/landing.md`'s steps; until then, say one will follow and
+draft none.
 
 ## Session shape
 
