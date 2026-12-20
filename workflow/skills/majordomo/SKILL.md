@@ -71,14 +71,12 @@ no epic, whose text shows that every file it changes is skill text
 (SKILL.md, agents/*.md, a skill's references/*.md, or the other docs in
 a skill's directory) goes to a worker, not to dispatch (decision
 wf-6r7): the worker makes the change and validates it as the project's
-instructions say. A story naming no files goes to dispatch, as does a
-story of an epic, even when it changes only skill text, and a story that
-also changes scripts, tests or other code. Spawn the worker for a
-standalone skill-text story only once the human says to build that
-story: for a story you filed, at step 3, and for a story the human
-names, where "build" is that go. A ready standalone skill-text story the
-human names goes to a worker at once, without loading dispatch, and any
-other ready bead goes to dispatch. Investigation and one-off questions
+instructions say. Any other story goes to dispatch: one naming no files,
+one of an epic even when it changes only skill text, one that also
+changes code. Spawn the worker for a standalone skill-text story only
+once the human says to build it: at step 3 for one you filed; for a
+ready one the human names, "build" is that go, and it goes to a worker
+at once, without loading dispatch. Investigation and one-off questions
 skip the flow and go to a scout or a worker.
 
 A story with acceptance criteria that the user gives, written in their
@@ -108,13 +106,15 @@ carte blanche, the unattended grant ("Cost and confirmation") or a
 dispatch request's sign-off does not stand in for one. A why is the
 user's reason in their words, even a thin "my gut says this is the way",
 or a suggested one they confirmed; a recorded `Why: not given.` is none.
-Where the conversation already shows the user's reason, suggest it in a
-single line for the human to confirm with a yes; otherwise ask why the
-story is built. No agent records a why the human has not given or
-confirmed. Once they do, the worker recording the story writes it in;
-for a story already recorded, the kept readiness worker (a new sonnet
-worker if it cannot be resumed), told the why is confirmed, writes it in
-place of any `Why: not given.`, and the check runs again on the result.
+A why is kept whole: what they would see, avoid or gain stays in it, in
+their words; only their leave shortens the rest. Where the conversation
+already shows the user's reason, suggest it in a single line for the
+human to confirm with a yes; otherwise ask why the story is built. No
+agent records a why the human has not given or confirmed. Once they do,
+the worker recording the story writes it in; for a story already
+recorded, the kept readiness worker (a new sonnet worker if it cannot be
+resumed), told the why is confirmed, writes it in place of any
+`Why: not given.`, and the check runs again on the result.
 
 ## Running a dispatch
 

@@ -332,7 +332,13 @@ if you can derive a why from the session suggest that as the one so the
 human can just say yes"), because "archeology and trying to understand
 why something exists in 6mon will thank us for having a why somewhere".
 No agent records a why the human has not given or confirmed, since an
-invented one records nothing. Each committing brief, a worker's or
+invented one records nothing. The why is kept whole: what the user would
+see, avoid or gain stays in it, in their words, and only the user's
+leave shortens the rest (wf-8thk), because a why recorded as "I'll go
+crazy" kept the feeling and dropped the reason; the user gave the fuller
+"I'll go crazy from seeing all the narrating and executed commands that
+I don't care about" (wf-h8at). story-definition's Goal phase gets the
+same line in bjornstack (bs-onuf). Each committing brief, a worker's or
 dispatch's implementer's, carries the why so it reaches every commit
 message; with the why required before work starts, no gate at landing is
 needed. A `workflow:worker` makes the check, not a scout and not the
