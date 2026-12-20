@@ -2,8 +2,7 @@
 
 What majordomo and a dispatcher know of each other: the files a
 dispatcher writes, which majordomo and `dispatch-status` read, and the
-messages between them. A dispatcher is a background session running
-dispatch for one epic. Anything not listed here is the dispatcher's own
+messages between them. Anything not listed here is the dispatcher's own
 and majordomo relies on none of it.
 
 ## Where the files sit
@@ -11,25 +10,26 @@ and majordomo relies on none of it.
 Each dispatch has one ledger directory, `<name>` being the epic id
 followed by a slug:
 
-- `.claude/worktrees/<name>/.dispatch/<name>/`, inside the feature
-  worktree the dispatcher works in, its directory name the same as the
-  worktree's; or
+- `.claude/worktrees/<name>/.dispatch/<name>/`, inside the dispatcher's
+  feature worktree, named as the worktree is; or
 - `.dispatch/<name>/` at the project root, for a dispatch started before
   dispatchers had worktrees.
 
 The directory holds `ledger.md`, and beside it `status`, `questions.md`,
-`calls.md` and `long-commands`, which close-out deletes with the ledger.
-The ledger path is the absolute path of `ledger.md`. Majordomo reads
-`ledger.md` only to find the feature branch when landing and the first
-story not recorded as landed when continuing; its format is otherwise
-the dispatcher's.
+`calls.md`, `long-commands` and `work-status/`; close-out deletes all
+but `work-status/` with the ledger. The ledger path is the absolute path
+of `ledger.md`. Majordomo reads `ledger.md` only to find the feature
+branch when landing and the first story not recorded as landed when
+continuing.
 
 ## status
 
 Rewritten whole on every change, so it never shows a state the chain has
-left. It is absent until the dispatcher's first write; `dispatch-status`
-then shows the directory as `<dir> no-status`. One field per line,
-`<field>: <value>`, in this order:
+left. It is absent until the dispatcher's first write. The feature
+record is the `work-status/` file whose unit id the directory name
+starts with (format: `bjornstack:work-status`); `status` is still read
+for `long command until` and, for a dispatch with no feature record, for
+everything. One field per line, `<field>: <value>`, in this order:
 
 ```
 epic: <epic-id>
@@ -45,7 +45,7 @@ long command until: 14:45 <command>
 - `session`: the dispatcher's own session id, 8 hex characters or a
   UUID; `dispatch-status` refuses any other. Absent until majordomo's
   opening message has arrived.
-- `state`: one of the states below.
+- `state`: one of the six below.
 - `story`: the story in flight; absent when none runs.
 - `questions`: entries in `questions.md`, 0 when it is absent.
 - `written`: the local time the file was written, to the minute.
@@ -54,7 +54,7 @@ long command until: 14:45 <command>
   the start time plus the longest recorded run of that command. Dropped
   at the next write after the command ends.
 
-The six states:
+The states:
 
 - `running`
 - `paused until <time>`; `<date time>` for a week's pause
@@ -66,7 +66,7 @@ The six states:
 
 ## questions.md
 
-Exists only while a question is open. The dispatcher is its only writer.
+Exists only while a question is open; the dispatcher alone writes it.
 One entry per question, in this shape:
 
 ```
@@ -124,9 +124,8 @@ the command. Any other line counts as no recorded run.
 
 ## Messages majordomo sends
 
-Each goes by SendMessage to the dispatcher's address
-(`uds:<socket path>`, from `dispatch-status address <session-id>`),
-except the start prompts. Each is named by its exact first line.
+Each goes by SendMessage to the dispatcher's address, except the start
+prompts. Each is named by its exact first line.
 
 - Start prompt: `/bjornstack:dispatch <epic-id> as dispatcher`.
 - Close-out start prompt, for an epic already landed:

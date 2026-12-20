@@ -747,9 +747,9 @@ front, unless it holds a merge back; then ask when that story or feature
 is done. For an epic run by a dispatcher, a dispatch request does not
 sign off the landing: you fast-forward main (dispatch's Land the feature
 step 5) only on the human's explicit yes, naming the epic or epics,
-given while its `status` reads `ready to land`. Before landing anything
-on main or asking for its approval, and at "land the plane", read
-`references/landing.md` in this skill's directory and follow it.
+given while `dispatch-status` shows it ready to land. Before landing
+anything on main or asking for its approval, and at "land the plane",
+read `references/landing.md` in this skill's directory and follow it.
 
 Calls taken. A call a rule settled (a question that would otherwise go
 to the human, answered by a tenet, decision, memory or ruling; not

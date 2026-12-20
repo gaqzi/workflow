@@ -12,21 +12,19 @@ this shape too, with these last messages. A start turn's is the line
 below sets for a refused start or a failed opening message. Each turn
 below may also end with at most the `Note:` line its own bullet sets
 (for an answer or landing turn, the restore bullet's), and a turn that
-starts a watchdog with the `Note: no watchdog for <epic-id>: <reason>.`
-the watchdog bullet sets. The mode check's message replaces the last
-message of any turn that would start or restore a dispatcher. A status
-answer's is the answer the "where are we?" bullet below sets. An answer
-turn's, one in which the human answers a listed question, is the line
-`<heading>: answer sent to dispatcher-<epic-id>.`, or the question, the
-could-not-be-restored sentence or the one failure sentence the answer
-and restore bullets below set. A landing turn's, one in which the human
-says yes to a landing, is the line `<epic>: land requested.`, or the
-question or the one failure sentence the landing and restore bullets
-below set. A resume turn's, one in which the human says to continue an
-epic, is the line `<epic-id>: continue sent to dispatcher-<epic-id>.`
-(also for a stopped dispatcher in `landed`, which closes out itself),
-the line `<epic-id>: close-out sent to dispatcher-<epic-id>.` when a
-live dispatcher is in `landed`, `<epic-id>: dispatcher started.` when it
+starts a watchdog also the watchdog bullet's. The mode check's message
+replaces the last message of any turn that would start or restore a
+dispatcher. An answer turn's, one in which the human answers a listed
+question, is the line `<heading>: answer sent to dispatcher-<epic-id>.`,
+or the question, the could-not-be-restored sentence or the one failure
+sentence the answer and restore bullets below set. A landing turn's, one
+in which the human says yes to a landing, is the line
+`<epic>: land requested.`, or the question or the one failure sentence
+the landing and restore bullets below set. A resume turn's is the line
+`<epic-id>: continue sent to dispatcher-<epic-id>.` (also for a stopped
+dispatcher in `landed`, which closes out itself), the line
+`<epic-id>: close-out sent to dispatcher-<epic-id>.` when a live
+dispatcher is in `landed`, `<epic-id>: dispatcher started.` when it
 started a new one (`<epic-id>: dispatcher started for close-out.` for a
 landed epic), or the sentence, list or question the resume bullet below
 sets. The turn that a dispatcher's reply "ready to land at <head>"
@@ -121,10 +119,9 @@ ends with the "Open for you:" list alone.
   yet. When that still fails, the turn stops there: its last message is
   that one sentence, with no `<epic-id>: dispatcher started.` line
   (after a restore, the one sentence is the last message and nothing is
-  sent). A restore, a restart or a continue changes the pid, so after
-  one the address is taken again. A reply counts as the dispatcher's
-  only when its `from` equals the address the send it replies to used;
-  `from-name` is never the check.
+  sent). A reply counts as the dispatcher's only when its `from` equals
+  the address the send it replies to used; `from-name` is never the
+  check.
 
 - The mode check comes before every start and restore of a dispatcher.
   Read this session's mode from its harness context; only `auto`,
@@ -163,8 +160,11 @@ ends with the "Open for you:" list alone.
   path. Show each epic with its `state` and, when one runs, its `story`,
   then each `questions.md` entry in full, question first, as "Decisions"
   shows a decision. A dispatcher is alive or stopped as its line's
-  `dispatcher:` field says. Wherever this skill names a field of an
-  epic's `status` (`state`, its `session` id), take it from
+  `dispatcher:` field says; a line ending `dispatcher:in-session` is a
+  dispatch run in a session: show it with its state and `story`, and
+  never restore, continue or watch it (continue step 3). Wherever this
+  skill names a field of an epic's feature record (`state`, its
+  `session` id; its `status` when it has none), take it from
   `dispatch-status show <epic-id>`, which prints `session: none` for a
   `status` with no `session` line and `state: no-status` for no
   `status`, and the epic's `questions.md` after it. `show` prints no
@@ -308,8 +308,8 @@ ends with the "Open for you:" list alone.
     `<epic-id>: dispatcher alive but its activity is unknown; it will not be reported again.`
     and the watchdog is started again with `--unknown-reported`;
     restore, restart and stop nothing.
-  - Exit 0 or 2: the last message is the line it printed; nothing is
-    restored.
+  - Exit 0 or 2 (2 prints `<epic-id>: not run by a dispatcher`): the
+    last message is the line it printed; nothing is restored.
 
 - The human's answer to a question listed from an epic run by a
   dispatcher reaches that dispatcher, never a ledger. Run
@@ -343,18 +343,18 @@ ends with the "Open for you:" list alone.
   gets that one sentence.
 
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
-  `status` reads `ready to land`, is the only thing that lands an epic
-  run by a dispatcher; a dispatch request does not sign it off. Where
-  you put this entry to the human, show the diff range the entry names
-  as a landing ask ("Commits"); the range comes from the entry, so no
-  ledger is read. A yes that overrules a call the entry lists still
+  `dispatch-status` shows ready to land, is the only thing that lands an
+  epic run by a dispatcher; a dispatch request does not sign it off.
+  Where you put this entry to the human, show the diff range the entry
+  names as a landing ask ("Commits"); the range comes from the entry, so
+  no ledger is read. A yes that overrules a call the entry lists still
   lands, and you file the follow-up for that call. The yes names the
   epic or epics: "yes, land wf-X", "land both", `t<n>: yes` with the
   landing entry's thread id, or a bare "yes" when that landing entry is
   the only open ask, the session's own included. Otherwise a bare "yes"
   lands nothing and sends nothing: ask which, quoting every open ask as
   for any ambiguous answer, and say one or both landings can be named. A
-  yes to an epic whose `status` does not read `ready to land`, a
+  yes to an epic that `dispatch-status` does not show ready to land, a
   `<dir> no-status` line among them, is one sentence saying so, nothing
   sent; one whose line in `dispatch-status` (run before sending each
   epic's request) reads `dispatcher:stopped` is restored first, as the
@@ -411,10 +411,12 @@ ends with the "Open for you:" list alone.
   3. Take `state`, `session` and the `questions.md` entries from step
      1's output, read the ledger for the first story it does not record
      as landed, and run `dispatch-status` for the epic's `dispatcher:`
-     field and `story` (a `<dir> no-status` line has neither). On a turn
-     that sends "continue" or starts a dispatcher, when that line's
-     story is one the ledger records as landed or does not have in the
-     chain, add the line
+     field and `story` (a `<dir> no-status` line has neither).
+     `dispatcher:in-session`: a dispatch run in a session; stop, send
+     and start nothing, and answer as dispatch-session.md says for a
+     dispatch you coordinate. On a turn that sends "continue" or starts
+     a dispatcher, when that line's story is one the ledger records as
+     landed or does not have in the chain, add the line
      `Note: status says <story>, the ledger says <story>; continuing from the ledger.`
      The ledger decides where the chain continues.
   4. `state` `failed`: show each `questions.md` entry, the reason, in

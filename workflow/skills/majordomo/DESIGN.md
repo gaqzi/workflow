@@ -707,7 +707,7 @@ request for a dispatch the session coordinates signs off dispatch's
 landing steps (squash, rebase, the fast-forward merges) up front, so a
 chain runs unattended, unless it holds a merge back. For an epic run by
 a dispatcher a dispatch request does not: main moves only on the human's
-explicit yes, given while its `status` reads `ready to land`. The
+explicit yes, given while `dispatch-status` shows it ready to land. The
 unattended grant lifts the cost and confirmation stops but lands nothing
 on main and pushes nothing: landing and pushing are on the epic's
 always-asked list, so the grant leaves them to the paragraph above. The
@@ -1611,6 +1611,25 @@ worktree path and any other as a branch name. A refused write (exit 1 or
 are taken from the hand-off without a check that they still exist: the
 owner accepted that risk. Removing the leftovers or the record is out of
 scope. (wf-fy66.4)
+
+**Majordomo reads an epic's fields from its feature record and acts only
+on a dispatcher.** The dispatcher steps name the epic's feature record
+(the `work-status/` file whose unit id the ledger dir name starts with)
+as the source of `state` and `session`, still taken from
+`dispatch-status show` and the listing, over each file read by the skill
+(one reader decides). `status` stays the source for
+`long command until`, and for everything when a dispatch has no feature
+record. A line ending `dispatcher:in-session` is a dispatch run in a
+session: it is shown with its state and step and never restored,
+continued or watched, since no dispatcher exists to restore, and a
+"continue" gets dispatch-session.md's answer; a watchdog exit 2
+(`not run by a dispatcher`) starts no restore. Close-out keeps
+`work-status/` and deletes the rest of the ledger dir, because
+bjornstack's Closing out keeps it (owner approved, 2026-12-18). The
+landing yes waits on `dispatch-status` showing the epic ready to land,
+the feature record's state, or `status`'s for a dispatch with no feature
+record, over naming the record only, because `status` stays for such a
+dispatch (owner approved, 2026-12-18). (wf-fy66.8)
 
 ### Alternatives considered
 
