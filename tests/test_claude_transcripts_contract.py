@@ -91,9 +91,7 @@ def trust_command(folder):
 
 
 @pytest.fixture(scope="module")
-def session(request):
-    if "real_claude" not in request.config.getoption("-m"):
-        pytest.skip("makes real model calls; run with -m real_claude")
+def session():
     if shutil.which("claude") is None:
         pytest.skip("no claude on PATH")
     repo = fresh_repo(trusted_repo_folder())

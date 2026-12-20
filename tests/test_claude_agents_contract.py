@@ -10,6 +10,10 @@ entry: no listed agent was running when it was taken, and the real tool leaves
 pid out for an agent that is not. So the shape of pid is checked here, when a
 real entry has one, and not by the fixture.
 
+Every fixture entry is a background agent, so the two tests that check the
+fixture's keys skip when the real listing has no background entry: the
+contract is unverified there, not broken.
+
 The last test also checks that a real listing carries a pid on at least one
 entry, which dispatch-status relies on to tell a sandboxed (blind) listing
 from a real one. It runs only inside a Claude Code session (CLAUDECODE set)
@@ -45,16 +49,26 @@ def real_listing():
     return json.loads(result.stdout)
 
 
-def test_every_background_entry_has_the_fields_the_script_reads(real_listing):
+@pytest.fixture(scope="module")
+def real_background(real_listing):
     background = [entry for entry in real_listing if entry.get("kind") == "background"]
+    if not background:
+        pytest.skip(
+            "no background agent in `claude agents --json --all`: the fixture's "
+            "entries are background ones, so the contract is unverified; start one "
+            "with claude --bg, then rerun this"
+        )
+    return background
 
-    assert [sorted(READ_BY_SCRIPT - entry.keys()) for entry in background] == [
+
+def test_every_background_entry_has_the_fields_the_script_reads(real_background):
+    assert [sorted(READ_BY_SCRIPT - entry.keys()) for entry in real_background] == [
         []
-    ] * len(background)
+    ] * len(real_background)
 
 
-def test_every_key_in_the_fixture_is_a_key_the_real_tool_emits(real_listing):
-    real_keys = set().union(*(entry.keys() for entry in real_listing))
+def test_every_key_in_the_fixture_is_a_key_the_real_tool_emits(real_background):
+    real_keys = set().union(*(entry.keys() for entry in real_background))
     fixture_keys = set().union(*(e.keys() for e in json.loads(RECORDING.read_text())))
 
     assert fixture_keys - {"pid"} - real_keys == set()

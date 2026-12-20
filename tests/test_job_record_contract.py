@@ -9,6 +9,9 @@ the coordinator runs it once per feature (decision wf-hvf):
 
     uv run --frozen pytest tests/test_job_record_contract.py -m real_claude
 
+On a machine where no `claude --bg` job has run there are no records to
+compare, so the suite skips, saying the contract is unverified.
+
 The reading the script is compared with is written differently from the
 script's: a literal lookup of the value after the flag, via list.index.
 """
@@ -44,8 +47,6 @@ ds = load_script()
 
 @pytest.fixture(scope="module")
 def real_records():
-    if not REAL_JOBS.is_dir():
-        pytest.fail(f"expected real job records in {REAL_JOBS}, found no directory")
     records = []
     for path in sorted(REAL_JOBS.glob("*/state.json")):
         try:
@@ -54,6 +55,11 @@ def real_records():
             continue
         if isinstance(record, dict) and isinstance(record.get("sessionId"), str):
             records.append(record)
+    if not records:
+        pytest.skip(
+            f"no job records under {REAL_JOBS}: no claude --bg job has run on this "
+            "machine, so the contract is unverified; run one, then rerun this"
+        )
     return records
 
 

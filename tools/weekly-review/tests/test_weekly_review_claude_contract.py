@@ -37,13 +37,11 @@ ROW = {
 
 
 @pytest.fixture(scope="module")
-def real_answer(request):
+def real_answer():
     from weekly_review.batches import prompt
     from weekly_review.labels import RUBRIC
     from weekly_review.model import COMMAND
 
-    if "real_claude" not in request.config.getoption("-m"):
-        pytest.skip("makes a real model call; run with -m real_claude")
     if shutil.which("claude") is None:
         pytest.skip("no claude on PATH")
     try:
@@ -62,9 +60,7 @@ def real_answer(request):
 
 
 @pytest.fixture(scope="module")
-def real_say_back(request):
-    if "real_claude" not in request.config.getoption("-m"):
-        pytest.skip("makes a real model call; run with -m real_claude")
+def real_say_back():
     if shutil.which("claude") is None:
         pytest.skip("no claude on PATH")
     from weekly_review.model import COMMAND
