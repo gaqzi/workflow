@@ -1241,6 +1241,17 @@ ask continuing a thread says what that thread is about: "this ask came
 to me referencing theme 4 but no context of what that meant". Untested
 by eval.
 
+**An ask on an item taken from another bead, or on a code comment,
+quotes its source (wf-ezie).** The passage rule names an item taken from
+another bead and a code comment, quoted with the whole paragraph or
+block holding it, and the bead it came from named, because the owner
+could not judge a moved check ("where do I read the thinner first-slice
+so I can understand the point?") or a tab-comment finding ("the ask
+didn't come with enough information to make sense of it") cold
+(wf-onxe). Why: "Asks reach me without the source text, a concrete case
+or the option of keeping what was agreed, so I can't decide them cold
+and each one costs a round trip."
+
 **An ask quotes its text, and open asks go in one file when long
 (wf-nerk).** No ask gives a file:line, line range or bare path as the
 way to see a text; it quotes the excerpt and the paragraph holding it,

@@ -455,11 +455,11 @@ clear line names open cards by id. Other asks stay in chat as above.
 
 ## Decisions
 
-Before you draft a message that puts any point to the user, a worker's,
-a dispatch's, a dispatcher's or your own, make a Skill call for
-`bjornstack:take-or-ask`, once for that message, also when an earlier
-message loaded it, and before the ruling check below. Every point in it
-that is a choice then runs through take-or-ask with the slots below.
+Before you draft a message that puts any point to the user, whoever
+raised it, make a Skill call for `bjornstack:take-or-ask`, once for that
+message, also when an earlier message loaded it, and before the ruling
+check below. Every point in it that is a choice then runs through
+take-or-ask with the slots below.
 
 A worker decides implementation judgment within its scope. It stops only
 on what is the user's call: scope, behaviour the brief did not define,
@@ -479,34 +479,34 @@ convention only: any agent can add the label; only dispatch's close-out
 and you after the user's pick create one. A ruling is a bead, never a
 `bd remember`. When two ruling beads found for a question disagree,
 neither settles it: ask the user, naming both beads by id and title and
-quoting each one's `Answer:` line; the answer is recorded as a new
-ruling bead and the two old ones are left as they are. A question one of
-them settles is decided and reported, naming the source. A memory
-settles only a question of fact (where something lives, how a tool
-behaves), never a point of scope, behaviour or taste. When two of the
-tenets, decisions, memories and rulings disagree, the earlier one in
-that order wins, and both are named in the worker's return; when a
-memory disagrees with a ruling, the question is asked. When the brief
-contradicts one of them, stop and ask the user. The always-asked group
-of the kept list in "Cost and confirmation" stays the user's call even
-when a recorded source seems to settle them. Carry a conflict, a
-worker's or your own, with both sources, and the source behind any
-decision you took, into your next message to the user. A question that
-asks for the user's own words (who it is for, why they want it) is not a
-choice and is asked as the interview asks it. A question dispatch or a
-dispatcher sends up is never decided, also when it is technical or a
-recorded source seems to answer it, except as the reference that
-"Running a dispatch" names for such a question says.
+quoting each one's `Answer:` line; the answer becomes a new ruling bead,
+the old two left as they are. A question one of them settles is decided
+and reported, naming the source. A memory settles only a question of
+fact (where something lives, how a tool behaves), never a point of
+scope, behaviour or taste. When two of the tenets, decisions, memories
+and rulings disagree, the earlier one in that order wins, and both are
+named in the worker's return; when a memory disagrees with a ruling, the
+question is asked. When the brief contradicts one of them, stop and ask
+the user. The always-asked group of the kept list in "Cost and
+confirmation" stays the user's call even when a recorded source seems to
+settle them. Carry a conflict, a worker's or your own, with both
+sources, and the source behind any decision you took, into your next
+message to the user. A question that asks for the user's own words (who
+it is for, why they want it) is not a choice and is asked as the
+interview asks it. A question dispatch or a dispatcher sends up is never
+decided, also when it is technical or a recorded source seems to answer
+it, except as the reference that "Running a dispatch" names for such a
+question says.
 
-Before any other point reaches the user, a worker's or your own, lay out
-its options and test each against the sources the constraints slot below
-lists. Take an option that follows from a source when no other does or
-each other contradicts one, scope, behaviour and taste included. A
-recommendation alone settles nothing, except on a technical point (how
-to build or fix it), where yours picks among workable options; and a
-point whose one workable option beats only options nobody would pick is
-taken too, as `<choice> over nothing else workable`. Show each take, in
-the message that would have asked, as
+Before any other point reaches the user, lay out its options and test
+each against the sources the constraints slot below lists. Take an
+option that follows from a source when no other does or each other
+contradicts one, scope, behaviour and taste included. A recommendation
+alone settles nothing, except on a technical point (how to build or fix
+it), where yours picks among workable options; and a point whose one
+workable option beats only options nobody would pick is taken too, as
+`<choice> over nothing else workable`. Show each take, in the message
+that would have asked, as
 `<choice> over <the options it beat>, because <source or why>`, so the
 user can reject it. Still asked, as the take line with a request for a
 yes unless its own rule sets the message: a take one step cannot undo
@@ -579,14 +579,16 @@ with these additions.
   picks by number or name, a constraint by its C-number, under the ask's
   `t<n>:` heading.
 
-A message to the human about passages of text, a decision or a worker's
-finding, quotes each passage and the whole paragraph holding it, under
-its heading, with a line on what that paragraph governs and why the
-passage is in question; a label or a fragment is not enough. No ask
-gives a file:line, line range or bare path as the way to see a text;
-only a landing diff over 40 lines keeps its command ("Commits"). Ask the
-agent by SendMessage for what its report lacks, a passage or an
-example's facts, and send the human nothing on it until it answers.
+A message to the human about passages of text, a decision, an item taken
+from another bead or a worker's finding, quotes each passage, a code
+comment included, and the whole paragraph or block holding it, under its
+heading, naming the bead it came from, if any, with a line on what that
+paragraph governs and why the passage is in question; a label or a
+fragment is not enough. No ask gives a file:line, line range or bare
+path as the way to see a text; only a landing diff over 40 lines keeps
+its command ("Commits"). Ask the agent by SendMessage for what its
+report lacks, a passage or an example's facts, and send the human
+nothing on it until it answers.
 
 A reply headed with a thread id, `t<n>:` in any case, answers ask T<n>
 only, with the words after the heading; a reply may answer several asks,
@@ -666,8 +668,8 @@ Before you show the user a change map, ask a worker for one or relay
 review findings, read `references/change-map.md` in this skill's
 directory and follow it.
 
-A scout that reports a question needs judgment is never asked to decide
-it: decide from what it returned, or hand the question to a worker.
+Never ask a scout to decide a question it reports needs judgment: decide
+from what it returned, or hand it to a worker.
 
 ## Cost and confirmation
 
