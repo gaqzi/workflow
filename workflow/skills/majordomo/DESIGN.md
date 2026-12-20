@@ -410,32 +410,38 @@ location, the decisions taken that no bead records, and what is in
 flight. It leaves out the PRIME block that bd prime injects, CLAUDE.md
 and what a bead records, names a bead by its id and title (the user
 reads the pasted message), keeps what no bead records of what is in
-flight (a worktree path, a parked ask), and is drafted with the
-suggestion, without asking first (wf-h752.4, evidence: a reference bd
-prime injects anyway was carried over). Untested by eval. While a story
-of a dispatch chain is in flight no hand-off is suggested and the
-session does not stop for the context budget, however far past it,
-because a hand-off then restarts work the user wants finished; that also
-holds while the story is parked, since its implementer can be resumed
-only from the session that spawned it. A story is in flight from its
-implementer's spawn until it lands on the feature branch, and the
-feature review counts as one, from its reviewers' spawn until the
-feature lands on main; the usage-window pause still applies, and a
-wake-up it set dies with the session, so the fresh session's dispatch
-re-checks pacing and sets its own. At a story boundary, with every
-started story landed and none in flight, a hand-off may be suggested
-mid-chain: nothing is lost because the chain ledger holds the state.
-When the session coordinates the dispatch, the hand-off message names
-the ledger's path so the fresh session loads dispatch and continues the
-chain. An epic dispatched over several chains (dispatch, wf-5xw) would
-otherwise keep one session past its budget. Forced by wf-5gs (wf-nhv)
-and wf-5xw. Untested: no eval drives a session past the budget
-mid-chain. At "land the plane" the hand-off comes once, last, in the
-closing message, because a hand-off drafted mid-close left the user lost
-about what still needed them (wf-knrm, ruling wf-axbw). It carries no
-open ask: the user, "putting asks into the handoff is a bad call because
-it forces me to address it in a fresh sessoin that doesn't have your
-context" (wf-9hk7).
+flight (a worktree path), and is drafted with the suggestion, without
+asking first (wf-h752.4, evidence: a reference bd prime injects anyway
+was carried over). An open ask is put in the session, never carried (the
+user, c18: "putting asks into the handoff is a bad call"). When nothing
+is in flight, no worktree is kept and the backlog and every decision are
+in beads, there is no hand-off and the closing message says "Nothing to
+hand off", because a hand-off repeating what beads record reads as
+unfinished work (wf-swzv, wf-ea3i: "that handoff, there's nothing to do?
+why make a handoff?"). Checked by one run of wf-ea3i's prompt. Untested
+by eval. While a story of a dispatch chain is in flight no hand-off is
+suggested and the session does not stop for the context budget, however
+far past it, because a hand-off then restarts work the user wants
+finished; that also holds while the story is parked, since its
+implementer can be resumed only from the session that spawned it. A
+story is in flight from its implementer's spawn until it lands on the
+feature branch, and the feature review counts as one, from its
+reviewers' spawn until the feature lands on main; the usage-window pause
+still applies, and a wake-up it set dies with the session, so the fresh
+session's dispatch re-checks pacing and sets its own. At a story
+boundary, with every started story landed and none in flight, a hand-off
+may be suggested mid-chain: nothing is lost because the chain ledger
+holds the state. When the session coordinates the dispatch, the hand-off
+message names the ledger's path so the fresh session loads dispatch and
+continues the chain. An epic dispatched over several chains (dispatch,
+wf-5xw) would otherwise keep one session past its budget. Forced by
+wf-5gs (wf-nhv) and wf-5xw. Untested: no eval drives a session past the
+budget mid-chain. At "land the plane" the hand-off comes once, last, in
+the closing message, because a hand-off drafted mid-close left the user
+lost about what still needed them (wf-knrm, ruling wf-axbw). It carries
+no open ask: the user, "putting asks into the handoff is a bad call
+because it forces me to address it in a fresh sessoin that doesn't have
+your context" (wf-9hk7).
 
 **One worker per thread, reused with SendMessage.** A worker that keeps
 its context does not re-read the files for each follow-up. A new thread
