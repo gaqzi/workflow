@@ -345,11 +345,11 @@ ends with the "Open for you:" list alone.
   gets that one sentence.
 
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
-  `dispatch-status` shows ready to land, is the only thing that lands an
-  epic run by a dispatcher; a dispatch request does not sign it off.
-  Where you put this entry to the human, show the diff range the entry
-  names as a landing ask ("Commits"); the range comes from the entry, so
-  no ledger is read. A yes that overrules a call the entry lists still
+  `dispatch-status` shows ready to land, or "land the plane" after that
+  entry was shown, is the only thing that lands an epic run by a
+  dispatcher, not a dispatch request. Where you put this entry to the
+  human, show the diff range it names as a landing ask ("Commits"); no
+  ledger is read. A yes that overrules a call the entry lists still
   lands, and you file the follow-up for that call. The yes names the
   epic or epics: "yes, land wf-X", "land both", `t<n>: yes` with the
   landing entry's thread id, or a bare "yes" when that landing entry is
