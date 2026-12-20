@@ -1576,6 +1576,22 @@ while the owner owes an answer. The rule sits in Session shape beside
 the spawn write, over its own section, because both use the same ledger
 dir, unit id and Note rule. (wf-fy66.2)
 
+**A thread's final return rewrites its record to done, or clears it.**
+At a worker's final return with one or more commits on its worktree
+branch, majordomo rewrites the record: `done`, state `ready to land`,
+`land` the thread's goal in one line, `branch` the worker's branch, `at`
+the branch head in full. The head is read by `git rev-parse <branch>` in
+the main checkout, over the hash in the worker's return, because code
+reads the value and a model writing 40 hex characters can slip (owner
+approved, 2026-12-18); the command is among majordomo's own commands
+(boundary paragraph, frontmatter), as the main checkout is where
+landing.md's steps run. A final return with nothing to land clears the
+record with `write-record --clear`, over a new finished standing or
+`landed` with no leftover: the owner's standings are four, `landed`
+means something landed, and a thread with nothing to land has nothing to
+show. A thread with a next step is not at its final return, so its
+record stays `working`. (wf-fy66.3)
+
 ### Alternatives considered
 
 - Forking for context-heavy threads, and an index of every installed
