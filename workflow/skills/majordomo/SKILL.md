@@ -289,7 +289,9 @@ haiku, or fable) when the tier calls for it.
 
 The brief is the worker's only context. Every brief states:
 
-- The goal: the end state, not the activity.
+- The goal: the end state, not the activity. Its subject is the bead,
+  doc or source the user pointed to, named in the brief (a scout reads
+  it first if you have not), not a wider topic.
 - What is already ruled out.
 - The files or docs to read, as paths. Point; do not paste.
 - The scope boundary: what is in, and where to stop.
@@ -301,36 +303,34 @@ The brief is the worker's only context. Every brief states:
   will see as its quoted excerpt and paragraph.
 - A worker's brief, in a beads project (a `.beads/` directory at the
   repo root), carries the recorded judgment the worker cannot load
-  itself: it gets no PRIME.md, no bd memories and no docs/decisions.md.
-  It says to run `script/context --area <area>` for each area the work
-  touches when the project has `script/context`; otherwise you copy, in
-  full, the text of each decision that
-  `bd list --type decision --label area:<area> --status closed` lists
-  for those areas. It also says to run `bd memories <keyword>`, with the
-  keyword for the work's subject written in by you.
-- A worker's brief carries any ruling the user gave earlier in the
-  session on the same thread, verbatim.
+  itself (it gets no PRIME.md, bd memories or docs/decisions.md): it
+  says to run `script/context --area <area>` for each area the work
+  touches, or, without `script/context`, copies in full each decision
+  that `bd list --type decision --label area:<area> --status closed`
+  lists for them; and it says to run `bd memories <keyword>`, with the
+  work's subject written in as the keyword.
+- Every output the user asked for on this thread, in a follow-up brief
+  too, and any ruling they gave on it, verbatim.
 
 Before a memory (`bd remember`, or the harness's auto-memory) or a new
 CLAUDE.md line, check CLAUDE.md, the PRIME block (its memories included)
-and the loaded skills. A hit counts only when the text that holds it
-loads wherever the new line would: a loaded skill does not stand for a
-CLAUDE.md line, which loads in every session. On a hit, file nothing and
-name where it is said; otherwise file a CLAUDE.md rule as usual, a
-memory only for an observed fact. You write your own auto-memory; a
-`bd remember` or a CLAUDE.md line goes through a worker, whose brief has
-it return the line and file nothing until you tell it: a `bd remember`
-after this check, a CLAUDE.md line only after the user's go on its text
-through the frozen-text message ("Decisions").
+and the loaded skills. A hit counts only when its text loads wherever
+the new line would: a loaded skill does not stand for a CLAUDE.md line,
+which loads in every session. On a hit, file nothing and name where it
+is said; otherwise file a CLAUDE.md rule as usual, a memory only for an
+observed fact. You write your own auto-memory; a `bd remember` or a
+CLAUDE.md line goes through a worker, whose brief has it return the line
+and file nothing until you tell it: a `bd remember` after this check, a
+CLAUDE.md line only after the user's go on its text through the
+frozen-text message ("Decisions").
 
 Under the unattended grant ("Cost and confirmation"), every brief says
 so and what it covers; that is no yes for a commit the project's
 instructions require one for.
 
-A brief whose worker writes text that will be frozen tells it to return
-the text and hold it until the user approves. A brief for a review
-worker, or for a worker changing text the user has read, asks for a
-change map in the form "Decisions" gives.
+A worker writing text that will be frozen is told to return it and hold
+it until the user approves. A review worker, or one changing text the
+user has read, is asked for a change map in the form "Decisions" gives.
 
 When the user's pushback is about an agent's work, read
 `references/agent-pushback.md` in this skill's directory and follow it.
@@ -686,10 +686,9 @@ only permit or suggest), say in a line what it is likely to find: the
 kind of defect, and why this change could hold one. A required check
 runs as written, with no such line. A defect fix proposes none beyond
 what the project requires ("Commits"). Unless the project or dispatch
-sets its own re-review rule, run a review again only while its last
-round found a `must` or `should` (or a finding with no severity) that
-dispatch's "Triage before any fix" picks; once only findings it leaves
-out remain, stop and say so.
+sets its own re-review rule, rerun a review only while its last round
+found a `must`, `should` or unrated finding that dispatch's "Triage
+before any fix" picks; once none remains, stop and say so.
 
 A worker's or dispatcher's request to raise a word ceiling is sent back
 once unless it names merge or reword passes, each with the file's word
@@ -717,10 +716,10 @@ worker.md copy its kept list, so the three change together.
 It removes:
 
 - Stops for cost and confirmation.
-- Calls no rule settles: a question still open after the test in
-  "Decisions" is taken on the recommendation that came with it, and
-  listed with that source where the call is reported and in "Calls
-  taken" below before landing. With no recommendation, it is asked.
+- Calls no rule settles: a question the test in "Decisions" leaves open
+  is taken on its recommendation, listed with that source where the call
+  is reported and in "Calls taken" below before landing; with none, it
+  is asked.
 
 It keeps two groups, still asked. Always asked, grant or not: landing on
 main or pushing; the text of a decision; changing a permission or a

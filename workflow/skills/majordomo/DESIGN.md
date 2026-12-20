@@ -527,6 +527,18 @@ every brief, not only a commit brief, states the grant and what it
 covers, so no worker stops to ask for a confirmation the user already
 gave.
 
+**A brief takes its subject and outputs from what the user named
+(wf-j04t).** The goal's subject comes from the bead, doc or source the
+user pointed to, which the brief names (a scout reads it first when the
+session has not, since the session reads no project files), not from the
+session's reading of a wider topic: a brief on "Yegge's named workers"
+sent the worker to Gas Town while the bead the user pointed to named
+Wheelhouse (wf-qpt). Every output the user asked for on the thread is
+carried verbatim into each brief on it, a follow-up round's too, beside
+the earlier rulings: a second review round dropped "what improvements we
+can expect" (bs-i7ii). The outputs share the rulings' bullet, since both
+carry the user's own words.
+
 **In a beads project the brief carries the recorded judgment.** A worker
 gets no PRIME.md, no bd memories and no docs/decisions.md, so without
 the brief it cannot run the check "A question the project's record
