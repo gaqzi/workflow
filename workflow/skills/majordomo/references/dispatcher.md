@@ -325,24 +325,24 @@ ends with the "Open for you:" list alone.
   that entry's epic, except the epic-id entry `Land wf-X on main?`,
   whose yes is the landing bullet's; a bare answer goes there only when
   that entry is the only open ask, the session's own included, and it is
-  not that landing entry, and is sent with that entry's heading put in
-  front. A plain story id that several entries carry as
-  `<story-id> #<n>` matches none. Otherwise it is not an answer: ask
-  which question it answers, quoting every open ask under its thread id,
-  an entry with its heading, and send nothing, as the rule on a reply
-  that is not a pick says. Send the dispatcher, at its address as the
-  addressing bullet says, one SendMessage `<heading>: <answer>`, with
-  the entry's heading as `dispatch-status questions` shows it now, never
-  a thread id, and the human's words after their own heading; one
-  SendMessage per entry answered. Send no other dispatcher anything, and
-  change no file: the dispatcher records the ruling and removes the
-  entry. If that `status` has no `session` line or the send fails, say
-  so in one sentence and stop; build no workaround, and the entry stays.
-  Check the epic's `dispatcher:` field in `dispatch-status` before
-  sending: a dispatcher it shows stopped is restored first, as the
-  restore bullet says, and then sent the answer. A `<dir> no-status`
-  line has no dispatcher and `show` prints `session: none` for it, so it
-  gets that one sentence.
+  not that landing entry, and is sent under that entry's heading. A
+  plain story id that several entries carry as `<story-id> #<n>` matches
+  none. Otherwise it is not an answer: ask which question it answers,
+  quoting every open ask under its thread id, an entry with its heading,
+  and send nothing. Send the dispatcher, at its address as the
+  addressing bullet says, one SendMessage per entry answered,
+  `<heading>: <answer>`: the entry's heading as
+  `dispatch-status questions` shows it now, never a thread id, then a
+  picked option as the dispatcher worded it, and the human's other words
+  after a semicolon ("wf-x.2 #1: accept the result; the flake is
+  known"). Send no other dispatcher anything, and change no file: the
+  dispatcher records the ruling and removes the entry. If that `status`
+  has no `session` line or the send fails, say so in one sentence and
+  stop; build no workaround, and the entry stays. Check the epic's
+  `dispatcher:` field in `dispatch-status` before sending: a dispatcher
+  it shows stopped is restored first, as the restore bullet says, and
+  then sent the answer. A `<dir> no-status` line has no dispatcher and
+  `show` prints `session: none` for it, so it gets that one sentence.
 
 - The human's yes to `Land wf-X on main?`, the entry of an epic whose
   `dispatch-status` shows ready to land, or "land the plane" after that
