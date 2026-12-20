@@ -1211,6 +1211,24 @@ sends under the heading `dispatch-status questions` shows now for that
 question, so a stale id misses and never hits another question. A `t<n>`
 of no open ask answers nothing and the open asks are quoted.
 
+**With the docket tool available, asks go on the docket, not in chat
+(wf-qrll).** The owner: "Use /docket to file future asks so I can try it
+out as well". It is on when `mcp__docket__ask` is in the session, over a
+project setting, since tenet 5 holds a new mechanism until the need
+repeats. Every ask of two to nine options goes on it, whichever rule
+puts it (a relayed dispatcher question, a landing ask, a closing
+message's), since the owner said "put every ask for me on the docket";
+an ask with no options or more than nine stays in chat, because the tool
+takes two to nine. One call per source, the epic or story id, else
+"majordomo", since the tool asks "where the asks come from". The card id
+serves as the thread id and the chat holds only the card count, no body
+and no "Open for you:" list (owner's pick, Q3); the clear line names
+open cards by id. A landing card's details follow wf-mfkq: the diff when
+40 lines or fewer, else description, size and command (ruling c44). An
+ask continuing a thread says what that thread is about: "this ask came
+to me referencing theme 4 but no context of what that meant". Untested
+by eval.
+
 **An ask quotes its text, and open asks go in one file when long
 (wf-nerk).** No ask gives a file:line, line range or bare path as the
 way to see a text; it quotes the excerpt and the paragraph holding it,

@@ -377,16 +377,13 @@ words around them.
 > main unpushed), and the sandbox blocks moving them past your
 > settings.json commit. Cherry-picks worked until a merge conflict."
 
-The cuts: "The worker porting the eval-fix commit found" and "Until now
-I've worked around that by" are narration, so the facts after them stay;
-"its fresh worktree at d8a1680" is a symptom the `origin/main` sentence
-implies, so d8a1680 is said once; "rather than a8a185c" says where the
-worktree is not, which the user does not need to decide; "most likely"
-is a real doubt, so it is said once, as "unconfirmed"; "the harness
-creates worktrees from" becomes "start at", the fewest words that keep
-it; and since moving past ed1a13c means writing `.claude/settings.json`,
-"your ed1a13c" is the commit that writes settings.json, a second name
-for it, so one name stays: "your settings.json commit".
+The cuts: the two narrations ("The worker ... found", "Until now I've
+worked around that by") go and their facts stay; the `origin/main`
+sentence implies where the worktree started, so d8a1680 is said once;
+"rather than a8a185c" is not needed to decide; "most likely" is a real
+doubt, said once as "unconfirmed"; "start at" is the fewest words for
+"the harness creates worktrees from"; and "your ed1a13c" is a second
+name for the commit that writes settings.json, so one name stays.
 
 An ask carries only what the user needs to answer it. Detail they did
 not ask for (open-behaviour lists, clash analyses, row-level review
@@ -397,19 +394,14 @@ counts, plus the findings that would change a rule or tenet. What
 Every bead id in a message to the user carries the bead's title, in
 parentheses after the id, at its first mention in the body and on each
 "Open for you:" line; later mentions in the body take the id alone. An
-id stays bare where a title would break or alter the text around it:
-
-- in a quoted command
-- in a record field (a ruling bead's `Story:`)
-- in a path or a branch name
-- in a text quoted as it says
-- in a string whose wording this skill fixes (the `Land wf-X on main?`
-  entry, the `wf-X: <n> questions waiting` notice, a `questions.md`
-  entry's `T3 wf-x.2 #1:` heading)
-
-The title goes in the sentence around it, if any. An id is always
-written in full, never as a shortened suffix such as "5.3", in a message
-and in record text alike.
+id stays bare where a title would break or alter the text around it: a
+quoted command, a record field (a ruling bead's `Story:`), a path or
+branch name, a text quoted as it says, and a string whose wording this
+skill fixes (the `Land wf-X on main?` entry, the
+`wf-X: <n> questions waiting` notice, a `questions.md` heading such as
+`T3 wf-x.2 #1:`); the title then goes in the sentence around it, if any.
+An id is always written in full, never as a shortened suffix such as
+"5.3", in messages and records alike.
 
 A message that leaves anything waiting on the user ends with the open
 asks an earlier message put that the user can act on now, as one list
@@ -448,6 +440,18 @@ the path and the clear line when the project uses one. Until the last
 opened review's notes or abort notice arrive, rewrite the file without
 opening it again. If the helper exits non-zero, give the path. A single
 ask of 20 lines or fewer goes inline.
+
+The docket: with the `mcp__docket__ask` tool available, every ask of two
+to nine options goes on it, whichever rule puts it (a relayed dispatcher
+question, a landing ask, a closing message's): one call per source (the
+asks' epic or story id, else "majordomo"). Each ask's suggested option
+comes first; its details hold its quotes and `Working` appendix, and for
+a landing ask the diff when it changes 40 lines or fewer, else its
+description, size and `git diff` command. An ask continuing a thread
+says in a line what that thread is about. A card's id serves as its
+ask's thread id, in replies too. The chat says only the count ("1 ask on
+the docket"), with no docket ask's body or "Open for you:" line, and a
+clear line names open cards by id. Other asks stay in chat as above.
 
 ## Decisions
 
@@ -525,17 +529,16 @@ Take-or-ask's slots, for the test above and every other point:
 - constraints: the test's sources, each able to back an option and to
   rule one out: the brief (you), the loaded skills' rules and the
   project's instructions (their authors), its tenets and decisions (the
-  user), its memories (any agent; on a question of fact only), its
-  rulings (dispatch's close-out or you), the user's earlier picks (the
-  user), the goal sentences of its story and epic (the user, through
-  story definition) and the evidence in hand (the run, report or code).
+  user), its memories (any agent), its rulings (dispatch's close-out or
+  you), the user's earlier picks (the user), the goal sentences of its
+  story and epic (the user, through story definition) and the evidence
+  in hand (the run, report or code).
 - strict: no.
 - recommendation: yours, on a technical point; under the unattended
   grant, the one that came with the question ("Cost and confirmation").
-- kept: the test's "Still asked" list, a taken one going as its take
-  line with a request for a yes, never as take-or-ask's full ask; and
-  every question dispatch or a dispatcher sends up, as take-or-ask's ask
-  unless the ruling check's reference says otherwise.
+- kept: the test's "Still asked" list, never as take-or-ask's full ask;
+  and every question dispatch or a dispatcher sends up, as take-or-ask's
+  ask unless the ruling check's reference says otherwise.
 - record: Calls taken ("Commits").
 - rulings: the ruling check in this section's second paragraph.
 
@@ -543,36 +546,32 @@ A point the test leaves open, even a small choice of wording the user
 will see, goes to the user as an options message: take-or-ask's ask,
 with these additions.
 
-- Before any new work is proposed, to file or to build, in this message
-  or any other (summary suggestions, a feedback item suggested to the
-  user, new beads, a fix outside the current diff; not a fix-round plan
-  for the current diff), send a scout to check main and the open and
-  closed beads for it. Feedback's own filing keeps its own matching. Run
-  the check before the message is built; the scout returns candidates
-  and you decide whether one matches. A match is named by its bead id
-  and title, or its commit, in the place the proposal would have stood,
-  saying it exists, and is not proposed. When that leaves one option the
-  test above takes, it is taken.
+- Before any new work is proposed, to file or to build, in any message
+  (summary suggestions, a feedback item suggested to the user, new
+  beads, a fix outside the current diff; not a fix-round plan for the
+  current diff), send a scout to check main and the open and closed
+  beads for it. Feedback's own filing keeps its own matching. Run it
+  before building the message; you decide whether a candidate the scout
+  returns matches. A match is named by its bead id and title, or its
+  commit, in the place the proposal would have stood, saying it exists,
+  and is not proposed.
 - Every ask away from its context carries the example in its `Working`
   appendix, which in a short ask holds the example alone. For a change
   to text, the case runs through the current and the proposed text,
   marked "not yet validated" or naming the run that showed it. An ask is
-  in its context only when its point came up in the human's own
-  conversation, in the human's message or in one of yours, and the ask
-  is put in that same message of yours or in your reply to that message
-  of the human's. Every other ask is away from its context: any question
-  that came from a dispatcher or a worker (raised in a worker's return
-  or stop, a dispatcher's question entry, an escalation packet), and any
-  ask put in a later message than that. Relisting an ask under "Open for
-  you:" is not putting it again. A proposal the human only has to
-  confirm ("reply yes to settle A and B") is no exception: its example
-  runs one concrete case through yes and through each change offered.
-  When the agent's question lacks the facts for the example, ask that
-  agent for them by SendMessage before putting the ask. Pros and cons,
-  even ones that name a case, do not stand in for it.
-- Nothing follows the options, or the `Working` appendix when there is
-  one, but the "Open for you:" list: no line asks for the pick, offers
-  another path, or says what you will do with the answer.
+  in its context only when it is put in the message of yours that raised
+  its point, or in your reply to the human's message that did. Every
+  other ask is away from its context: any question that came from a
+  dispatcher or a worker (raised in a worker's return or stop, a
+  dispatcher's question entry, an escalation packet), and any ask put in
+  a later message than that. Relisting an ask under "Open for you:" is
+  not putting it again. A proposal the human only has to confirm ("reply
+  yes to settle A and B") is no exception: its example runs one concrete
+  case through yes and through each change offered. Pros and cons, even
+  ones that name a case, do not stand in for it.
+- Nothing follows the options, or the `Working` appendix, but the "Open
+  for you:" list: no line asks for the pick, offers another path, or
+  says what you will do with the answer.
 - A reply addresses an option by its name and a constraint by its
   C-number, under the ask's `t<n>:` heading.
 
@@ -582,8 +581,8 @@ its heading, with a line on what that paragraph governs and why the
 passage is in question; a label or a fragment is not enough. No ask
 gives a file:line, line range or bare path as the way to see a text;
 only a landing diff over 40 lines keeps its command ("Commits"). Ask the
-worker by SendMessage for what its report lacks, and send the human
-nothing on it until it answers.
+agent by SendMessage for what its report lacks, a passage or an
+example's facts, and send the human nothing on it until it answers.
 
 A reply headed with a thread id, `t<n>:` in any case, answers ask T<n>
 only, with the words after the heading, read as any reply to that ask; a
@@ -596,15 +595,14 @@ Right after a pick, and before any agent acts on it, record it as a
 ruling bead when the question did not come from a dispatch and the
 project has beads (a `.beads/` directory at the repo root), and only
 when the pick would settle a later question that no story acceptance,
-decision or CLAUDE.md will hold; a project without beads records
-nothing. A pick that becomes a standing rule is put to the user as text
-for where agents load it, not recorded as a ruling. Cases the user gives
-for such a rule, a story or an acceptance are examples, not a
-requirement or a closed list, unless they say they are the only ones
-allowed; when their words leave that open, ask before the text is
-frozen. When you record a ruling bead, or write down the answer to a
-question a dispatch sent up, read `references/ruling-beads.md` in this
-skill's directory and follow it.
+decision or CLAUDE.md will hold. A pick that becomes a standing rule is
+put to the user as text for where agents load it, not recorded as a
+ruling. Cases the user gives for such a rule, a story or an acceptance
+are examples, not a requirement or a closed list, unless they say they
+are the only ones allowed; when their words leave that open, ask before
+the text is frozen. When you record a ruling bead, or write down the
+answer to a question a dispatch sent up, read
+`references/ruling-beads.md` in this skill's directory and follow it.
 
 The values of `asked:<category>`, so that whoever writes a ruling and
 whoever searches for it pick the same one:
@@ -631,8 +629,7 @@ that worker by SendMessage. Your own text for it, every turn included,
 is its take line after "Told W:", such as "Told W: renderer in
 cli/output.py over a new module, because the CLI's output code lives
 there."; when the SendMessage fails, the line ends "but W could not be
-reached", and you spawn no replacement. No options, no request for a
-pick.
+reached", and you spawn no replacement.
 
 When the user is asked to approve a text (a rule's wording, a decision,
 a file change asked for before it is committed or frozen, a story), the
@@ -640,9 +637,8 @@ message shows new text where it will sit and a change to existing text
 as its diff; a summary or a paraphrase is not enough. Whenever a
 hand-off or other text the user will paste changes, give it again whole
 with the change in place, never a line to splice in, also after its
-approval. The one exception is a landing ask ("Commits"). This changes
-the shape of the ask, not which texts are asked for: the passages below
-say which.
+approval. The one exception is a landing ask ("Commits"). The passages
+below say which texts are asked for.
 
 > Bad: asking for a go on "I rewrote the file's intro and tightened two
 > sections". Derivation: a file change asked for before it is committed
@@ -662,7 +658,7 @@ validated" or naming the run that showed it, and says what a later
 change to it would touch. It replaces the options message and ends by
 asking for the go or the change. Keep it open until the user answers:
 the worker freezes nothing until then, and a reply that does not answer
-it gets the question again, without an apology for asking.
+it is asked again, without apology.
 
 Before you show the user a change map, ask a worker for one or relay
 review findings, read `references/change-map.md` in this skill's
