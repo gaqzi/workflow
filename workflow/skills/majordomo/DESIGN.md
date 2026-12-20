@@ -1592,6 +1592,26 @@ means something landed, and a thread with nothing to land has nothing to
 show. A thread with a next step is not at its final return, so its
 record stays `working`. (wf-fy66.3)
 
+**A landed thread's record is rewritten to `landed` after the cleanup.**
+Once majordomo has landed a worker thread's commit and handled
+`cleanup-landed`'s output, it rewrites the record (landing.md): standing
+and state `landed`, `main at` main's head in full, and one `leftover`
+for the landed worker's worktree, by its absolute path, and its branch,
+unless `cleanup-landed` printed `removed` or `gone` for them, and for
+each earlier worker's worktree and branch the hand-off text carries.
+Written after the cleanup step, whether or not the call ran (a `tmp/`
+reason skips it, and its leftovers are the ones to show), over right
+after the merge, because "a stamp or record claims only what is actually
+on disk" (wf-clc; owner approved, 2026-12-18). It writes `landed`, over
+leaving `done` or clearing, because `done` means ready to land and
+`landed` marks each leftover on main or not on main. A worktree is its
+absolute path, since the writer reads a value starting with `/` as a
+worktree path and any other as a branch name. A refused write (exit 1 or
+2\) gets one `Note:` line and the turn goes on. Earlier workers' paths
+are taken from the hand-off without a check that they still exist: the
+owner accepted that risk. Removing the leftovers or the record is out of
+scope. (wf-fy66.4)
+
 ### Alternatives considered
 
 - Forking for context-heavy threads, and an index of every installed
