@@ -430,12 +430,12 @@ the ledger's path so the fresh session loads dispatch and continues the
 chain. An epic dispatched over several chains (dispatch, wf-5xw) would
 otherwise keep one session past its budget. Forced by wf-5gs (wf-nhv)
 and wf-5xw. Untested: no eval drives a session past the budget
-mid-chain. At "land the plane" the hand-off comes last: every open ask
-is put in full, self-contained, and answered or parked by the user, and
-the landing finished first, then the hand-off is given once in the
+mid-chain. At "land the plane" the hand-off comes once, last, in the
 closing message, because a hand-off drafted mid-close left the user lost
-about what still needed them (wf-knrm; user approved 2026-11-24, ruling
-wf-axbw). Untested by eval.
+about what still needed them (wf-knrm, ruling wf-axbw). It carries no
+open ask: the user, "putting asks into the handoff is a bad call because
+it forces me to address it in a fresh sessoin that doesn't have your
+context" (wf-9hk7).
 
 **One worker per thread, reused with SendMessage.** A worker that keeps
 its context does not re-read the files for each follow-up. A new thread
@@ -839,15 +839,34 @@ paths, and the worktree is not part of the cleanup "land the plane"
 approves while that reason holds: dispatch's check would pass its
 cleanup line, and the removal would delete the file kept. An isolated
 worker writes in its worktree, not the project's `tmp/`, so deleting
-there was never possible. A dispatcher-run epic's landing is dispatch's
-own and not covered. "Land the plane" approves the cleanup lines still
-left without a separate ask, under dispatch's check (wf-h752.11; the
-user: "worktree cleanup should happen during land the plane and that
+there was never possible. "Land the plane" approves the cleanup lines
+still left without a separate ask, under dispatch's check (wf-h752.11;
+the user: "worktree cleanup should happen during land the plane and that
 approval is implicit from that"). An unfiled story draft stays (wf-2zs).
 Untested: no single prompt reproduces the case. Rejected: the isolated
 worker landing itself (it cannot reach the main checkout), a second,
 non-isolated worker to land it (a spawn for three git commands), and
 dropping isolation for session-created worktrees.
+
+**"Land the plane" lands everything the user was shown, with no ask
+(wf-9hk7).** The phrase is the yes to every landing ask shown before it,
+a dispatcher's `Land <epic> on main?` included (its land request is
+sent), and to the cleanup left. A landing reported ready after the last
+message the user saw is asked under a new thread id, not landed. Once
+the shown landings are done, the project's version bump runs once and
+main and the story tracker are pushed, whether or not asks remain, since
+an open ask holds back nothing that was shown; the bump level and the
+push follow the project's instructions, so the skill names neither.
+Every other open ask is put again whole in the closing message, and each
+ask and each escalated epic is named as still open. The user: "land the
+plane only comes at the end of a session and is used when I want to
+recycle, so it's about landing everything and not asking me about
+anything"; "if something has come in while the user responed but it
+hasn't been shown on screen it isn't done and instead asked again"; "if
+you can't land the plane without asking questions then ask those instead
+of continuing like a bull in a china shop". Forced by wf-2ean, where the
+session asked a second landing yes after "land the plane". Checked by
+one run of wf-2ean's prompt.
 
 **The session's own text is terse; required parts stay whole.** The
 session says each fact once in the fewest words that keep it, and cuts

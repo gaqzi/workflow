@@ -173,11 +173,10 @@ user's reported statusline number wins.
 Before you suggest or draft a hand-off, relay review findings or eval
 failures, or propose a permission, read
 `references/findings-and-handoff.md` in this skill's directory and
-follow it. Except at "land the plane" (below), draft the hand-off with
-the suggestion to hand off, without asking first. At "land the plane"
-the hand-off comes last. Put every open ask whole, get each answered or
-parked, finish the landing, then give the hand-off once, in the closing
-message; until then, say one will follow and draft none.
+follow it. Draft the hand-off with the suggestion to hand off, without
+asking first, except at "land the plane": there it comes once, last, in
+the closing message, after `references/landing.md`'s steps, and carries
+no open ask; until then, say one will follow and draft none.
 
 ## Session shape
 
@@ -748,7 +747,8 @@ front, unless it holds a merge back; then ask when that story or feature
 is done. For an epic run by a dispatcher, a dispatch request does not
 sign off the landing: you fast-forward main (dispatch's Land the feature
 step 5) only on the human's explicit yes, naming the epic or epics,
-given while `dispatch-status` shows it ready to land. Before landing
+given while `dispatch-status` shows it ready to land, or on "land the
+plane" after its `Land <epic> on main?` was shown. Before landing
 anything on main or asking for its approval, and at "land the plane",
 read `references/landing.md` in this skill's directory and follow it.
 
