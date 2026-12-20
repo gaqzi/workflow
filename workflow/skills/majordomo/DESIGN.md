@@ -1015,7 +1015,13 @@ is a landing ask over 40 changed lines, as above. Forced by the user's
 repeated asks to see the full text before approving (one drew "where the
 fuck are the changes so I can review them" on a summarised file
 rewrite). Changes only the shape of an ask, not which texts are asked.
-Untested by eval.
+An approval of a rule's wording opens with at least one plain
+before/after case of what the user sees in a session, in no word the
+approved text quotes or backticks, and all else follows, the root cause,
+review history and text or diff included (wf-82ub): the same content,
+reordered, because the plain before/after explainer was "the info I
+needed to see" (wf-v0gv), and a word the text quotes is a rule term the
+user would have to learn first. Untested by eval.
 
 **Agent-written wording is shown to the user before it is frozen.** Text
 an agent wrote that becomes fixed (an allowlisted line, text copied into

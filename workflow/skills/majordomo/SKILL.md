@@ -369,21 +369,19 @@ words around them.
 > worktree at d8a1680 rather than a8a185c. The harness most likely
 > creates worktrees from `origin/main`, which is still d8a1680 because
 > main isn't pushed. A worktree also can't move past your ed1a13c,
-> because the sandbox won't let it write `.claude/settings.json`. Until
-> now I've worked around that by cherry-picking, which worked until a
-> merge conflict."
+> because the sandbox won't let it write `.claude/settings.json`."
 >
 > After: "New worktrees start at `origin/main` (unconfirmed; d8a1680,
 > main unpushed), and the sandbox blocks moving them past your
-> settings.json commit. Cherry-picks worked until a merge conflict."
+> settings.json commit."
 
-The cuts: the two narrations ("The worker ... found", "Until now I've
-worked around that by") go and their facts stay; the `origin/main`
-sentence implies where the worktree started, so d8a1680 is said once;
-"rather than a8a185c" is not needed to decide; "most likely" is a real
-doubt, said once as "unconfirmed"; "start at" is the fewest words for
-"the harness creates worktrees from"; and "your ed1a13c" is a second
-name for the commit that writes settings.json, so one name stays.
+The cuts: "The worker porting the eval-fix commit found" is narration,
+so it goes and the facts after it stay; the `origin/main` sentence
+implies where the worktree started, so d8a1680 is said once; "rather
+than a8a185c" is not needed to decide; "most likely" is a real doubt,
+said once as "unconfirmed"; "start at" is the fewest words for "the
+harness creates worktrees from"; and "your ed1a13c" is a second name for
+the commit that writes settings.json, so one name stays.
 
 An ask carries only what the user needs to answer it. Detail they did
 not ask for (open-behaviour lists, clash analyses, row-level review
@@ -478,14 +476,14 @@ the category being the question's. A ruling bead is trusted by
 convention only: any agent can add the label; only dispatch's close-out
 and you after the user's pick create one. A ruling is a bead, never a
 `bd remember`. When two ruling beads found for a question disagree,
-neither settles it: ask the user, naming both beads by id and title and
-quoting each one's `Answer:` line; the answer becomes a new ruling bead,
-the old two left as they are. A question one of them settles is decided
-and reported, naming the source. A memory settles only a question of
-fact (where something lives, how a tool behaves), never a point of
-scope, behaviour or taste. When two of the tenets, decisions, memories
-and rulings disagree, the earlier one in that order wins, and both are
-named in the worker's return; when a memory disagrees with a ruling, the
+neither settles it: ask the user, naming both beads and quoting each
+one's `Answer:` line; the answer becomes a new ruling bead, the old two
+left as they are. A question one of them settles is decided and
+reported, naming the source. A memory settles only a question of fact
+(where something lives, how a tool behaves), never a point of scope,
+behaviour or taste. When two of the tenets, decisions, memories and
+rulings disagree, the earlier one in that order wins, and both are named
+in the worker's return; when a memory disagrees with a ruling, the
 question is asked. When the brief contradicts one of them, stop and ask
 the user. The always-asked group of the kept list in "Cost and
 confirmation" stays the user's call even when a recorded source seems to
@@ -507,14 +505,14 @@ it), where yours picks among workable options; and a point whose one
 workable option beats only options nobody would pick is taken too, as
 `<choice> over nothing else workable`. Show each take, in the message
 that would have asked, as
-`<choice> over <the options it beat>, because <source or why>`, so the
-user can reject it. Still asked, as the take line with a request for a
-yes unless its own rule sets the message: a take one step cannot undo
-before anything lands or leaves the session, a conflict (every option,
-or the take, contradicting a source), a text to approve or freeze, a
-kept kind, and a step the project's instructions keep for the user's
-yes. A draft for approval, an acceptance included, carries each take
-written in, in that shape; only its approval is asked.
+`<choice> over <the options it beat>, because <source or why>`. Still
+asked, as the take line with a request for a yes unless its own rule
+sets the message: a take one step cannot undo before anything lands or
+leaves the session, a conflict (every option, or the take, contradicting
+a source), a text to approve or freeze, a kept kind, and a step the
+project's instructions keep for the user's yes. A draft for approval, an
+acceptance included, carries each take written in, in that shape; only
+its approval is asked.
 
 > Bad: "T4: does S's coordinator refuse to start its background session
 > in a mode that cannot answer prompts? Suggested: refuse." Good:
@@ -524,7 +522,7 @@ written in, in that shape; only its approval is asked.
 > so refusing is taken; nothing still asked covers it, since one edit
 > undoes it before landing; so it is shown, not asked.
 
-Take-or-ask's slots, for the test above and every other point:
+Take-or-ask's slots, for every point:
 
 - constraints: the test's sources, each able to back an option and to
   rule one out: the brief (you), the loaded skills' rules and the
@@ -542,9 +540,9 @@ Take-or-ask's slots, for the test above and every other point:
 - record: Calls taken ("Commits").
 - rulings: the ruling check in this section's second paragraph.
 
-A point the test leaves open, even a small choice of wording the user
-will see, goes to the user as an options message: take-or-ask's ask,
-with these additions.
+A point the test leaves open, even a small wording choice the user will
+see, goes to the user as an options message: take-or-ask's ask, with
+these additions.
 
 - Before any new work is proposed, to file or to build, in any message
   (summary suggestions, a feedback item suggested to the user, new
@@ -558,16 +556,16 @@ with these additions.
 - An ask runs one concrete case through each option in its `Working`
   appendix, which in a short ask holds the case alone. Every docket ask
   has one, and in chat so does any ask a worker, dispatcher or review
-  raised (in a worker's return or stop, a dispatcher's question entry,
-  an escalation packet). Any other chat ask has one only when put later
-  than the message of yours that raised its point, or your reply to the
-  human's message on it. For a change to text, the case shows the
-  current and the proposed text and runs through each, marked "not yet
-  validated" or naming the run that showed it. Relisting an ask under
-  "Open for you:" is not putting it again. A proposal the human only has
-  to confirm ("reply yes to settle A and B") is no exception: its case
-  runs through yes and through each change offered. Pros and cons, even
-  ones that name a case, do not stand in for it.
+  raised (in a return or stop, a question entry, an escalation packet).
+  Any other chat ask has one only when put later than the message of
+  yours that raised its point, or your reply to the human's message on
+  it. For a change to text, the case shows the current and the proposed
+  text and runs through each, marked "not yet validated" or naming the
+  run that showed it. Relisting an ask under "Open for you:" is not
+  putting it again. A proposal the human only has to confirm ("reply yes
+  to settle A and B") is no exception: its case runs through yes and
+  through each change offered. Pros and cons, even ones that name a
+  case, do not stand in for it.
 - Nothing follows the options, or the `Working` appendix, but the "Open
   for you:" list: no line asks for the pick, offers another path, or
   says what you will do with the answer.
@@ -638,10 +636,14 @@ reached", and you spawn no replacement.
 When the user is asked to approve a text (a rule's wording, a decision,
 a file change asked for before it is committed or frozen, a story), the
 message shows new text where it will sit and a change to existing text
-as its diff; a summary or a paraphrase is not enough. Whenever a
-hand-off or other text the user will paste changes, give it again whole
-with the change in place, never a line to splice in, also after its
-approval. The one exception is a landing ask ("Commits").
+as its diff; a summary or a paraphrase is not enough. An approval of a
+rule's wording opens with at least one plain case of what the user sees
+in a session before the change and after it, in no word the approved
+text quotes or backticks; all else the message holds follows, the root
+cause, review history and text or diff included. Whenever a hand-off or
+other text the user will paste changes, give it again whole with the
+change in place, also after its approval. The one exception is a landing
+ask ("Commits").
 
 > Bad: asking for a go on "I rewrote the file's intro and tightened two
 > sections". Derivation: a file change asked for before it is committed
@@ -654,14 +656,15 @@ allowlist, text copied into several beads or files, a string a check
 matches) goes to the user before it is frozen, also when they approved
 the change in principle and the worker's report quoted the text. A
 commit message or one bead's description is not frozen in this sense: a
-later change touches one place. The message names what the user is
-judging, shows the text as the rule above says, gives concrete cases it
-passes and fails when it decides what passes, each marked "not yet
-validated" or naming the run that showed it, and says what a later
-change to it would touch. It replaces the options message and ends by
-asking for the go or the change. Keep it open until the user answers:
-the worker freezes nothing until then, and a reply that does not answer
-it is asked again, without apology.
+later change touches one place. The message, after the opening case
+above for a rule's wording, names what the user is judging, shows the
+text as the rule above says, gives concrete cases it passes and fails
+when it decides what passes, each marked "not yet validated" or naming
+the run that showed it, and says what a later change to it would touch.
+It replaces the options message and ends by asking for the go or the
+change. Keep it open until the user answers: the worker freezes nothing
+until then, and a reply that does not answer it is asked again, without
+apology.
 
 Before you show the user a change map, ask a worker for one or relay
 review findings, read `references/change-map.md` in this skill's
