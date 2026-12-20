@@ -948,3 +948,79 @@ def test_an_in_session_dispatch_lists_with_no_dispatcher(tmp_path, repo):
     assert (
         "wf-y running wf-y.1 questions:0 dispatcher:in-session" in stdout.splitlines()
     )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [pytest.param([], id="the list"), pytest.param(["show", "wf-x"], id="show")],
+)
+def test_a_record_value_holding_a_control_character_is_refused_with_its_field(
+    tmp_path, feature_repo, args
+):
+    ledger = feature_ledger(feature_repo)
+    write_ledger(
+        ledger,
+        records={
+            "wf-x": record_file(
+                "wf-x",
+                FEATURE_SESSION,
+                "landed",
+                "landed",
+                extra=("leftover: /tmp/a\x1b]0;pwned\x07",),
+            )
+        },
+    )
+
+    code, stdout, stderr = feature_status(tmp_path, feature_repo, args)
+
+    assert (code, stdout, stderr) == (
+        1,
+        "",
+        f"{ledger.resolve()}/work-status/wf-x: 'leftover' holds a control character\n",
+    )
+
+
+def test_a_record_key_holding_a_control_character_is_refused_escaped(
+    tmp_path, feature_repo
+):
+    ledger = feature_ledger(feature_repo)
+    write_ledger(
+        ledger,
+        records={
+            "wf-x": record_file(
+                "wf-x",
+                FEATURE_SESSION,
+                "landed",
+                "landed",
+                extra=("\x1b]0;pwned\x07k: \x01",),
+            )
+        },
+    )
+
+    code, stdout, stderr = feature_status(tmp_path, feature_repo, [])
+
+    assert (code, stdout, stderr) == (
+        1,
+        "",
+        f"{ledger.resolve()}/work-status/wf-x: "
+        + repr("\x1b]0;pwned\x07k")
+        + " holds a control character\n",
+    )
+
+
+def test_a_record_whose_unit_is_not_its_file_name_is_refused(tmp_path, feature_repo):
+    ledger = feature_ledger(feature_repo)
+    write_ledger(
+        ledger,
+        records={
+            "wf-x": record_file("wf-other", FEATURE_SESSION, "working", "running")
+        },
+    )
+
+    code, stdout, stderr = feature_status(tmp_path, feature_repo)
+
+    assert (code, stdout, stderr) == (
+        1,
+        "",
+        f"{ledger.resolve()}/work-status/wf-x: unit wf-other does not match the file name\n",
+    )

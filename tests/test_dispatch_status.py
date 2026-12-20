@@ -1788,3 +1788,41 @@ def test_show_lines_of_a_landed_record_with_no_leftover_print_no_leftover_line()
     lines = ds.show_lines(wf_x(record=LANDED_RECORD), {}, ACTIVITY)
 
     assert [line for line in lines if line.startswith("leftover:")] == []
+
+
+def test_record_fields_splits_on_newline_only_so_a_line_separator_stays_in_its_value():
+    text = "version: 1\nstep: build\u2028standing: landed\n"
+
+    fields = ds.record_fields(text)
+
+    assert (fields["step"], "standing" in fields) == (
+        "build\u2028standing: landed",
+        False,
+    )
+
+
+# unsafe_record_field
+
+
+@pytest.mark.parametrize(
+    "fields, want",
+    [
+        pytest.param(
+            {"unit": "wf-x", "step": "build"}, None, id="no control character"
+        ),
+        pytest.param({"unit": "wf-x", "step": "a\x1b]0;x\x07"}, "step", id="escape"),
+        pytest.param({"unit": "wf-x", "step": "a\u2028b"}, "step", id="line separator"),
+        pytest.param({"unit": "wf-x", "mode": "a\rb"}, "mode", id="carriage return"),
+        pytest.param({"unit": "wf-x", "state": "a\x7fb"}, "state", id="delete"),
+        pytest.param({"unit": "wf-x", "state": "a\x85b"}, "state", id="next line"),
+        pytest.param(
+            {"unit": "wf-x", "leftover": ["/tmp/ok", "/tmp/a\x1bb"]},
+            "leftover",
+            id="a leftover entry",
+        ),
+    ],
+)
+def test_unsafe_record_field_names_the_first_field_holding_a_control_character(
+    fields, want
+):
+    assert ds.unsafe_record_field(fields) == want

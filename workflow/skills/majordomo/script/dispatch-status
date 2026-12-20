@@ -60,10 +60,16 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+CONTROL_CHARACTER = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
 
 def parse_status(text):
+    return parse_lines(text.splitlines())
+
+
+def parse_lines(lines):
     fields = {}
-    for line in text.splitlines():
+    for line in lines:
         key, sep, value = line.partition(": ")
         if sep:
             fields[key] = value
@@ -72,16 +78,25 @@ def parse_status(text):
 
 def record_fields(text):
     """The fields of a version 1 record, or None when the text does not open with `version: 1`."""
-    lines = text.splitlines()
-    if not lines or lines[0] != "version: 1":
+    lines = text.split("\n")
+    if lines[0] != "version: 1":
         return None
-    fields = parse_status(text)
+    fields = parse_lines(lines)
     leftovers = [line.partition(": ")[2] for line in lines if line.startswith("leftover: ")]
     if leftovers:
         fields["leftover"] = leftovers
     else:
         fields.pop("leftover", None)
     return fields
+
+
+def unsafe_record_field(fields):
+    """The name of the first field whose value holds a control character, or None."""
+    for name, value in fields.items():
+        values = value if isinstance(value, list) else [value]
+        if any(CONTROL_CHARACTER.search(entry) for entry in values):
+            return name
+    return None
 
 
 def feature_record_name(dir_name, names):
@@ -400,6 +415,12 @@ def read_record(ledger_dir):
     record = record_fields(path.read_text())
     if record is None:
         fail(f"{path}: not a version 1 record")
+    unsafe = unsafe_record_field(record)
+    if unsafe is not None:
+        fail(f"{path}: {unsafe!r} holds a control character")
+    unit = record.get("unit")
+    if SAFE_NAME.fullmatch(unit or "") and unit != name:
+        fail(f"{path}: unit {unit} does not match the file name")
     return record
 
 
