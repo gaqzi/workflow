@@ -45,6 +45,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-sutk | A story or feature that touches rex-review runs its tests outside the sandbox before it lands | rex-review |
 | wf-u5yp | Majordomo's dispatch evals grade the session's calls as coordinator: the bjornstack:dispatch load, the bjornstack:implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
 | wf-2xsv | Add to script/ only what a person runs; an entry point made of parts keeps them in script/&lt;name>.d/ | repo-tooling |
+| wf-ngm7 | Majordomo names bd and spells its commands, an exception to generic skill text | majordomo, repo |
 
 ## Accepted
 
@@ -926,6 +927,29 @@ Decided by the human during wf-x2jp, 2026-12-14: "I'd rather keep script/fmt/&lt
 Correction, the human's words: "tools/ don't exist in *project-setup* they exist in this one particular repo, but it's not a standard part of project-setup and I don't want to add it."
 
 Supersedes wf-w63.
+
+### wf-ngm7: Majordomo names bd and spells its commands, an exception to generic skill text
+
+Areas: majordomo, repo
+
+\## Context
+CLAUDE.md SKILL TEXT CHANGES says skill text under workflow/ names "no specific tracker or language", and "A skill whose subject is that tool or language may name it: beads-workflow names bd". The wf-h752 feature review (finding Q5) found new majordomo lines naming bd and beads against that rule. Majordomo already names bd throughout, so rewording only the new lines would leave the skill mixed (wf-is5d).
+
+\## Decision
+Majordomo may name bd and spell its commands exactly. It is the one skill besides beads-workflow that the generic-tracker rule exempts. Other workflow skills stay tracker-neutral.
+
+\## Rationale
+\- Majordomo runs bd itself: it searches ruling beads (`bd list --status closed --label ruling ...`), records a ruling (`bd create`, then `bd close`), and files feedback into another repo.
+\- An exact spelling keeps it from guessing a flag.
+\- Citing beads-workflow for each spelling would cost a skill load every time.
+\- Every project it runs in uses beads.
+
+\## Alternatives Considered
+Tracker-neutral wording that cites beads-workflow for every command. It was rejected for the skill load each command would cost and the guessed spellings it invites.
+
+#### How it was decided
+
+Decided by the human on 2026-12-20 in wf-is5d: picked 'bd is fine' over tracker-neutral, then approved this text.
 
 ## To decide
 

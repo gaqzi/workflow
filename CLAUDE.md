@@ -120,7 +120,8 @@ Skill text under workflow/ is generic. It names no project except
 skills--private and bjornstack, none of this repo's conventions, and no
 specific tracker or language; say "story tracker", not "bead list". A
 skill whose subject is that tool or language may name it: beads-workflow
-names bd. A project's specifics go in that project.
+names bd, and majordomo, which runs bd itself, names bd too (wf-ngm7). A
+project's specifics go in that project.
 
 File a bead in bjornstack when majordomo needs a change to a rule
 bjornstack:take-or-ask holds, or when a skill-text rule added here also
