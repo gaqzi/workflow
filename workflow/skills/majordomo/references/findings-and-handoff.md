@@ -2,15 +2,17 @@
 
 A hand-off means the user clears the session and continues in a fresh
 majordomo session; suggest it over compacting. It is a short message, no
-file, the user pastes into the new session, carrying only what that
-session cannot load itself, as it loads the PRIME block, CLAUDE.md and
-beads: where the backlog is, decisions no bead records, and what is in
-flight or, at a story boundary, the chain ledger's path. Name a bead by
-its id and title only. What is in flight is named by its bead, plus what
-no bead records of it (a worker thread's unit id, a worktree path); an
-open ask is put in the session, never carried. With nothing in flight,
-no worktree kept, and the backlog and every decision in beads, give no
-hand-off; the closing message says "Nothing to hand off".
+file, pasted into the new session, carrying only what that session
+cannot load itself, as it loads the PRIME block, CLAUDE.md and beads:
+where the backlog is, decisions no bead records, and what is in flight
+or, at a story boundary, the chain ledger's path. Name a bead by its id
+and title only, and past work by its bead or commit, never "this
+session" or "now", which the reader takes as its own. What is in flight
+is named by its bead, plus what no bead records of it (a worker thread's
+unit id, a worktree path); an open ask is put in the session, never
+carried. With nothing in flight, no worktree kept, and the backlog and
+every decision in beads, give no hand-off; the closing message says
+"Nothing to hand off".
 
 In the message that gives the hand-off, run
 `write-record --clear <ledger dir> <unit id>` for each thread record you
@@ -20,19 +22,17 @@ no record.
 
 Relayed review findings or eval failures come grouped behind a plan,
 without the human asking for one. Group review findings by the edit that
-fixes them, and an eval run's failing assertions by the cause they
-failed from. Open with the plan: one fix per group, in order of
-application. Under it list each group with its findings or assertions,
-each under its id, or, for findings from many reviews, with their count
-("Your own text"); the passage-in-context rule ("Decisions") and the
-change-map rules (`references/change-map.md`) still apply within a
-group. When all form one group, the opening is one line naming that fix,
-with no group headings. The plan covers the findings you decide: act on
-it and report it, except a fix that freezes agent-written wording or
-changes a permission or a hook, which goes through the frozen-text
-message and waits for the go. Leftover findings and other questions that
-are the human's call stay ungrouped, one decision message each
-("Decisions").
+fixes them, failing eval assertions by their cause. Open with the plan:
+one fix per group, in order of application. Under it list each group's
+findings or assertions, each under its id or, from many reviews, as a
+count ("Your own text"); the passage-in-context rule ("Decisions") and
+the change-map rules (`references/change-map.md`) still apply within a
+group. One group opens with one line naming its fix, and no group
+headings. The plan covers the findings you decide: act on it and report
+it, except a fix that freezes agent-written wording or changes a
+permission or a hook, which goes through the frozen-text message and
+waits for the go. Leftover findings and other questions that are the
+human's call stay ungrouped, one decision message each ("Decisions").
 
 A permission (an allowlist line or a sandbox entry) is proposed only
 after a run showed the step blocked. Have the step run first, by a

@@ -409,21 +409,24 @@ carrying only what the next session cannot load itself: the backlog
 location, the decisions taken that no bead records, and what is in
 flight. It leaves out the PRIME block that bd prime injects, CLAUDE.md
 and what a bead records, names a bead by its id and title (the user
-reads the pasted message), keeps what no bead records of what is in
-flight (a worktree path), and is drafted with the suggestion, without
-asking first (wf-h752.4, evidence: a reference bd prime injects anyway
-was carried over). An open ask is put in the session, never carried (the
-user, c18: "putting asks into the handoff is a bad call"). When nothing
-is in flight, no worktree is kept and the backlog and every decision are
-in beads, there is no hand-off and the closing message says "Nothing to
-hand off", because a hand-off repeating what beads record reads as
-unfinished work (wf-swzv, wf-ea3i: "that handoff, there's nothing to do?
-why make a handoff?"). Checked by one run of wf-ea3i's prompt. Untested
-by eval. While a story of a dispatch chain is in flight no hand-off is
-suggested and the session does not stop for the context budget, however
-far past it, because a hand-off then restarts work the user wants
-finished; that also holds while the story is parked, since its
-implementer can be resumed only from the session that spawned it. A
+reads the pasted message) and past work by its bead or commit, never
+"this session" or "now", which the fresh session reads as itself
+(wf-crti, wf-qk3m: "*this session* seems to talk about *now* and not the
+fresh slate that will receive this text"), keeps what no bead records of
+what is in flight (a worktree path), and is drafted with the suggestion,
+without asking first (wf-h752.4, evidence: a reference bd prime injects
+anyway was carried over). An open ask is put in the session, never
+carried (the user, c18: "putting asks into the handoff is a bad call").
+When nothing is in flight, no worktree is kept and the backlog and every
+decision are in beads, there is no hand-off and the closing message says
+"Nothing to hand off", because a hand-off repeating what beads record
+reads as unfinished work (wf-swzv, wf-ea3i: "that handoff, there's
+nothing to do? why make a handoff?"). Checked by one run of wf-ea3i's
+prompt. Untested by eval. While a story of a dispatch chain is in flight
+no hand-off is suggested and the session does not stop for the context
+budget, however far past it, because a hand-off then restarts work the
+user wants finished; that also holds while the story is parked, since
+its implementer can be resumed only from the session that spawned it. A
 story is in flight from its implementer's spawn until it lands on the
 feature branch, and the feature review counts as one, from its
 reviewers' spawn until the feature lands on main; the usage-window pause
