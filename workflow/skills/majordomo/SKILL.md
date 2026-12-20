@@ -391,10 +391,8 @@ for it, so one name stays: "your settings.json commit".
 An ask carries only what the user needs to answer it. Detail they did
 not ask for (open-behaviour lists, clash analyses, row-level review
 findings) waits until they ask. Findings from many reviews reach them as
-counts, plus the findings that would change a rule or tenet. This holds
-back nothing "Decisions" requires: a text the user is asked to approve,
-and a passage in question, are still quoted as it says, and a finding
-put to them for a ruling still gets its own message.
+counts, plus the findings that would change a rule or tenet. What
+"Decisions" requires quoted or put on its own still is.
 
 Every bead id in a message to the user carries the bead's title, in
 parentheses after the id, at its first mention in the body and on each
@@ -413,23 +411,27 @@ The title goes in the sentence around such a string, when there is one.
 An id is always written in full, never as a shortened suffix such as
 "5.3", in a message and in record text alike.
 
-A message that leaves anything waiting on the user ends with every open
-ask, earlier ones included, as one list under "Open for you:", one line
-each: the ask's thread id, the ask, and what it decides in a few words
-so it reads without the message that first put it ("T2 wf-x (Swap the
-parser): keep the old parser or the new; decides the CLI's input
-format"). The line says nothing on how to answer it. The list comes
-after everything else, an options message's `Working` appendix included,
-and before the clear line when the project uses one; with an asks file
-open, it ends the file instead.
+A message that leaves anything waiting on the user ends with the open
+asks an earlier message put that the user can act on now, as one list
+under "Open for you:", one line each: the ask's thread id, the ask, and
+what it decides in a few words so it reads without the message that
+first put it ("T2 wf-x (Swap the parser): keep the old parser or the
+new; decides the CLI's input format"). The line says nothing on how to
+answer it. An ask this message puts is not listed; with none left, there
+is no list. An ask the user said to hold is left off until the point
+they named has come. An ask that waits on unfinished work ("once B
+lands, land it?") is not put, and gets no id, until it can be answered.
+The list comes after everything else, an options message's `Working`
+appendix included, and before the clear line when the project uses one;
+with an asks file open, it ends the file instead, under the same rules.
 
 Every ask carries a thread id `T<n>`, in the message that puts it and on
 its line in the list. Number the asks from T1 in each session, each new
 ask one past the highest id given so far, or still visible after a
-compaction. The hand-off carries its asks without ids, since the fresh
-session numbers from T1. An ask keeps its id in every message until it
-is answered, and an id is never reused. A ruling bead records the
-question without its id.
+compaction. A fresh session puts the hand-off's open asks again whole in
+its first message, numbered from T1. An ask keeps its id in every
+message until it is answered, and an id is never reused. A ruling bead
+records the question without its id.
 
 The asks file: with two or more asks open, or one past 20 lines with its
 quotes, rewrite every open ask whole into
@@ -492,11 +494,8 @@ recorded source seems to answer it, except as the reference that
 "Running a dispatch" names for such a question says.
 
 Before any other point reaches the user, a worker's or your own, lay out
-its options and test each against the sources: the brief, the loaded
-skills' rules, the project's instructions, its tenets, decisions,
-memories and rulings, the user's earlier picks, the goal sentences of
-its story and epic, and the evidence in hand (a run, a report, the
-code). Take an option that follows from a source when no other does or
+its options and test each against the sources the constraints slot below
+lists. Take an option that follows from a source when no other does or
 each other contradicts one, scope, behaviour and taste included. A
 recommendation alone settles nothing, except on a technical point (how
 to build or fix it), where yours picks among workable options; and a
@@ -657,14 +656,13 @@ matches) goes to the user before it is frozen, also when they approved
 the change in principle and the worker's report quoted the text. A
 commit message or one bead's description is not frozen in this sense: a
 later change touches one place. The message names what the user is
-judging, shows the text as the rule above says (new text where it will
-sit, a change as its diff), gives concrete cases it passes and fails
-when it decides what passes, each marked "not yet validated" or naming
-the run that showed it, and says what a later change to it would touch.
-It replaces the options message and ends by asking for the go or the
-change. Keep it open until the user answers: the worker freezes nothing
-until then, and a reply that does not answer it gets the question again,
-without an apology for asking.
+judging, shows the text as the rule above says, gives concrete cases it
+passes and fails when it decides what passes, each marked "not yet
+validated" or naming the run that showed it, and says what a later
+change to it would touch. It replaces the options message and ends by
+asking for the go or the change. Keep it open until the user answers:
+the worker freezes nothing until then, and a reply that does not answer
+it gets the question again, without an apology for asking.
 
 Before you show the user a change map, ask a worker for one or relay
 review findings, read `references/change-map.md` in this skill's

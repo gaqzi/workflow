@@ -1149,18 +1149,30 @@ agreement or rejection (user ruling); the yes/no wording that answers it
 is take-or-ask's lead.
 
 **Every message that leaves something waiting ends with an "Open for
-you:" list.** Each open ask, earlier ones included, gets one line with
-its thread id and what it decides, in a few words, and no hint on how to
-answer ("adding reply tn with what to type is noise, it's clear from
-context what to write"), after everything else (an options message's
-`Working` appendix included) and before the clear line when the project
-uses one. It is the only line allowed after an options message, kept
-last over take-or-ask's "Last in the message" for its appendix, because
-wf-79gb's acceptance keeps the asked list. The user asked for it so
-every open ask is in one place to answer (user ruling). What it decides
-is named so the line reads without the message that first put the ask:
-the user, given a bare "T220", could not tell what it asked (wf-rjw6,
-wf-c5w; user approved 2026-11-24, ruling wf-axbw).
+you:" list of the asks the user missed and can act on (wf-vddg).** Only
+an ask an earlier message put is listed, since the user just read the
+ones this message puts: "getting things that was just added in this
+section. A whole point is to be frugal with outputs because they cost
+me" (wf-bmbc); with none left the list is dropped. An ask the user said
+to hold stays off until the point they named has come (wf-abh9), and an
+ask that waits on unfinished work is not put and gets no id until it can
+be answered: "Number things that I can't act on ... I respond yes and
+get that it can't do that yet" (wf-xu0p). A fresh session puts a
+previous session's open asks again whole under new ids, over listing
+them as one line, since the user has not seen them in this session
+(owner's pick). The asks file's list follows the same rules. Each listed
+ask gets one line with its thread id and what it decides, in a few
+words, and no hint on how to answer ("adding reply tn with what to type
+is noise, it's clear from context what to write"), after everything else
+(an options message's `Working` appendix included) and before the clear
+line when the project uses one. It is the only line allowed after an
+options message, kept last over take-or-ask's "Last in the message" for
+its appendix, because wf-79gb's acceptance keeps the asked list. The
+user asked for it so every open ask is in one place to answer (user
+ruling). What it decides is named so the line reads without the message
+that first put the ask: the user, given a bare "T220", could not tell
+what it asked (wf-rjw6, wf-c5w; user approved 2026-11-24, ruling
+wf-axbw).
 
 **Every bead id in a message to the user carries its title**, in
 parentheses after the id, at its first mention in the body and on each
@@ -1185,14 +1197,15 @@ shortened id. Untested by eval.
 answers that ask only.** The user: "replying by copying text is really
 annoying ... we need to make it simpler for me to respond to things."
 Ids count from T1 per session and are never reused; an ask keeps its id
-until answered, and a hand-off carries asks without ids. A dispatcher's
-`questions.md` entry keeps its heading, which the dispatcher matches on,
-so dispatch is unchanged. Its T id follows the question, not the
-heading, because the dispatcher renames headings (`wf-x.2` becomes
-`wf-x.2 #1`) and reuses numbers: majordomo sends under the heading
-`dispatch-status questions` shows now for that question, so a stale id
-misses and never hits another question. A `t<n>` of no open ask answers
-nothing and the open asks are quoted.
+until answered, and a hand-off carries asks without ids, which the fresh
+session puts again whole from T1. A dispatcher's `questions.md` entry
+keeps its heading, which the dispatcher matches on, so dispatch is
+unchanged. Its T id follows the question, not the heading, because the
+dispatcher renames headings (`wf-x.2` becomes `wf-x.2 #1`) and reuses
+numbers: majordomo sends under the heading `dispatch-status questions`
+shows now for that question, so a stale id misses and never hits another
+question. A `t<n>` of no open ask answers nothing and the open asks are
+quoted.
 
 **An ask quotes its text, and open asks go in one file when long
 (wf-nerk).** No ask gives a file:line, line range or bare path as the
