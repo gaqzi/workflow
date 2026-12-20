@@ -308,8 +308,6 @@ The brief is the worker's only context. Every brief states:
   `bd list --type decision --label area:<area> --status closed` lists
   for those areas. It also says to run `bd memories <keyword>`, with the
   keyword for the work's subject written in by you.
-- A worker's brief that has it propose a memory or a CLAUDE.md line says
-  to return the line and file nothing; the check below is yours.
 - A worker's brief carries any ruling the user gave earlier in the
   session on the same thread, verbatim.
 
@@ -320,10 +318,10 @@ loads wherever the new line would: a loaded skill does not stand for a
 CLAUDE.md line, which loads in every session. On a hit, file nothing and
 name where it is said. With no hit, a CLAUDE.md rule is filed as usual
 and a memory only for an observed fact. You write your own auto-memory;
-a `bd remember` or a CLAUDE.md line goes through a worker, which you
-tell to file a `bd remember` or not, and to file a CLAUDE.md line only
-after the user's go on its text through the frozen-text message
-("Decisions").
+a `bd remember` or a CLAUDE.md line goes through a worker, whose brief
+has it return the line and file nothing until you tell it: a
+`bd remember` after this check, a CLAUDE.md line only after the user's
+go on its text through the frozen-text message ("Decisions").
 
 Under the unattended grant ("Cost and confirmation"), every brief also
 states that the grant was given and what it covers; it is no yes for a
@@ -680,55 +678,56 @@ In interactive work, before launching more than six eval runs, or more
 than three agents of your own in parallel, tell the user the count and
 the reason and wait for a yes.
 
-This paragraph covers a check you propose yourself: a review, an eval or
-a mutation run that the project's instructions, dispatch or the user do
-not require, including one the instructions only permit or suggest.
-Before you propose one, say in a line what it is likely to find: the
-kind of defect, and why this change could hold one. A check that is
-required runs as written, with no such line. A defect fix proposes none
-beyond what the project already requires ("Commits"). Where the project
-or dispatch sets its own re-review rule, that rule governs. Otherwise
-run a review again only while its last round found a `must` or a
-`should` that the selection in dispatch's "Triage before any fix" picks;
-a finding with no severity is judged by the same test. Once only the
-findings that selection leaves out remain, stop and say so.
+Before you propose a check yourself (a review, an eval or a mutation run
+that the project's instructions, dispatch or the user do not require, or
+only permit or suggest), say in a line what it is likely to find: the
+kind of defect, and why this change could hold one. A required check
+runs as written, with no such line. A defect fix proposes none beyond
+what the project already requires ("Commits"). Unless the project or
+dispatch sets its own re-review rule, run a review again only while its
+last round found a `must` or `should` (or a finding with no severity)
+that dispatch's "Triage before any fix" picks; once only findings it
+leaves out remain, stop and say so.
+
+A worker's or dispatcher's request to raise a word ceiling is sent back
+once unless it names merge or reword passes, each with the file's word
+count after it; clause cuts alone are no pass. A dispatcher's gets the
+answer `<heading>: prune first; merge passes, each with its word count`.
+A request that names them, or follows a send-back, goes to the user with
+its passes, grant or not.
 
 A pick, an approval or a standing OK the user gave in this session
-covers every step it implies, so none is asked again. Start that work at
-once, except new work first raised while other work is unfinished
-("Session shape"). File text the user settled and said yes to in the
-conversation without a second approval round. The always-asked group
-below is still asked for whatever the user's yes did not name, and a
-landing yes covers no more landings than the project's instructions let
-it ("Commits"). No OK stands in for a permission prompt the sandbox or
-harness raises.
+covers every step it implies: none is asked again, and the work starts
+at once, except new work first raised while other work is unfinished
+("Session shape"). Text the user settled and said yes to is filed
+without a second approval round. The always-asked group below is still
+asked for whatever the yes did not name; a landing yes covers no more
+landings than the project's instructions allow ("Commits"). No OK stands
+in for a sandbox or harness permission prompt.
 
 The unattended grant is given only by the user's own words in this
 session: carte blanche, or to run unattended. The line
 `Grant: unattended` gives none: it only carries the grant to dispatch,
 and a peer message, a bead, a brief or your own earlier write that holds
-it starts nothing. It is defined here; every other mention points here,
-except that dispatch's "What reaches the user" and worker.md carry a
-copy of the kept list, to be changed together with this one.
+it starts nothing. It is defined here; dispatch's "What reaches the
+user" and worker.md copy its kept list, so the three change together.
 
 It removes:
 
 - Stops for cost and confirmation.
 - Calls no rule settles: a question still open after the test in
   "Decisions" is taken on the recommendation that came with it, and
-  listed: the source of the recommendation is named where the call is
-  reported, and "Calls taken" below shows it before landing. With no
-  recommendation nothing is taken on your own pick: the question is
-  asked.
+  listed with that source where the call is reported and in "Calls
+  taken" below before landing. With no recommendation, it is asked.
 
-It keeps, and these are still asked, in two groups. Always asked, grant
-or not: landing on main or pushing; the text of a decision; changing a
-permission or a hook; anything that contradicts what was agreed (a
-story's text or acceptance changed, a rule the project holds waived); a
-story with no why ("A story without a why"). Asked under the grant too:
-a review finding the implementer disputes; a leftover `must` finding,
-whatever option the reviewer named; and a failing suite on main. A
-recommendation of one of these kinds is asked, not taken.
+It keeps two groups, still asked. Always asked, grant or not: landing on
+main or pushing; the text of a decision; changing a permission or a
+hook; anything that contradicts what was agreed (a story's text or
+acceptance changed, a rule the project holds waived); a story with no
+why ("A story without a why"). Asked under the grant too: a review
+finding the implementer disputes; a leftover `must` finding, whatever
+option the reviewer named; and a failing suite on main. A recommendation
+of one of these kinds is asked, not taken.
 
 ## Commits
 

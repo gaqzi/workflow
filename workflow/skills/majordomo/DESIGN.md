@@ -580,6 +580,20 @@ above that are spend the user should see first. Agents inside a dispatch
 run are counted by the dispatch skill, not here. Under the unattended
 grant nothing stops for cost or confirmation.
 
+**A word-ceiling raise is sent back once for merge passes (wf-bhh7).** A
+worker's or dispatcher's request to raise a ceiling that names no merge
+or reword pass, each with the file's word count after it, is sent back
+once; a dispatcher's question gets the fixed answer
+`<heading>: prune first; merge passes, each with its word count`, so it
+has a set reply to act on. A request that names passes, or follows the
+send-back, goes to the user with them, grant or not, since the user
+decides raises; it is said in its own paragraph, not added to the
+grant's kept list, which dispatch and worker.md copy. Evidence: wf-eaed,
+where a raise to 8100 was taken under the grant after five single-clause
+cuts, and the redraft then fit under 8000 by merge passes. The
+prune-first rule for whoever edits skill text is the repo's
+.claude/rules/skill-text.md; this is the session's check on a report.
+
 **Checks are justified before they are proposed (wf-h752.7).** The rule
 is scoped per check, not per project: any check the session proposes
 that the project's instructions, dispatch or the user do not require
