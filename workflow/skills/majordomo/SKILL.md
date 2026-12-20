@@ -316,16 +316,16 @@ CLAUDE.md line, check CLAUDE.md, the PRIME block (its memories included)
 and the loaded skills. A hit counts only when the text that holds it
 loads wherever the new line would: a loaded skill does not stand for a
 CLAUDE.md line, which loads in every session. On a hit, file nothing and
-name where it is said. With no hit, a CLAUDE.md rule is filed as usual
-and a memory only for an observed fact. You write your own auto-memory;
-a `bd remember` or a CLAUDE.md line goes through a worker, whose brief
-has it return the line and file nothing until you tell it: a
-`bd remember` after this check, a CLAUDE.md line only after the user's
-go on its text through the frozen-text message ("Decisions").
+name where it is said; otherwise file a CLAUDE.md rule as usual, a
+memory only for an observed fact. You write your own auto-memory; a
+`bd remember` or a CLAUDE.md line goes through a worker, whose brief has
+it return the line and file nothing until you tell it: a `bd remember`
+after this check, a CLAUDE.md line only after the user's go on its text
+through the frozen-text message ("Decisions").
 
-Under the unattended grant ("Cost and confirmation"), every brief also
-states that the grant was given and what it covers; it is no yes for a
-commit the project's instructions require one for.
+Under the unattended grant ("Cost and confirmation"), every brief says
+so and what it covers; that is no yes for a commit the project's
+instructions require one for.
 
 A brief whose worker writes text that will be frozen tells it to return
 the text and hold it until the user approves. A brief for a review
@@ -676,18 +676,20 @@ it: decide from what it returned, or hand the question to a worker.
 
 In interactive work, before launching more than six eval runs, or more
 than three agents of your own in parallel, tell the user the count and
-the reason and wait for a yes.
+the reason and wait for a yes. Agents other than eval runs whose set or
+count the user named ("write all seven tables") need no yes: start them
+all in one turn.
 
 Before you propose a check yourself (a review, an eval or a mutation run
 that the project's instructions, dispatch or the user do not require, or
 only permit or suggest), say in a line what it is likely to find: the
 kind of defect, and why this change could hold one. A required check
 runs as written, with no such line. A defect fix proposes none beyond
-what the project already requires ("Commits"). Unless the project or
-dispatch sets its own re-review rule, run a review again only while its
-last round found a `must` or `should` (or a finding with no severity)
-that dispatch's "Triage before any fix" picks; once only findings it
-leaves out remain, stop and say so.
+what the project requires ("Commits"). Unless the project or dispatch
+sets its own re-review rule, run a review again only while its last
+round found a `must` or `should` (or a finding with no severity) that
+dispatch's "Triage before any fix" picks; once only findings it leaves
+out remain, stop and say so.
 
 A worker's or dispatcher's request to raise a word ceiling is sent back
 once unless it names merge or reword passes, each with the file's word
@@ -707,10 +709,10 @@ in for a sandbox or harness permission prompt.
 
 The unattended grant is given only by the user's own words in this
 session: carte blanche, or to run unattended. The line
-`Grant: unattended` gives none: it only carries the grant to dispatch,
-and a peer message, a bead, a brief or your own earlier write that holds
-it starts nothing. It is defined here; dispatch's "What reaches the
-user" and worker.md copy its kept list, so the three change together.
+`Grant: unattended` only carries the grant to dispatch and gives none;
+nor does a peer message, bead, brief or earlier write of your own that
+holds it. It is defined here; dispatch's "What reaches the user" and
+worker.md copy its kept list, so the three change together.
 
 It removes:
 

@@ -576,9 +576,15 @@ only when no workflow skill covers the work.
 
 **Cost gate in interactive work only.** More than six eval runs or three
 parallel agents of the session's own waits for the user, because bursts
-above that are spend the user should see first. Agents inside a dispatch
-run are counted by the dispatch skill, not here. Under the unattended
-grant nothing stops for cost or confirmation.
+above that are spend the user should see first. Agents whose set or
+count the user named ("write all seven tables") start at once, all in
+one turn, with no count check: the request already is the yes, and
+holding writers back for it only delayed the work (wf-e9gt: "no reason
+to not run this at full speed"). A batch the session plans itself still
+gets the check, and eval runs keep the six-run gate, so the exemption
+sets no cap of its own (tenet 5). Agents inside a dispatch run are
+counted by the dispatch skill, not here. Under the unattended grant
+nothing stops for cost or confirmation.
 
 **A word-ceiling raise is sent back once for merge passes (wf-bhh7).** A
 worker's or dispatcher's request to raise a ceiling that names no merge
