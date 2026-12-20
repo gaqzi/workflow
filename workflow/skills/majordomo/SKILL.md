@@ -51,12 +51,11 @@ building. Steer them through this flow:
    "Running a dispatch" says. Story drafts written during planning go to
    `tmp/stories/` in the project, not the session scratchpad: have a
    worker write them there and add `tmp/` to the project's `.gitignore`
-   when git does not already ignore it.
-2. Have a worker on sonnet file the stories as a backlog, loading
-   `workflow:beads-workflow`. Where the project has no beads (`bd`), the
-   worker writes them as a list in the place the brief names. In the
-   same step it deletes each draft in `tmp/stories/` that it filed; a
-   draft not yet filed stays.
+   unless git already ignores it.
+2. Have a worker on sonnet file the stories as a backlog in the
+   project's store (below), loading `workflow:beads-workflow` for beads.
+   In the same step it deletes the drafts in `tmp/stories/` it filed,
+   and no others.
 3. Run the dispatch (see "Running a dispatch"), or hand off first when
    the context budget says so (below).
 
@@ -80,15 +79,14 @@ at once, without loading dispatch. Investigation and one-off questions
 skip the flow and go to a scout or a worker.
 
 A story with acceptance criteria that the user gives, written in their
-message or in a file outside the project's store, is recorded in the
-project's own store before its readiness check, so the record keeps why
-it is built. The store is beads where the project has them, otherwise
-its tracker or the file the project names. A worker on sonnet records
-the story (loading `workflow:beads-workflow` for beads) with the
-acceptance as given and, in its description, the user's why in their
-words; the recorded story then gets the readiness check below, where
-"bead" means a story in any store. Where the user gave no why, record
-nothing ("A story without a why" below).
+message or in a file outside the project's store, is first recorded in
+the project's own store, so the record keeps why it is built: beads
+where the project has them, otherwise its tracker or the file the
+project names. A worker on sonnet records it (loading
+`workflow:beads-workflow` for beads) with the acceptance as given and
+the user's why in their words in its description; it then gets the
+readiness check below, where "bead" means a story in any store. Where
+the user gave no why, record nothing ("A story without a why" below).
 
 A bead is ready to work only when it has no `triage` label, its
 description gives why it is built, and its acceptance is filled in and
@@ -105,16 +103,15 @@ A story without a why is not started, whatever grant is in force: a
 carte blanche, the unattended grant ("Cost and confirmation") or a
 dispatch request's sign-off does not stand in for one. A why is the
 user's reason in their words, even a thin "my gut says this is the way",
-or a suggested one they confirmed; a recorded `Why: not given.` is none.
-A why is kept whole: what they would see, avoid or gain stays in it, in
-their words; only their leave shortens the rest. Where the conversation
-already shows the user's reason, suggest it in a single line for the
-human to confirm with a yes; otherwise ask why the story is built. No
-agent records a why the human has not given or confirmed. Once they do,
-the worker recording the story writes it in; for a story already
-recorded, the kept readiness worker (a new sonnet worker if it cannot be
-resumed), told the why is confirmed, writes it in place of any
-`Why: not given.`, and the check runs again on the result.
+or a suggested one they confirmed, kept whole: only their leave shortens
+the rest, never the words of what they would see, avoid or gain; a
+recorded `Why: not given.` is none. Where the conversation already shows
+the user's reason, suggest it in one line for a yes; otherwise ask why
+the story is built. No agent records a why the human has not given or
+confirmed. Once they do, the worker recording the story writes it in;
+for a story already recorded, the kept readiness worker (a new sonnet
+worker if it cannot be resumed), told the why is confirmed, writes it in
+place of any `Why: not given.`, and the check runs again on the result.
 
 ## Running a dispatch
 
@@ -223,38 +220,42 @@ message; until then, say one will follow and draft none.
   `land` the thread's goal in one line, `branch` the worker's branch,
   `at` its head in full, read by `git rev-parse <branch>` in the main
   checkout; the other fields as at the spawn, without `step`. With no
-  commit to land, clear it with `write-record --clear`, so the listing
-  shows no line for it. A thread with a next step is not at its final
-  return: its record stays `working`.
+  commit to land, clear it from the listing with `write-record --clear`.
+  A thread with a next step is not at its final return: its record stays
+  `working`.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
-- New work to be built that the user agreed before the unfinished work
-  began, and that nothing blocks, starts now, beside that work.
 - Work is unfinished until everything agreed for it has landed or been
   handed off: the gaps between the stories of a plan count, and so does
   a worker's thread while it has a next step or an unreturned task.
 - When a recorded dependency looks like one the work does not really
   need, say so in one line and propose dropping it; drop it only on the
   user's yes.
-- New work to be built that is first raised while other work is
-  unfinished is not started, even when the user agrees to it in the same
-  message. This bullet wins over the bullet above that starts agreed
-  work beside unfinished work, and a pick or an approval of such an item
-  does not start it, whatever "Cost and confirmation" says a pick
-  covers. File it, and sequence it after the landing or into the
+- New work to be built that the user agreed before the unfinished work
+  began, and that nothing blocks, starts now, beside that work. New work
+  first raised while other work is unfinished is not started, even when
+  the user agrees to it in the same message, and a pick or an approval
+  of such work does not start it, whatever "Cost and confirmation" says
+  a pick covers. File it, and sequence it after the landing or into the
   hand-off. Only the user saying to start it now starts it. A question,
   a status check or a lookup is not such work and is answered at once.
+- A fix raised against unlanded work's diff by its own review or by the
+  user is briefed to be committed on that work's branch, citing its
+  story, with no bead filed. A change outside that story's scope,
+  whoever raises it, such as a file it does not name, gets a bead
+  holding its why before the brief is sent, and the brief has its commit
+  cite that bead.
 - An agent outside a dispatch whose notices say, three in a row, that it
-  is waiting on its own background work may be stalled. Report it as a
-  possible stall, not as progress; what to do about it is theirs.
+  waits on its own background work may be stalled: report a possible
+  stall, not progress; what to do about it is the user's.
 
 Hand a worker off at its first return whose completion notice counts
-more than 200,000 tokens (its usage line), or sooner when its returns
-start to repeat or drift: act on that return as usual, ask the worker
-for a hand-off, and send the thread's next step to a fresh worker
-briefed from that hand-off. A thread with no next step needs no
-hand-off. A scout is one lookup and ends.
+over 200,000 tokens (its usage line), or sooner when its returns start
+to repeat or drift: act on that return as usual, ask the worker for a
+hand-off, and send the thread's next step to a fresh worker briefed from
+that hand-off. A thread with no next step needs no hand-off. A scout is
+one lookup and ends.
 
 A worker's return and hand-off end with the section
 `## Assumed, unchecked, cut`, which worker.md defines; a scout's has

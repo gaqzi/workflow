@@ -482,6 +482,20 @@ work to be built. The more-than-three-agents yes in "Cost and
 confirmation" is unchanged (wf-h752.2, merged with wf-h752.3). Untested
 by eval. The quotes were checked against the transcripts.
 
+**A fix to unlanded work folds in; a change outside it gets a bead.** A
+fix that unlanded work's own review or the user raises against its diff
+is briefed for that work's branch, citing its story, with no bead; a
+change outside the story's scope, whoever raises it, gets a bead holding
+its why before the brief, which has its commit cite that bead (wf-k9va).
+Every commit then cites a bead that holds its why. The user, on a
+reviewer's finding filed as its own bead (bs-vsuf): "did that small fix
+really need a bead? it seems extreme"; on a defect fixed on the way with
+none (wf-vqn0): "did you create a bug bead with context for the change
+being done now? so when it's committed it's done against a bead
+explaining why". The session names the case in the brief, since it holds
+the story's scope. Untested by eval: the cases show only over several
+turns.
+
 **Scout on haiku, read-only tools.** Lookups are the commonest
 delegation and need no judgment; a scout that stops when judgment is
 needed keeps haiku safe. A scout is one bounded lookup: grading goes to
