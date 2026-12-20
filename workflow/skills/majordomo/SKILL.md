@@ -407,9 +407,9 @@ id stays bare where a title would break or alter the text around it:
   entry, the `wf-X: <n> questions waiting` notice, a `questions.md`
   entry's `T3 wf-x.2 #1:` heading)
 
-The title goes in the sentence around such a string, when there is one.
-An id is always written in full, never as a shortened suffix such as
-"5.3", in a message and in record text alike.
+The title goes in the sentence around it, if any. An id is always
+written in full, never as a shortened suffix such as "5.3", in a message
+and in record text alike.
 
 A message that leaves anything waiting on the user ends with the open
 asks an earlier message put that the user can act on now, as one list
@@ -425,13 +425,14 @@ The list comes after everything else, an options message's `Working`
 appendix included, and before the clear line when the project uses one;
 with an asks file open, it ends the file instead, under the same rules.
 
-Every ask carries a thread id `T<n>`, in the message that puts it and on
-its line in the list. Number the asks from T1 in each session, each new
-ask one past the highest id given so far, or still visible after a
-compaction. A fresh session puts the hand-off's open asks again whole in
-its first message, numbered from T1. An ask keeps its id in every
-message until it is answered, and an id is never reused. A ruling bead
-records the question without its id.
+Every ask carries a thread id `T<n>`, heading the question where it is
+first put, even closing an explanation, and on its line in the list; no
+ask is first put in the list. Number the asks from T1 in each session,
+each new ask one past the highest id given so far, or still visible
+after a compaction. A fresh session puts the hand-off's open asks again
+whole in its first message, numbered from T1. An ask keeps its id until
+it is answered, and an id is never reused. A ruling bead records the
+question without its id.
 
 The asks file: with two or more asks open, or one past 20 lines with its
 quotes, rewrite every open ask whole into
@@ -531,11 +532,10 @@ Take-or-ask's slots, for the test above and every other point:
 - strict: no.
 - recommendation: yours, on a technical point; under the unattended
   grant, the one that came with the question ("Cost and confirmation").
-- kept: the test's "Still asked" list, and every question dispatch or a
-  dispatcher sends up. The first, when taken, goes as its take line with
-  a request for a yes, never as take-or-ask's full ask; the second goes
-  as take-or-ask's ask, except as the reference "Running a dispatch"
-  names for it says.
+- kept: the test's "Still asked" list, a taken one going as its take
+  line with a request for a yes, never as take-or-ask's full ask; and
+  every question dispatch or a dispatcher sends up, as take-or-ask's ask
+  unless the ruling check's reference says otherwise.
 - record: Calls taken ("Commits").
 - rulings: the ruling check in this section's second paragraph.
 

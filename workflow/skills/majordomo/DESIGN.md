@@ -1196,16 +1196,20 @@ shortened id. Untested by eval.
 **Every ask carries a thread id `T<n>`, and a reply headed `t<n>:`
 answers that ask only.** The user: "replying by copying text is really
 annoying ... we need to make it simpler for me to respond to things."
-Ids count from T1 per session and are never reused; an ask keeps its id
-until answered, and a hand-off carries asks without ids, which the fresh
-session puts again whole from T1. A dispatcher's `questions.md` entry
-keeps its heading, which the dispatcher matches on, so dispatch is
-unchanged. Its T id follows the question, not the heading, because the
-dispatcher renames headings (`wf-x.2` becomes `wf-x.2 #1`) and reuses
-numbers: majordomo sends under the heading `dispatch-status questions`
-shows now for that question, so a stale id misses and never hits another
-question. A `t<n>` of no open ask answers nothing and the open asks are
-quoted.
+The id heads the question where a message first puts it, also a question
+closing an explanation, and no ask is first put in the "Open for you:"
+list (wf-1aqr), because the user answered an explainer's question in
+free text before its id showed up in the list: "each ask needs to get
+the ask when it's made available" (wf-kxgj). Ids count from T1 per
+session and are never reused; an ask keeps its id until answered, and a
+hand-off carries asks without ids, which the fresh session puts again
+whole from T1. A dispatcher's `questions.md` entry keeps its heading,
+which the dispatcher matches on, so dispatch is unchanged. Its T id
+follows the question, not the heading, because the dispatcher renames
+headings (`wf-x.2` becomes `wf-x.2 #1`) and reuses numbers: majordomo
+sends under the heading `dispatch-status questions` shows now for that
+question, so a stale id misses and never hits another question. A `t<n>`
+of no open ask answers nothing and the open asks are quoted.
 
 **An ask quotes its text, and open asks go in one file when long
 (wf-nerk).** No ask gives a file:line, line range or bare path as the
