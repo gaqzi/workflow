@@ -1451,7 +1451,17 @@ entry and a `To unblock:` line, never restored, since nothing a restart
 does unblocks it. A second stop on the same story after a restore (or
 with no story after a restore made with no story) is not restored again,
 so a dispatcher that dies on start cannot loop. A refused or failed
-watchdog start is a `Note:` line and the dispatcher stays started.
+watchdog start is a `Note:` line and the dispatcher stays started. A
+watchdog that ends with any exit but 0, 1 or 2 was killed by the harness
+(they are the only exits it defines, each with a printed line): the
+session starts it again while `dispatch-status` shows the dispatcher
+alive, with a `Note:` line, and treats a stopped one as an exit 1 stop
+with the state and story `dispatch-status` shows, since without the
+watchdog a stopped or stalled dispatcher goes unreported overnight
+(wf-66km: reaped for low memory and left down). A watchdog of a live
+dispatcher killed again before any other turn since a restart for a kill
+stays down with a `Note:` line, so a harness short of memory is not fed
+a loop (the owner's pick).
 
 **The watchdog also reports a live dispatcher that has done nothing for
 20 minutes, and never acts on it.** While the dispatcher is alive and

@@ -42,13 +42,13 @@ one that a watchdog's exit starts (the watchdog bullet below), ends with
 the line, or the line, entry and `To unblock:` line, that bullet sets
 for that exit, or the could-not-be-restored sentence the restore bullet
 sets (one sentence, nothing sent), or with no text (the first quiet
-report's turn ends so, after its ping), or, for unknown activity and for
-a second quiet report, the one line the watchdog bullet sets for that
-exit. A reply turn, one that a dispatcher's answer to a quiet ping
-starts (its `from` equals the address the ping used), ends with the one
-line `<epic-id>: <reply>` the watchdog bullet sets. A re-address turn,
-one that a dispatcher's "sender mismatch" reply starts, ends with the
-line `<epic>: re-addressed, <message kind> sent again.` (the kind is
+report's turn ends so, after its ping), or, for unknown activity, a
+second quiet report and a kill, the one line the watchdog bullet sets
+for that exit. A reply turn, one that a dispatcher's answer to a quiet
+ping starts (its `from` equals the address the ping used), ends with the
+one line `<epic-id>: <reply>` the watchdog bullet sets. A re-address
+turn, one that a dispatcher's "sender mismatch" reply starts, ends with
+the line `<epic>: re-addressed, <message kind> sent again.` (the kind is
 answer, land request or main landed), or, when the reply's sender is not
 the dispatcher, the line
 `Ignored a "sender mismatch" for <epic> from another session.`, or, for
@@ -99,9 +99,8 @@ ends with the "Open for you:" list alone.
   and confirmation"); without that line the dispatcher is under no
   grant. If that SendMessage fails, say so in one sentence and stop;
   build no workaround. The turn's last message is the line
-  `<epic-id>: dispatcher started.`, with at most the `Note:` line the
-  watchdog bullet sets. After that line is decided, and after each
-  `claude respawn` that exits 0, start the watchdog as that bullet says.
+  `<epic-id>: dispatcher started.`; then start the watchdog (its bullet
+  below).
 
 - A dispatcher is addressed by its socket, not by its short id or its
   name: SendMessage cannot resolve the short id, and a name is shared
@@ -251,16 +250,14 @@ ends with the "Open for you:" list alone.
     "continue <epic-id> from <ledger path>" (the continue bullet's step
     1 finds the ledger; with the line `Grant: unattended` under the
     grant), and start its watchdog again. When the restore falls back to
-    a new dispatcher, its opening message already carries "continue
-    <epic-id> from <ledger path>" and is the only continue; send no
+    a new dispatcher, its opening message is the only continue; send no
     second one. The last message is
     `<epic-id>: dispatcher had stopped while <state>; restored and continued.`
-    and replaces the restore bullet's own
-    `Note: dispatcher-<epic-id> had stopped; ...` line, which is dropped
-    in a watchdog turn. `<state>` is what follows "while" in the printed
-    line, or `no status` when the line says it stopped before writing a
-    status. When the restore cannot be done, the last message is the
-    restore bullet's could-not-be-restored sentence, with nothing sent.
+    and replaces the restore bullet's `Note:` line. `<state>` is what
+    follows "while" in the printed line, or `no status` when the line
+    says it stopped before writing a status. When the restore cannot be
+    done, the last message is the restore bullet's could-not-be-restored
+    sentence, with nothing sent.
   - The same exit after this session already restored this dispatcher on
     that same story: restore nothing and send nothing. The last message
     is
@@ -280,16 +277,13 @@ ends with the "Open for you:" list alone.
     earlier message showed the entry.
   - Exit 1 with a line
     `<epic-id>: dispatcher alive on <story> but quiet since <time>; may be hung`:
-    the dispatcher is alive, so restore, restart and stop nothing. Which
-    report it is depends on the `<time>`, not on the flags the watchdog
-    started with. It is the second report when its `quiet since <time>`
-    equals the `<time>` in this session's last ping to that dispatcher
-    (`<epic-id>: quiet since <time>; what are you doing?`): nothing
-    happened after the ping. Otherwise, including when this session
-    never pinged it, or when the dispatcher wrote anything after a ping,
-    it is a first report since the dispatcher last moved. For a first
-    report the turn's first action is one SendMessage at its address
-    (`dispatch-status address <session-id>`),
+    the dispatcher is alive, so restore, restart and stop nothing. It is
+    the second report only when its `quiet since <time>` equals the
+    `<time>` in this session's last ping to that dispatcher
+    (`<epic-id>: quiet since <time>; what are you doing?`), whatever
+    flags the watchdog started with; otherwise it is a first. For a
+    first report the turn's first action is one SendMessage at its
+    address (`dispatch-status address <session-id>`),
     `<epic-id>: quiet since <time>; what are you doing?`, then start the
     watchdog again with `--after-ping 10`, which reports quiet again
     only once that window has passed with no activity; the turn ends
@@ -310,6 +304,14 @@ ends with the "Open for you:" list alone.
     restore, restart and stop nothing.
   - Exit 0 or 2 (2 prints `<epic-id>: not run by a dispatcher`): the
     last message is the line it printed; nothing is restored.
+  - Any other exit (the harness killed it): when `dispatch-status` shows
+    the dispatcher alive, start the watchdog again, and the last message
+    holds `Note: watchdog for <epic-id> was killed; started again.`; one
+    killed again before any other turn since a restart for a kill stays
+    down, with
+    `Note: watchdog for <epic-id> was killed again; not restarted.` A
+    dispatcher shown stopped is handled as for an exit 1 stop line, its
+    state and story from `dispatch-status`.
 
 - The human's answer to a question listed from an epic run by a
   dispatcher reaches that dispatcher, never a ledger. Run
