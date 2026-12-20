@@ -1082,11 +1082,20 @@ or the `Working` appendix, but the "Open for you:" list: no line asking
 for the pick, offering another path, or saying what the session will do
 with the answer, each named because a closing "Tell me which one ...
 I'll pass your answer to W" passed a bare "no closing ask or offer";
-take-or-ask bans only a line that asks again. A reply names an option by
-its name and a constraint by its C-number under the ask's `t<n>:`
-heading, following the thread ids already in use (a call under the
-user's ruling of 2026-12-15, "I don't care, I just want it to work, so
-make it work").
+take-or-ask bans only a line that asks again. Each option is numbered
+from 1 within its ask and named in one to three words that name nothing
+else in the message, a yes/no ask's too, and a reply picks it by number
+or name and a constraint by its C-number under the ask's `t<n>:` heading
+(wf-vmqd). The owner: "I want to respond to options by letters/numbers
+but when discussing them I need them to have some mnemonic to help me
+understand what each means." Numbers over letters, since letters
+collided with other things named "B" in the thread (bs-6wa); a yes/no
+ask gets named options too, since a bare yes or no read two ways
+(wf-01z). A dispatcher's option keeps its own wording as its name
+(wf-790b), and a docket label is the name alone, since the docket shows
+its own order. The `t<n>:` heading follows the thread ids already in use
+(a call under the user's ruling of 2026-12-15, "I don't care, I just
+want it to work, so make it work").
 
 **An ask away from its context carries its example even as a short ask,
 a deliberate addition on top of take-or-ask.** Take-or-ask's short ask

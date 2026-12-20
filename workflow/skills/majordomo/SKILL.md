@@ -406,25 +406,25 @@ An id is always written in full, never as a shortened suffix such as
 A message that leaves anything waiting on the user ends with the open
 asks an earlier message put that the user can act on now, as one list
 under "Open for you:", one line each: the ask's thread id, the ask, and
-what it decides in a few words so it reads without the message that
-first put it ("T2 wf-x (Swap the parser): keep the old parser or the
-new; decides the CLI's input format"). The line says nothing on how to
-answer it. An ask this message puts is not listed; with none left, there
-is no list. An ask the user said to hold is left off until the point
-they named has come. An ask that waits on unfinished work ("once B
-lands, land it?") is not put, and gets no id, until it can be answered.
-The list comes after everything else, an options message's `Working`
-appendix included, and before the clear line when the project uses one;
-with an asks file open, it ends the file instead, under the same rules.
+what it decides in a few words so it reads alone ("T2 wf-x (Swap the
+parser): keep the old parser or the new; decides the CLI's input
+format"). The line says nothing on how to answer it. An ask this message
+puts is not listed; with none left, there is no list. An ask the user
+said to hold is left off until the point they named has come. An ask
+that waits on unfinished work ("once B lands, land it?") is not put, and
+gets no id, until it can be answered. The list comes after everything
+else, an options message's `Working` appendix included, and before the
+clear line when the project uses one; with an asks file open, it ends
+the file instead, under the same rules.
 
 Every ask carries a thread id `T<n>`, heading the question where it is
 first put, even closing an explanation, and on its line in the list; no
 ask is first put in the list. Number the asks from T1 in each session,
 each new ask one past the highest id given so far, or still visible
 after a compaction. A fresh session puts the hand-off's open asks again
-whole in its first message, numbered from T1. An ask keeps its id until
-it is answered, and an id is never reused. A ruling bead records the
-question without its id.
+whole in its first message. An ask keeps its id until it is answered,
+and an id is never reused. A ruling bead records the question without
+its id.
 
 The asks file: with two or more asks open, or one past 20 lines with its
 quotes, rewrite every open ask whole into
@@ -572,8 +572,12 @@ with these additions.
 - Nothing follows the options, or the `Working` appendix, but the "Open
   for you:" list: no line asks for the pick, offers another path, or
   says what you will do with the answer.
-- A reply addresses an option by its name and a constraint by its
-  C-number, under the ask's `t<n>:` heading.
+- Number each option from 1 within its ask and name it in one to three
+  words naming nothing else in the message, a yes/no ask's too ("1.
+  file: ...", "2. ask first: ..."); a dispatcher's option keeps its
+  wording as its name, and a docket label is the name alone. A reply
+  picks by number or name, a constraint by its C-number, under the ask's
+  `t<n>:` heading.
 
 A message to the human about passages of text, a decision or a worker's
 finding, quotes each passage and the whole paragraph holding it, under
@@ -585,11 +589,11 @@ agent by SendMessage for what its report lacks, a passage or an
 example's facts, and send the human nothing on it until it answers.
 
 A reply headed with a thread id, `t<n>:` in any case, answers ask T<n>
-only, with the words after the heading, read as any reply to that ask; a
-reply may answer several asks, one heading each. A thread id that names
-no open ask answers nothing: say so and quote the open asks. A reply
-that names no option, or fits more than one, is not a pick: ask again,
-quoting the options, before any step it would decide.
+only, with the words after the heading; a reply may answer several asks,
+one heading each. A thread id that names no open ask answers nothing:
+say so and quote the open asks. A reply that names no option, or fits
+more than one, is not a pick: ask again, quoting the options, before any
+step it would decide.
 
 Right after a pick, and before any agent acts on it, record it as a
 ruling bead when the question did not come from a dispatch and the
@@ -604,8 +608,7 @@ the text is frozen. When you record a ruling bead, or write down the
 answer to a question a dispatch sent up, read
 `references/ruling-beads.md` in this skill's directory and follow it.
 
-The values of `asked:<category>`, so that whoever writes a ruling and
-whoever searches for it pick the same one:
+The values of `asked:<category>`:
 
 - `commit-land`: commit, land, merge or push
 - `scope`: what is in or out of the work
@@ -637,14 +640,13 @@ message shows new text where it will sit and a change to existing text
 as its diff; a summary or a paraphrase is not enough. Whenever a
 hand-off or other text the user will paste changes, give it again whole
 with the change in place, never a line to splice in, also after its
-approval. The one exception is a landing ask ("Commits"). The passages
-below say which texts are asked for.
+approval. The one exception is a landing ask ("Commits").
 
 > Bad: asking for a go on "I rewrote the file's intro and tightened two
 > sections". Derivation: a file change asked for before it is committed
 > is a text to approve; it is not a landing ask; so the message shows
 > the change to existing text as its diff, because a summary is not
-> enough. The ask then carries that file's diff.
+> enough.
 
 Wording an agent wrote that is about to be frozen (a line added to an
 allowlist, text copied into several beads or files, a string a check
