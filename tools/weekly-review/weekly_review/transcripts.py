@@ -37,8 +37,8 @@ def text_of(content):
 
 def in_period(stamp, start, end):
     try:
-        moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    except (AttributeError, ValueError):
+        moment = datetime.fromisoformat(stamp)
+    except TypeError, ValueError:
         return False
     return moment.tzinfo is not None and start <= moment < end
 

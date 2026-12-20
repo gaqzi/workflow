@@ -26,7 +26,7 @@ test_weekly_review_study_files.py. All run in the slow set so that
 script/test --full proves the wiring (decisions wf-38x, wf-ml0).
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import wr
@@ -84,9 +84,7 @@ def test_bd_cannot_be_read_and_the_pages_directory_is_as_it_was(tmp_path):
 
 def test_the_feedback_pile_is_listed_by_area(tmp_path):
     project = Project(tmp_path)
-    twenty_days_and_an_hour_ago = datetime.now(timezone.utc) - timedelta(
-        days=20, hours=1
-    )
+    twenty_days_and_an_hour_ago = datetime.now(UTC) - timedelta(days=20, hours=1)
     project.export(
         wr.bead().build(),
         wr.bead()

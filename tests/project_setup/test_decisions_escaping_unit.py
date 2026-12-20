@@ -9,6 +9,8 @@ rows miss: leading spaces before a marker, longer fences, a lone "-", the
 C1 controls, U+2029, a backslash in a cell, trimmed newlines.
 """
 
+from itertools import pairwise
+
 import pytest
 from markdown_it import MarkdownIt
 from mdit_py_plugins.footnote import footnote_plugin
@@ -41,7 +43,7 @@ def headings_of(markdown):
     tokens = parsed(markdown)
     return [
         inline_text(after)
-        for token, after in zip(tokens, tokens[1:])
+        for token, after in pairwise(tokens)
         if token.type == "heading_open" and token.tag in ("h1", "h2", "h3")
     ]
 
@@ -69,7 +71,7 @@ def cells_of_row(markdown, bead):
     """The rendered cells of the table row whose first cell is this bead."""
     tokens = parsed(markdown)
     rows = []
-    for token, after in zip(tokens, tokens[1:]):
+    for token, after in pairwise(tokens):
         if token.type == "tr_open":
             rows.append([])
         elif token.type in ("th_open", "td_open"):

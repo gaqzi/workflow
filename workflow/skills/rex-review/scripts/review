@@ -88,7 +88,7 @@ or the Remote Control or pane-gone message); it never fails the command, and at
 the end a pane that is gone is not mentioned. A hung-up tab moves nothing.
 
 Every message printed starts with "review: ". Only RexTerminal names rex.
-Python 3.9, standard library only.
+Python 3.15, standard library only.
 """
 
 import base64
@@ -109,7 +109,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 USAGE = "usage: review open <file> --thread <text>"
@@ -486,7 +486,7 @@ def seed_reply_lines(text):
 def read_seed_lines(path):
     try:
         return seed_reply_lines(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return []
 
 
@@ -830,7 +830,7 @@ def is_queues_tab(queue, token):
         descriptor = os.open(tab_file(queue), os.O_RDONLY | os.O_NOFOLLOW)
         with os.fdopen(descriptor, encoding="utf-8") as handle:
             stored = handle.read().strip()
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     return token_matches(token, stored)
 
@@ -1580,7 +1580,7 @@ def print_marker_unless_in_tab(terminal, directory, out):
 
 
 def real_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def real_state_root():

@@ -1,9 +1,7 @@
 """Arguments and the review period: pure, `now` and the page names come in."""
 
-from __future__ import annotations
-
 import re
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from typing import NamedTuple
 
 from .shape import Refusal
@@ -52,12 +50,12 @@ def parse_args(argv):
 
 
 def midnight(day):
-    return datetime.combine(day, time(), tzinfo=timezone.utc)
+    return datetime.combine(day, time(), tzinfo=UTC)
 
 
 def previous_end(names):
     ends = [
-        datetime.strptime(m.group(2), TIME_FORMAT).replace(tzinfo=timezone.utc)
+        datetime.strptime(m.group(2), TIME_FORMAT).replace(tzinfo=UTC)
         for m in map(PAGE_NAME.fullmatch, names)
         if m
     ]
@@ -98,7 +96,7 @@ def previous_run(names, start):
     ended = [
         (end, begin)
         for begin, end in (m.groups() for m in map(PAGE_NAME.fullmatch, names) if m)
-        if datetime.strptime(end, TIME_FORMAT).replace(tzinfo=timezone.utc) <= start
+        if datetime.strptime(end, TIME_FORMAT).replace(tzinfo=UTC) <= start
     ]
     if not ended:
         return None
@@ -113,5 +111,5 @@ def labels_sidecars(names):
         match = LABELS_NAME.fullmatch(name)
         if match:
             start = datetime.strptime(match.group(1), TIME_FORMAT)
-            found.append((start.replace(tzinfo=timezone.utc), name))
+            found.append((start.replace(tzinfo=UTC), name))
     return sorted(found)

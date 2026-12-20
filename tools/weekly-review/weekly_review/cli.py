@@ -2,7 +2,7 @@
 
 import shlex
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .accepted import (
@@ -52,7 +52,7 @@ def previous_labels(store, names, start):
     name = f"{begin}_{end}.labels.jsonl"
     try:
         rows = parse_sidecar(store.read_text(name))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         rows = None
     return Previous(f"{begin} to {end}", (PAGES_DIR / name).as_posix(), rows)
 
@@ -65,7 +65,7 @@ def history_rows(store, names, own_name):
             continue
         try:
             rows += parse_sidecar(store.read_text(name))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             skipped.append((PAGES_DIR / name).as_posix())
         else:
             starts.append(begin)
@@ -142,7 +142,7 @@ def main(argv, now, bd, store, transcripts, texts, model, out, err, root):
 
 def run(argv):
     root = Path.cwd()
-    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    now = datetime.now(UTC).replace(second=0, microsecond=0)
     return main(
         argv,
         now=now,

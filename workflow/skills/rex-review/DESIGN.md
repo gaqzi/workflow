@@ -34,7 +34,7 @@ the asking pane.
   to work with" (wf-6l84); "I can't see the lines here, this guide is
   useless because none of the text i shere" (bjornstack bs-qm8).
 
-- The helper is Python 3.9, standard library only, no jq; it parses
+- The helper is Python 3.15, standard library only, no jq; it parses
   rex's `--json` itself.
 
 - State is under the real home's

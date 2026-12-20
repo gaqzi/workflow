@@ -65,7 +65,7 @@ The refusal texts are literals from the brief's table. Each row is one case.
 """
 
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -474,7 +474,7 @@ def test_unsent_file_name_is_the_stamp_the_slug_and_the_attempt(helper, attempt,
 
 
 def test_utc_stamp_is_the_date_a_T_the_time_and_a_Z(helper):
-    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
     assert helper.utc_stamp(moment) == "20260102T030405Z"
 

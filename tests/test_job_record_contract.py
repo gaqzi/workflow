@@ -50,7 +50,7 @@ def real_records():
     for path in sorted(REAL_JOBS.glob("*/state.json")):
         try:
             record = json.loads(path.read_text())
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         if isinstance(record, dict) and isinstance(record.get("sessionId"), str):
             records.append(record)

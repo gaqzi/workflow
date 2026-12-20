@@ -79,7 +79,7 @@ def counts_as_decision(label):
 def sub_of(label):
     try:
         return int(label.get("sub", 1))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 1
 
 

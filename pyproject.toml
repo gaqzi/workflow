@@ -45,7 +45,7 @@ markers = [
 ]
 
 [tool.ruff]
-target-version = "py39"
+target-version = "py315"
 include = ["*.py"]
 extend-include = ["script/bump", "script/session-cost", "script/weekly-review", "script/context", "script/decisions", "workflow/skills/project-setup/script/beads-plan", "workflow/skills/project-setup/script/hooks-plan", "workflow/skills/project-setup/script/backup-plan", "workflow/skills/rex-review/scripts/review"]
 extend-exclude = [".claude", "tools/weekly-review/study", "workflow/skills/*/evals/files"]

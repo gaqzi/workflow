@@ -379,9 +379,7 @@ class Project:
                 )
                 lines.append(_entry("user", ts, "the second", origin={"kind": "human"}))
             path.write_text("".join(json.dumps(line) + "\n" for line in lines))
-            last = datetime.fromisoformat(
-                max(files[path].values()).replace("Z", "+00:00")
-            )
+            last = datetime.fromisoformat(max(files[path].values()))
             os.utime(path, (last.timestamp(), last.timestamp()))
         return extract_ids
 

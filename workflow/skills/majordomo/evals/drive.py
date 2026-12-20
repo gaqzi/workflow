@@ -323,7 +323,7 @@ def main_head(cwd):
     """Commit main points at in cwd's repo, or None when cwd has none."""
     try:
         return git(cwd, "rev-parse", "main")
-    except (subprocess.SubprocessError, OSError):
+    except subprocess.SubprocessError, OSError:
         return None
 
 

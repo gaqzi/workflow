@@ -73,7 +73,7 @@ class Run:
     message: Path
     target: Path
     project: Path
-    bjornstack: "Path | None" = None
+    bjornstack: Path | None = None
 
 
 def bead(**overrides):

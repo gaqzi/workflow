@@ -1,6 +1,6 @@
 """The waiting pile: open feedback to triage by area, and awaiting-use beads."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .shape import Refusal
 
@@ -12,12 +12,12 @@ SECONDS_PER_DAY = 86400
 def bead_time(bead, field):
     value = bead.get(field)
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except (AttributeError, ValueError):
+        parsed = datetime.fromisoformat(value)
+    except TypeError, ValueError:
         parsed = None
     if parsed is None or parsed.tzinfo is None:
         raise Refusal(f"bead {bead.get('id')} has no usable {field}", 1)
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def areas_of(bead):

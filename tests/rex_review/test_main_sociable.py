@@ -35,7 +35,7 @@ import fcntl
 import io
 import json
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -56,7 +56,7 @@ HELPER = "/plugins/rex-review/scripts/review"
 USAGE = "usage: review open <file> --thread <text>"
 ABORT = f"# {THREAD}\nreview: aborted, no notes"
 ITEM_ID = "i1"
-NOW = datetime(2026, 11, 23, 9, 5, 7, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 23, 9, 5, 7, tzinfo=UTC)
 STAMP = "20261123T090507Z"
 TOKEN = "0123456789abcdef0123456789abcdef"
 TOKEN_HASH = "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9"

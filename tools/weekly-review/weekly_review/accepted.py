@@ -1,9 +1,7 @@
 """Asks whose recommendation was accepted every time: pure, rows come in."""
 
-from __future__ import annotations
-
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 WINDOW_DAYS = 28
@@ -26,10 +24,10 @@ def parse_ts(text):
     if not isinstance(text, str):
         return None
     try:
-        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        when = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 def window_rows(rows, end):

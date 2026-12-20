@@ -1,7 +1,5 @@
 """The "## Asks" section: the table, the shares and the landed stories. Pure."""
 
-from __future__ import annotations
-
 import re
 from datetime import datetime
 from typing import NamedTuple
@@ -62,8 +60,8 @@ def changed_share(rows):
 
 def closed_time(record):
     try:
-        moment = datetime.fromisoformat(record["closed_at"].replace("Z", "+00:00"))
-    except (KeyError, AttributeError, ValueError):
+        moment = datetime.fromisoformat(record["closed_at"])
+    except KeyError, TypeError, ValueError:
         return None
     return moment if moment.tzinfo is not None else None
 
