@@ -1100,37 +1100,42 @@ label is the name alone, since the docket shows its own order. The
 user's ruling of 2026-12-15, "I don't care, I just want it to work, so
 make it work").
 
-**An ask away from its context carries its example even as a short ask,
-a deliberate addition on top of take-or-ask.** Take-or-ask's short ask
-(options that differ only in a name, a wording that is not a rule's
-text, or one value) holds no example. Majordomo keeps one, in the ask's
-`Working` appendix, for every ask away from its context: any question
-from a dispatcher or a worker, and any ask put later than the message
-its point came up in or the reply to it. For a change to text the case
-runs through the current and the proposed text, marked "not yet
-validated" or naming the run that showed it: an example the session
-reasoned out reads as tested when it was not (wf-lwo). A proposal the
-user only has to confirm is included (its case runs through yes and each
-change offered). Relisting under "Open for you:" is not putting it
-again. The user answers while doing several things, or hours after the
-point came up, and cannot tell what a one-line proposal asks without
-rebuilding its context (wf-01ml). When the agent's question lacks the
-facts, the session asks that agent first, as for a report's gaps. Pros
-and cons never stand in for the example: a user given options without it
-asked "can you give examples to it?" (H0080, bjornstack 2026-11-17).
-Kept over dropping the example, because wf-79gb's acceptance keeps "the
-example for asks away from their context". The pick returns to the
-worker that asked by SendMessage and spawns no agent, by the
-one-thread-one-worker rule. A take on a worker's question that nothing
-still asked covers goes the same way, and the user gets only its take
-line after "Told W:", no options and no ask: a bare "sent" notice does
-not say what was decided, and the user needs it and what it beat to
-object. When that SendMessage fails, the line instead says the worker
-could not be reached, and no replacement is spawned: a replacement would
-start the thread over without what the worker read, and the user still
-needs the decision to object. Questions that ask for the user's own
-words (story-definition's intent questions) are not choices and stay
-outside it. Untested by eval.
+**Every docket ask, and a chat ask a worker, dispatcher or review
+raised, runs one case through each option even as a short ask, a
+deliberate addition on top of take-or-ask (wf-7mmk).** Take-or-ask's
+short ask (options that differ only in a name, a wording that is not a
+rule's text, or one value) holds no example. Majordomo keeps one, in the
+ask's `Working` appendix, for every docket ask and, in chat, any
+question a worker, dispatcher or review raised and any ask put later
+than the message its point came up in or the reply to it; an ask in that
+message or reply has none. The scope is the owner's ruling "Docket
+always, chat by source": a docket card is read away from the chat, and
+the owner twice could not answer a relayed ask without an example ("t3:
+I don't understand what the ask is, give examples", wf-os3y). For a
+change to text the case shows the current and the proposed text and runs
+through each, marked "not yet validated" or naming the run that showed
+it: an example the session reasoned out reads as tested when it was not
+(wf-lwo). A proposal the user only has to confirm is included (its case
+runs through yes and each change offered). Relisting under "Open for
+you:" is not putting it again. The user answers while doing several
+things, or hours after the point came up, and cannot tell what a
+one-line proposal asks without rebuilding its context (wf-01ml). When
+the agent's question lacks the facts, the session asks that agent first,
+as for a report's gaps. Pros and cons never stand in for the example: a
+user given options without it asked "can you give examples to it?"
+(H0080, bjornstack 2026-11-17). Kept over dropping the example, because
+wf-79gb's acceptance keeps "the example for asks away from their
+context". The pick returns to the worker that asked by SendMessage and
+spawns no agent, by the one-thread-one-worker rule. A take on a worker's
+question that nothing still asked covers goes the same way, and the user
+gets only its take line after "Told W:", no options and no ask: a bare
+"sent" notice does not say what was decided, and the user needs it and
+what it beat to object. When that SendMessage fails, the line instead
+says the worker could not be reached, and no replacement is spawned: a
+replacement would start the thread over without what the worker read,
+and the user still needs the decision to object. Questions that ask for
+the user's own words (story-definition's intent questions) are not
+choices and stay outside it. Untested by eval.
 
 **A fix or a new bead is checked against main and the beads before it is
 proposed, in any message.** The rule sits in the options message's
@@ -2020,12 +2025,11 @@ were rerun once on the fixed evals, and their results stand below.
   decisions. Real use confirms it at the next dispatcher notice and
   landing.
 
-- The example on an ask away from its context (wf-01ml) is reviewed
-  only: the defect shows over several turns, an ask relayed a message or
-  hours after its point came up, so no single prompt reproduces it.
-  Untested: that the session tells in-context asks from away ones and
-  gives the away ones an example. Real use confirms it when the next ask
-  the user gets away from its context carries an example.
+- The case per option (wf-01ml, wf-7mmk) is run once, on wf-os3y's
+  relayed test-isolation question, where it ran one named test through
+  each option. Untested: a chat ask put hours after its point came up,
+  which shows only over several turns, and the docket card's case. Real
+  use confirms it at the next docket ask and relayed ask.
 
 - Do not run a dispatch through a runner worker: it is forced to hand
   back while its children run and its resume by id fails in the sandbox,

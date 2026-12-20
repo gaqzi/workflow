@@ -555,19 +555,18 @@ with these additions.
   returns matches. A match is named by its bead id and title, or its
   commit, in the place the proposal would have stood, saying it exists,
   and is not proposed.
-- Every ask away from its context carries the example in its `Working`
-  appendix, which in a short ask holds the example alone. For a change
-  to text, the case runs through the current and the proposed text,
-  marked "not yet validated" or naming the run that showed it. An ask is
-  in its context only when it is put in the message of yours that raised
-  its point, or in your reply to the human's message that did. Every
-  other ask is away from its context: any question that came from a
-  dispatcher or a worker (raised in a worker's return or stop, a
-  dispatcher's question entry, an escalation packet), and any ask put in
-  a later message than that. Relisting an ask under "Open for you:" is
-  not putting it again. A proposal the human only has to confirm ("reply
-  yes to settle A and B") is no exception: its example runs one concrete
-  case through yes and through each change offered. Pros and cons, even
+- An ask runs one concrete case through each option in its `Working`
+  appendix, which in a short ask holds the case alone. Every docket ask
+  has one, and in chat so does any ask a worker, dispatcher or review
+  raised (in a worker's return or stop, a dispatcher's question entry,
+  an escalation packet). Any other chat ask has one only when put later
+  than the message of yours that raised its point, or your reply to the
+  human's message on it. For a change to text, the case shows the
+  current and the proposed text and runs through each, marked "not yet
+  validated" or naming the run that showed it. Relisting an ask under
+  "Open for you:" is not putting it again. A proposal the human only has
+  to confirm ("reply yes to settle A and B") is no exception: its case
+  runs through yes and through each change offered. Pros and cons, even
   ones that name a case, do not stand in for it.
 - Nothing follows the options, or the `Working` appendix, but the "Open
   for you:" list: no line asks for the pick, offers another path, or
