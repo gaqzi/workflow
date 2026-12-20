@@ -3,5 +3,5 @@
 import sys
 
 
-def test_the_pytest_session_runs_python_3_9_6():
-    assert sys.version_info[:3] == (3, 9, 6)
+def test_the_pytest_session_runs_python_3_15():
+    assert sys.version_info[:2] == (3, 15)

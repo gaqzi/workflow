@@ -4,8 +4,7 @@ Files are copied from the release's files/ directory when they exist, so a
 release that lacks them shows up as missing behaviour, not as a harness
 error. `with_fake_uvx` puts a `uvx` first on PATH that appends its argv, one
 line per call, to a file beside the repo and exits 0: the third-party
-boundary, nothing more. Without it the real uvx runs, which needs a uv line in
-.tool-versions when uv comes from asdf.
+boundary, nothing more. Without it the real uvx runs.
 """
 
 import os
@@ -15,7 +14,6 @@ import subprocess
 from project_setup.scripts import release_dir
 
 UVX_CALLS = "uvx-calls"
-TOOL_VERSIONS = "uv 0.11.20\n"
 PINNED = (
     "--exclude-newer 2026-12-15T00:00:00Z --from mdformat==0.7.22 --with mdformat-gfm==0.4.1 "
     "--with mdformat-frontmatter==2.0.10 mdformat --wrap 72 --number"
@@ -46,7 +44,6 @@ class ReleaseFmtRepoBuilder:
                 (self.root / target).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / target).write_bytes(source.read_bytes())
                 (self.root / target).chmod(0o755)
-        (self.root / ".tool-versions").write_text(TOOL_VERSIONS)
         for path, text in self._tracked.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(text)

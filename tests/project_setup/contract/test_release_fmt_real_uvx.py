@@ -2,14 +2,14 @@
 
 Contract tests: the fake uvx of test_release_fmt_fake_uvx_blackbox.py stands
 for this one, so these run the same scripts against the real uvx (network on
-first use, a uv line in the repo's .tool-versions) and show whether the
-pinned argv does what the fake assumes. The fake's two assumptions are these
-cases: an already formatted file exits 0 and stays as it was, both under
---check (CI set) and without it. That case is one table over the fake and the
-real uvx with the same expected state, so drift shows; only its real rows are
-slow, and every other test here uses the real uvx and is slow. The others: wrapping, a CI check that fails
-a file mdformat would change, docs/decisions.md left alone, a managed block
-kept byte for byte.
+first use) and show whether the pinned argv does what the fake assumes. The
+fake's two assumptions are these cases: an already formatted file exits 0 and
+stays as it was, both under --check (CI set) and without it. That case is one
+table over the fake and the real uvx with the same expected state, so drift
+shows; only its real rows are slow, and every other test here uses the real
+uvx and is slow. The others: wrapping, a CI check that fails a file mdformat
+would change, docs/decisions.md left alone, a managed block kept byte for
+byte.
 """
 
 from dataclasses import dataclass

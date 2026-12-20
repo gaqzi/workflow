@@ -326,9 +326,12 @@ def test_the_exit_code_is_what_the_hook_returned_and_0_when_it_returned_nothing(
     assert context.exit_code_of(returned) == want
 
 
-def test_a_hook_annotating_a_parameter_with_an_undefined_name_fails_to_load(
+def test_a_hook_annotating_a_parameter_with_an_undefined_name_raises_name_error(
     tmp_path, monkeypatch
 ):
+    # Python 3.9 to 3.13 raise at load, 3.14 and later when the annotations
+    # are read; with context's `from __future__ import annotations` leaked
+    # into the hook, neither raises.
     monkeypatch.chdir(tmp_path)
     (tmp_path / "script" / "local").mkdir(parents=True)
     (tmp_path / "script" / "local" / "context.py").write_text(
@@ -336,4 +339,4 @@ def test_a_hook_annotating_a_parameter_with_an_undefined_name_fails_to_load(
     )
 
     with pytest.raises(NameError):
-        context.load_local_module()
+        context.load_local_module().context_after.__annotations__  # noqa: B018

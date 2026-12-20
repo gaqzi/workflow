@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Run majordomo evals once each and grade them by script.
 #
 # Usage: run_loop.sh OUT_DIR [EVAL_NAME...]

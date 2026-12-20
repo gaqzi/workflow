@@ -13,3 +13,6 @@ __pycache__/
 
 # Scratch files, such as story drafts
 tmp/
+
+# direnv
+.direnv/

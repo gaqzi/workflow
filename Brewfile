@@ -1,2 +1,0 @@
-brew "jq"
-brew "beads"

@@ -17,6 +17,18 @@ implementer, reviewer, test-writer, green and arbiter agents); install
 bjornstack to define stories and to dispatch them. Majordomo starts
 dispatch as `/bjornstack:dispatch`.
 
+## Development setup
+
+1. Install [Nix](https://nixos.org/download) with flakes enabled.
+2. Install [direnv](https://direnv.net) and run `direnv allow` in the
+   repo, so `.envrc` loads the flake's dev shell.
+3. Run `script/bootstrap`.
+
+The flake pins every tool the scripts and tests use. git, bd, dolt,
+claude, rex and ccli stay installed system-wide: bd and dolt run as
+machine-wide services, rex works with the globally running Rex server,
+and claude updates itself.
+
 ## Install
 
 Add the marketplace, then install the plugin:
