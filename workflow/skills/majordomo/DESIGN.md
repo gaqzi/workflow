@@ -366,17 +366,24 @@ as on main, and a mechanism that clashes with a decision or tenet the
 bead does not name makes it not ready (wf-3qvf), because the user does
 not want dispatch to come back with questions that were, or should have
 been, settled already; in wf-3srb and wf-z6wn such clashes reached the
-human only after review. The worker points at the item rather than
-restating it, so the rule lives in one place; dispatch's own
-pre-dispatch check adds no decision check (the user: "it'd be
-wasteful"). `triage` marks a bead not yet through definition (it is not
-put on one that has been); feedback and project-setup apply it to new
-items. Investigation and one-off questions skip the flow. A worker on
-sonnet files the backlog, loading beads-workflow, because filing is
-well-specified execution. Where a project has no beads, the worker
-writes a list in the tracker or file the brief names, because the plugin
-runs in projects without `bd`. The user approves the stories with each
-draft whole, under the asks file rule, which almost always puts the
+human only after review. A suggested acceptance that rests on a recorded
+decision copies the rule's text from it, citing the decision's id as its
+source, and asks for no new decision holding it (wf-z6ix), because a
+story should still show the premise it was written on if the decision
+later changes; the user: "a copied decision makes sense when dealing
+with beads and similar (with a reference of where it was copied)
+_because_ if the thing it points to changes the premise of _this_ make
+change, but it was true when it was written". The worker points at the
+item rather than restating it, so the rule lives in one place;
+dispatch's own pre-dispatch check adds no decision check (the user:
+"it'd be wasteful"). `triage` marks a bead not yet through definition
+(it is not put on one that has been); feedback and project-setup apply
+it to new items. Investigation and one-off questions skip the flow. A
+worker on sonnet files the backlog, loading beads-workflow, because
+filing is well-specified execution. Where a project has no beads, the
+worker writes a list in the tracker or file the brief names, because the
+plugin runs in projects without `bd`. The user approves the stories with
+each draft whole, under the asks file rule, which almost always puts the
 backlog in the asks file: given a review file with a "Draft: <path>" per
 story, the user said "this was supposed to be opened in a review itself,
 reading like this and not getting the files makes it hard to work with"
