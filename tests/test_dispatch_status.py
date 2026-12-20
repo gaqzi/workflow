@@ -1470,6 +1470,19 @@ def test_record_fields_keeps_a_value_that_holds_a_colon():
     assert ds.record_fields(text)["why"] == "waits until 14:30"
 
 
+def test_record_fields_reads_each_leftover_line_as_an_ordered_list():
+    text = (
+        RECORD_TEXT
+        + "leftover: worktree-wf-x-feed on main\n"
+        + "leftover: worktree-wf-x.3-retry not on main\n"
+    )
+
+    assert ds.record_fields(text)["leftover"] == [
+        "worktree-wf-x-feed on main",
+        "worktree-wf-x.3-retry not on main",
+    ]
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -1739,3 +1752,39 @@ def test_show_lines_of_a_dispatch_with_no_feature_record_say_mode_none():
         "mode: none",
         ACTIVITY,
     ]
+
+
+LEFTOVERS = [
+    "worktree-wf-x-feed on main",
+    "worktree-wf-x.3-retry not on main",
+]
+LEFTOVER_LINES = [
+    "leftover: worktree-wf-x-feed on main",
+    "leftover: worktree-wf-x.3-retry not on main",
+]
+
+
+def test_show_lines_of_a_landed_record_end_with_its_leftovers_after_the_ledger():
+    entry = wf_x(record=LANDED_RECORD | {"leftover": LEFTOVERS})
+
+    assert ds.show_lines(entry, {}, ACTIVITY)[-3:] == [
+        f"ledger: {WFX_LEDGER}/ledger.md",
+        *LEFTOVER_LINES,
+    ]
+
+
+def test_show_text_puts_the_leftovers_before_the_questions_text():
+    entry = wf_x(record=LANDED_RECORD | {"leftover": LEFTOVERS}, questions=B_ENTRY)
+
+    assert ds.show_text(entry, {}, ACTIVITY).endswith(
+        f"ledger: {WFX_LEDGER}/ledger.md\n"
+        "leftover: worktree-wf-x-feed on main\n"
+        "leftover: worktree-wf-x.3-retry not on main\n"
+        "## B.1: Which date format?\nISO or local?\n"
+    )
+
+
+def test_show_lines_of_a_landed_record_with_no_leftover_print_no_leftover_line():
+    lines = ds.show_lines(wf_x(record=LANDED_RECORD), {}, ACTIVITY)
+
+    assert [line for line in lines if line.startswith("leftover:")] == []

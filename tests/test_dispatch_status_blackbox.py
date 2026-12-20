@@ -891,6 +891,42 @@ def test_show_of_a_landed_epic_still_prints_it_with_its_mode(tmp_path, feature_r
     )
 
 
+def test_show_of_a_landed_epic_prints_its_leftovers_and_none_when_it_has_none(
+    tmp_path, feature_repo
+):
+    leftovers = record_file(
+        "wf-x",
+        FEATURE_SESSION,
+        "landed",
+        "landed",
+        extra=[
+            "leftover: worktree-wf-x-feed on main",
+            "leftover: worktree-wf-x.3-retry not on main",
+        ],
+    )
+    write_ledger(feature_ledger(feature_repo), records={"wf-x": leftovers})
+    with_leftovers = feature_status(tmp_path, feature_repo, ["show", "wf-x"])[1]
+    (feature_ledger(feature_repo) / "work-status/wf-x").write_text(LANDED)
+
+    without = feature_status(tmp_path, feature_repo, ["show", "wf-x"])[1]
+
+    assert (
+        [line for line in with_leftovers.splitlines() if line.startswith("leftover:")],
+        [line for line in without.splitlines() if line.startswith("leftover:")],
+        with_leftovers.splitlines()[-2:],
+    ) == (
+        [
+            "leftover: worktree-wf-x-feed on main",
+            "leftover: worktree-wf-x.3-retry not on main",
+        ],
+        [],
+        [
+            "leftover: worktree-wf-x-feed on main",
+            "leftover: worktree-wf-x.3-retry not on main",
+        ],
+    )
+
+
 def test_an_in_session_dispatch_lists_with_no_dispatcher(tmp_path, repo):
     write_ledger(
         repo / ".dispatch/wf-y-fix",

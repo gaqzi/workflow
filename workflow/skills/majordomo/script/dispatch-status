@@ -31,7 +31,8 @@ In the list, `dispatcher:alive` means the session has a listed pid and a
 removes the socket file reads as stopped. A missing socket dir means no sockets.
 
 A record whose standing is landed is left out of the list; `show` still prints
-it. A record whose mode is in-session ends its list line with
+it, with each `leftover: <value>` line of the record printed after ledger:,
+before the questions. A record whose mode is in-session ends its list line with
 `dispatcher:in-session` (no dispatcher to look up).
 
 `show <epic>` prints `mode: <mode>` from the record (`none` with no record)
@@ -74,7 +75,13 @@ def record_fields(text):
     lines = text.splitlines()
     if not lines or lines[0] != "version: 1":
         return None
-    return parse_status(text)
+    fields = parse_status(text)
+    leftovers = [line.partition(": ")[2] for line in lines if line.startswith("leftover: ")]
+    if leftovers:
+        fields["leftover"] = leftovers
+    else:
+        fields.pop("leftover", None)
+    return fields
 
 
 def feature_record_name(dir_name, names):
@@ -330,6 +337,7 @@ def activity_line(status, newest, now, long_commands=None):
 def show_lines(entry, branches, activity):
     status = entry["status"]
     worktree = entry["worktree"]
+    leftovers = (entry.get("record") or {}).get("leftover", [])
     return [
         f"state: {status['state'] if status else 'no-status'}",
         f"session: {(status or {}).get('session', 'none')}",
@@ -338,6 +346,7 @@ def show_lines(entry, branches, activity):
         f"branch: {branches.get(worktree, 'unknown') if worktree else 'unknown'}",
         f"worktree: {worktree or 'unknown'}",
         f"ledger: {entry['ledger']}/ledger.md",
+        *[f"leftover: {leftover}" for leftover in leftovers],
     ]
 
 
