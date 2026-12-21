@@ -29,6 +29,14 @@ def decisions_of(name):
     return f"#!/bin/sh\n# script/decisions of {name}\n"
 
 
+def fmt_of(name):
+    return f"#!/bin/sh\n# script/fmt of {name}\n"
+
+
+def markdown_of(name):
+    return f"#!/bin/sh\n# script/fmt.d/markdown of {name}\n"
+
+
 def prime_block_of(name):
     return f"prime block of {name}\n"
 
@@ -45,8 +53,18 @@ def sha256_of(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def files_of(name):
+def files_of(name, formatter=False):
+    """The release.json files map; a release that ships the formatter lists script/fmt and script/fmt.d/markdown."""
+    shipped = (
+        {
+            "script/fmt": sha256_of(fmt_of(name)),
+            "script/fmt.d/markdown": sha256_of(markdown_of(name)),
+        }
+        if formatter
+        else {}
+    )
     return {
+        **shipped,
         "script/context": sha256_of(context_of(name)),
         "script/decisions": sha256_of(decisions_of(name)),
         ".beads/PRIME.md#block": sha256_of(prime_block_of(name)),
@@ -58,15 +76,21 @@ OUTSIDE = "evil"
 OUTSIDE_MARKER = "marker"
 
 
-def _write_release(release, name, parent, migrate):
+def _write_release(release, name, parent, migrate, formatter=False):
     (release / "files" / "script").mkdir(parents=True)
     (release / "files" / "script" / "context").write_text(context_of(name))
     (release / "files" / "script" / "decisions").write_text(decisions_of(name))
+    if formatter:
+        (release / "files" / "script" / "fmt").write_text(fmt_of(name))
+        (release / "files" / "script" / "fmt.d").mkdir()
+        (release / "files" / "script" / "fmt.d" / "markdown").write_text(
+            markdown_of(name)
+        )
     (release / "files" / "PRIME.md.block").write_text(prime_block_of(name))
     (release / "files" / "CLAUDE.md.block").write_text(claude_block_of(name))
     (release / "release.json").write_text(
         json.dumps(
-            {"from": parent, "files": files_of(name), "note": note_of(name)},
+            {"from": parent, "files": files_of(name, formatter), "note": note_of(name)},
             indent=2,
         )
         + "\n"
@@ -81,6 +105,12 @@ class ReleaseChainBuilder:
         self._parents = dict(PARENTS)
         self._current = CURRENT
         self._outside = False
+        self._formatter = set()
+
+    def with_formatter(self, *names):
+        """The named releases ship script/fmt and script/fmt.d/markdown, each with its own body."""
+        self._formatter.update(names)
+        return self
 
     def with_migration(self, name):
         return self.with_migration_body(
@@ -117,7 +147,11 @@ class ReleaseChainBuilder:
         (root / "current").write_text(self._current + "\n")
         for name in NAMES:
             _write_release(
-                root / name, name, self._parents[name], self._migrations.get(name)
+                root / name,
+                name,
+                self._parents[name],
+                self._migrations.get(name),
+                name in self._formatter,
             )
         if self._outside:
             _write_release(

@@ -1,6 +1,6 @@
 ---
 name: project-setup
-description: Installs and keeps current a repo's convention for tracking work and decisions: shipped scripts, formatter, two marked blocks, stamped. Run as /project-setup install; /project-setup update is not available in this release yet.
+description: Installs and keeps current a repo's convention for tracking work and decisions: shipped scripts, formatter, two marked blocks, stamped. Run as /project-setup install, or /project-setup update on a repo already set up.
 argument-hint: install | update
 disable-model-invocation: true
 ---
@@ -11,8 +11,7 @@ Gives a repo the convention for tracking its work and decisions, and
 keeps it current as the convention changes. The convention is shipped
 scripts copied into the repo, two marked blocks (in `.beads/PRIME.md`
 and `CLAUDE.md`), and a stamp naming the release. Beads is how it is
-done, not what this skill is about. Updating a stamped repo is not
-available in this release yet.
+done, not what this skill is about.
 
 You run the installer and relay its output. You never edit the shipped
 scripts, the blocks, the stamp, or `.claude/settings.json` yourself,
@@ -104,8 +103,7 @@ Keys match `[a-z0-9][a-z0-9_-]*`. Every area has all three fields; use
 Check the repo first.
 
 - `.beads/workflow-project-setup.json` exists: the repo is already set
-  up. Point the maintainer to `/project-setup update`, noting it is not
-  available yet, and stop.
+  up. Point the maintainer to `/project-setup update` and stop.
 - `.beads/workflow-project-areas.json` exists but
   `.beads/workflow-project-setup.json` does not exist: the areas file is
   the maintainer's, so never change its content, with one exception
@@ -238,7 +236,10 @@ Check the repo first.
 - No `.beads` directory: say `bd init` must run first, and stop.
 - No `.beads/workflow-project-setup.json`: the repo is not set up. Point
   the maintainer to `/project-setup install` and stop.
+- No `.beads/workflow-project-areas.json`, or it is not readable: say so
+  and stop.
 
-Otherwise do not run the installer. Tell the maintainer that update is
-not available in this release yet (the installer cannot yet update a
-stamped repo), and stop.
+Otherwise run the installer section's second command (no `--prefix`,
+which is for a fresh install) with `--areas` set to the content of
+`.beads/workflow-project-areas.json`, unchanged, and handle its output
+as the installer section says.

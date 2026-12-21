@@ -23,13 +23,15 @@
 #     line whose first field is uv ("nothing was written"), since
 #     script/fmt.d/markdown runs mdformat through uv. The last line of the
 #     output is then a notice to call script/fmt from script/test.
-#     An upgrade does not install script/fmt* yet (wf-5gs.6): the stamp it
-#     writes lists script/fmt and script/fmt.d/markdown only when the stamp
-#     it replaces listed them.
 #   - Stamp present: it first refuses unless the four files it manages
 #     (script/context, script/decisions and the marked blocks of
 #     .beads/PRIME.md and CLAUDE.md) still hash to the stamp's values, then
-#     walks the chain to that release and runs its migrations.
+#     walks the chain to that release and runs its migrations. It also
+#     rewrites the formatter files its stamp lists (script/fmt and
+#     script/fmt.d/markdown), after checking them against the stamp like the
+#     four files above, and refuses before writing when script/fmt.d exists
+#     but is not a writable searchable directory; it never installs a
+#     formatter into a stamp without those keys.
 #   - Stamp already at the release (its release is the one installed and it
 #     has no "migrated"): it says so and writes nothing.
 #
@@ -161,7 +163,7 @@ block_hash() {
 # The keys, in order, whose installed content differs from the stamp's hash
 # for the stamped release; one per line.
 keys_unlike_stamp() {
-  for key in script/context script/decisions .beads/PRIME.md#block CLAUDE.md#block; do
+  for key in script/context script/decisions .beads/PRIME.md#block CLAUDE.md#block $fmt_upgrade; do
     case "$key" in
       script/*) actual=$(script_hash "$to/$key") ;;
       *) actual=$(block_hash "$to/${key%#block}") ;;
@@ -236,12 +238,24 @@ manifest=$releases/$release/release.json
 fmt_ships=
 [ ! -f "$files/script/fmt" ] || fmt_ships=1
 fmt_fresh=
+# On an upgrade, the formatter files the stamp lists and the release ships.
+fmt_upgrade=
+if [ -n "$fmt_ships" ] && [ -f "$stamp" ]; then
+  for key in script/fmt script/fmt.d/markdown; do
+    if [ -f "$files/$key" ] && [ "$(jq -r --arg k "$key" 'if (.files | type) == "object" and (.files[$k] | type) == "string" then "y" else empty end' "$stamp" 2>/dev/null || true)" = y ]; then
+      fmt_upgrade="$fmt_upgrade $key"
+    fi
+  done
+fi
 [ -z "$fmt_ships" ] || [ -e "$stamp" ] || fmt_fresh=1
-# The scripts a fresh install places, relative to the repo, one per line.
+# The scripts this run writes, relative to the repo, one per line. Fresh:
+# context, decisions and, if a formatter ships, script/fmt and fmt.d/markdown.
+# Stamped: context, decisions and the formatter files its stamp lists.
 shipped_scripts() {
   echo script/context
   echo script/decisions
   [ -z "$fmt_fresh" ] || { echo script/fmt; echo script/fmt.d/markdown; }
+  for key in $fmt_upgrade; do echo "$key"; done
 }
 
 printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
@@ -261,7 +275,26 @@ if [ -f "$prime" ] && [ -n "$(find "$prime" -links +1)" ]; then
   exit 3
 fi
 
-for managed in script $(shipped_scripts) $([ -z "$fmt_fresh" ] || echo script/fmt.d) .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
+# True when this run writes into script/fmt.d: a fresh formatter install or an
+# upgrade of script/fmt.d/markdown.
+writes_fmt_d() {
+  [ -n "$fmt_fresh" ] && return 0
+  case "$fmt_upgrade" in *script/fmt.d/markdown*) return 0 ;; esac
+  return 1
+}
+
+# Refuses, before anything is written, when script/fmt.d exists and this run
+# writes into it but it is not a writable searchable directory.
+require_fmt_d_usable() {
+  writes_fmt_d || return 0
+  [ -e "$to/script/fmt.d" ] || return 0
+  if [ ! -d "$to/script/fmt.d" ] || [ ! -w "$to/script/fmt.d" ] || [ ! -x "$to/script/fmt.d" ]; then
+    echo "install: script/fmt.d must be a directory this user can write to and search; nothing was written" >&2
+    exit 1
+  fi
+}
+
+for managed in script $(shipped_scripts) $(writes_fmt_d && echo script/fmt.d) .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
 
@@ -342,16 +375,13 @@ if [ -n "$stamped" ]; then
     exit 1
   fi
   require_managed_files_writable
+  require_fmt_d_usable
 else
   # The order differs between the paths and is kept from before: a fresh
   # install reports an unwritable managed file before a differing script.
   require_fresh_files_regular
   require_managed_files_writable
-  if [ -n "$fmt_fresh" ] && [ -e "$to/script/fmt.d" ] &&
-    { [ ! -d "$to/script/fmt.d" ] || [ ! -w "$to/script/fmt.d" ] || [ ! -x "$to/script/fmt.d" ]; }; then
-    echo "install: script/fmt.d must be a directory this user can write to and search; nothing was written" >&2
-    exit 1
-  fi
+  require_fmt_d_usable
   unlike=$(scripts_unlike_release)
   if [ -n "$unlike" ]; then
     echo "refusing: these already exist and differ from release $(short_name "$release"):" >&2
@@ -577,7 +607,7 @@ fi
 # "migrated" stamp, made after its migration ran; that is safe because the
 # .beads/ write check above has already passed, so making it cannot fail
 # for a missing right.
-prime_block= prime_merged= block= merged= stamp_next= context_staged= decisions_staged= context_backup= decisions_backup=
+prime_block= prime_merged= block= merged= stamp_next= context_staged= decisions_staged= context_backup= decisions_backup= fmt_backup= fmt_md_backup=
 prime_next= areas_next= stamp_final= prime_backup= claude_backup=
 prime_existed= claude_existed= prime_written= claude_written=
 prime_kept= claude_kept=
@@ -589,6 +619,8 @@ restore_repo() {
   restore_failed=
   cat "$context_backup" > "$to/script/context" || restore_failed="$restore_failed script/context"
   cat "$decisions_backup" > "$to/script/decisions" || restore_failed="$restore_failed script/decisions"
+  [ -z "$fmt_backup" ] || cat "$fmt_backup" > "$to/script/fmt" || restore_failed="$restore_failed script/fmt"
+  [ -z "$fmt_md_backup" ] || cat "$fmt_md_backup" > "$to/script/fmt.d/markdown" || restore_failed="$restore_failed script/fmt.d/markdown"
   # A written file is renamed back from its backup, or removed when it did
   # not exist before the install.
   if [ -n "$prime_written" ]; then
@@ -623,7 +655,7 @@ cleanup() {
       report_restore_failed
     fi
   fi
-  rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next" "$context_staged" "$decisions_staged" "$context_backup" "$decisions_backup" \
+  rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next" "$context_staged" "$decisions_staged" "$context_backup" "$decisions_backup" "$fmt_backup" "$fmt_md_backup" \
     "$prime_next" "$areas_next" "$stamp_final" "$prime_backup" "$claude_backup"
 }
 trap cleanup EXIT
@@ -642,6 +674,8 @@ decisions_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-decisions.XXXXXX
 if [ -n "$stamped" ]; then
   prime_backup=$(mktemp "$to/.beads/.PRIME.md.XXXXXX")
   claude_backup=$(mktemp "$to/.CLAUDE.md.XXXXXX")
+  case "$fmt_upgrade" in *" script/fmt "* | *" script/fmt") fmt_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-fmt.XXXXXX") ;; esac
+  case "$fmt_upgrade" in *script/fmt.d/markdown*) fmt_md_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-fmt-md.XXXXXX") ;; esac
 fi
 cp "$files/script/context" "$context_staged"
 cp "$files/script/decisions" "$decisions_staged"
@@ -721,6 +755,8 @@ fi
 if [ -n "$stamped" ]; then
   cp "$to/script/context" "$context_backup"
   cp "$to/script/decisions" "$decisions_backup"
+  case "$fmt_upgrade" in *" script/fmt "* | *" script/fmt") cp "$to/script/fmt" "$fmt_backup" ;; esac
+  case "$fmt_upgrade" in *script/fmt.d/markdown*) cp "$to/script/fmt.d/markdown" "$fmt_md_backup" ;; esac
   if [ -e "$to/.beads/PRIME.md" ]; then
     cp -p "$to/.beads/PRIME.md" "$prime_backup"
     prime_existed=1
@@ -739,6 +775,9 @@ if [ -z "$write_failed" ] && [ -n "$fmt_fresh" ]; then
   mkdir -p "$to/script/fmt.d" && cat "$files/script/fmt" > "$to/script/fmt" || write_failed=fmt
   [ -n "$write_failed" ] || cat "$files/script/fmt.d/markdown" > "$to/script/fmt.d/markdown" || write_failed=fmt.d/markdown
 fi
+for key in $fmt_upgrade; do
+  [ -n "$write_failed" ] || cat "$files/$key" > "$to/$key" || write_failed=${key#script/}
+done
 if [ -n "$write_failed" ]; then
   if [ -n "$stamped" ]; then
     restore_repo
@@ -819,13 +858,13 @@ fi
 
 if [ -e "$stamp" ]; then cp -p "$stamp" "$stamp_final"; else chmod 644 "$stamp_final"; fi
 if [ -n "$stamped" ]; then
-  # An upgrade writes no formatter files, so the new stamp lists them only if the old one did,
-  # and then with the old hashes, so the stamp keeps describing the files on disk.
+  # An upgrade rewrites only the formatter files the old stamp listed, so the
+  # new stamp lists them only if the old one did, with the new hashes.
   jq --arg r "$release" --slurpfile old "$stamp" '
     ($old[0].files // {}) as $was |
     {release: $r, files: (.files | with_entries(
       if .key | IN("script/fmt", "script/fmt.d/markdown") then
-        (.key as $k | select($was | has($k)) | .value = $was[$k])
+        (.key as $k | select($was | has($k)))
       else . end))}' "$manifest" > "$stamp_final"
 else
   jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp_final"

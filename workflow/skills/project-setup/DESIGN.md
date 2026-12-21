@@ -26,7 +26,6 @@ Non-goals:
 - Editing shipped scripts, blocks, the stamp, or `.claude/settings.json`
   from the skill. The installer, not the agent, adds the SessionStart
   hook to `.claude/settings.json`.
-- Updating a stamped repo: the installer cannot yet do it (wf-5gs.6).
 - Teaching beads beyond the convention. The PRIME block names only the
   bd commands and rules the convention uses (work, decisions, memories);
   bd itself is how the convention is tracked, not what the skill is
@@ -63,8 +62,9 @@ Non-goals:
   blocks), written by the installer only. On a stamped repo the
   installer hashes only the four it manages (script/context,
   script/decisions and the two blocks) and refuses on any mismatch,
-  naming each; the formatter files are not checked until update ships
-  (wf-5gs.6). Its release and files mean "the repo's files come from
+  naming each, plus each formatter file (`script/fmt`,
+  `script/fmt.d/markdown`) the stamp lists, so a hand edit is never lost
+  to an update. Its release and files mean "the repo's files come from
   this release" and move only at the upgrade's last write, which also
   removes `migrated`. After each migration that completes, the upgrade
   writes only an optional `migrated`, the last release whose migration
@@ -79,11 +79,12 @@ Non-goals:
   moves with the pin. The check is the last one before the first write,
   after every other refusal and the beads, hooks and backup plans, so a
   repo without uv is left untouched. The last output line tells the
-  maintainer to call `script/fmt` from `script/test`. An upgrade does
-  not install `script/fmt*` yet (wf-5gs.6), so a stamp may lack a
-  release's formatter keys until update works: the stamp an upgrade
-  writes lists `script/fmt` and `script/fmt.d/markdown` only when the
-  stamp it replaces listed them.
+  maintainer to call `script/fmt` from `script/test`. An upgrade
+  rewrites the formatter files its stamp lists, with the other scripts
+  and under the same backup and restore, and the new stamp lists them
+  with the new release's hashes. It never installs a formatter into a
+  stamp that lists none: a stamp lists a formatter key only when the
+  stamp it replaces did.
 - Releases. A release is the sha256 of its shipped files; there is no
   version number. Each carries a note and an optional migrate for data
   the installer does not own. A release with a migrate or a manual step
@@ -114,10 +115,11 @@ Non-goals:
   outside beads, so it gets the same treatment as multi-line bead text:
   control characters (except newline) become spaces and every line is
   indented, so it cannot forge a `━━` heading.
-- Update is not available yet. `update` checks `.beads` and the stamp,
-  then tells the maintainer update is not available in this release and
-  stops, without running the installer. Evidence: the installer cannot
-  yet update a stamped repo; wf-5gs.6 lifts this.
+- Update runs the installer. `update` checks `.beads` and the stamp,
+  then runs the installer's no-`--prefix` command with `--areas` set to
+  the content of the repo's areas file, as `install` does for an
+  existing areas file. Evidence: the installer upgrades a stamped repo,
+  and the areas file is the maintainer's, so it is passed back as it is.
 - Preconditions. `install` and `update` both check the repo first. On
   `update`, a repo with no `.beads` directory is told to run `bd init`
   first; `install` creates it. On `install`, a repo that already has the
@@ -188,9 +190,8 @@ Non-goals:
   stops. Evidence: the file is repo-owned per the epic, and overwriting
   a file the maintainer wrote loses their data; showing an empty `{}`
   for confirmation asks the maintainer to approve nothing.
-- Install on a stamped repo points to update, noting it is not available
-  yet. Evidence: pointing to a command that cannot run leaves the
-  maintainer stuck without the reason.
+- Install on a stamped repo points to update. Evidence: a stamped repo
+  is brought current by update, and install would only refuse.
 - Decision or memory (wf-bts). The PRIME block's decision test splits by
   origin: a rule someone chose is a decision bead, proposed to the
   human, even when it applies everywhere; a fact nobody chose that would
@@ -412,6 +413,5 @@ sonnet-graded explanation and question PASS. Baseline, the skill at
 
 ## Open questions
 
-- `update` depends on wf-5gs.6.
 - The installer rewrites an existing areas file through jq (wf-5gs.6,
   wf-5gs.8).

@@ -16,9 +16,9 @@ those that do not; a script/fmt or script/fmt.d/markdown that differs, is a
 symlink or cannot be written; script/fmt.d that is not a usable directory;
 and precedence, where the older refusal for a differing script/context wins
 over the uv one. A stamped repo whose target release ships script/fmt is
-upgraded without the formatter: the stamp lists only the files the install wrote,
-and a stamp that already lists them, from an earlier formatter release, keeps
-its old hashes, since the files on disk were not rewritten.
+upgraded without the formatter: the stamp lists only the files the install wrote.
+An upgrade rewrites the formatter files a stamp lists in
+test_install_formatter_upgrade_blackbox.py.
 Two more cases pin where the uv check sits on the beads path: after the
 plans (a backup plan that asks is refused first) and before the first bd
 call.
@@ -373,51 +373,6 @@ def test_a_repo_stamped_before_script_fmt_shipped_is_restamped_without_the_forma
             "repo/script/context",
             "repo/script/decisions",
         ),
-        script_fmt=False,
-        script_fmt_d_markdown=False,
-    )
-
-
-OLD_FMT_HASH, OLD_MARKDOWN_HASH = "a" * 64, "b" * 64
-
-
-@dataclass(frozen=True)
-class KeptStamp:
-    exit_code: int
-    stamp_release: str
-    fmt_hash: str
-    markdown_hash: str
-    script_fmt: bool
-    script_fmt_d_markdown: bool
-
-
-def test_an_upgrade_keeps_the_hashes_of_formatter_files_it_did_not_rewrite(tmp_path):
-    root = a.repo().build(tmp_path / "repo")
-    older = run_install(
-        root, "--areas", API_AND_WEB_AREAS, "--release", BEFORE_FORMATTER
-    )
-    assert older.exit_code == 0, older.output
-    stamp_path = root / ".beads" / "workflow-project-setup.json"
-    stamp = json.loads(stamp_path.read_text())
-    stamp["files"][FMT] = OLD_FMT_HASH
-    stamp["files"][MARKDOWN] = OLD_MARKDOWN_HASH
-    stamp_path.write_text(json.dumps(stamp, indent=2) + "\n")
-
-    ran = run_install(root, "--areas", API_AND_WEB_AREAS)
-
-    after = json.loads(stamp_path.read_text())
-    assert KeptStamp(
-        exit_code=ran.exit_code,
-        stamp_release=after["release"],
-        fmt_hash=after["files"].get(FMT),
-        markdown_hash=after["files"].get(MARKDOWN),
-        script_fmt=(root / FMT).exists(),
-        script_fmt_d_markdown=(root / MARKDOWN).exists(),
-    ) == KeptStamp(
-        exit_code=0,
-        stamp_release=RELEASE.name,
-        fmt_hash=OLD_FMT_HASH,
-        markdown_hash=OLD_MARKDOWN_HASH,
         script_fmt=False,
         script_fmt_d_markdown=False,
     )

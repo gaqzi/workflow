@@ -287,6 +287,26 @@ class RepoBuilder:
         self._steps.append(place)
         return self
 
+    def with_formatter_installed(self, chain_root, name):
+        """After with_release_installed: the chain release's script/fmt and script/fmt.d/markdown are on disk, executable, and the stamp lists them with that release's hashes."""
+
+        def place(root):
+            release = chain_root / name
+            for relative in ("script/fmt", "script/fmt.d/markdown"):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((release / "files" / relative).read_bytes())
+                path.chmod(0o755)
+            stamp_path = root / ".beads" / "workflow-project-setup.json"
+            stamp = json.loads(stamp_path.read_text())
+            manifest = json.loads((release / "release.json").read_text())["files"]
+            for relative in ("script/fmt", "script/fmt.d/markdown"):
+                stamp["files"][relative] = manifest[relative]
+            stamp_path.write_text(json.dumps(stamp, indent=2) + "\n")
+
+        self._steps.append(place)
+        return self
+
     def with_own_notes_above_prime_block(self):
         """After the steps before it, PRIME.md holds OWN_NOTES, a blank line, then the marked block it held."""
 
