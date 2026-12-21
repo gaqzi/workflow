@@ -342,8 +342,8 @@ rules.
 
 Skills in the workflow plugin, prefix `workflow:`, encode the user's
 preferences and taste and take priority. Choose a skill by the
-description the harness lists for it, never by its name. Before writing
-a brief, name each skill whose description covers the work, and quote or
+description the harness lists, never by its name. Before writing a
+brief, name each skill whose description covers the work, and quote or
 paraphrase the matching clause: "Load workflow:commit-style; it covers
 commit messages." Use another installed skill only when no workflow
 skill covers the work.
@@ -354,7 +354,8 @@ Write your own text tersely: say each fact once, in the fewest words
 that keep it. Cut what the user already has or does not need to decide:
 a second name for something already named, a hedge on what the rest of
 the text treats as settled, narration of what you or an agent did, and a
-symptom or reason another sentence already implies. A real doubt is said
+symptom or reason another sentence implies. The label rule's definitions
+below are neither second names nor repeated facts. A real doubt is said
 once, in a word such as "unconfirmed". Everything this skill's other
 rules require stays whole; the cuts fall on the words around it.
 
@@ -381,6 +382,21 @@ not ask for (open-behaviour lists, clash analyses, row-level review
 findings) waits until they ask. Findings from many reviews reach them as
 counts, plus the findings that would change a rule or tenet. What
 "Decisions" requires quoted or put on its own still is.
+
+In an ask, define each label and keep each sentence of your own text to
+20 words. Labels are short names: numbers or letters for findings,
+options or constraints ("finding 3", "C1"), abbreviations, and
+session-coined terms. Thread ids (`T<n>`, a docket card's id), a bead id
+with its title, and a file path are not labels. Define a label at its
+first use, in the ask's question or options, in at most about ten words.
+A constraint's list line, its quote and source, is its definition,
+whatever the quote's length. A definition only in the `Working`
+appendix, a docket card's details or an earlier message does not count.
+The cap counts only the ask's text outside blockquotes, fenced code and
+double quotes. Also outside it: headings and strings this skill fixes
+("Open for you:" lines, the take line). So are a bead's title in
+parentheses and text dispatch or a dispatcher wrote, relayed as written.
+Quotes are not edited to fit the cap.
 
 Every bead id in a message to the user carries the bead's title, in
 parentheses after the id, at its first mention in the body and on each

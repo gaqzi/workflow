@@ -899,6 +899,35 @@ guess as fact. Forced by decision turns averaging 694 words and an A/B
 run where majordomo ran 2.2-2.6x longer than plain on decision and
 rule-text prompts.
 
+**An ask defines its labels and keeps its own sentences to 20 words.**
+In an ask, a label (a number or letter for a finding, option or
+constraint, an abbreviation, a term coined in the session) is followed
+at its first use, in the ask's question or options, by at most about ten
+words saying what it stands for; a definition only in the `Working`
+appendix, a docket card's details or an earlier message does not count.
+A constraint's list line, its quote and source, is its definition
+whatever the quote's length: take-or-ask writes it as
+`C<n>: "<quote>" (<where>)`, and shortening the quote to ten words would
+misquote the source. Thread ids, a bead id given with its title and a
+file path are not labels. No sentence of the ask's own text runs past 20
+words. The cap counts only text outside blockquotes, fenced code and
+double-quoted text; headings, a bead's title in parentheses, text
+dispatch or a dispatcher wrote and the session relays as written, and
+strings the skill fixes are outside it too, and quoted text is never
+edited to fit it. A title is exempt since every bead id carries one and
+some run past 25 words (wf-u5yp). The terse rule's "each fact once" and
+"second name" cuts exempt a definition the label rule requires, since
+they would otherwise cut it. Both rules govern wording only: they add
+nothing to what a message must hold and remove nothing. The cap is per
+sentence, not the failed cap on a whole turn's text recorded under
+"During a dispatch only a turn's last message is shaped". STE's
+dictionary and message length stay out of it. Forced by the user: "asks
+are not always made so I can make sense of it", and, reading asks on the
+docket, which cannot scroll back, "it has to get all the info so I can
+understand"; in a blind A/B on 2.0.0 the user preferred the version at
+13.6 words a sentence over 19.9, since the other "says finding 1-7 but
+no context" (wf-eztx).
+
 **A changed text the user will paste is given again whole.** A hand-off
 or other paste-ready text that changes comes again in full with the
 change in place, never as a line to splice in, also when it was put for
@@ -1984,6 +2013,20 @@ were rerun once on the fixed evals, and their results stand below.
     the reviewers (opus), claims beyond the ledger.
 
 ## Lessons
+
+- The label and sentence rule (wf-eztx) has one sonnet run on the case-3
+  fixture: 9.3 words a sentence on average, against the blind test's
+  19.9 for the old text and 13.6 for the STE add-on; 5 of about 125
+  sentences ran past 20, at 21 to 26 words. Option names and "option 3"
+  were defined. Three misses: "finding 1" was defined only in the
+  `Working` appendix; the drafted acceptance, shown as quoted whole, was
+  edited ("owner" became "you", a placeholder became "[your T8 pick]", a
+  word was dropped); and C1 and C2, written in take-or-ask's constraint
+  line, failed the ten-word limit, which led to the constraint-line
+  clause. No run followed that clause, and the `Working`-only label and
+  the quote edits were seen once, so they are not yet a repeated
+  failure: do not redraft the rule for them before a second run shows
+  them.
 
 - The mode check and the mismatch restore touch `claude --bg`, which no
   eval can start, so they are checked by review and real use only
