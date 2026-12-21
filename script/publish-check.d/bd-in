@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Runs bd in a directory with every identity and database-redirect variable
+# cleared, as target-bd does. With --embedded, never on the shared server.
+export LC_ALL=C
+set -Eeuo pipefail
+
+embedded=''
+if [ "${1:-}" = --embedded ]; then
+  embedded=yes
+  shift
+fi
+[ $# -ge 2 ] || { echo "usage: bd-in [--embedded] <dir> <bd args>..." >&2; exit 2; }
+dir=$1
+shift
+
+CDPATH='' cd -P -- "$dir" || { echo "bd-in: cannot enter directory $dir" >&2; exit 2; }
+unset EMAIL
+for name in "${!GIT_@}" "${!BEADS_@}" "${!BD_@}"; do
+  unset "$name"
+done
+export BD_DISABLE_METRICS=1
+if [ -n "$embedded" ]; then
+  export BEADS_DOLT_SHARED_SERVER=false
+fi
+exec bd "$@" </dev/null
