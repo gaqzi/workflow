@@ -19,12 +19,11 @@ found; "Reviewing feedback" is that later pass over them.
 It runs when the user's message says "land the plane", read only as the
 session closing; this skill does the capture, not the landing. Run it
 before the closing message, so the counts line goes in that message, the
-session's last. It does not matter which skills the session loaded, a
-dispatch included. If a dispatch chain is still running, file the
-pushbacks made so far. A later run covers only the pushbacks made after
-the previous run in the session, so nothing is filed twice. A skill may
-also load feedback at its own handoff, as story-definition does; that
-run counts as a run for this rule.
+session's last. It runs whichever skills were loaded, a dispatch
+included. If a dispatch chain is still running, file the pushbacks made
+so far. A later run covers only the pushbacks made after the previous
+run in the session. A skill may also load feedback at its own handoff,
+as story-definition does; that run counts as a run for this rule.
 
 The review runs only when the user asks for it (see "Reviewing
 feedback"). It is not a capture run and prints no counts line.
@@ -137,12 +136,11 @@ generic version, and why the generic version may not be clear later, and
 ask the user to approve or edit it. Show the user's exact words nowhere
 else: they go to no bead. The unit shown is the whole concept. A shown
 concept is filed, generic and as the user approved or edited it, only
-after the user's reply, through the steps of "Filing" (the match check,
-then a bead or a comment); a decline, or no reply, files nothing. It
-counts under `<k> not filed` in the counts line until the user answers.
-This is the one confirmation the skill asks for a skill's item. The
-user's reply to a shown item is handled where it arrives, starts no new
-capture run and prints no counts line.
+after the user's reply, through the steps of "Filing"; a decline, or no
+reply, files nothing. It counts under `<k> not filed` in the counts line
+until the user answers. This is the one confirmation the skill asks for
+a skill's item. The user's reply to a shown item is handled where it
+arrives, starts no new capture run and prints no counts line.
 
 ## The question's category
 
@@ -170,6 +168,15 @@ block, placed after any `area:` label. `none` gets no `asked:` label. A
 Situation block added as a comment to an open bead changes none of its
 labels.
 
+## The Plugins line
+
+`Plugins:` lists `<plugin> <version>` for each key under `plugins` in
+`~/.claude/plugins/installed_plugins.json`, comma-separated, the plugin
+being the key's part before `@` and the version that of the first
+install in the key's list. When the file cannot be read, it is
+`Plugins: unknown`. A comment added to an open bead starts with its own
+`Plugins:` line, above the Situation block.
+
 ## Recording an uncovered item
 
 An uncovered item goes to the project's beads when the project has a
@@ -195,6 +202,7 @@ these lines, in this order, with one Situation block per item:
 
 ```
 Skill: <skill-name, or none when the point arose in no workflow skill's step>
+Plugins: <plugin> <version>, ...
 Rule guess: <one line: your guess at the rule the user's words express>
 Why: <the reasons the user gave>
 Covers: <none, or partly <the text that covers part of it>>
@@ -291,6 +299,7 @@ sentence. The description holds these lines, in this order:
 
 ```
 Skill: <skill-name>
+Plugins: <plugin> <version>, ...
 Rule guess: <one line: your guess at the rule, as it holds in this project>
 Why: <the reasons the user gave>
 Project-specific: yes
@@ -388,12 +397,10 @@ not run, so the open count is unavailable.
 ## When a call fails
 
 A `bd` call to the target that exits non-zero is treated the same
-whatever the cause (no such directory, a directory with no beads
-database, anything else). It is not retried. Do not look for another
-target. What it leaves unfiled depends on the call:
+whatever the cause. It is not retried. Do not look for another target.
+What it leaves unfiled depends on the call:
 
-- The open-bead list failed: every concept for that skill, which the
-  list served, is not filed.
+- The open-bead list failed: every concept for that skill is not filed.
 - A create or a comment failed: the one concept it served is not filed.
 - The count query failed: no concept is affected. Only the open count
   changes, and `<k>` stays as it was.
@@ -406,20 +413,19 @@ failure.
 ## Filing
 
 First group the session's items into concepts: items that one rule would
-settle belong to one concept, however often or in whatever words the
-user made them. Items that need different rules are different concepts,
-even when they came from one message or one step. Ask of a pair: "can
-one check, worded as a title (what to do, where it applies), answer
-both?" The check must flag only the defect each pushback names. If it
-fits one pushback only by naming the other's defect, or needs "and" or
-"or" to cover both, the pair is two concepts: "Name each test for its
-situation" and "Assert one comparison per test" are two, though "write
-clear tests" would cover both: it would also flag defects neither names.
-Two rejections of the same defect are one.
+settle belong to one concept, in whatever words the user made them.
+Items that need different rules are different concepts, even when they
+came from one message or one step. Ask of a pair: "can one check, worded
+as a title (what to do, where it applies), answer both?" The check must
+flag only the defect each pushback names. If it fits one pushback only
+by naming the other's defect, or needs "and" or "or" to cover both, the
+pair is two concepts: "Name each test for its situation" and "Assert one
+comparison per test" are two, though "write clear tests" would cover
+both: it would also flag defects neither names. Two rejections of the
+same defect are one.
 
-Then, once per run, after grouping and before filing, list the open
-feedback beads of each skill the run has concepts for, with their
-descriptions:
+Then, once per run, after grouping, list the open feedback beads of each
+skill the run has concepts for, with their descriptions:
 
 ```bash
 '<base-dir>/scripts/target-bd' list \
@@ -462,6 +468,7 @@ block for each pushback in the concept:
 
 ```
 Skill: <skill-name>
+Plugins: <plugin> <version>, ...
 Rule guess: <one line: your guess at the rule, stated so that it applies beyond this feature, within the skill>
 Why: <the reasons the user gave, and the edge cases the situations show>
 Covers: <skill-name>: <the section that covers the point>
@@ -522,8 +529,7 @@ number of open beads labeled `feedback` and `area:<skill-name>`, and not
 `feedback:uncovered`, in the target (the length of the list below; for a
 bjornstack target, the listed beads that are the skill's, as "Where it
 goes" says), counted after the run has filed, so it includes what the
-run just created. Read it from the target; do not work it out from what
-you remember:
+run just created. Read it from the target, not from memory:
 
 ```bash
 '<base-dir>/scripts/target-bd' list \
