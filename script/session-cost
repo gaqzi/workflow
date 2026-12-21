@@ -1,13 +1,45 @@
 #!/usr/bin/env python3
 """Print what each turn of a Claude Code session cost, read through ccli."""
 
+import os
+import shutil
 import sys
 from pathlib import Path
 
-sys.path.insert(
-    0, str(Path(__file__).resolve().parent.parent / "tools" / "session-cost")
-)
 
-from session_cost.cli import main
+def reenter_flake_dev_shell():
+    """Re-run this script inside the flake's dev shell unless already in it."""
+    if os.environ.get("FLAKE_DEV_SHELL") == "skills-private":
+        return
+    root = Path(__file__).resolve().parent.parent
+    if not shutil.which("nix"):
+        print(
+            "script/session-cost: nix not found; install it from https://nixos.org/download"
+            " and enable flakes",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    os.execvp(
+        "nix",
+        [
+            "nix",
+            "develop",
+            str(root),
+            "-c",
+            str(root / "script" / "session-cost"),
+            *sys.argv[1:],
+        ],
+    )
 
-sys.exit(main(sys.argv[1:]))
+
+def run_tool():
+    sys.path.insert(
+        0, str(Path(__file__).resolve().parent.parent / "tools" / "session-cost")
+    )
+    from session_cost.cli import main
+
+    return main(sys.argv[1:])
+
+
+reenter_flake_dev_shell()
+sys.exit(run_tool())

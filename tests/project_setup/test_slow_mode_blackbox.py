@@ -65,6 +65,7 @@ def observe(*, slow_fails, args, ci, tmp_path):
     )
     env = {k: v for k, v in os.environ.items() if k != "CI"}
     env["PATH"] = f"{fake_bin}{os.pathsep}{env['PATH']}"
+    env["FLAKE_DEV_SHELL"] = "skills-private"
     if ci:
         env["CI"] = "true"
     done = subprocess.run(

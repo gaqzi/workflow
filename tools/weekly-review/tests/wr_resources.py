@@ -281,6 +281,7 @@ class Project:
             "HOME": str(self.home),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
             "BD_FAKE_RECORDS": str(self.records),
+            "FLAKE_DEV_SHELL": "skills-private",
             "CLAUDE_STUB_ANSWERS": str(self.answers),
             "GIT_AUTHOR_NAME": "Test",
             "GIT_AUTHOR_EMAIL": "test@example.com",

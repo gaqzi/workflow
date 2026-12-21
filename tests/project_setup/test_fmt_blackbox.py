@@ -58,6 +58,7 @@ def tree(**changed):
 def env_for(fake_bin, *, ci):
     env = {k: v for k, v in os.environ.items() if k != "CI"}
     env["PATH"] = f"{fake_bin}{os.pathsep}{env['PATH']}"
+    env["FLAKE_DEV_SHELL"] = "skills-private"
     if ci:
         env["CI"] = "true"
     return env

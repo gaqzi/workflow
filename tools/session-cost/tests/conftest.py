@@ -73,6 +73,7 @@ class FakeCcli:
             **os.environ,
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
             "FAKE_CCLI_DIR": str(self.data),
+            "FLAKE_DEV_SHELL": "skills-private",
         }
         return subprocess.run(
             [str(SCRIPT), *args], env=env, check=False, capture_output=True, text=True

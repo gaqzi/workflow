@@ -7,6 +7,7 @@ the script is a thin coordinator over a version string and two files. Every
 case is one run compared as one Outcome.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -107,6 +108,7 @@ def bump(tmp_path, args, *, start="1.6.0", marketplace=None):
     done = subprocess.run(
         [sys.executable, str(root / "script" / "bump"), *args],
         cwd=elsewhere,
+        env={**os.environ, "FLAKE_DEV_SHELL": "skills-private"},
         capture_output=True,
         text=True,
         check=False,

@@ -23,6 +23,15 @@
 # `pytest -m slow` selects them, since the later -m wins.
 cd "$(dirname "$0")/.." || exit 2
 
+# IN_NIX_SHELL is set by any nix shell; only this flake sets FLAKE_DEV_SHELL.
+if [ "${FLAKE_DEV_SHELL:-}" != skills-private ]; then
+	command -v nix >/dev/null || {
+		echo "script/test: nix not found; install it from https://nixos.org/download and enable flakes" >&2
+		exit 1
+	}
+	exec nix develop -c script/test "$@"
+fi
+
 usage() {
 	echo "usage: script/test [--quick|--full] [--include=<marker>]..." >&2
 	exit 2
