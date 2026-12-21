@@ -89,5 +89,5 @@ absolute path.
 Remote Control: a one-time step for the human, not for you: they turn on
 Remote Control in Rex (Settings, under Rex Server). The jump key `gc` in
 the review notes window needs it, and so does the view moving to a
-review and back; without it, vim (or the helper, on stderr) shows
+review and back; without it, nvim/vim (or the helper, on stderr) shows
 `review: cannot show pane P; turn on Remote Control in Rex Settings, under Rex Server`.

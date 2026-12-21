@@ -125,18 +125,21 @@ the asking pane.
   known shape makes the queue unreadable:
   `review: cannot read queue <path>`, exit 2, no terminal call.
 
-- The tab runs `review edit <item-dir>` as a loop: run vim on the item;
-  when vim returns with the item still open (killed), end it as
-  abandoned; then, under the queue lock, open the first waiting item, or
-  return so the tab closes when none is left, and then record that the
-  tab is closing in `<queue>.closing` (beside the queue, like the lock).
-  `review open` still looks for the tab first, but treats a tab it finds
-  as gone while that marker exists: it opens a new tab and clears the
-  marker. The lock is not reentrant, so the unlocked take-next is shared
-  by the edit loop and `open`'s promote. A waiting item whose file is
-  gone is skipped and its asker gets `review: no such file, skipped`. A
-  hangup returns at once: vim's own `end abandoned` handled the item.
-  The tab gets no new terminal action.
+- The tab runs `review edit <item-dir>` as a loop: run nvim on the item,
+  or vim when nvim is not on the PATH the helper passes to Popen
+  (neither: `review: cannot find nvim or vim on PATH` on stderr, the
+  item ends as discarded, exit 1; because not every machine has neovim
+  as vim); when the editor returns with the item still open (killed),
+  end it as abandoned; then, under the queue lock, open the first
+  waiting item, or return so the tab closes when none is left, and then
+  record that the tab is closing in `<queue>.closing` (beside the queue,
+  like the lock). `review open` still looks for the tab first, but
+  treats a tab it finds as gone while that marker exists: it opens a new
+  tab and clears the marker. The lock is not reentrant, so the unlocked
+  take-next is shared by the edit loop and `open`'s promote. A waiting
+  item whose file is gone is skipped and its asker gets
+  `review: no such file, skipped`. A hangup returns at once: vim's own
+  `end abandoned` handled the item. The tab gets no new terminal action.
 
 - Notes are sent as written; only trailing blank lines are dropped.
 
