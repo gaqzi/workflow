@@ -315,8 +315,20 @@ def refused(stderr, code, **overrides):
     return outcome(**{"exit_code": code, "stderr": stderr, **overrides})
 
 
+def stub_path(tmp_path, *names):
+    """A PATH of one directory holding an executable stub for each name."""
+    directory = tmp_path / ("editors-" + "-".join(names))
+    directory.mkdir(exist_ok=True)
+    for name in names:
+        stub = directory / name
+        stub.write_text("#!/bin/sh\n")
+        stub.chmod(0o755)
+    return str(directory)
+
+
 def environment(tmp_path, **overrides):
     env = {
+        "PATH": stub_path(tmp_path, "vim"),
         "REX_SESSION": "S1",
         "REX_BLOCK": "B1",
         "REVIEW_TOKEN": TOKEN,
@@ -1764,11 +1776,11 @@ def hung_up():
     return True
 
 
-def vim_call(env, item_id, shown, seed=""):
+def vim_call(env, item_id, shown, seed="", editor="vim"):
     """One vim run: its argv and the REVIEW_* variables for the item `shown`."""
     directory = queue_dir(env) / item_id
     return (
-        ["vim", "-S", str(VIM_SCRIPT_PATH), "--", shown["file"]],
+        [editor, "-S", str(VIM_SCRIPT_PATH), "--", shown["file"]],
         {
             "REVIEW_PYTHON": PYTHON,
             "REVIEW_HELPER": HELPER_PATH,
@@ -2061,6 +2073,58 @@ def test_edit_returns_at_a_hangup_without_looking_at_the_queue(
     assert got == outcome(
         vim_calls=[vim_call(env, ITEM_ID, first(workdir))],
         items=[first(workdir), second(workdir)],
+    )
+
+
+def test_edit_starts_nvim_when_it_is_on_the_path_even_with_vim_there(
+    helper, tmp_path, workdir
+):
+    env = environment(tmp_path, PATH=stub_path(tmp_path, "vim", "nvim"))
+    store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal(find_review_tab=None, send_notes_to_asker=None)
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[send_call("# wf-A: first\nT1", block="B7"), FIND_CALL],
+        vim_calls=[vim_call(env, ITEM_ID, first(workdir), editor="nvim")],
+        items=[first(workdir, state="submitted")],
+    )
+
+
+def test_edit_starts_vim_when_nvim_is_not_on_the_path(helper, tmp_path, workdir):
+    env = environment(tmp_path, PATH=stub_path(tmp_path, "vim"))
+    store(env, first(workdir), notes=FIRST_NOTES)
+    terminal = ScriptedTerminal(find_review_tab=None, send_notes_to_asker=None)
+    vim = ScriptedVim(ending(helper, env, terminal, ITEM_ID, "saved"))
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == outcome(
+        terminal_calls=[send_call("# wf-A: first\nT1", block="B7"), FIND_CALL],
+        vim_calls=[vim_call(env, ITEM_ID, first(workdir), editor="vim")],
+        items=[first(workdir, state="submitted")],
+    )
+
+
+def test_edit_ends_the_review_as_aborted_when_neither_nvim_nor_vim_is_on_the_path(
+    helper, tmp_path
+):
+    env = environment(tmp_path, PATH=stub_path(tmp_path))
+    store(env, item(file="/work/plan.md", block="B7"))
+    terminal = ScriptedTerminal(send_notes_to_asker=None)
+    vim = ScriptedVim()
+
+    got = run(helper, edit_argv(env), env, terminal, vim)
+
+    assert got == refused(
+        "review: cannot find nvim or vim on PATH\n",
+        1,
+        terminal_calls=[send_call(ABORT, block="B7")],
+        items=[
+            item(file="/work/plan.md", block="B7", state="aborted", abort_sent=True)
+        ],
     )
 
 

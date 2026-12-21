@@ -39,7 +39,7 @@ Names the helper must export (the design these tests pin):
   read_seed_lines(path) -> list[str]              seed_reply_lines of the utf-8 file, [] when it cannot be read or decoded
   token_hash(token) -> str                        the sha256 hex of the token
   token_matches(token, stored_hash) -> bool       False for None or an empty token; else the hash of the token equals stored_hash
-  vim_argv(item, vim_script) -> list
+  vim_argv(item, vim_script, editor="vim") -> list
   item_is_valid(item) -> bool                     needs str "project" and "session_name" among the str keys
   main_checkout(common_dir, cwd) -> str           the main checkout's path: the parent of git's common dir, resolved against cwd
   tab_label(project, count, from_session=None) -> str   "review: <project> (<count>)", plus " from <from_session>" when given
@@ -758,6 +758,18 @@ def test_vim_argv_loads_the_review_script_and_opens_the_items_file(helper):
 
     assert helper.vim_argv(item, "/p/review.vim") == [
         "vim",
+        "-S",
+        "/p/review.vim",
+        "--",
+        "/work/plan.md",
+    ]
+
+
+def test_vim_argv_starts_the_editor_it_is_given(helper):
+    item = {"file": "/work/plan.md", "thread": THREAD}
+
+    assert helper.vim_argv(item, "/p/review.vim", "nvim") == [
+        "nvim",
         "-S",
         "/p/review.vim",
         "--",

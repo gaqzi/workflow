@@ -504,8 +504,21 @@ def vim_environment(item, directory, helper_command, token, seed_lines):
     }
 
 
-def vim_argv(item, vim_script):
-    return ["vim", "-S", vim_script, "--", item["file"]]
+class EditorNotFound(OSError):
+    """Neither nvim nor vim is on the PATH the editor would start with."""
+
+
+def find_editor(env):
+    """The first of nvim, vim found on env's PATH (the PATH Popen will use)."""
+    path = env.get("PATH", os.defpath)
+    for name in ("nvim", "vim"):
+        if shutil.which(name, path=path):
+            return name
+    raise EditorNotFound("review: cannot find nvim or vim on PATH")
+
+
+def vim_argv(item, vim_script, editor="vim"):
+    return [editor, "-S", vim_script, "--", item["file"]]
 
 
 def is_review_label(label, project):
@@ -1353,21 +1366,22 @@ def run_tab(
         item = read_item(directory)
         last_item = item
         try:
-            hung_up = vim(
-                vim_argv(item, vim_script),
-                {
-                    **env,
-                    **vim_environment(
-                        item,
-                        directory,
-                        helper_command,
-                        token,
-                        read_seed_lines(item["file"]),
-                    ),
-                },
-            )
+            launch_env = {
+                **env,
+                **vim_environment(
+                    item,
+                    directory,
+                    helper_command,
+                    token,
+                    read_seed_lines(item["file"]),
+                ),
+            }
+            hung_up = vim(vim_argv(item, vim_script, find_editor(env)), launch_env)
         except OSError as error:
-            print(f"review: cannot run vim: {error}", file=err)
+            if isinstance(error, EditorNotFound):
+                print(error, file=err)
+            else:
+                print(f"review: cannot run vim: {error}", file=err)
             failure = end_item(terminal, directory, "discarded", unsent, now)
             if failure:
                 print(failure, file=err)
