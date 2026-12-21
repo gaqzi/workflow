@@ -55,15 +55,6 @@
         "workflow/skills/***REMOVED***/"
       ]
     },
-    "test-design": {
-      "loads": [
-        "repo"
-      ],
-      "rules": [],
-      "dirs": [
-        "workflow/skills/test-design/"
-      ]
-    },
     "feedback": {
       "loads": [
         "repo"

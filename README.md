@@ -4,12 +4,11 @@ Personal Claude Code skills marketplace.
 
 ## Skills
 
-| Skill            | Description                                                                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `***REMOVED***` | Writing review assistant for blog posts                                                                                                                          |
-| `test-design`    | Design, write, and review tests in any language: layers, state objects, factories. Go, Node, and Python conventions in `references/`. Replaces `review-go-tests` |
-| `commit-style`   | Tim Pope-style git commit messages                                                                                                                               |
-| `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal                                                                 |
+| Skill            | Description                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `***REMOVED***` | Writing review assistant for blog posts                                                          |
+| `commit-style`   | Tim Pope-style git commit messages                                                               |
+| `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
 
 `story-definition` and `dispatch` moved to the bjornstack plugin
 (`bjornstack:story-definition`, `bjornstack:dispatch`, with the

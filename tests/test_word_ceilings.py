@@ -46,8 +46,6 @@ CEILINGS = {
     "workflow/skills/***REMOVED***/references/title-guidelines.md": 290,
     "workflow/skills/***REMOVED***/references/voice-guide.md": 1021,
     "workflow/skills/rex-review/SKILL.md": 684,
-    "workflow/skills/test-design/SKILL.md": 2520,
-    "workflow/skills/test-design/references/review.md": 292,
 }
 
 
