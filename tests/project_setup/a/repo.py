@@ -51,6 +51,29 @@ def _replace(path):
         shutil.rmtree(path)
 
 
+def _commit_everything(root, message):
+    """git init when there is no .git, then add everything and commit it, with a fixed author."""
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_COUNT": "3",
+        "GIT_CONFIG_KEY_0": "user.name",
+        "GIT_CONFIG_VALUE_0": "Test Author",
+        "GIT_CONFIG_KEY_1": "user.email",
+        "GIT_CONFIG_VALUE_1": "author@example.com",
+        "GIT_CONFIG_KEY_2": "commit.gpgsign",
+        "GIT_CONFIG_VALUE_2": "false",
+    }
+    steps = [["add", "-A"], ["commit", "-q", "-m", message]]
+    if not (root / ".git").exists():
+        steps.insert(0, ["init", "-q"])
+    for argv in steps:
+        subprocess.run(
+            ["git", *argv], cwd=root, env=env, check=True, capture_output=True
+        )
+
+
 def prime_md_around(body):
     """A PRIME.md that holds only the install's marked block around body."""
     return marked(body)
@@ -218,29 +241,15 @@ class RepoBuilder:
                 raise RuntimeError(
                     f"install exited {installed.exit_code}: {installed.output}"
                 )
-            env = {
-                **os.environ,
-                "GIT_CONFIG_GLOBAL": "/dev/null",
-                "GIT_CONFIG_NOSYSTEM": "1",
-                "GIT_CONFIG_COUNT": "3",
-                "GIT_CONFIG_KEY_0": "user.name",
-                "GIT_CONFIG_VALUE_0": "Test Author",
-                "GIT_CONFIG_KEY_1": "user.email",
-                "GIT_CONFIG_VALUE_1": "author@example.com",
-                "GIT_CONFIG_KEY_2": "commit.gpgsign",
-                "GIT_CONFIG_VALUE_2": "false",
-            }
-            for argv in (
-                ["init", "-q"],
-                ["add", "-A"],
-                ["commit", "-q", "-m", "install"],
-            ):
-                subprocess.run(
-                    ["git", *argv], cwd=root, env=env, check=True, capture_output=True
-                )
+            _commit_everything(root, "install")
             _age_managed_files(root)
 
         self._steps.append(install_and_commit)
+        return self
+
+    def with_everything_committed(self):
+        """After the steps before it, git init if there is no .git, then everything is added and committed."""
+        self._steps.append(lambda root: _commit_everything(root, "everything"))
         return self
 
     def with_stamped_release(self, name):

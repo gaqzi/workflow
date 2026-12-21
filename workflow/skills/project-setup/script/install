@@ -33,6 +33,11 @@
 #   - Stamp already at the release (its release is the one installed and it
 #     has no "migrated"): it says so and writes nothing.
 #
+# Fresh and stamped runs also refuse, just before the uv check (which stays
+# the last check before the first write), when a flake.nix exists and does
+# not set exactly one FLAKE_DEV_SHELL = "<name>"; line ("nothing was
+# written").
+#
 # The stamp's "release" and "files" mean "the repo's files come from this
 # release". An upgrade moves them only at its last write, the stamp; a failure
 # after the scripts are written and before the stamp is written puts back the
@@ -511,6 +516,44 @@ require_uv() {
   fi
 }
 
+# Refuses, before any write, a repo whose flake.nix does not set exactly one
+# dev shell name on lines FLAKE_DEV_SHELL = "<name>"; (the marker script/fmt
+# reads; the same name twice is one marker). No flake.nix: nothing to check.
+require_flake_marker() {
+  [ -f "$to/flake.nix" ] || return 0
+  marker_name=
+  marker_conflict=
+  marker_open='FLAKE_DEV_SHELL = "'
+  while IFS= read -r marker_line || [ -n "$marker_line" ]; do
+    marker_line=${marker_line#"${marker_line%%[! 	]*}"}
+    case $marker_line in
+      "$marker_open"*) ;;
+      *) continue ;;
+    esac
+    marker_value=${marker_line#"$marker_open"}
+    case $marker_value in
+      *\"*) ;;
+      *) continue ;;
+    esac
+    marker_after=${marker_value#*\"}
+    marker_value=${marker_value%%\"*}
+    case $marker_after in
+      \;*) ;;
+      *) continue ;;
+    esac
+    [ -n "$marker_value" ] || continue
+    if [ -n "$marker_name" ] && [ "$marker_name" != "$marker_value" ]; then
+      marker_conflict=1
+      break
+    fi
+    marker_name=$marker_value
+  done <"$to/flake.nix"
+  if [ -z "$marker_name" ] || [ -n "$marker_conflict" ]; then
+    echo 'refusing: flake.nix sets no single FLAKE_DEV_SHELL; add a line FLAKE_DEV_SHELL = "<name>"; to its dev shell, then run install again; nothing was written' >&2
+    exit 1
+  fi
+}
+
 beads_step=
 if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then
   beads_step=1
@@ -518,6 +561,7 @@ if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] ||
   plan_beads
   refuse_unanswered_backup
 fi
+require_flake_marker
 require_uv
 if [ -n "$beads_step" ]; then
   run_beads_writes

@@ -334,6 +334,15 @@ Non-goals:
   scripts use only builtins, since no tool is on hand before the shell;
   the Python ones use the standard library, and `flake_guard_decision`
   is a pure function so unit tests can follow it.
+- Install refuses a flake without the marker (wf-uy43.2).
+  `script/install` reads `flake.nix` at the repo root with the same
+  marker definition and, when it sets no single `FLAKE_DEV_SHELL`, exits
+  1 with nothing written, naming the line to add. It runs on a fresh and
+  on a stamped run, after the other refusals and just before the uv
+  check, so the flake refusal is the one shown when both apply; a repo
+  already at the release ends earlier and is not checked. Why: the
+  shipped scripts refuse at run time without the marker, so the
+  maintainer is told before they land.
 - The PRIME block stays under 70 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the
