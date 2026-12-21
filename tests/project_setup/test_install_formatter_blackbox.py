@@ -53,6 +53,14 @@ HEADING = f"refusing: these already exist and differ from release {RELEASE.name[
 UNWRITABLE = "must be writable by this user; nothing was written"
 SYMLINK = "is a symlink; refusing to write through it"
 MINE = "echo mine\n"
+BEFORE_FORMATTER = "33afaab5a955d168585684d256312ad7a86badcb5e6b23a604cb05349cf6f4ea"
+WITH_FORMATTER = json.loads(
+    (
+        RELEASE.parent
+        / "c75d0cb2eb3461d56974180bfd5bbeafd44e7c5ab5a173988d84a339fd08902e"
+        / "release.json"
+    ).read_text()
+)
 
 
 @dataclass(frozen=True)
@@ -329,7 +337,7 @@ def test_a_repo_stamped_before_script_fmt_shipped_is_restamped_without_the_forma
     tmp_path,
 ):
     manifest = json.loads((RELEASE / "release.json").read_text())
-    previous = manifest["from"]
+    previous = BEFORE_FORMATTER
     root = a.repo().build(tmp_path / "repo")
     older = run_install(root, "--areas", API_AND_WEB_AREAS, "--release", previous)
     assert older.exit_code == 0, older.output
@@ -349,6 +357,7 @@ def test_a_repo_stamped_before_script_fmt_shipped_is_restamped_without_the_forma
     ) == Upgraded(
         exit_code=0,
         output=f"updated from release {previous[:12]} to {RELEASE.name[:12]}\n"
+        f"{WITH_FORMATTER['note']}\n"
         f"{manifest['note']}\n",
         stamp_release=RELEASE.name,
         stamp_keys=(
@@ -383,10 +392,9 @@ class KeptStamp:
 
 
 def test_an_upgrade_keeps_the_hashes_of_formatter_files_it_did_not_rewrite(tmp_path):
-    manifest = json.loads((RELEASE / "release.json").read_text())
     root = a.repo().build(tmp_path / "repo")
     older = run_install(
-        root, "--areas", API_AND_WEB_AREAS, "--release", manifest["from"]
+        root, "--areas", API_AND_WEB_AREAS, "--release", BEFORE_FORMATTER
     )
     assert older.exit_code == 0, older.output
     stamp_path = root / ".beads" / "workflow-project-setup.json"

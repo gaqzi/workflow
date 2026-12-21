@@ -16,6 +16,66 @@
 # A block that is not closed (or closed without opening, or opened
 # inside another) is an error for that file: the file is not touched
 # and the exit status is 1.
+# Flake guard: when flake.nix sets one dev shell with a line
+# FLAKE_DEV_SHELL = "<name>";, run only inside that shell and otherwise
+# re-run through nix develop, once: the re-run sets FLAKE_GUARD_RERUN,
+# and a shell that still lacks the marker is refused. No flake.nix: run
+# as before. Shell builtins only, so it needs no tool before the shell
+# is entered.
+flake_guard() {
+	case $0 in
+	*/*) guard_root=${0%/*} ;;
+	*) guard_root=. ;;
+	esac
+	guard_root=$(cd "$guard_root/../.." 2>/dev/null && pwd -P) || {
+		echo "script/fmt.d/markdown: cannot find the repo root from $0" >&2
+		exit 2
+	}
+	[ -f "$guard_root/flake.nix" ] || return 0
+	guard_name=
+	guard_conflict=
+	guard_open='FLAKE_DEV_SHELL = "'
+	while IFS= read -r guard_line || [ -n "$guard_line" ]; do
+		guard_line=${guard_line#"${guard_line%%[! 	]*}"}
+		case $guard_line in
+		"$guard_open"*) ;;
+		*) continue ;;
+		esac
+		guard_value=${guard_line#"$guard_open"}
+		case $guard_value in
+		*\"*) ;;
+		*) continue ;;
+		esac
+		guard_after=${guard_value#*\"}
+		guard_value=${guard_value%%\"*}
+		case $guard_after in
+		\;*) ;;
+		*) continue ;;
+		esac
+		[ -n "$guard_value" ] || continue
+		if [ -n "$guard_name" ] && [ "$guard_name" != "$guard_value" ]; then
+			guard_conflict=1
+			break
+		fi
+		guard_name=$guard_value
+	done <"$guard_root/flake.nix"
+	if [ -z "$guard_name" ] || [ -n "$guard_conflict" ]; then
+		echo 'script/fmt.d/markdown: flake.nix sets no single FLAKE_DEV_SHELL; add a line FLAKE_DEV_SHELL = "<name>"; to its dev shell' >&2
+		exit 1
+	fi
+	[ "${FLAKE_DEV_SHELL:-}" = "$guard_name" ] && return 0
+	command -v nix >/dev/null || {
+		echo 'script/fmt.d/markdown: nix not found; install it from https://nixos.org/download and enable flakes' >&2
+		exit 1
+	}
+	[ -z "${FLAKE_GUARD_RERUN:-}" ] || {
+		echo 'script/fmt.d/markdown: nix develop entered a shell whose FLAKE_DEV_SHELL is not "'"$guard_name"'"; add the line FLAKE_DEV_SHELL = "'"$guard_name"'"; to the flake'"'"'s default dev shell' >&2
+		exit 1
+	}
+	FLAKE_GUARD_RERUN=1 exec nix develop "$guard_root" -c "$guard_root/script/fmt.d/markdown" "$@"
+}
+flake_guard "$@"
+
 case "${1:-}" in
 file-types)
 	echo 'md markdown MD'
@@ -45,6 +105,13 @@ for file in "$@"; do
 	esac
 done
 [ "$#" -gt 0 ] || exit 0
+
+# mdformat and its plugins are pinned and run through uvx; transitive
+# dependencies are frozen by the --exclude-newer date, which moves with the pin.
+mdformat() {
+	uvx --exclude-newer 2026-12-15T00:00:00Z --from mdformat==0.7.22 --with mdformat-gfm==0.4.1 \
+		--with mdformat-frontmatter==2.0.10 mdformat "$@"
+}
 
 open_marker='<!-- workflow:project-setup -->'
 close_marker='<!-- /workflow:project-setup -->'
@@ -78,7 +145,7 @@ format_with_blocks() {
 		echo "Error: File \"$shown\" has a $open_marker without a matching $close_marker." >&2
 		return 1
 	}
-	uv run --frozen mdformat --wrap 72 --number "$work/a.md" || return 1
+	mdformat --wrap 72 --number "$work/a.md" || return 1
 	awk -v dir="$work/blocks" '
 		match($0, /^<!-- fmt-keep-[0-9]+ -->$/) {
 			n = substr($0, 15, length($0) - 18)
@@ -111,13 +178,13 @@ done
 [ "$#" -gt 0 ] || exit "$status"
 
 if [ -z "$check" ]; then
-	uv run --frozen mdformat --wrap 72 --number "$@" || status=$?
+	mdformat --wrap 72 --number "$@" || status=$?
 	exit "$status"
 fi
 
 # mdformat names a file by its absolute path; show it relative to the
 # repo root, as the other formatters do.
 report="$work/report"
-uv run --frozen mdformat --wrap 72 --number --check "$@" 2>"$report" || status=$?
+mdformat --wrap 72 --number --check "$@" 2>"$report" || status=$?
 sed -e "s|\"$PWD/|\"|g" -e 's|"\./|"|g' "$report" >&2
 exit "$status"

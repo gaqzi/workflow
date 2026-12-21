@@ -26,7 +26,7 @@ EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
 ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
 FIRST_RELEASE = "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3"
-PREVIOUS_RELEASE = "33afaab5a955d168585684d256312ad7a86badcb5e6b23a604cb05349cf6f4ea"
+PREVIOUS_RELEASE = "c75d0cb2eb3461d56974180bfd5bbeafd44e7c5ab5a173988d84a339fd08902e"
 KEYS = [
     "script/context",
     "script/decisions",
@@ -181,13 +181,33 @@ def test_the_current_release_ships_its_files_in_this_order():
     assert got == KEYS
 
 
-def test_the_release_ships_the_repos_script_fmt_byte_for_byte():
-    got = read_from_release("files/script/fmt")
+@pytest.mark.parametrize(
+    "name",
+    ["script/context", "script/decisions", "script/fmt", "script/fmt.d/markdown"],
+)
+def test_the_release_ships_the_repos_script_byte_for_byte(name):
+    got = read_from_release(f"files/{name}")
 
-    assert got == (REPO_ROOT / "script" / "fmt").read_bytes()
+    assert got == (REPO_ROOT / name).read_bytes()
 
 
-def test_the_release_note_names_the_uv_line_to_add_by_hand():
+def test_the_release_note_names_the_flake_marker_line_to_add_by_hand():
     got = release_manifest()["note"]
 
-    assert "a uv line in .tool-versions" in got
+    assert got == (
+        "Breaking release, with one manual step in a project that has a"
+        ' flake.nix: add a line FLAKE_DEV_SHELL = "<name>"; to its dev shell;'
+        " install refuses until it is there. The shipped scripts then re-run"
+        " themselves through nix develop when started outside that shell. A"
+        " project with no flake.nix runs them as before."
+    )
+
+
+def test_this_repos_stamp_names_the_current_release():
+    current = (SKILL_DIR / "releases" / "current").read_text().strip()
+
+    got = json.loads(
+        (REPO_ROOT / ".beads" / "workflow-project-setup.json").read_text()
+    )["release"]
+
+    assert got == current

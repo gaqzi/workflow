@@ -312,6 +312,28 @@ Non-goals:
   the user said "no need to file" and "why do we need a bead to record
   this change" 19 times in a month. "File beads for anything left" made
   agents file one-offs.
+- Flake guard (wf-u70i, wf-uy43). The shipped `script/context`,
+  `script/decisions`, `script/fmt` and `script/fmt.d/markdown` each
+  carry their own copy of a guard, so a script run outside the project's
+  nix dev shell does not run with the wrong tools. The root is found
+  from the script's own path, never the cwd. In order: no `flake.nix` at
+  the root, run as before; no single marker, refuse with exit 1;
+  `FLAKE_DEV_SHELL` equal to the marker, run; no `nix` on PATH, refuse
+  with exit 1; `FLAKE_GUARD_RERUN` already set, refuse with exit 1,
+  saying `nix develop` entered a shell whose `FLAKE_DEV_SHELL` is not
+  the marker's value; else set `FLAKE_GUARD_RERUN=1` and
+  `exec nix develop` of the same script with its arguments, replacing
+  the process. Why the sentinel: a marker line can pass the parse
+  without being set by the default dev shell (another dev shell, a block
+  comment, a `''` string), and then the re-run shell lacks the value and
+  re-runs again forever, silently, evaluating the flake each pass. One
+  re-run is allowed, and a second entry is refused. The marker is a
+  line, after optional spaces or tabs, `FLAKE_DEV_SHELL = "<name>";`
+  with a non-empty name and trailing text allowed; the same value on two
+  lines is one marker, two values or none is no single marker. The shell
+  scripts use only builtins, since no tool is on hand before the shell;
+  the Python ones use the standard library, and `flake_guard_decision`
+  is a pure function so unit tests can follow it.
 - The PRIME block stays under 70 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the
