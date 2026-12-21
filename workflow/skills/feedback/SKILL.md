@@ -342,7 +342,7 @@ the agent spawned, under:
   `Project-specific: yes` line are that skill's: they are the ones
   matched and counted.
 - Any other: the target is the repo in `FEEDBACK_REPO` when it is set,
-  else `$HOME/workspace/skills--private`.
+  else `$HOME/workspace/workflow`.
 
 "The target" below is the target of the skill at hand; the checks, the
 privacy rules and `source:external` apply to each target on its own, and
@@ -383,7 +383,7 @@ because `bd` in a subdirectory without one silently walks up to a
 parent's database:
 
 ```bash
-test -d "${FEEDBACK_REPO:-$HOME/workspace/skills--private}/.beads"
+test -d "${FEEDBACK_REPO:-$HOME/workspace/workflow}/.beads"
 test -d "${BJORNSTACK_FEEDBACK_REPO:-$HOME/workspace/bjornstack}/.beads"
 ```
 

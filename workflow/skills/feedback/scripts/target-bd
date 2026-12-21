@@ -3,7 +3,7 @@
 # database-redirect variable cleared, so bd stamps owner, created_by and
 # comment author from the git config the target's directory resolves and
 # never from the calling session, and works on the target's own database.
-target="${FEEDBACK_REPO:-$HOME/workspace/skills--private}"
+target="${FEEDBACK_REPO:-$HOME/workspace/workflow}"
 CDPATH= cd -P -- "$target" >/dev/null 2>&1 || { echo "target-bd: cannot enter target directory $target" >&2; exit 1; }
 unset EMAIL
 for name in $(env | grep -E '^(GIT_|BEADS_|BD_)[A-Za-z0-9_]*=' | cut -d= -f1); do

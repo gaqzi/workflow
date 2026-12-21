@@ -105,26 +105,26 @@ Non-goals:
   review's reads included, carries the `FEEDBACK_REPO` prefix. An item
   about a bjornstack skill belongs to bjornstack and is fixed there
   (bs-hy2p.6). Every other skill keeps the target below.
-- Target: `FEEDBACK_REPO` when set, else
-  `$HOME/workspace/skills--private`, reached only through
-  `'<base-dir>/scripts/target-bd'`, never `bd -C`. The session runs in
-  the project, so a relative path would find no script there, or the
-  project's own. The wrapper `cd`s to the target (exiting non-zero with
-  the directory in the message if it cannot), clears EMAIL and every
-  variable whose name starts with `GIT_`, `BEADS_` or `BD_`, then execs
-  bd. bd resolves owner, created_by and comment author from the actor
-  variables, then the git identity variables, then the git config the
-  directory it runs in resolves (the target's local config, else the
-  user's global), so with them cleared the session's identity never
-  applies. GIT_DIR, BEADS_DIR and similar would also redirect the bead
-  to another database. The `cd` ignores CDPATH so it cannot print to
-  stdout. A wrapper rather than prose because an agent that must
-  remember to unset the variables on each call will eventually not, and
-  the leak is silent. The variable lets evals point at a scratchpad
-  repo, never the real one. The real target lies outside the session's
-  directory, so its calls are made with the Bash sandbox disabled from
-  the first attempt, as crumb's are. A call the sandbox refuses is not a
-  failed call: it is rerun that way and not counted as failed.
+- Target: `FEEDBACK_REPO` when set, else `$HOME/workspace/workflow`,
+  reached only through `'<base-dir>/scripts/target-bd'`, never `bd -C`.
+  The session runs in the project, so a relative path would find no
+  script there, or the project's own. The wrapper `cd`s to the target
+  (exiting non-zero with the directory in the message if it cannot),
+  clears EMAIL and every variable whose name starts with `GIT_`,
+  `BEADS_` or `BD_`, then execs bd. bd resolves owner, created_by and
+  comment author from the actor variables, then the git identity
+  variables, then the git config the directory it runs in resolves (the
+  target's local config, else the user's global), so with them cleared
+  the session's identity never applies. GIT_DIR, BEADS_DIR and similar
+  would also redirect the bead to another database. The `cd` ignores
+  CDPATH so it cannot print to stdout. A wrapper rather than prose
+  because an agent that must remember to unset the variables on each
+  call will eventually not, and the leak is silent. The variable lets
+  evals point at a scratchpad repo, never the real one. The real target
+  lies outside the session's directory, so its calls are made with the
+  Bash sandbox disabled from the first attempt, as crumb's are. A call
+  the sandbox refuses is not a failed call: it is rerun that way and not
+  counted as failed.
 - Item bead: one open task per concept, labels `feedback`,
   `area:<skill-name>`, `asked:<category>` (absent for none) and
   `triage`, plus `source:external` when filed from another project

@@ -145,9 +145,11 @@ def test_other_variables_pass_through_to_bd(tmp_path):
     }
 
 
-def test_the_target_defaults_to_the_skills_repo_under_home(tmp_path):
-    repo = tmp_path / "home" / "workspace" / "skills--private"
-    repo.mkdir(parents=True)
+def target_bd_by_default(tmp_path):
+    """Run the wrapper with FEEDBACK_REPO unset and HOME under tmp_path.
+
+    The fake bd prints its working directory, so no output means no bd run.
+    """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     fake = bin_dir / "bd"
@@ -158,11 +160,31 @@ def test_the_target_defaults_to_the_skills_repo_under_home(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "FEEDBACK_REPO"}
     env.update(PATH=f"{bin_dir}{os.pathsep}{env['PATH']}", HOME=str(tmp_path / "home"))
 
-    done = subprocess.run(
+    return subprocess.run(
         ["sh", str(WRAPPER)], env=env, capture_output=True, text=True, check=False
     )
 
+
+def test_the_target_defaults_to_the_workflow_repo_under_home(tmp_path):
+    repo = tmp_path / "home" / "workspace" / "workflow"
+    repo.mkdir(parents=True)
+
+    done = target_bd_by_default(tmp_path)
+
     assert done.stdout.strip() == os.path.realpath(repo)
+
+
+def test_only_the_old_checkout_exits_non_zero_naming_the_new_one(tmp_path):
+    workspace = tmp_path / "home" / "workspace"
+    (workspace / "skills--private").mkdir(parents=True)
+
+    done = target_bd_by_default(tmp_path)
+
+    assert (
+        done.returncode != 0,
+        done.stdout,
+        str(workspace / "workflow") in done.stderr,
+    ) == (True, "", True)
 
 
 def test_a_missing_target_directory_exits_non_zero_without_running_bd(tmp_path):
