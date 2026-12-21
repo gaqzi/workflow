@@ -331,10 +331,13 @@ Non-goals:
   re-run is allowed, and a second entry is refused. The marker is a
   line, after optional spaces or tabs, `FLAKE_DEV_SHELL = "<name>";`
   with a non-empty name and trailing text allowed; the same value on two
-  lines is one marker, two values or none is no single marker. The shell
-  scripts use only builtins, since no tool is on hand before the shell;
-  the Python ones use the standard library, and `flake_guard_decision`
-  is a pure function so unit tests can follow it.
+  lines is one marker, only differing values are refused, and none is no
+  single marker. `script/install`'s flake check (wf-uy43.2, below) reads
+  markers the same way. Evidence: the owner ruled "agree, record" on the
+  question of whether equal lines count as one marker. The shell scripts
+  use only builtins, since no tool is on hand before the shell; the
+  Python ones use the standard library, and `flake_guard_decision` is a
+  pure function so unit tests can follow it.
 - Install refuses a flake without the marker (wf-uy43.2).
   `script/install` reads `flake.nix` at the repo root with the same
   marker definition and, when it sets no single `FLAKE_DEV_SHELL`, exits
