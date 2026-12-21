@@ -1,6 +1,6 @@
 """Sociable tests of the helper's coordinators: open, end, edit, through main.
 
-main(argv, env, terminal, helper_path, out, err, now=None, vim=None, project=None) -> exit code.
+main(argv, env, terminal, helper_command, out, err, now=None, vim=None, project=None) -> exit code.
 project is a no-argument callable returning the absolute path of the main checkout of the
 helper's working directory (the parent of git's common dir), or None outside a git
 repository; these tests pass a stub. The project's name is the last part of that path.
@@ -52,7 +52,9 @@ QUEUE_KEYS = {
     "/w/other": "_w_other-733f07a1",
     "/w/skills--private": "_w_skills--private-882e123f",
 }
-HELPER = "/plugins/rex-review/scripts/review"
+PYTHON = "/interpreters/python3"
+HELPER_PATH = "/plugins/rex-review/scripts/review"
+HELPER = [PYTHON, HELPER_PATH]
 USAGE = "usage: review open <file> --thread <text>"
 ABORT = f"# {THREAD}\nreview: aborted, no notes"
 ITEM_ID = "i1"
@@ -197,7 +199,7 @@ def item(**overrides):
 
 
 def open_call(label="review: proj-x (1) from planning"):
-    return ("open_review_tab", "S1", label, [HELPER, "edit", "<item>", TOKEN])
+    return ("open_review_tab", "S1", label, [*HELPER, "edit", "<item>", TOKEN])
 
 
 OPEN_CALL = open_call()
@@ -700,7 +702,7 @@ def test_a_set_session_variable_wins_over_the_session_rex_whoami_gives(
                 "open_review_tab",
                 "S2",
                 "review: proj-x (1) from build",
-                [HELPER, "edit", "<item>", TOKEN],
+                [*HELPER, "edit", "<item>", TOKEN],
             ),
             ("place_tab_after_asker", "S2", "B1", "w9"),
             ("active_pane", "S2"),
@@ -1768,7 +1770,8 @@ def vim_call(env, item_id, shown, seed=""):
     return (
         ["vim", "-S", str(VIM_SCRIPT_PATH), "--", shown["file"]],
         {
-            "REVIEW_HELPER": HELPER,
+            "REVIEW_PYTHON": PYTHON,
+            "REVIEW_HELPER": HELPER_PATH,
             "REVIEW_ITEM": str(directory),
             "REVIEW_FILE": shown["file"],
             "REVIEW_NOTES": str(directory / "notes.md"),
@@ -3025,7 +3028,7 @@ def test_a_tab_closed_by_hand_comes_back_on_the_waiting_screen_at_the_next_revie
                 "open_review_tab",
                 "S1",
                 "review: proj-x (2)",
-                [HELPER, "wait", str(queue_dir(env)), TOKEN],
+                [*HELPER, "wait", str(queue_dir(env)), TOKEN],
             ),
             place_call(block="B7"),
         ],

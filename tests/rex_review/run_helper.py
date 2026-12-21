@@ -3,8 +3,8 @@
 
 The helper's own entry point builds RexTerminal. This launcher is the tests'
 way to run the same code, through its main(), with the fake whose state file
-is named by REVIEW_FAKE_STATE. It passes its own path as the helper's path,
-so the tab command and vim's `end` call come back to the fake too.
+is named by REVIEW_FAKE_STATE. It passes its own interpreter and path as the
+helper's command, as the entry point does, so the tab command and vim's `end` call come back to the fake too.
 The state root comes from REVIEW_TEST_STATE_ROOT, passed as main(root=...).
 Production code has no hook for this.
 """
@@ -26,7 +26,7 @@ def run():
         sys.argv[1:],
         dict(os.environ),
         terminal,
-        helper_path=str(Path(__file__).resolve()),
+        helper_command=[sys.executable, str(Path(__file__).resolve())],
         out=sys.stdout,
         err=sys.stderr,
         root=Path(os.environ["REVIEW_TEST_STATE_ROOT"]),

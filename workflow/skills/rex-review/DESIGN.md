@@ -37,6 +37,16 @@ the asking pane.
 - The helper is Python 3.15, standard library only, no jq; it parses
   rex's `--json` itself.
 
+- The review tab runs the helper as `<interpreter> <helper> edit|wait`,
+  the interpreter being the one the asking helper runs on
+  (`sys.executable`), and review.vim calls it back as
+  `$REVIEW_PYTHON $REVIEW_HELPER`, never through its shebang. Evidence:
+  Rex starts a tab's command with the Rex server's PATH, not the
+  session's, and on a machine whose only python3 is a project's Nix
+  flake the tab failed with python3 not found (wf-s2pw). Starting the
+  tab in the project's directory does not help: direnv loads a flake
+  only from an interactive shell's hook.
+
 - State is under the real home's
   `.local/state/rex-review/<queue key>/<item>/` (`item.json`,
   `notes.md`), the home read from the user database. The environment

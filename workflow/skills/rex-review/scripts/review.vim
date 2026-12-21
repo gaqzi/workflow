@@ -1,7 +1,9 @@
 " The review window: the file above, read-only; a notes window below.
-" Run by `review edit` through `vim -S`, with REVIEW_HELPER, REVIEW_ITEM,
-" REVIEW_FILE, REVIEW_NOTES, REVIEW_THREAD, REVIEW_TOKEN and REVIEW_SEED set (the
-" reply lines to seed the notes with, space separated). Works in vim and nvim.
+" Run by `review edit` through `vim -S`, with REVIEW_PYTHON, REVIEW_HELPER,
+" REVIEW_ITEM, REVIEW_FILE, REVIEW_NOTES, REVIEW_THREAD, REVIEW_TOKEN and
+" REVIEW_SEED set (the reply lines to seed the notes with, space separated). The
+" helper is run as REVIEW_PYTHON REVIEW_HELPER, never through its shebang: the
+" tab's PATH may hold no python3. Works in vim and nvim.
 " At startup the helper's mark command runs; its output, when it succeeds, is
 " written raw to the terminal. A failing mark marks nothing and never stops the
 " review.
@@ -108,7 +110,7 @@ nnoremap <buffer> <silent> + :call <SID>ResizeNotes(1)<CR>
 nnoremap <buffer> <silent> - :call <SID>ResizeNotes(-1)<CR>
 
 function! s:ShowAsker() abort
-  let l:output = system(shellescape($REVIEW_HELPER) . ' show ' . shellescape($REVIEW_ITEM))
+  let l:output = system(shellescape($REVIEW_PYTHON) . ' ' . shellescape($REVIEW_HELPER) . ' show ' . shellescape($REVIEW_ITEM))
   if v:shell_error
     echohl ErrorMsg
     echomsg substitute(l:output, '\n\+$', '', '')
@@ -128,7 +130,7 @@ function! s:WriteRaw(text) abort
 endfunction
 
 function! s:Mark() abort
-  let l:output = system(shellescape($REVIEW_HELPER) . ' mark ' . shellescape($REVIEW_ITEM))
+  let l:output = system(shellescape($REVIEW_PYTHON) . ' ' . shellescape($REVIEW_HELPER) . ' mark ' . shellescape($REVIEW_ITEM))
   if v:shell_error || l:output ==# ''
     return
   endif
@@ -136,12 +138,12 @@ function! s:Mark() abort
 endfunction
 
 function! s:Unmark() abort
-  call s:WriteRaw(system(shellescape($REVIEW_HELPER) . ' unmark ' . shellescape($REVIEW_ITEM)))
+  call s:WriteRaw(system(shellescape($REVIEW_PYTHON) . ' ' . shellescape($REVIEW_HELPER) . ' unmark ' . shellescape($REVIEW_ITEM)))
 endfunction
 
 function! s:End() abort
   call s:Unmark()
-  let l:output = system(shellescape($REVIEW_HELPER) . ' end '
+  let l:output = system(shellescape($REVIEW_PYTHON) . ' ' . shellescape($REVIEW_HELPER) . ' end '
         \ . shellescape($REVIEW_ITEM) . ' ' . s:outcome)
   " A dying vim (SIGHUP) has no terminal to prompt on; the helper recorded the failure.
   if v:shell_error && !(exists('v:dying') && v:dying)

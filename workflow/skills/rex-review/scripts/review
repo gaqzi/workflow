@@ -490,9 +490,11 @@ def read_seed_lines(path):
         return []
 
 
-def vim_environment(item, directory, helper_path, token, seed_lines):
+def vim_environment(item, directory, helper_command, token, seed_lines):
+    python, helper = helper_command
     return {
-        "REVIEW_HELPER": helper_path,
+        "REVIEW_PYTHON": python,
+        "REVIEW_HELPER": helper,
         "REVIEW_ITEM": str(directory),
         "REVIEW_FILE": item["file"],
         "REVIEW_NOTES": str(directory / "notes.md"),
@@ -1059,7 +1061,7 @@ def place_after_asker(terminal, session, block, tab_id, err):
         print(f"review: could not place the review tab: {error}", file=err)
 
 
-def promote(queue, terminal, session, block, helper_path, new_token, err):
+def promote(queue, terminal, session, block, helper_command, new_token, err):
     """Open the tab for the first waiting item whose file exists.
 
     Returns that item's directory and the new tab's id, or (None, None) when
@@ -1079,7 +1081,7 @@ def promote(queue, terminal, session, block, helper_path, new_token, err):
     write_tab_hash(queue, token)
     try:
         tab_id = terminal.open_review_tab(
-            session, label, [helper_path, "edit", str(directory), token]
+            session, label, [*helper_command, "edit", str(directory), token]
         )
     except TerminalError:
         write_item(directory, {**item, "state": "queued"})
@@ -1136,7 +1138,9 @@ def mark_closing(queue):
         raise StateError(f"cannot mark {queue} closing: {err}") from err
 
 
-def open_review(args, env, terminal, helper_path, new_token, out, err, project, root):
+def open_review(
+    args, env, terminal, helper_command, new_token, out, err, project, root
+):
     refusal, parsed = open_refusal(args, env, terminal, project)
     if refusal:
         return refuse(refusal, err)
@@ -1177,7 +1181,7 @@ def open_review(args, env, terminal, helper_path, new_token, out, err, project, 
         if tab is None:
             try:
                 opened, tab_id = promote(
-                    queue, terminal, session, block, helper_path, new_token, err
+                    queue, terminal, session, block, helper_command, new_token, err
                 )
             except TerminalError as error:
                 shutil.rmtree(directory)
@@ -1328,7 +1332,7 @@ def run_tab(
     directory,
     env,
     terminal,
-    helper_path,
+    helper_command,
     token,
     unsent,
     now,
@@ -1356,7 +1360,7 @@ def run_tab(
                     **vim_environment(
                         item,
                         directory,
-                        helper_path,
+                        helper_command,
                         token,
                         read_seed_lines(item["file"]),
                     ),
@@ -1382,19 +1386,21 @@ def run_tab(
 
 
 def open_waiting_tab(
-    queue, terminal, helper_path, new_token, project, session, block, err
+    queue, terminal, helper_command, new_token, project, session, block, err
 ):
     items = [i for _, i in queue_items(queue)]
     label = tab_label(project, queue_count(items))
     token = new_token()
     write_tab_hash(queue, token)
     tab_id = terminal.open_review_tab(
-        session, label, [helper_path, "wait", str(queue), token]
+        session, label, [*helper_command, "wait", str(queue), token]
     )
     place_after_asker(terminal, session, block, tab_id, err)
 
 
-def held_review(args, env, terminal, helper_path, new_token, out, err, project, root):
+def held_review(
+    args, env, terminal, helper_command, new_token, out, err, project, root
+):
     pane, refusal = pane_of_asker(env, terminal)
     if refusal:
         return refuse(refusal, err)
@@ -1425,13 +1431,13 @@ def held_review(args, env, terminal, helper_path, new_token, out, err, project, 
         marker.unlink(missing_ok=True)
         try:
             opened, _ = promote(
-                queue, terminal, session, block, helper_path, new_token, err
+                queue, terminal, session, block, helper_command, new_token, err
             )
             if opened is None and held_items([i for _, i in queue_items(queue)]):
                 open_waiting_tab(
                     queue,
                     terminal,
-                    helper_path,
+                    helper_command,
                     new_token,
                     project_of_asker,
                     session,
@@ -1449,7 +1455,7 @@ def release_or_replace(
     new_file,
     pane,
     terminal,
-    helper_path,
+    helper_command,
     new_token,
     out,
     err,
@@ -1493,7 +1499,7 @@ def release_or_replace(
             marker.unlink()
         if tab is None:
             try:
-                promote(queue, terminal, session, block, helper_path, new_token, err)
+                promote(queue, terminal, session, block, helper_command, new_token, err)
             except TerminalError as error:
                 print(f"review: cannot open the review tab: {error}", file=err)
                 return 1
@@ -1502,7 +1508,7 @@ def release_or_replace(
 
 
 def release_review(
-    args, env, terminal, helper_path, new_token, out, err, project, root
+    args, env, terminal, helper_command, new_token, out, err, project, root
 ):
     pane, refusal = pane_of_asker(env, terminal)
     if refusal:
@@ -1515,7 +1521,7 @@ def release_review(
         None,
         pane,
         terminal,
-        helper_path,
+        helper_command,
         new_token,
         out,
         err,
@@ -1526,7 +1532,7 @@ def release_review(
 
 
 def replace_review(
-    args, env, terminal, helper_path, new_token, out, err, project, root
+    args, env, terminal, helper_command, new_token, out, err, project, root
 ):
     pane, refusal = pane_of_asker(env, terminal)
     if refusal:
@@ -1542,7 +1548,7 @@ def replace_review(
         file,
         pane,
         terminal,
-        helper_path,
+        helper_command,
         new_token,
         out,
         err,
@@ -1598,7 +1604,7 @@ def main(
     argv,
     env,
     terminal,
-    helper_path,
+    helper_command,
     out,
     err,
     now=None,
@@ -1619,7 +1625,15 @@ def main(
     try:
         if command == "open":
             return open_review(
-                argv[1:], env, terminal, helper_path, new_token, out, err, project, root
+                argv[1:],
+                env,
+                terminal,
+                helper_command,
+                new_token,
+                out,
+                err,
+                project,
+                root,
             )
         if command == "edit" and len(argv) == 3:
             directory = resolved_inside(argv[1], root, item_path_is_valid)
@@ -1632,7 +1646,7 @@ def main(
                 directory,
                 env,
                 terminal,
-                helper_path,
+                helper_command,
                 argv[2],
                 unsent,
                 now,
@@ -1652,7 +1666,7 @@ def main(
                 None,
                 env,
                 terminal,
-                helper_path,
+                helper_command,
                 argv[2],
                 unsent,
                 now,
@@ -1663,15 +1677,39 @@ def main(
             )
         if command == "held":
             return held_review(
-                argv[1:], env, terminal, helper_path, new_token, out, err, project, root
+                argv[1:],
+                env,
+                terminal,
+                helper_command,
+                new_token,
+                out,
+                err,
+                project,
+                root,
             )
         if command == "release":
             return release_review(
-                argv[1:], env, terminal, helper_path, new_token, out, err, project, root
+                argv[1:],
+                env,
+                terminal,
+                helper_command,
+                new_token,
+                out,
+                err,
+                project,
+                root,
             )
         if command == "replace":
             return replace_review(
-                argv[1:], env, terminal, helper_path, new_token, out, err, project, root
+                argv[1:],
+                env,
+                terminal,
+                helper_command,
+                new_token,
+                out,
+                err,
+                project,
+                root,
             )
         if command == "show" and len(argv) == 2:
             directory = resolved_inside(argv[1], root, item_path_is_valid)
@@ -1724,7 +1762,9 @@ if __name__ == "__main__":
             sys.argv[1:],
             dict(os.environ),
             RexTerminal(),
-            os.path.abspath(__file__),
+            # Rex starts the tab's command with its own PATH, which may hold no
+            # python3 (NixOS, a project's flake): the tab runs this interpreter.
+            [sys.executable, os.path.abspath(__file__)],
             sys.stdout,
             sys.stderr,
         )

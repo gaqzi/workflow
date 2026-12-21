@@ -34,7 +34,7 @@ Names the helper must export (the design these tests pin):
   queued_message(thread, count) -> str
   no_such_file_message() -> str
   queue_unreadable_refusal(queue_path) -> Refusal
-  vim_environment(item, directory, helper_path, token, seed_lines) -> dict   the seven REVIEW_* variables; REVIEW_SEED is the seed lines joined by spaces
+  vim_environment(item, directory, helper_command, token, seed_lines) -> dict   the eight REVIEW_* variables; REVIEW_SEED is the seed lines joined by spaces
   seed_reply_lines(text) -> list[str]             the reply lines to seed the notes with: bare lowercase "t<n>:", once each, in file order
   read_seed_lines(path) -> list[str]              seed_reply_lines of the utf-8 file, [] when it cannot be read or decoded
   token_hash(token) -> str                        the sha256 hex of the token
@@ -636,12 +636,13 @@ def test_vim_environment_is_the_seven_review_variables(helper):
     got = helper.vim_environment(
         item,
         Path("/s/rex-review/S1/i1"),
-        "/plugins/rex-review/scripts/review",
+        ["/interpreters/python3", "/plugins/rex-review/scripts/review"],
         "0123456789abcdef0123456789abcdef",
         ["t16:", "t11:"],
     )
 
     assert got == {
+        "REVIEW_PYTHON": "/interpreters/python3",
         "REVIEW_HELPER": "/plugins/rex-review/scripts/review",
         "REVIEW_ITEM": "/s/rex-review/S1/i1",
         "REVIEW_FILE": "/work/plan.md",
@@ -655,7 +656,9 @@ def test_vim_environment_is_the_seven_review_variables(helper):
 def test_vim_environment_seed_is_empty_for_no_seed_lines(helper):
     item = {"file": "/work/plan.md", "thread": THREAD}
 
-    got = helper.vim_environment(item, Path("/s/i1"), "/h/review", "tok", [])
+    got = helper.vim_environment(
+        item, Path("/s/i1"), ["/p/python3", "/h/review"], "tok", []
+    )
 
     assert got["REVIEW_SEED"] == ""
 

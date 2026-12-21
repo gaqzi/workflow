@@ -3,7 +3,7 @@
 The script is driven the way a person drives it: keys are fed to the editor
 with `-s`, so `:wq` goes through the command line (where the abbreviations
 live) and `ZZ` through normal mode. The helper the script calls is a stub
-that records its arguments; the script must reach it only through
+that records its arguments; the script must reach it only as REVIEW_PYTHON
 REVIEW_HELPER. Layout is read by a probe sourced after review.vim: a
 zero-length timer fires once the editor is idle, so mode() is the mode a
 person would find it in.
@@ -153,7 +153,9 @@ def workdir(tmp_path):
         '[ -n "$STUB_MESSAGE" ] && echo "$STUB_MESSAGE"\n'
         "exit ${STUB_EXIT:-0}\n"
     )
-    stub.chmod(0o755)
+    # Not executable: review.vim must run it as REVIEW_PYTHON REVIEW_HELPER, so a
+    # call through its shebang fails every test here.
+    stub.chmod(0o644)
     (tmp_path / "probe.vim").write_text(PROBE)
     return tmp_path
 
@@ -167,6 +169,7 @@ def run_editor(
         "HOME": str(workdir),
         "TERM": "xterm",
         "NVIM_LOG_FILE": str(workdir / "nvim.log"),
+        "REVIEW_PYTHON": "/bin/sh",
         "REVIEW_HELPER": str(workdir / "helper-stub"),
         "REVIEW_ITEM": ITEM,
         "REVIEW_FILE": str(workdir / "plan.md"),
