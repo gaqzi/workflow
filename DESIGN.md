@@ -1,4 +1,4 @@
-# skills--private: design record
+# workflow: design record
 
 For humans working in this repo. It is the current expected state of how
 sessions here are run and how skill changes are validated, and why.

@@ -46,15 +46,6 @@
         "workflow/skills/project-setup/"
       ]
     },
-    "***REMOVED***": {
-      "loads": [
-        "repo"
-      ],
-      "rules": [],
-      "dirs": [
-        "workflow/skills/***REMOVED***/"
-      ]
-    },
     "feedback": {
       "loads": [
         "repo"

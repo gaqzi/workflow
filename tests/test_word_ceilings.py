@@ -42,9 +42,6 @@ CEILINGS = {
     "workflow/skills/majordomo/references/readiness-brief.md": 366,
     "workflow/skills/majordomo/references/ruling-beads.md": 323,
     "workflow/skills/project-setup/SKILL.md": 2030,
-    "workflow/skills/***REMOVED***/SKILL.md": 1092,
-    "workflow/skills/***REMOVED***/references/title-guidelines.md": 290,
-    "workflow/skills/***REMOVED***/references/voice-guide.md": 1021,
     "workflow/skills/rex-review/SKILL.md": 684,
 }
 

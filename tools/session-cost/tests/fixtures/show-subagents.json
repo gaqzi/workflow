@@ -12,9 +12,9 @@
     },
     "cost": 1.7453817999999999,
     "agent_type": "workflow:worker",
-    "description": "Eval loop: ***REMOVED***",
+    "description": "Eval loop: test-design",
     "attribution": "workflow:worker",
-    "task": "Goal: run the whole-skill eval loop for the ***REMOVED*** skill (workflow/skill"
+    "task": "Goal: run the whole-skill eval loop for the test-design skill (workflow/skill"
   },
   {
     "kind": "subagent",

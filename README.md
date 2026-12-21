@@ -1,4 +1,4 @@
-# skills--private
+# workflow
 
 Personal Claude Code skills marketplace.
 
@@ -6,8 +6,12 @@ Personal Claude Code skills marketplace.
 
 | Skill            | Description                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `***REMOVED***` | Writing review assistant for blog posts                                                          |
+| `majordomo`      | A coordinator session that turns ideas into stories and delegates the work                       |
+| `feedback`       | Records pushbacks against the skill they concern, so a correction outlives the session           |
+| `hear-me-out`    | Disagreement resolution when the agent and the human hold different theories                     |
+| `project-setup`  | Sets a project up to work with the workflow                                                      |
 | `commit-style`   | Tim Pope-style git commit messages                                                               |
+| `rex-review`     | Shows a long text in a Rex tab for review                                                        |
 | `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
 
 `story-definition` and `dispatch` moved to the bjornstack plugin
@@ -33,8 +37,8 @@ and claude updates itself.
 Add the marketplace, then install the plugin:
 
 ```
-/plugin marketplace add github:gaqzi/skills--private
-/plugin install workflow@gaqzi--private
+claude plugin marketplace add gaqzi/workflow
+claude plugin install workflow@workflow
 ```
 
 Claude Code will check for updates automatically on startup.
@@ -52,7 +56,7 @@ to update.
 
 ```bash
 git add -A
-git commit -m "Update ***REMOVED*** skill"
+git commit -m "Update commit-style skill"
 git push
 ```
 
@@ -70,8 +74,8 @@ pull it down.
 **To force an update now** (without waiting for the next startup check):
 
 ```
-/plugin uninstall workflow@gaqzi--private
-/plugin install workflow@gaqzi--private
+claude plugin uninstall workflow@workflow
+claude plugin install workflow@workflow
 ```
 
 ## Version field

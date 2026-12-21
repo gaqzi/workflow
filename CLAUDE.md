@@ -117,7 +117,7 @@ exempt. Run script/test before committing skill text; a failing check
 blocks the commit.
 
 Skill text under workflow/ is generic. It names no project except
-skills--private and bjornstack, none of this repo's conventions, and no
+workflow and bjornstack, none of this repo's conventions, and no
 specific tracker or language; say "story tracker", not "bead list". A
 skill whose subject is that tool or language may name it: beads-workflow
 names bd, and majordomo, which runs bd itself, names bd too (wf-ngm7). A
