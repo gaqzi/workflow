@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# publish-split <source-repo> <list> <out-dir>: writes <out-dir>/workflow, a
-# clone of the source's main and tags holding nothing on the list, and
-# <out-dir>/skills--private, a clone holding only the listed skills, each with
-# its own beads in refs/dolt/data. Writes nothing outside <out-dir> and pushes
-# nothing. Ends with publish-check on the public clone and exits with its status.
+# publish-split <source-repo> <list> <phrases> <out-dir>: writes
+# <out-dir>/workflow, a clone of the source's main and tags holding nothing on
+# the list, its file text and messages holding no phrase in the phrase list in
+# any Unicode case (matches of names and phrases that overlap or touch are
+# replaced as one), and <out-dir>/skills--private, a clone holding only the
+# listed skills, each with its own beads in refs/dolt/data. Writes nothing
+# outside <out-dir> and pushes nothing. Refuses a phrase that is not UTF-8.
+# Ends with publish-check on the public clone and exits with its status.
 export LC_ALL=C
 set -Eeuo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
@@ -23,18 +26,22 @@ if [ "${FLAKE_DEV_SHELL:-}" != skills-private ]; then
   exec nix develop "$root" -c "$root/script/publish-split" "$@"
 fi
 
-[ $# -eq 3 ] || refuse "usage: publish-split <source-repo> <list> <out-dir>"
+[ $# -eq 4 ] || refuse "usage: publish-split <source-repo> <list> <phrases> <out-dir>"
 source_given=$1
 list=$2
-out_given=$3
+phrase_list=$3
+out_given=$4
 
 scripts=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 parts=$scripts/publish-check.d
 names=$("$parts/read-list" "$list")
+phrases=$("$parts/read-phrases" "$phrase_list")
 
 for tool in git-filter-repo jq bd; do
   command -v "$tool" >/dev/null || refuse "$tool not found on PATH"
 done
+
+patterns=$(printf '%s\n' "$names" "$phrases" | "$parts/term-patterns")
 
 if [ -e "$out_given" ]; then
   [ -d "$out_given" ] && [ -z "$(ls -A -- "$out_given")" ] ||
@@ -61,6 +68,7 @@ for name in $names; do
   [ -n "$held" ] || refuse "main never held workflow/skills/$name/"
 done
 list=$(realpath -- "$list")
+phrase_list=$(realpath -- "$phrase_list")
 
 public=$out/workflow
 private=$out/skills--private
@@ -84,11 +92,15 @@ either_name=$(printf '%s\n' "$names" | paste -s -d '|' -)
 clone_main "$public"
 git -C "$public" fetch -q --no-tags origin 'refs/tags/*:refs/tags/*'
 git -C "$public" remote remove origin
-for name in $names; do
-  printf 'regex:(?i)%s\n' "$name"
-done >"$build/replacements"
-filter "$public" --invert-paths --path-regex "(?i)($either_name)" \
-  --replace-text "$build/replacements" --replace-message "$build/replacements"
+printf '%s\n' "$patterns" >"$build/patterns"
+# not --replace-text: it takes one pattern after another, which leaves the rest
+# of a match that overlaps an earlier one
+PYTHONPATH=$parts PYTHONDONTWRITEBYTECODE=1 PUBLISH_PATTERNS=$build/patterns \
+  filter "$public" --invert-paths --path-regex "(?i)($either_name)" \
+  --blob-callback 'import redaction
+redaction.redact_blob(blob)' \
+  --message-callback 'import redaction
+return redaction.redact(message)'
 
 clone_main "$private"
 git -C "$private" remote remove origin
@@ -222,4 +234,4 @@ publish_beads sp sp "$private" gaqzi/skills--private
 
 cat "$build/refiled"
 rm -rf "$build"
-exec "$scripts/publish-check" "$public" "$list"
+exec "$scripts/publish-check" "$public" "$list" "$phrase_list"

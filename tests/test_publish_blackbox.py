@@ -23,7 +23,16 @@ pytestmark = pytest.mark.slow
 SCRIPTS = Path(__file__).resolve().parents[1] / "script"
 SKILL = "secret-skill"
 SKILL_DIR = "workflow/skills/secret-skill/"
+PHRASE = "Plans the secret thing"
+FILE_PHRASE = "secret-guide.md"
+PHRASES = f"{PHRASE}\n{FILE_PHRASE}\n"
 OPEN_DIR = "workflow/skills/open-skill/"
+# Made-up non-ASCII phrases. SPECIAL holds characters that mean something to
+# grep -E, Python's and jq's regex, and git-filter-repo's "==>" separator. The
+# lookalike differs from it in another case only where the "." is.
+SPECIAL = r"smörgås v3.4 (rc)* ==> [x] a+b? {2} c|d ^e$ \d"
+SPECIAL_OTHER_CASE = r"SMÖRGÅS V3.4 (RC)* ==> [X] A+B? {2} C|D ^E$ \D"
+SPECIAL_LOOKALIKE = r"SMÖRGÅS V3X4 (RC)* ==> [X] A+B? {2} C|D ^E$ \D"
 PUBLIC_REMOTE = "git+ssh://git@github.com/gaqzi/workflow.git"
 PRIVATE_REMOTE = "git+ssh://git@github.com/gaqzi/skills--private.git"
 
@@ -72,7 +81,7 @@ def script(env, cwd, name, *args):
 
 def write(repo, path, text):
     (repo / path).parent.mkdir(parents=True, exist_ok=True)
-    (repo / path).write_text(text)
+    (repo / path).write_text(text, encoding="utf-8")
 
 
 def commit(env, repo, message):
@@ -189,6 +198,22 @@ def listing(directory, text=f"{SKILL}\n"):
     return path
 
 
+def phrase_listing(directory, text=PHRASES):
+    path = directory / "phrase-list"
+    path.write_bytes(text if isinstance(text, bytes) else text.encode())
+    return path
+
+
+def publish_check(env, directory, repo, names=f"{SKILL}\n", phrases=PHRASES):
+    lists = listing(directory, names), phrase_listing(directory, phrases)
+    return script(env, directory, "publish-check", repo, *lists)
+
+
+def publish_split(env, directory, repo, out, names=f"{SKILL}\n", phrases=PHRASES):
+    lists = listing(directory, names), phrase_listing(directory, phrases)
+    return script(env, directory, "publish-split", repo, *lists, out)
+
+
 def snapshot(env, repo):
     return {
         "refs": sh(env, repo, "git", "for-each-ref"),
@@ -227,7 +252,8 @@ def split(env, template, tmp_path_factory):
     )
     out = work / "out"
     before = snapshot(env, repo)
-    done = script(env, repo, "publish-split", ".", listing(work), out)
+    lists = listing(work), phrase_listing(work)
+    done = script(env, repo, "publish-split", ".", *lists, out)
     return Split(source, out, done, before, snapshot(env, repo))
 
 
@@ -269,7 +295,7 @@ def committed_beads_settings(env, clone, remote):
 def test_the_public_clone_holds_nothing_on_the_list(
     env, built, public_export, tmp_path
 ):
-    check = script(env, tmp_path, "publish-check", built.public, listing(tmp_path))
+    check = publish_check(env, tmp_path, built.public)
     history = sh(
         env,
         built.public,
@@ -280,6 +306,7 @@ def test_the_public_clone_holds_nothing_on_the_list(
     assert (check.returncode, check.stdout) == (0, "clean\n"), check.stderr
     assert SKILL not in history.lower()
     assert SKILL not in json.dumps(public_export).lower()
+    assert "phrase-list" not in history + json.dumps(public_export)
     assert f"{OPEN_DIR}SKILL.md" in tree.splitlines()
 
 
@@ -415,7 +442,7 @@ def test_the_private_clone_keeps_a_skill_the_source_has_deleted(env, source, tmp
     commit(env, source.repo, "Drop a skill")
     out = tmp_path / "out"
 
-    done = script(env, tmp_path, "publish-split", source.repo, listing(tmp_path), out)
+    done = publish_split(env, tmp_path, source.repo, out)
 
     assert done.returncode == 0, done.stdout + done.stderr
     want = skill_tree(env, source.repo, "main~1")
@@ -427,24 +454,202 @@ def test_a_kept_bead_that_names_a_listed_skill_stops_the_run(env, source, tmp_pa
         env, source.repo, "Names it", "area:repo", description=f"see {SKILL}"
     )
 
-    done = script(
-        env,
-        tmp_path,
-        "publish-split",
-        source.repo,
-        listing(tmp_path),
-        tmp_path / "out",
-    )
+    done = publish_split(env, tmp_path, source.repo, tmp_path / "out")
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert f"bead {bead} description: {SKILL}" in done.stdout.splitlines()
+
+
+# In the phrase list's order: a phrase comes before a longer one that holds it,
+# and one is full of regex characters and git-filter-repo's "==>" separator.
+REPLACED_PHRASES = (
+    f"{PHRASES}v1.2 (beta)* ==> [x]\nmoon base\nthe moon base plan\n"
+    f"blå räv\nÖrnen vaknar\n{SPECIAL}\n"
+)
+
+
+@pytest.fixture(scope="module")
+def phrased(env, template, tmp_path_factory):
+    """One publish-split run of a source whose old commits hold phrases."""
+    work = tmp_path_factory.mktemp("phrased")
+    repo = work / "source"
+    shutil.copytree(template.repo, repo, symlinks=True)
+    write(repo, "README.md", f"skills: open-skill\n{PHRASE}\n")
+    write(repo, "tests/test_ceilings.py", "# SECRET-GUIDE.md\n")
+    write(repo, "docs/fixed.md", "see v1.2 (beta)* ==> [x] here\nv1x2 beta ==> x\n")
+    write(repo, "docs/nested.md", "about the moon base plan\nat the moon base\n")
+    write(repo, "docs/unicode.md", "see BLÅ RÄV\n")
+    write(repo, "docs/special.md", f"{SPECIAL_OTHER_CASE} here\n{SPECIAL_LOOKALIKE}\n")
+    commit(env, repo, "Add notes on örnen vaknar")
+    sh(env, repo, "git", "rm", "-qr", "tests", "docs")
+    write(repo, "README.md", "skills: open-skill\n")
+    commit(env, repo, f"Trim {FILE_PHRASE} ceilings")
+    out = work / "out"
+    done = publish_split(env, work, repo, out, phrases=REPLACED_PHRASES)
+    return done, out / "workflow"
+
+
+def old_file(env, clone, path):
+    """The file as "Add notes" left it, under the trim and the beads commits."""
+    return sh(env, clone, "git", "show", f"HEAD~2:{path}")
+
+
+def test_phrases_in_old_commits_are_replaced_in_the_public_clone(env, phrased):
+    done, public = phrased
+    assert done.returncode == 0, f"publish-split failed:\n{done.stdout}{done.stderr}"
+    assert "clean" in done.stdout.splitlines()
+
+    got = {
+        "README.md": old_file(env, public, "README.md"),
+        "tests/test_ceilings.py": old_file(env, public, "tests/test_ceilings.py"),
+        "message": sh(env, public, "git", "log", "-1", "--format=%B", "HEAD~1"),
+    }
+
+    assert got == {
+        "README.md": "skills: open-skill\n***REMOVED***\n",
+        "tests/test_ceilings.py": "# ***REMOVED***\n",
+        "message": "Trim ***REMOVED*** ceilings\n\n",
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "want"),
+    [
+        pytest.param(
+            "docs/fixed.md",
+            "see ***REMOVED*** here\nv1x2 beta ==> x\n",
+            id="regex characters and ==> are matched as written",
+        ),
+        pytest.param(
+            "docs/nested.md",
+            "about ***REMOVED***\nat the ***REMOVED***\n",
+            id="a phrase holding an earlier one is replaced whole",
+        ),
+    ],
+)
+def test_a_phrase_is_replaced_as_a_whole_fixed_string(env, phrased, path, want):
+    done, public = phrased
+    assert done.returncode == 0, f"publish-split failed:\n{done.stdout}{done.stderr}"
+
+    got = old_file(env, public, path)
+
+    assert got == want
+
+
+def test_non_ascii_phrases_in_another_case_are_replaced_in_the_public_clone(
+    env, phrased
+):
+    done, public = phrased
+    assert done.returncode == 0, f"publish-split failed:\n{done.stdout}{done.stderr}"
+    assert "clean" in done.stdout.splitlines()
+
+    got = {
+        "docs/unicode.md": old_file(env, public, "docs/unicode.md"),
+        "docs/special.md": old_file(env, public, "docs/special.md"),
+        "message": sh(env, public, "git", "log", "-1", "--format=%B", "HEAD~2"),
+    }
+
+    assert got == {
+        "docs/unicode.md": "see ***REMOVED***\n",
+        "docs/special.md": f"***REMOVED*** here\n{SPECIAL_LOOKALIKE}\n",
+        "message": "Add notes on ***REMOVED***\n\n",
+    }
+
+
+# Made-up phrases whose matches overlap or touch. The longer of a pair is on the
+# left in one and on the right in the other: the list's order must not matter.
+# "tok-tok" overlaps itself, and "skill handbook" overlaps the listed name.
+OVERLAPPING_PHRASES = (
+    "copper kettle\nkettle drum\nred fox\nfox trot parade\ntok-tok\n"
+    "quartz\nfalcon\nskill handbook\nGrüne Öfen\nöfen brennen\n"
+)
+
+
+@pytest.fixture(scope="module")
+def overlapped(env, template, tmp_path_factory):
+    """One publish-split run of a source whose history holds overlapping phrases."""
+    work = tmp_path_factory.mktemp("overlapped")
+    repo = work / "source"
+    shutil.copytree(template.repo, repo, symlinks=True)
+    write(repo, "docs/two.md", "a copper kettle drum solo\n")
+    write(repo, "docs/reversed.md", "a red fox trot parade ends\n")
+    write(repo, "docs/self.md", "a tok-tok-tok sound\n")
+    write(repo, "docs/touching.md", "a quartzfalcon flies\n")
+    write(repo, "docs/name.md", f"the {SKILL} handbook says\n")
+    write(repo, "docs/unicode.md", "see GRÜNE ÖFEN BRENNEN now\n")
+    commit(env, repo, "Note the copper kettle drum and tok-tok-tok")
+    sh(env, repo, "git", "rm", "-qr", "docs")
+    commit(env, repo, "Drop the notes")
+    sh(env, repo, "git", "tag", "-a", "v2", "-m", "Ship the red fox trot parade")
+    out = work / "out"
+    done = publish_split(env, work, repo, out, phrases=OVERLAPPING_PHRASES)
+    return done, out / "workflow"
+
+
+def test_overlapping_matches_in_old_file_text_are_replaced_as_one_span(env, overlapped):
+    done, public = overlapped
+    assert done.returncode == 0, f"publish-split failed:\n{done.stdout}{done.stderr}"
+    assert "clean" in done.stdout.splitlines()
+
+    names = ("two", "reversed", "self", "touching", "name", "unicode")
+    got = {name: old_file(env, public, f"docs/{name}.md") for name in names}
+
+    assert got == {
+        "two": "a ***REMOVED*** solo\n",
+        "reversed": "a ***REMOVED*** ends\n",
+        "self": "a ***REMOVED*** sound\n",
+        "touching": "a ***REMOVED*** flies\n",
+        "name": "the ***REMOVED*** says\n",
+        "unicode": "see ***REMOVED*** now\n",
+    }, "expected each run of overlapping or touching matches replaced once"
+
+
+def test_overlapping_matches_in_messages_are_replaced_as_one_span(env, overlapped):
+    done, public = overlapped
+    assert done.returncode == 0, f"publish-split failed:\n{done.stdout}{done.stderr}"
+
+    got = {
+        "commit": sh(env, public, "git", "log", "-1", "--format=%B", "HEAD~2"),
+        "tag": sh(
+            env, public, "git", "for-each-ref", "--format=%(contents)", "refs/tags/v2"
+        ),
+    }
+
+    assert got == {
+        "commit": "Note the ***REMOVED*** and ***REMOVED***\n\n",
+        "tag": "Ship the ***REMOVED***\n\n",
+    }, "expected each run of overlapping matches replaced once"
+
+
+def test_a_kept_bead_that_holds_a_phrase_stops_the_run(env, source, tmp_path):
+    bead = create_bead(
+        env, source.repo, "Holds it", "area:repo", description=f"see {FILE_PHRASE}"
+    )
+
+    done = publish_split(env, tmp_path, source.repo, tmp_path / "out")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert f"bead {bead} description: {FILE_PHRASE}" in done.stdout.splitlines()
+
+
+def test_a_phrase_in_a_file_path_outside_the_listed_skill_stops_the_run(
+    env, source, tmp_path
+):
+    path = f"tests/fixtures/{FILE_PHRASE}"
+    add_then_delete(env, source.repo, path, "a fixture\n")
+
+    done = publish_split(env, tmp_path, source.repo, tmp_path / "out")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    hit = rf"path {re.escape(path)} at [0-9a-f]{{7,}}: {re.escape(FILE_PHRASE)}"
+    assert [li for li in done.stdout.splitlines() if re.fullmatch(hit, li)]
 
 
 def test_a_rerun_into_a_used_output_directory_is_refused(env, template, tmp_path):
     out = tmp_path / "out"
     write(out, "earlier", "from an earlier run\n")
 
-    done = script(env, tmp_path, "publish-split", template.repo, listing(tmp_path), out)
+    done = publish_split(env, tmp_path, template.repo, out)
 
     assert done.returncode != 0
     assert str(out) in done.stderr
@@ -456,7 +661,7 @@ def test_a_rerun_into_a_used_output_directory_is_refused(env, template, tmp_path
 def test_an_output_directory_inside_the_source_is_refused(env, source, tmp_path):
     out = source.repo / "out"
 
-    done = script(env, tmp_path, "publish-split", source.repo, listing(tmp_path), out)
+    done = publish_split(env, tmp_path, source.repo, out)
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert not out.exists()
@@ -467,10 +672,9 @@ def test_a_listed_name_that_main_never_held_is_refused(env, source, tmp_path):
     write(source.repo, "workflow/skills/side-skill/SKILL.md", "side\n")
     commit(env, source.repo, "Add a skill on a side branch")
     sh(env, source.repo, "git", "checkout", "-q", "main")
-    names = listing(tmp_path, f"{SKILL}\nside-skill\n")
     out = tmp_path / "out"
 
-    done = script(env, tmp_path, "publish-split", source.repo, names, out)
+    done = publish_split(env, tmp_path, source.repo, out, f"{SKILL}\nside-skill\n")
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert "side-skill" in done.stderr
@@ -494,9 +698,9 @@ def bad_list(directory, content):
 def test_publish_check_refuses_a_bad_list_before_reading_the_repo(
     env, tmp_path, content, reason
 ):
-    names = bad_list(tmp_path, content)
+    lists = bad_list(tmp_path, content), phrase_listing(tmp_path)
 
-    done = script(env, tmp_path, "publish-check", tmp_path / "no-such-repo", names)
+    done = script(env, tmp_path, "publish-check", tmp_path / "no-such-repo", *lists)
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert reason in done.stderr
@@ -506,14 +710,92 @@ def test_publish_check_refuses_a_bad_list_before_reading_the_repo(
 def test_publish_split_refuses_a_bad_list_before_its_first_write(
     env, template, tmp_path, content, reason
 ):
-    names = bad_list(tmp_path, content)
+    lists = bad_list(tmp_path, content), phrase_listing(tmp_path)
     out = tmp_path / "out"
 
-    done = script(env, tmp_path, "publish-split", template.repo, names, out)
+    done = script(env, tmp_path, "publish-split", template.repo, *lists, out)
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert reason in done.stderr
     assert not out.exists()
+
+
+BAD_PHRASE_LIST_LINE = "a phrase starts or ends with a space or tab"
+NOT_UTF_8 = "a phrase is not UTF-8"
+# a good line first: every line has to be looked at
+LATIN_1_LIST = f"{PHRASE}\n".encode() + "blå räv\n".encode("latin-1")
+
+
+def bad_phrase_list(directory, content):
+    if content is None:
+        return directory / "no-such-phrase-list"
+    return phrase_listing(directory, content)
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        pytest.param(None, "cannot read the phrase list", id="missing"),
+        pytest.param("", "the phrase list holds no phrase", id="empty"),
+        pytest.param(f" {PHRASE}\n", BAD_PHRASE_LIST_LINE, id="a leading space"),
+        pytest.param(LATIN_1_LIST, NOT_UTF_8, id="not UTF-8"),
+    ],
+)
+def test_publish_check_refuses_a_bad_phrase_list_before_reading_the_repo(
+    env, tmp_path, content, reason
+):
+    lists = listing(tmp_path), bad_phrase_list(tmp_path, content)
+
+    done = script(env, tmp_path, "publish-check", tmp_path / "no-such-repo", *lists)
+
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert reason in done.stderr
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        pytest.param(None, "cannot read the phrase list", id="missing"),
+        pytest.param("", "the phrase list holds no phrase", id="empty"),
+        pytest.param(f"{PHRASE}\t\n", BAD_PHRASE_LIST_LINE, id="a trailing tab"),
+        pytest.param(LATIN_1_LIST, NOT_UTF_8, id="not UTF-8"),
+    ],
+)
+def test_publish_split_refuses_a_bad_phrase_list_before_its_first_write(
+    env, template, tmp_path, content, reason
+):
+    lists = listing(tmp_path), bad_phrase_list(tmp_path, content)
+    out = tmp_path / "out"
+
+    done = script(env, tmp_path, "publish-split", template.repo, *lists, out)
+
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert reason in done.stderr
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "usage"),
+    [
+        pytest.param(
+            "publish-check",
+            ("repo", "list"),
+            "usage: publish-check <repo> <list> <phrases>",
+            id="publish-check",
+        ),
+        pytest.param(
+            "publish-split",
+            ("source", "list", "out"),
+            "usage: publish-split <source-repo> <list> <phrases> <out-dir>",
+            id="publish-split",
+        ),
+    ],
+)
+def test_a_run_without_the_phrase_list_is_refused(env, tmp_path, name, args, usage):
+    done = script(env, tmp_path, name, *args)
+
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert usage in done.stderr
 
 
 def test_publish_split_stops_on_a_tag_whose_text_it_cannot_rewrite(
@@ -521,14 +803,7 @@ def test_publish_split_stops_on_a_tag_whose_text_it_cannot_rewrite(
 ):
     sh(env, source.repo, "git", "tag", "odd", loose_blob(env, source.repo))
 
-    done = script(
-        env,
-        tmp_path,
-        "publish-split",
-        source.repo,
-        listing(tmp_path),
-        tmp_path / "out",
-    )
+    done = publish_split(env, tmp_path, source.repo, tmp_path / "out")
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert "refs/tags/odd" in done.stderr
@@ -552,7 +827,7 @@ def test_publish_split_refuses_to_run_without_git_filter_repo(env, template, tmp
     env = {**env, "PATH": path_without_git_filter_repo(tmp_path)}
     out = tmp_path / "out"
 
-    done = script(env, tmp_path, "publish-split", template.repo, listing(tmp_path), out)
+    done = publish_split(env, tmp_path, template.repo, out)
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert "git-filter-repo not found on PATH" in done.stderr
@@ -566,102 +841,253 @@ def add_then_delete(env, repo, path, text):
     commit(env, repo, "Drop a note")
 
 
-def path_in_an_old_commit(env, repo):
-    add_then_delete(env, repo, "docs/secret-skill.md", "a note\n")
+def path_in_an_old_commit(env, repo, hit):
+    path = f"docs/{hit.removesuffix('.md')}.md"
+    add_then_delete(env, repo, path, "a note\n")
 
 
-def text_in_an_old_commit(env, repo):
-    add_then_delete(env, repo, "docs/note.md", "see Secret-Skill\n")
+def text_in_an_old_commit(env, repo, hit):
+    add_then_delete(env, repo, "docs/note.md", f"see {hit}\n")
 
 
-def a_commit_message(env, repo):
-    sh(env, repo, "git", "commit", "-q", "--allow-empty", "-m", f"Tune {SKILL}")
+def text_in_another_case(env, repo, hit):
+    text_in_an_old_commit(env, repo, hit.swapcase())
 
 
-def a_branch_name(env, repo):
-    sh(env, repo, "git", "branch", f"topic/{SKILL}")
+def a_commit_message(env, repo, hit):
+    sh(env, repo, "git", "commit", "-q", "--allow-empty", "-m", f"Tune {hit}")
 
 
-def check_hits(env, directory, repo, where, names=f"{SKILL}\n"):
-    done = script(env, directory, "publish-check", repo, listing(directory, names))
+def a_branch_name(env, repo, hit):
+    sh(env, repo, "git", "branch", f"topic/{hit}")
+
+
+def check_hits(env, directory, repo, where, hit=SKILL, **lists):
+    done = publish_check(env, directory, repo, **lists)
 
     assert done.returncode == 1, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     assert lines, "expected a hit line"
-    pattern = rf"{where}: {SKILL}"
+    pattern = rf"{where}: {re.escape(hit)}"
     assert [line for line in lines if not re.fullmatch(pattern, line)] == []
 
 
 @pytest.mark.parametrize(
-    ("appear", "where"),
+    ("appear", "hit", "where"),
     [
         pytest.param(
             path_in_an_old_commit,
+            SKILL,
             r"path docs/secret-skill\.md at [0-9a-f]{7,}",
-            id="a path in an old commit",
+            id="a name as a path in an old commit",
+        ),
+        pytest.param(
+            text_in_another_case,
+            SKILL,
+            r"text docs/note\.md at [0-9a-f]{7,}",
+            id="a name as text in an old commit, in another case",
+        ),
+        pytest.param(
+            a_commit_message,
+            SKILL,
+            r"message [0-9a-f]{7,}",
+            id="a name in a commit message",
+        ),
+        pytest.param(
+            a_branch_name,
+            SKILL,
+            r"ref (refs/heads/)?topic/secret-skill",
+            id="a name as a branch name",
+        ),
+        pytest.param(
+            path_in_an_old_commit,
+            FILE_PHRASE,
+            r"path docs/secret-guide\.md at [0-9a-f]{7,}",
+            id="a phrase as a path in an old commit",
         ),
         pytest.param(
             text_in_an_old_commit,
+            PHRASE,
             r"text docs/note\.md at [0-9a-f]{7,}",
-            id="text in an old commit, in another case",
+            id="a phrase as text in an old commit",
         ),
-        pytest.param(a_commit_message, r"message [0-9a-f]{7,}", id="a commit message"),
+        pytest.param(
+            text_in_another_case,
+            PHRASE,
+            r"text docs/note\.md at [0-9a-f]{7,}",
+            id="a phrase as text in an old commit, in another case",
+        ),
+        pytest.param(
+            a_commit_message,
+            PHRASE,
+            r"message [0-9a-f]{7,}",
+            id="a phrase in a commit message",
+        ),
         pytest.param(
             a_branch_name,
-            r"ref (refs/heads/)?topic/secret-skill",
-            id="a branch name",
+            FILE_PHRASE,
+            r"ref (refs/heads/)?topic/secret-guide\.md",
+            id="a phrase as a branch name",
         ),
     ],
 )
-def test_publish_check_reports_a_hit_in_git(env, tmp_path, appear, where):
+def test_publish_check_reports_a_hit_in_git(env, tmp_path, appear, hit, where):
     repo = new_repo(env, tmp_path / "repo")
-    appear(env, repo)
+    appear(env, repo, hit)
 
-    check_hits(env, tmp_path, repo, where)
+    check_hits(env, tmp_path, repo, where, hit)
+
+
+def text_beside_a_lookalike(env, repo, hit):
+    add_then_delete(env, repo, "docs/lookalike.md", f"see {SPECIAL_LOOKALIKE}\n")
+    text_in_another_case(env, repo, hit)
+
+
+def a_path_in_another_case(env, repo, hit):
+    path_in_an_old_commit(env, repo, hit.swapcase())
+
+
+def a_message_in_another_case(env, repo, hit):
+    a_commit_message(env, repo, hit.swapcase())
+
+
+def a_branch_name_in_another_case(env, repo, hit):
+    a_branch_name(env, repo, hit.swapcase())
+
+
+@pytest.mark.parametrize(
+    ("appear", "hit", "where"),
+    [
+        pytest.param(
+            a_path_in_another_case,
+            "blå räv",
+            r"path docs/BLÅ RÄV\.md at [0-9a-f]{7,}",
+            id="as a path",
+        ),
+        pytest.param(
+            a_branch_name_in_another_case,
+            "rävlyan",
+            r"ref (refs/heads/)?topic/RÄVLYAN",
+            id="as a branch name",
+        ),
+        pytest.param(
+            text_beside_a_lookalike,
+            SPECIAL,
+            r"text docs/note\.md at [0-9a-f]{7,}",
+            id="with regex characters as text, beside a lookalike",
+        ),
+        pytest.param(
+            a_message_in_another_case,
+            "Örnen vaknar",
+            r"message [0-9a-f]{7,}",
+            id="in a commit message",
+        ),
+    ],
+)
+def test_publish_check_reports_a_non_ascii_phrase_in_another_case(
+    env, tmp_path, appear, hit, where
+):
+    repo = new_repo(env, tmp_path / "repo")
+    appear(env, repo, hit)
+
+    check_hits(env, tmp_path, repo, where, hit, phrases=f"{hit}\n")
 
 
 def test_publish_check_reads_a_list_with_blank_lines_and_crlf(env, tmp_path):
     repo = new_repo(env, tmp_path / "repo")
-    a_commit_message(env, repo)
+    a_commit_message(env, repo, SKILL)
 
-    check_hits(env, tmp_path, repo, r"message [0-9a-f]{7,}", f"\r\n\n{SKILL}\r\n")
+    check_hits(env, tmp_path, repo, r"message [0-9a-f]{7,}", names=f"\r\n\n{SKILL}\r\n")
 
 
-def a_beads_description(env, repo):
-    bead = create_bead(env, repo, "A bead", "area:repo", description=f"see {SKILL}")
+def test_publish_check_reads_a_phrase_list_with_blank_lines_and_crlf(env, tmp_path):
+    repo = new_repo(env, tmp_path / "repo")
+    a_commit_message(env, repo, PHRASE)
+
+    check_hits(
+        env,
+        tmp_path,
+        repo,
+        r"message [0-9a-f]{7,}",
+        PHRASE,
+        phrases=f"\r\n\n{PHRASE}\r\n",
+    )
+
+
+def a_beads_description(env, repo, hit):
+    bead = create_bead(env, repo, "A bead", "area:repo", description=f"see {hit}")
     return rf"bead {bead} description"
 
 
-def a_bead_comment(env, repo):
+def a_bead_comment(env, repo, hit):
     bead = create_bead(env, repo, "A bead", "area:repo")
-    sh(env, repo, "bd", "comments", "add", bead, f"see {SKILL}")
+    sh(env, repo, "bd", "comments", "add", bead, f"see {hit}")
     return rf"bead {bead} \S+"
 
 
-def a_memory(env, repo):
-    sh(env, repo, "bd", "remember", f"see {SKILL}", "--key", "note")
+def a_memory(env, repo, hit):
+    sh(env, repo, "bd", "remember", f"see {hit}", "--key", "note")
     return r"memory note"
 
 
-@pytest.mark.parametrize(
-    "appear",
-    [
-        pytest.param(a_beads_description, id="a bead's description"),
-        pytest.param(a_bead_comment, id="a bead comment"),
-        pytest.param(a_memory, id="a memory"),
-    ],
-)
-def test_publish_check_reports_a_hit_in_the_beads(env, tmp_path, appear):
-    work = new_repo(env, tmp_path / "work")
+def pushed_beads(env, directory, appear, hit):
+    """A bare repo holding main and the beads "appear" wrote, and where the hit is."""
+    work = new_repo(env, directory / "work")
     bd_init(env, work)
-    remote = tmp_path / "remote.git"
-    sh(env, tmp_path, "git", "init", "-q", "--bare", remote)
+    remote = directory / "remote.git"
+    sh(env, directory, "git", "init", "-q", "--bare", remote)
     sh(env, work, "git", "push", "-q", remote, "main")
-    where = appear(env, work)
+    where = appear(env, work, hit)
     sh(env, work, "bd", "dolt", "remote", "add", "origin", f"git+file://{remote}")
     sh(env, work, "bd", "dolt", "push")
+    return remote, where
 
-    check_hits(env, tmp_path, remote, where)
+
+@pytest.mark.parametrize(
+    ("appear", "hit"),
+    [
+        pytest.param(a_beads_description, SKILL, id="a name in a bead's description"),
+        pytest.param(a_bead_comment, SKILL, id="a name in a bead comment"),
+        pytest.param(a_memory, SKILL, id="a name in a memory"),
+        pytest.param(
+            a_beads_description, PHRASE, id="a phrase in a bead's description"
+        ),
+        pytest.param(a_bead_comment, FILE_PHRASE, id="a phrase in a bead comment"),
+        pytest.param(a_memory, PHRASE, id="a phrase in a memory"),
+    ],
+)
+def test_publish_check_reports_a_hit_in_the_beads(env, tmp_path, appear, hit):
+    remote, where = pushed_beads(env, tmp_path, appear, hit)
+
+    check_hits(env, tmp_path, remote, where, hit)
+
+
+def a_description_beside_a_lookalike(env, repo, hit):
+    create_bead(env, repo, "Alike", "area:repo", description=f"see {SPECIAL_LOOKALIKE}")
+    return a_beads_description(env, repo, hit.swapcase())
+
+
+def a_memory_in_another_case(env, repo, hit):
+    return a_memory(env, repo, hit.swapcase())
+
+
+@pytest.mark.parametrize(
+    ("appear", "hit"),
+    [
+        pytest.param(
+            a_description_beside_a_lookalike,
+            SPECIAL,
+            id="with regex characters in a description, beside a lookalike",
+        ),
+        pytest.param(a_memory_in_another_case, "blå räv", id="in a memory"),
+    ],
+)
+def test_publish_check_reports_a_non_ascii_phrase_in_another_case_in_the_beads(
+    env, tmp_path, appear, hit
+):
+    remote, where = pushed_beads(env, tmp_path, appear, hit)
+
+    check_hits(env, tmp_path, remote, where, hit, phrases=f"{hit}\n")
 
 
 def loose_blob(env, repo):
@@ -746,7 +1172,7 @@ def test_publish_check_stops_on_a_ref_it_cannot_read_in_full(env, tmp_path, appe
     repo = new_repo(env, tmp_path / "repo")
     ref = appear(env, repo)
 
-    done = script(env, tmp_path, "publish-check", repo, listing(tmp_path))
+    done = publish_check(env, tmp_path, repo)
 
     assert done.returncode == 2, done.stdout + done.stderr
     assert ref in done.stderr
@@ -757,7 +1183,7 @@ def test_publish_check_reads_the_message_of_a_tag_under_a_tag(env, tmp_path):
     repo = new_repo(env, tmp_path / "repo")
     inner = tag_of_a_tag(env, repo, "HEAD", f"see {SKILL}")
 
-    done = script(env, tmp_path, "publish-check", repo, listing(tmp_path))
+    done = publish_check(env, tmp_path, repo)
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert done.stdout.splitlines() == [f"message {inner}: {SKILL}"]
@@ -785,7 +1211,7 @@ def test_publish_check_reports_the_name_a_tag_object_stores(env, tmp_path, point
     point_at(env, repo, inner)
     sh(env, repo, "git", "tag", "-d", SKILL)
 
-    done = script(env, tmp_path, "publish-check", repo, listing(tmp_path))
+    done = publish_check(env, tmp_path, repo)
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert done.stdout.splitlines() == [f"ref refs/tags/v1: {SKILL}"]
@@ -840,13 +1266,13 @@ def launch_guarded(tmp_path, name, *args, shell_env, nix_installed=True):
         pytest.param(
             "publish-check",
             {},
-            ("a repo", "../private list"),
+            ("a repo", "../private list", "../phrase list"),
             id="publish-check with the shell unset",
         ),
         pytest.param(
             "publish-split",
             {"FLAKE_DEV_SHELL": "bjornstack"},
-            ("a repo", "../private list", "out dir"),
+            ("a repo", "../private list", "../phrase list", "out dir"),
             id="publish-split from another project's shell",
         ),
     ],

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# publish-check <repo> <list>: looks for every name on the list in the paths,
-# file text, commit and tag messages, ref names and beads of a repo (a path or
-# a git URL). Prints "clean" and exits 0, or one "<where>: <name>" line per
-# hit and exits 1. Exits 2 on anything that stops it from reading all of that,
-# which includes a ref that does not lead to a commit and a refs/dolt/ ref
-# other than the beads in refs/dolt/data.
+# publish-check <repo> <list> <phrases>: looks for every name on the list and
+# every phrase in the phrase list, literally and ignoring Unicode case, in the
+# paths, file text, commit and tag messages, ref names and beads of a repo (a
+# path or a git URL). Prints "clean" and exits 0, or one "<where>: <name or
+# phrase>" line per hit and exits 1. Exits 2 on a phrase that is not UTF-8 and
+# on anything that stops it from reading all of that, which includes a ref that
+# does not lead to a commit and a refs/dolt/ ref other than the beads in
+# refs/dolt/data.
 export LC_ALL=C
 set -Eeuo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
@@ -25,42 +27,47 @@ verdict=2
 work=''
 trap '[ -z "$work" ] || rm -rf "$work"; exit "$verdict"' EXIT
 
-[ $# -eq 2 ] || { echo "usage: publish-check <repo> <list>" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "usage: publish-check <repo> <list> <phrases>" >&2; exit 2; }
 repo=$1
 list=$2
+phrase_list=$3
 parts=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/publish-check.d
 names=$("$parts/read-list" "$list")
+phrases=$("$parts/read-phrases" "$phrase_list")
 
 work=$(mktemp -d)
 work=$(CDPATH='' cd -- "$work" && pwd -P)
-printf '%s\n' "$names" >"$work/names"
+printf '%s\n' "$names" "$phrases" >"$work/terms"
+mapfile -t terms <"$work/terms"
+"$parts/term-patterns" <"$work/terms" >"$work/patterns"
+mapfile -t patterns <"$work/patterns"
 git clone -q --mirror -- "$repo" "$work/mirror.git" ||
   { echo "cannot clone the repo: $repo" >&2; exit 2; }
 
 found=''
 shopt -s nocasematch
 
-report() { # <where> <name>
+report() { # <where> <term>
   printf '%s: %s\n' "$1" "$2"
   found=yes
 }
 
 report_in_string() { # <where> <string>
-  local name
-  for name in $names; do
-    if [[ $2 == *"$name"* ]]; then
-      report "$1" "$name"
+  local i
+  for i in "${!terms[@]}"; do
+    if [[ $2 =~ ${patterns[i]} ]]; then
+      report "$1" "${terms[i]}"
     fi
   done
 }
 
 report_in_file() { # <where> <file>
-  local name status
-  for name in $names; do
+  local i status
+  for i in "${!terms[@]}"; do
     status=0
-    grep -a -q -i -F -e "$name" "$2" || status=$?
+    grep -a -q -i -E -e "${patterns[i]}" "$2" || status=$?
     case $status in
-      0) report "$1" "$name" ;;
+      0) report "$1" "${terms[i]}" ;;
       1) ;;
       *) exit 2 ;;
     esac
@@ -149,11 +156,14 @@ report_in_beads() {
     exit 2
   fi
   "$parts/bd-in" --embedded "$work/reader" export --all --include-memories >"$work/beads"
-  jq -r --rawfile list "$work/names" '
-    ($list | split("\n") | map(select(. != ""))) as $names
+  jq -r --rawfile list "$work/terms" --rawfile patterns "$work/patterns" '
+    def lines: split("\n") | map(select(. != ""));
+    ([($list | lines), ($patterns | lines)] | transpose) as $terms
     | def listed_in:
         join("\n") | ascii_downcase as $text
-        | $names[] | select(. as $name | $text | contains($name));
+        | $terms[] as [$term, $pattern]
+        | select($text | test($pattern | ascii_downcase))
+        | $term;
       if ._type == "memory" then
         "memory \(.key): \([.key, .value] | listed_in)"
       else
