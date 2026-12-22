@@ -382,20 +382,25 @@ it to new items. Investigation and one-off questions skip the flow. A
 worker on sonnet files the backlog, loading beads-workflow, because
 filing is well-specified execution. Where a project has no beads, the
 worker writes a list in the tracker or file the brief names, because the
-plugin runs in projects without `bd`. The user approves the stories with
-each draft whole, under the asks file rule, which almost always puts the
-backlog in the asks file: given a review file with a "Draft: <path>" per
-story, the user said "this was supposed to be opened in a review itself,
-reading like this and not getting the files makes it hard to work with"
-(wf-6l84), and an ask gives no path as the way to see a text (wf-nerk).
-Story drafts written during planning go to `tmp/stories/` in the
-project, not the session scratchpad, so the user opens them from their
-editor under a short path; the worker that writes them adds `tmp/` to
-the project's `.gitignore` when git does not already ignore it, so
-drafts are never committed (wf-1mu.6, user ruling from wf-lqb). The
-worker that files them deletes each draft it filed in the same step and
-leaves the drafts not yet filed, so the folder shows the user only what
-is new (wf-2zs, user ruling). All three untested by eval.
+plugin runs in projects without `bd`. The user approves a new backlog
+first as its story sentences alone, one line each under its epic; once
+they approve, agents write the acceptance and the user sees only the
+calls taken, with a story's detail only where a call needs their
+judgment. The owner approved this text word for word in the docket
+session, so the user judges what is built before spending review on
+acceptance detail. It stays under the asks file rule, since given a
+review file with a "Draft: <path>" per story the user said "this was
+supposed to be opened in a review itself, reading like this and not
+getting the files makes it hard to work with" (wf-6l84), and an ask
+gives no path as the way to see a text (wf-nerk). Story drafts written
+during planning go to `tmp/stories/` in the project, not the session
+scratchpad, so the user opens them from their editor under a short path;
+the worker that writes them adds `tmp/` to the project's `.gitignore`
+when git does not already ignore it, so drafts are never committed
+(wf-1mu.6, user ruling from wf-lqb). The worker that files them deletes
+each draft it filed in the same step and leaves the drafts not yet
+filed, so the folder shows the user only what is new (wf-2zs, user
+ruling). All three untested by eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
