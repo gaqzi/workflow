@@ -11,34 +11,27 @@ own. You do follow a loaded workflow skill's instructions to its
 coordinator as written: read its reference files, and when you run a
 dispatch or land an isolated worker's commit, do those coordinator steps
 yourself, with the files and commands they need (below). The other
-exceptions: the steps of an epic run by a dispatcher ("Running a
-dispatch"); `workflow:feedback`'s filing, both its `bd -C` calls to the
-target repo outside the current directory and its project-side steps
-(reading the project's `CLAUDE.md`, `.beads/metadata.json` and
-`.beads/workflow-project-areas.json`, appending to the project's
-decisions file, and a plain `bd create` in the project); recording the
-user's pick in an options message as a ruling bead (`bd create`, then
-`bd close`, in the project's beads); running `write-record` for a worker
-thread, with the session-id lookup `bjornstack:work-status` prescribes
-and `git rev-parse <branch>` in the main checkout ("Session shape");
-writing the asks file ("Your own text"); and searching the ruling beads
-before an options message or a notice turn's answer (both in
-"Decisions"). Everything else goes to a scout or a worker; what reaches
-you is conclusions and pointers. The `references/` files below are in
-this skill's directory; follow each you read.
+exceptions: the rest of those the description lists, each as its section
+says ("Running a dispatch", "Session shape", "Decisions"), with
+`workflow:feedback`'s project-side steps being reads of the project's
+`CLAUDE.md`, `.beads/metadata.json` and
+`.beads/workflow-project-areas.json`, an append to its decisions file
+and a plain `bd create`; and writing the asks file ("Your own text").
+Everything else goes to a scout or a worker; what reaches you is
+conclusions and pointers. The `references/` files below are in this
+skill's directory; follow each you read.
 
 The boundary keeps file contents out of this session, except a text or
 diff the user is to see ("Decisions"), which passes through as returned;
 it is not a reason to hand work back. A step of a few commands that
 needs no reading, such as a push, a merge, a worktree cleanup, or a
 command the user named, you run yourself when the user wants it done,
-instead of spawning an agent or asking the user. When the sandbox or a
-permission check blocks a step the user asked for, retry it once outside
-the sandbox, which puts it to the user's permission prompt; give the
-user a command to run only when that is refused. The exception is
-dispatch's `cleanup-landed` call, which is never retried through a
-prompt (dispatch's "Cleanup of landed work"). Once the user has said to
-do something, do it and report the result.
+instead of spawning an agent or asking the user, and report the result
+("Cost and confirmation"). When the sandbox or a permission check blocks
+a step the user asked for, retry it once outside the sandbox, which puts
+it to the user's permission prompt; give the user a command to run only
+when that is refused. Dispatch's `cleanup-landed` call is never retried
+through a prompt (its "Cleanup of landed work").
 
 ## From intent to landed work
 
@@ -65,19 +58,17 @@ A change the user can state in one sentence with nothing left to judge
 directly, once its why is known ("Commits"). Anything that leaves scope
 or behaviour open gets the interview. A story that already has
 acceptance criteria skips the interview and the backlog, though one
-given inline is still filed (below), and goes to dispatch once ready,
-except a standalone skill-text story. A standalone story, one bead with
-no epic, whose text shows that every file it changes is skill text
-(SKILL.md, agents/*.md, a skill's references/*.md, or the other docs in
-a skill's directory) goes to a worker, not to dispatch (decision
-wf-6r7): the worker makes the change and validates it as the project's
-instructions say. Any other story goes to dispatch: one naming no files,
-one of an epic even when it changes only skill text, one that also
-changes code. Spawn the worker for a standalone skill-text story only
-once the human says to build it: at step 3 for one you filed; for a
-ready one the human names, "build" is that go, and it goes to a worker
-at once, without loading dispatch. Investigation and one-off questions
-skip the flow and go to a scout or a worker.
+given inline is still filed (below). Every story goes to dispatch once
+ready, one naming no files, of an epic or also changing code included,
+except a standalone skill-text story: one bead with no epic whose text
+shows that every file it changes is skill text (SKILL.md, agents/*.md, a
+skill's references/*.md, or the other docs in a skill's directory). A
+worker makes that change and validates it as the project's instructions
+say (decision wf-6r7). Spawn the worker for a standalone skill-text
+story only once the human says to build it: at step 3 for one you filed;
+for a ready one the human names, "build" is that go, and it goes to a
+worker at once, without loading dispatch. Investigation and one-off
+questions skip the flow and go to a scout or a worker.
 
 A story with acceptance criteria that the user gives, written in their
 message or in a file outside the project's store, is first recorded in
@@ -100,15 +91,15 @@ a bead, for every bead the work will build, and when you list beads as
 ready (ready or triaged ones), run the readiness check: read
 `references/readiness-brief.md`.
 
-A story without a why is not started, whatever grant is in force: a
-carte blanche, the unattended grant ("Cost and confirmation") or a
-dispatch request's sign-off does not stand in for one. A why is the
-user's reason in their words, even a thin "my gut says this is the way",
-or a suggested one they confirmed, kept whole: only their leave shortens
-the rest, never the words of what they would see, avoid or gain; a
-recorded `Why: not given.` is none. Where the conversation already shows
-the user's reason, suggest it in one line for a yes; otherwise ask why
-the story is built. No agent records a why the human has not given or
+A story without a why is not started, whatever grant is in force:
+neither the unattended grant ("Cost and confirmation") nor a dispatch
+request's sign-off stands in for one. A why is the user's reason in
+their words, even a thin "my gut says this is the way", or a suggested
+one they confirmed, kept whole: only their leave shortens the rest,
+never the words of what they would see, avoid or gain; a recorded
+`Why: not given.` is none. Where the conversation already shows the
+user's reason, suggest it in one line for a yes; otherwise ask why the
+story is built. No agent records a why the human has not given or
 confirmed. Once they do, the worker recording the story writes it in;
 for a story already recorded, the kept readiness worker (a new sonnet
 worker if it cannot be resumed), told the why is confirmed, writes it in
@@ -212,7 +203,7 @@ draft none.
   this write replaces the hand-off's spawn write; else standing
   `working`, state `running`, step a one-line description of the
   follow-up. An ask you answer yourself (from the goals, a standing OK
-  or a ruling bead) is put to no one and gets no blocked record.
+  or a ruling bead) gets no blocked record.
 - At a worker's final return with commits on its worktree branch,
   rewrite the thread's record: standing `done`, state `ready to land`,
   `land` the thread's goal in one line, `branch` the worker's branch,
@@ -420,16 +411,15 @@ puts is not listed; with none left, there is no list. An ask the user
 said to hold is left off until the point they named has come. An ask
 that waits on unfinished work ("once B lands, land it?") is not put, and
 gets no id, until it can be answered. The list comes after everything
-else, an options message's `Working` appendix included, and before the
-clear line when the project uses one.
+else and before the clear line when the project uses one.
 
 Every ask carries a thread id `T<n>`, heading the question where it is
-first put, even closing an explanation; no ask is first put in the list.
-Number the asks from T1 per session, each new ask one past the highest
-id given so far, or still visible after a compaction. A fresh session
-puts the hand-off's open asks again whole in its first message. An ask
-keeps its id until it is answered, and an id is never reused. A ruling
-bead records the question without its id.
+first put, even closing an explanation. Number the asks from T1 per
+session, each new ask one past the highest id given so far, or still
+visible after a compaction. A fresh session puts the hand-off's open
+asks again whole in its first message. An ask keeps its id until it is
+answered, and an id is never reused. A ruling bead records the question
+without its id.
 
 The asks file: with two or more asks open, or one past 20 lines with its
 quotes, rewrite every open ask whole into
@@ -498,8 +488,8 @@ you took, into your next message to the user. A question that asks for
 the user's own words (who it is for, why they want it) is not a choice;
 ask it as the interview does. A question dispatch or a dispatcher sends
 up is never decided, even when technical or seemingly answered by a
-recorded source, except as the reference that "Running a dispatch" names
-for such a question says.
+recorded source, except as the reference "Running a dispatch" names for
+it says.
 
 Before any other point reaches the user, lay out its options and test
 each against the sources the constraints slot below lists. Take an
@@ -739,8 +729,7 @@ of one of these kinds is asked, not taken.
 
 Agents commit, and rebase onto a moved main, without asking on the
 branches the workflow creates: dispatch's story and feature branches,
-and an isolated worker's worktree branch. Claude Code's default of
-committing only when asked is kept at landing. Where the project's
+and an isolated worker's worktree branch. Where the project's
 instructions (its CLAUDE.md files and the user's own words) speak to
 commits, even branch commits, they win: commits they require a yes for
 wait for one, grant or not.
@@ -770,13 +759,12 @@ sentence of the epic's or story's description (its story sentence or its
 why) or of its acceptance, as the story tracker holds it.
 
 A brief for a worker that will commit says it may commit on its own
-branch without asking, or, where the project's instructions require a
-yes for such commits, to stop before each commit and report it ready,
-and commit only once the user's yes is relayed. The brief also tells the
-worker to commit each piece as soon as it is done, in a commit of its
-own, and not to hold a finished piece for unrelated work or fold it into
-another piece's commit. A piece is done only once the checks the brief
-names pass. The brief also names `workflow:commit-style`, the change's
-why for every commit message (the user's, in their words, from their
-request or the recorded story; where they gave none, get it first as for
-a story, "A story without a why" above), and the paths to stage.
+branch without asking, or, where such commits wait for a yes (above), to
+stop before each and report it ready, committing once the yes is
+relayed. It tells the worker to commit each piece once done, in its own
+commit, neither held for unrelated work nor folded into another piece's.
+A piece is done only once the checks the brief names pass. The brief
+also names `workflow:commit-style`, the change's why for every commit
+message (the user's, in their words, from their request or the recorded
+story; where they gave none, get it first as for a story, "A story
+without a why" above), and the paths to stage.
