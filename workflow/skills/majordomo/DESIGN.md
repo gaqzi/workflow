@@ -502,6 +502,17 @@ work to be built. The more-than-three-agents yes in "Cost and
 confirmation" is unchanged (wf-h752.2, merged with wf-h752.3). Untested
 by eval. The quotes were checked against the transcripts.
 
+**Work that need not wait is proposed in its own lane.** When work waits
+on the user's answer, or a backlog would run one story at a time, the
+session proposes running each part that need not wait now, in its own
+lane on its own branch, grouping stories by the files and sections they
+edit, and names the rework an answer could cause and its cost. A part
+whose rework is likely and expensive is held. A lane starts only on the
+user's yes, so the rule proposes and the new-work rule above still
+decides what starts. Grouping by files and sections keeps lanes from
+editing the same text. The owner approved the text word for word in the
+docket session. Untested by eval.
+
 **A fix to unlanded work folds in; a change outside it gets a bead.** A
 fix that unlanded work's own review or the user raises against its diff
 is briefed for that work's branch, citing its story, with no bead; a

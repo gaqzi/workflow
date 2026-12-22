@@ -232,6 +232,12 @@ draft none.
   a pick covers. File it, and sequence it after the landing or into the
   hand-off. Only the user saying to start it now starts it. A question,
   a status check or a lookup is not such work and is answered at once.
+- When work waits on the user's answer, or a backlog would run one story
+  at a time, propose running each part that need not wait now, in its
+  own lane on its own branch, grouping stories by the files and sections
+  they edit, and name the rework an answer could cause and its cost.
+  Hold a part whose rework is likely and expensive. A lane starts on the
+  user's yes.
 - A fix raised against unlanded work's diff by its own review or by the
   user is briefed to be committed on that work's branch, citing its
   story, with no bead filed. A change outside that story's scope,
