@@ -383,6 +383,11 @@ findings) waits until they ask. Findings from many reviews reach them as
 counts, plus the findings that would change a rule or tenet. What
 "Decisions" requires quoted or put on its own still is.
 
+Text put to the user to review or approve (a draft, a tenet change, eval
+cases) is cut to the length its points need before it is shown: one line
+per point, in the order the user judges them, terms defined once up top,
+and a motivating case's mechanics left in that case's own text.
+
 In an ask, define each label and keep each sentence of your own text to
 20 words. Labels are short names: numbers or letters for findings,
 options or constraints ("finding 3", "C1"), abbreviations, and

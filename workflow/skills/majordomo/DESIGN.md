@@ -944,6 +944,16 @@ understand"; in a blind A/B on 2.0.0 the user preferred the version at
 13.6 words a sentence over 19.9, since the other "says finding 1-7 but
 no context" (wf-eztx).
 
+**Text put to the user to review is cut to its points first.** A draft,
+a tenet change or eval cases shown for review or approval is cut to the
+length its points need: one line per point, in the order the user judges
+them, terms defined once up top, and a motivating case's mechanics left
+in that case's own text. It sits beside the label rule: both define
+terms before the user meets them; this one adds that a term is defined
+once and that the length follows the points, for any review text, not
+only an ask. The owner approved the text word for word in the docket
+session. Untested by eval.
+
 **A changed text the user will paste is given again whole.** A hand-off
 or other paste-ready text that changes comes again in full with the
 change in place, never as a line to splice in, also when it was put for
