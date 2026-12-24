@@ -26,7 +26,8 @@ EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
 ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
 FIRST_RELEASE = "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3"
-PREVIOUS_RELEASE = "c75d0cb2eb3461d56974180bfd5bbeafd44e7c5ab5a173988d84a339fd08902e"
+PREVIOUS_RELEASE = "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
+FLAKE_RELEASE = "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
 KEYS = [
     "script/context",
     "script/decisions",
@@ -191,8 +192,10 @@ def test_the_release_ships_the_repos_script_byte_for_byte(name):
     assert got == (REPO_ROOT / name).read_bytes()
 
 
-def test_the_release_note_names_the_flake_marker_line_to_add_by_hand():
-    got = release_manifest()["note"]
+def test_the_flake_release_note_names_the_marker_line_to_add_by_hand():
+    flake_release = SKILL_DIR / "releases" / FLAKE_RELEASE
+
+    got = json.loads((flake_release / "release.json").read_text())["note"]
 
     assert got == (
         "Breaking release, with one manual step in a project that has a"

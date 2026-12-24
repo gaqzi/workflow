@@ -295,6 +295,11 @@ Non-goals:
   and that `bd list --label triage` lists them. Evidence: wf-7ad; a
   feedback bead was filed with no acceptance and a session spawned
   workers on such beads.
+- The same section says landed work that no run showed working, so only
+  the human's use can confirm it, stays open with the label
+  `awaiting-use` and a `To try:` note line, until the human says it
+  works. Evidence: wf-3uqd; the user wants "a list of those" beads "so I
+  can make sure to verify those beads and send back that it's tested".
 - The PRIME block's Ending a session section says landing a branch on
   the project's main branch, committing on it, pushing and
   `bd dolt push` happen only when the human asks in the session, and
@@ -347,7 +352,7 @@ Non-goals:
   already at the release ends earlier and is not checked. Why: the
   shipped scripts refuse at run time without the marker, so the
   maintainer is told before they land.
-- The PRIME block stays under 70 lines
+- The PRIME block stays under 80 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the
   CLAUDE.md block states. A cut sentence needs such a home; one without

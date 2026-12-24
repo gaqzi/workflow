@@ -236,12 +236,8 @@ beads, or ask.
 ## LABELS
 
 Labels this project uses beyond the workflow's own (`feedback`,
-`area:<area>`, `triage`):
+`area:<area>`, `triage`, `awaiting-use`):
 
-- `awaiting-use`: a delivered fix that is inferred, not confirmed by a
-  run. The bead stays open until the human says real use showed it
-  working; then the label comes off and the bead closes.
-  `bd list --label awaiting-use` lists what waits on that check.
 - `feedback:uncovered` (owned by workflow:feedback): a feedback item
   whose point no text covers, or covers only partly, filed in the
   project it came up in with its `Covers:` and `Tier guess:` lines. It

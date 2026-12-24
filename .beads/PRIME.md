@@ -28,6 +28,11 @@ bead only then. On a no, ask which existing area fits and file under that.
 A bead filed as an idea to explore later, with no settled acceptance, gets the
 label `triage`; `bd list --label triage` lists them for a triage run.
 
+Landed work that no run showed working, so only the human's use can confirm it,
+gets the label `awaiting-use` and a note line `To try: <what to do and see>`.
+Do not close it. When the human says it works, take the label off and close it.
+`bd list --label awaiting-use` lists what waits.
+
 ## Decisions
 
 A decision bead records a lasting constraint. The test:

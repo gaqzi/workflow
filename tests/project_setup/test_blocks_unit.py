@@ -31,7 +31,7 @@ def claude_lines(text):
 @dataclass(frozen=True)
 class PrimeBlock:
     headings: list
-    fewer_than_70_lines: bool
+    fewer_than_80_lines: bool
     area_lines_marked_read_only: int
     commit_decisions_mentions: int
 
@@ -41,7 +41,7 @@ def prime_block(text):
     area_lines = [line for line in lines if "script/context --area <area>" in line]
     return PrimeBlock(
         headings=[line for line in lines if line.startswith("## ")],
-        fewer_than_70_lines=text.count("\n") < 70,
+        fewer_than_80_lines=text.count("\n") < 80,
         area_lines_marked_read_only=len(
             [line for line in area_lines if "read-only" in line]
         ),
@@ -107,7 +107,7 @@ def test_the_prime_block_has_its_sections_size_and_read_only_area_line():
             "## Memories",
             "## Ending a session",
         ],
-        fewer_than_70_lines=True,
+        fewer_than_80_lines=True,
         area_lines_marked_read_only=1,
         commit_decisions_mentions=0,
     )
@@ -174,6 +174,21 @@ def prime_section(text, heading):
             "## Recording work",
             "bd list --label triage",
             id="recording work names the triage listing",
+        ),
+        pytest.param(
+            "## Recording work",
+            "Landed work that no run showed working, so only the human's use can confirm it, gets the label `awaiting-use` and a note line `To try: <what to do and see>`.",
+            id="recording work labels landed work only the human can confirm awaiting-use",
+        ),
+        pytest.param(
+            "## Recording work",
+            "Do not close it. When the human says it works, take the label off and close it.",
+            id="recording work closes awaiting-use work once the human says it works",
+        ),
+        pytest.param(
+            "## Recording work",
+            "`bd list --label awaiting-use` lists what waits.",
+            id="recording work names the awaiting-use listing",
         ),
         pytest.param(
             "## Ending a session",

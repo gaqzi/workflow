@@ -61,6 +61,13 @@ WITH_FORMATTER = json.loads(
         / "release.json"
     ).read_text()
 )
+WITH_FLAKE_GUARD = json.loads(
+    (
+        RELEASE.parent
+        / "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
+        / "release.json"
+    ).read_text()
+)
 
 
 @dataclass(frozen=True)
@@ -358,6 +365,7 @@ def test_a_repo_stamped_before_script_fmt_shipped_is_restamped_without_the_forma
         exit_code=0,
         output=f"updated from release {previous[:12]} to {RELEASE.name[:12]}\n"
         f"{WITH_FORMATTER['note']}\n"
+        f"{WITH_FLAKE_GUARD['note']}\n"
         f"{manifest['note']}\n",
         stamp_release=RELEASE.name,
         stamp_keys=(
