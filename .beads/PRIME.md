@@ -38,11 +38,13 @@ Do not close it. When the human says it works, take the label off and close it.
 A decision bead records a lasting constraint. The test:
 
 > Would an agent working on a different bead, months from now, go wrong
-> without knowing this? Yes, and someone chose it: a decision bead. Yes, and
-> it is a fact nobody chose: a memory. Only this bead: its design field. Only
-> this session: the handoff.
+> without knowing this? Yes, and someone chose it: a decision bead, or a rule
+> in CLAUDE.md or `.claude/rules/` when every session needs it. Yes, and it is
+> a fact nobody chose: a memory. Only this bead: its design field. Only this
+> session: the handoff.
 
-- Only the human makes decisions. Propose one; never record it unasked.
+- Only the human makes decisions and rules. Propose one; never record it
+  unasked, as a bead or in CLAUDE.md or `.claude/rules/`.
 - The title is one rule, stated so it reads alone. Two rules are two beads.
 - The description has `## Context`, `## Decision`, `## Rationale` and
   `## Alternatives Considered`; the notes say how it was decided.
@@ -59,9 +61,12 @@ bd recall <key>                                     # read one in full
 bd remember "<fact>. Why: <evidence>" --key <slug>  # reuse a found key to update
 bd forget <key>                                     # remove one that is wrong
 ```
-A memory is a fact nobody chose that would trip an agent in any area: a
-gotcha, a workaround, where something lives. File it yourself when you hit
-it. A rule someone chose is a decision bead, even when it applies everywhere.
+A memory is a fact nobody chose that would trip an agent in any area, most
+often a quirk that will go away: a gotcha, a workaround, where something
+lives. File it yourself when you hit it, ending with `Delete when:
+<condition>` when it has one. What someone chose is never a memory. Neither is
+a correction of how you worked or a one-off. Use `bd remember`, never the
+harness's auto-memory.
 
 ## Ending a session
 

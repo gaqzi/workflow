@@ -192,16 +192,23 @@ Non-goals:
   for confirmation asks the maintainer to approve nothing.
 - Install on a stamped repo points to update. Evidence: a stamped repo
   is brought current by update, and install would only refuse.
-- Decision or memory (wf-bts). The PRIME block's decision test splits by
-  origin: a rule someone chose is a decision bead, proposed to the
-  human, even when it applies everywhere; a fact nobody chose that would
-  trip an agent in any area (a gotcha, a workaround, where something
-  lives) is a memory the agent files itself with `bd remember`, after
-  searching, reusing a matching key. A `## Memories` section lists
-  `bd memories`, `bd recall`, `bd remember` and `bd forget`. Evidence:
-  `bd prime` prints `.beads/PRIME.md` instead of its default text when
-  the file exists, so the block replaced bd's own memory guidance and
-  agents had no home for verified gotchas.
+- Decision, rule or memory (wf-q1v9). The PRIME block's decision test
+  splits by origin, then by reach: what someone chose is a decision
+  bead, or a rule in CLAUDE.md or `.claude/rules/` when every session
+  needs it, either one proposed to the human first, and never a memory;
+  a fact nobody chose that would trip an agent in any area, most often a
+  quirk that will go away, is a memory the agent files itself with
+  `bd remember`, after searching, reusing a matching key, with
+  `Delete when: <condition>` when it has one. A correction of how the
+  agent worked, or a one-off, is not a memory, and the harness's
+  auto-memory is not used. Evidence: the user, "most things you believe
+  are memories should either be decisions (so it shows up with
+  script/context) or rules (so it's in CLAUDE.md or claude/rules/)", and
+  wf-ysc5, where three memories held chosen rules. A `## Memories`
+  section lists `bd memories`, `bd recall`, `bd remember` and
+  `bd forget`. Evidence: `bd prime` prints `.beads/PRIME.md` instead of
+  its default text when the file exists, so the block replaced bd's own
+  memory guidance and agents had no home for verified gotchas.
 - Beads prefix (wf-9jx). `install` works on a repo with no `.beads`; it
   no longer stops to ask for `bd init`. The interview starts with the
   prefix, planned by `script/beads-plan`, which is read-only and prints

@@ -212,8 +212,28 @@ def prime_section(text, heading):
         ),
         pytest.param(
             "## Memories",
-            "even when it applies everywhere",
-            id="memories says a chosen rule is a decision bead even when it applies everywhere",
+            "What someone chose is never a memory. Neither is a correction of how you worked or a one-off.",
+            id="memories rules out what someone chose, a correction and a one-off",
+        ),
+        pytest.param(
+            "## Memories",
+            "ending with `Delete when: <condition>` when it has one",
+            id="memories asks for the condition that ends one",
+        ),
+        pytest.param(
+            "## Memories",
+            "Use `bd remember`, never the harness's auto-memory.",
+            id="memories sends a memory to bd remember, not the auto-memory",
+        ),
+        pytest.param(
+            "## Decisions",
+            "a decision bead, or a rule > in CLAUDE.md or `.claude/rules/` when every session needs it",
+            id="decisions sends a chosen rule every session needs to the rules",
+        ),
+        pytest.param(
+            "## Decisions",
+            "Only the human makes decisions and rules. Propose one; never record it unasked, as a bead or in CLAUDE.md or `.claude/rules/`.",
+            id="decisions has a decision and a rule proposed, never recorded unasked",
         ),
         pytest.param(
             "## Decisions",

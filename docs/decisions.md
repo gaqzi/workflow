@@ -46,6 +46,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | wf-u5yp | Majordomo's dispatch evals grade the session's calls as coordinator: the bjornstack:dispatch load, the bjornstack:implementer spawn, no worker, and a resume sent to the same implementer | majordomo |
 | wf-2xsv | Add to script/ only what a person runs; an entry point made of parts keeps them in script/&lt;name>.d/ | repo-tooling |
 | wf-ngm7 | Majordomo names bd and spells its commands, an exception to generic skill text | majordomo, repo |
+| wf-q1v9 | What someone chose is a decision bead, or a rule in CLAUDE.md or .claude/rules/ when every session needs it, and never a memory | project-setup |
 
 ## Accepted
 
@@ -337,28 +338,6 @@ The main session receives agent notifications directly and is never the agent fo
 #### How it was decided
 
 Decided by the user in feedback triage, 2026-11-02.
-
-### wf-bts: Whether someone chose it decides between a decision bead and a memory
-
-Areas: project-setup
-
-\## Context
-bd 1.3.2's default prime carries the memory rule ("use bd remember..."). When `.beads/PRIME.md` exists, `bd prime` prints it instead, so project-setup's PRIME block drops that guidance. Agents in set-up repos then have no home for verified gotchas. Decision beads are for lasting constraints someone chose. Facts nobody chose (a gotcha, a workaround, where something lives) fit neither them nor the handoff.
-
-\## Decision
-Split by origin. A rule someone chose is a decision bead, even when it applies to every area. A fact nobody chose, which would trip an agent in any area (a gotcha, a workaround, where something lives), is a beads memory (`bd remember`). The PRIME block's decision test and a `## Memories` section state this. Agents search before filing and update the matching key rather than add a near-twin.
-
-\## Rationale
-The deciding question is whether a human chose it. Only the human makes decisions, so a chosen rule is proposed to them and reviewed. A fact is verified by evidence ("Why: ..."), not by choice, so an agent can file it directly. This keeps unreviewed rules out of every prime and still gives verified gotchas a home. It also matches bd's own prompts instead of fighting them.
-
-\## Alternatives Considered
-\- A, no memories: leaves verified gotchas with no home and fights bd's own prompts, which still tell agents to remember.
-\- C, scope by reach (memory = every-session, decision = one area): overlaps CLAUDE.md, and injects unreviewed rules into every prime.
-\- D, memory as an inbox the human promotes to decisions: gives two drifting sources of truth.
-
-#### How it was decided
-
-Decided by the user on 2026-11-02 in a majordomo session, option B, after an investigation of bd 1.3.2 (default prime vs PRIME.md; memories appear in prime only once one exists).
 
 ### wf-ewo: Only script/bump changes the version, after a change lands on main
 
@@ -951,6 +930,32 @@ Tracker-neutral wording that cites beads-workflow for every command. It was reje
 
 Decided by the human on 2026-12-20 in wf-is5d: picked 'bd is fine' over tracker-neutral, then approved this text.
 
+### wf-q1v9: What someone chose is a decision bead, or a rule in CLAUDE.md or .claude/rules/ when every session needs it, and never a memory
+
+Areas: project-setup
+
+\## Context
+
+wf-bts made every chosen rule a decision bead, even one that applies to every area. script/context shows a decision only for its areas, so a rule every session needs does not reach every session that way. A review in bjornstack found three memories that held chosen rules.
+
+\## Decision
+
+Split by origin, then by reach. What someone chose is a decision bead, or a rule in CLAUDE.md or .claude/rules/ when every session needs it. Either is proposed to the human first. A fact nobody chose, which would trip an agent in any area (a gotcha, a workaround, where something lives), is a beads memory (bd remember). Most often it is a quirk that will go away, so it ends with `Delete when: &lt;condition>` when it has one. A correction of how an agent worked, or a one-off, is not a memory. The harness's auto-memory is not used. The PRIME block's decision test and a ## Memories section state this. Agents search before filing and update the matching key rather than add a near-twin.
+
+\## Rationale
+
+\- The owner: "lasting facts only, and the whole point is that most things you believe are memories should either be decisions (so it shows up with script/context) or rules (so it's in CLAUDE.md or claude/rules/) or it's a quirk of working on this system but it will go away at some point, then it gets saved in `bd memory`."
+\- On when a chosen rule goes in CLAUDE.md, the owner picked "Every session needs it".
+
+\## Alternatives Considered
+
+\- Keep wf-bts, every chosen rule is a decision bead: a rule every session needs is seen only by sessions that read its area.
+\- Allow auto-memory too: a second store beside bd.
+
+#### How it was decided
+
+Rests on docket c809, c843, c858, c863 and c865, 2026-12-24. Supersedes wf-bts.
+
 ## To decide
 
 ## Superseded or withdrawn
@@ -1046,6 +1051,30 @@ A script per check (more entry points, wiring in script/test); script/check/*.sh
 #### How it was decided
 
 Decided by the user during wf-kbm, 2026-11-02.
+
+### wf-bts: Whether someone chose it decides between a decision bead and a memory
+
+Areas: project-setup  
+Closed: accepted  
+Superseded by: wf-q1v9
+
+\## Context
+bd 1.3.2's default prime carries the memory rule ("use bd remember..."). When `.beads/PRIME.md` exists, `bd prime` prints it instead, so project-setup's PRIME block drops that guidance. Agents in set-up repos then have no home for verified gotchas. Decision beads are for lasting constraints someone chose. Facts nobody chose (a gotcha, a workaround, where something lives) fit neither them nor the handoff.
+
+\## Decision
+Split by origin. A rule someone chose is a decision bead, even when it applies to every area. A fact nobody chose, which would trip an agent in any area (a gotcha, a workaround, where something lives), is a beads memory (`bd remember`). The PRIME block's decision test and a `## Memories` section state this. Agents search before filing and update the matching key rather than add a near-twin.
+
+\## Rationale
+The deciding question is whether a human chose it. Only the human makes decisions, so a chosen rule is proposed to them and reviewed. A fact is verified by evidence ("Why: ..."), not by choice, so an agent can file it directly. This keeps unreviewed rules out of every prime and still gives verified gotchas a home. It also matches bd's own prompts instead of fighting them.
+
+\## Alternatives Considered
+\- A, no memories: leaves verified gotchas with no home and fights bd's own prompts, which still tell agents to remember.
+\- C, scope by reach (memory = every-session, decision = one area): overlaps CLAUDE.md, and injects unreviewed rules into every prime.
+\- D, memory as an inbox the human promotes to decisions: gives two drifting sources of truth.
+
+#### How it was decided
+
+Decided by the user on 2026-11-02 in a majordomo session, option B, after an investigation of bd 1.3.2 (default prime vs PRIME.md; memories appear in prime only once one exists).
 
 ### wf-5zc: Majordomo's dispatch evals grade the session's calls as coordinator: the dispatch load, the implementer spawn, no worker, and a resume sent to the same implementer
 
