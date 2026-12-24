@@ -33,6 +33,7 @@
               pkgs.gnugrep
               pkgs.findutils
               pkgs.diffutils
+              pkgs.git-filter-repo
             ];
             # script/bootstrap re-runs itself through nix develop until it sees
             # this; without it, bootstrap never stops.
