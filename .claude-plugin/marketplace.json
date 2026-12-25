@@ -9,7 +9,7 @@
       "name": "workflow",
       "source": "./workflow",
       "description": "Personal workflow skills: the majordomo, feedback, hear me out, project setup, commit style, rex review, and the beads workflow. Story definition and dispatch moved to bjornstack.",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "author": {
         "name": "gaqzi"
       },
