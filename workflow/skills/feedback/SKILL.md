@@ -150,8 +150,9 @@ arrives, starts no new capture run and prints no counts line.
 ## The question's category
 
 Every Situation block has a `Category:` line directly after `Step:`. It
-names the kind of question you asked that the user's words answered, as
-one of these values:
+names the kind of decision the user's words were about (the question you
+asked or, when you asked none, what you proposed or did), as one of
+these values:
 
 - `commit-land`: commit, land, merge or push
 - `scope`: what is in or out of the work
@@ -163,8 +164,8 @@ one of these values:
 - `cost`: a cost gate
 - `other`: anything else; intent, why, acceptance and readiness
   questions fall here
-- `none`: the pushback answered no question, or the item (a defect
-  observed in a run) has no question behind it
+- `none`: no words of the user's are behind the item (a defect observed
+  in a run)
 
 Pick the nearest value; never invent another.
 

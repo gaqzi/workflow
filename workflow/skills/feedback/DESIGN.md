@@ -78,16 +78,20 @@ Non-goals:
   an ordinary "continue" does not flood the project. Costs an agent hits
   stay with beads-workflow's create check; feedback files only what the
   user said.
-- Every Situation block holds a `Category:` line, the kind of question
-  the user answered (commit-land, scope, freeze-text, technical,
-  process, undefined-behaviour, taste-wording, cost, other, or none for
-  a pushback that answered no question or an item with no question
-  behind it, such as an observed defect). Each value has a short gloss
-  in SKILL.md, from the epic's table, so two agents file one question
-  under one value. A new bead is labeled `asked:<category>` of its first
+- Every Situation block holds a `Category:` line, the kind of decision
+  the user's words were about (commit-land, scope, freeze-text,
+  technical, process, undefined-behaviour, taste-wording, cost, other,
+  or none for an item with no words of the user's behind it, such as an
+  observed defect). A correction of something proposed or done without a
+  question takes the category of what was proposed or done: without
+  this, similar corrections were split between scope and none in a
+  trial, and those filed as none drop out of the count of which decision
+  the user keeps correcting. Each value has a short gloss in SKILL.md,
+  from the epic's table, so two agents file one question under one
+  value. A new bead is labeled `asked:<category>` of its first
   Situation, after `area:`; none gets no label; a comment changes no
-  label. This lets a later review count which gate the user keeps
-  amending.
+  label. This lets a later review count which decision the user keeps
+  correcting.
 - The skill an item concerns is the workflow skill whose rule or text
   the pushback is about, not merely one loaded at the time (a dispatch
   session usually has several), named without the plugin prefix. That
