@@ -361,16 +361,10 @@ script of that name or none:
 FEEDBACK_REPO="${BJORNSTACK_FEEDBACK_REPO:-$HOME/workspace/bjornstack}" '<base-dir>/scripts/target-bd' <bd args...>
 ```
 
-bd stamps owner, created_by and comment author from an actor it resolves
-from the environment (BEADS_ACTOR, BD_ACTOR), then the git identity
-(`GIT_AUTHOR_*`, `GIT_COMMITTER_*`, EMAIL, `GIT_CONFIG_*`, else the git
-config the directory it runs in resolves). BEADS_DIR, `BD_*` and GIT_DIR
-can also point bd at another database. The wrapper runs bd in the
-target's directory and clears EMAIL and every variable whose name starts
-with `GIT_`, `BEADS_` or `BD_` first, so the stamps come from the git
-config the target's directory resolves (its local config, else the
-user's global one), never from the session's or the project's, and the
-bead lands in the target's own database.
+The wrapper runs bd in the target's directory with every identity and
+database-redirect variable cleared, so the bead lands in the target's
+own database, stamped from the git config that directory resolves, never
+from the session's or the project's identity.
 
 The real target lies outside the session's working directory, so those
 calls are made with `dangerouslyDisableSandbox: true` from the first
