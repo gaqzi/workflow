@@ -204,9 +204,13 @@ def list_line(entry, agents, socket_files):
     if record_mode(entry) == "in-session":
         parts.append("dispatcher:in-session")
         return " ".join(parts)
-    alive = is_alive(status.get("session"), agents, socket_files)
-    parts.append(f"dispatcher:{'alive' if alive else 'stopped'}")
+    parts.append(dispatcher_state(status.get("session"), agents, socket_files))
     return " ".join(parts)
+
+
+def dispatcher_state(session, agents, socket_files):
+    alive = is_alive(session, agents, socket_files)
+    return f"dispatcher:{'alive' if alive else 'stopped'}"
 
 
 def sort_dispatches(entries):
@@ -282,6 +286,10 @@ def ambiguity_message(epic, found):
     return None
 
 
+def waits_on_work(record):
+    return record is not None and record.get("waiting on") == "work"
+
+
 def parse_worktrees(porcelain):
     branches = {}
     path = None
@@ -354,7 +362,7 @@ def activity_line(status, newest, now, long_commands=None):
 
 def work_wait_lines(record):
     """The `waiting on:` line of a record waiting on other work, as a list; empty for any other."""
-    if record is None or record.get("waiting on") != "work":
+    if not waits_on_work(record):
         return []
     return [f"waiting on: {record['work']} in {record['work project']}: {record['why']}"]
 
@@ -405,12 +413,26 @@ def run(command, cwd=None):
     return subprocess.run(command, capture_output=True, text=True, cwd=cwd)
 
 
+class Unreadable(Exception):
+    """Something on disk that cannot be read; the message is the one stderr line."""
+
+
+def git_common_dir(folder=None):
+    """The finished `git rev-parse --git-common-dir` in folder, by default the current directory."""
+    return run(["git", "rev-parse", "--git-common-dir"], cwd=folder)
+
+
+def checkout_holding(common_dir, folder=None):
+    """The main checkout that owns common_dir, as git printed it in folder."""
+    return (Path(folder or Path.cwd()) / common_dir.strip()).resolve().parent
+
+
 def main_checkout():
-    result = run(["git", "rev-parse", "--git-common-dir"])
+    """The main checkout of the git repository holding the current directory."""
+    result = git_common_dir()
     if result.returncode != 0:
-        fail(f"not in a git repository: {result.stderr.strip()}")
-    common = (Path.cwd() / result.stdout.strip()).resolve()
-    return common.parent
+        raise Unreadable(f"not in a git repository: {result.stderr.strip()}")
+    return checkout_holding(result.stdout)
 
 
 def read_optional(path):
@@ -426,13 +448,13 @@ def read_record(ledger_dir):
     path = records / name
     record = record_fields(path.read_text())
     if record is None:
-        fail(f"{path}: not a version 1 record")
+        raise Unreadable(f"{path}: not a version 1 record")
     unsafe = unsafe_record_field(record)
     if unsafe is not None:
-        fail(f"{path}: {unsafe!r} holds a control character")
+        raise Unreadable(f"{path}: {unsafe!r} holds a control character")
     unit = record.get("unit")
     if SAFE_NAME.fullmatch(unit or "") and unit != name:
-        fail(f"{path}: unit {unit} does not match the file name")
+        raise Unreadable(f"{path}: unit {unit} does not match the file name")
     return record
 
 
@@ -611,8 +633,11 @@ def main(argv):
             fail(USAGE)
         print_start_mode(argv[1])
         return
-    root = main_checkout()
-    entries = discover(root)
+    try:
+        root = main_checkout()
+        entries = discover(root)
+    except Unreadable as error:
+        fail(str(error))
     porcelain = run(["git", "worktree", "list", "--porcelain"], cwd=root)
     if porcelain.returncode != 0:
         fail(porcelain.stderr.strip())
