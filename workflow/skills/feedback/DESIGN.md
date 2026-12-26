@@ -155,16 +155,20 @@ Non-goals:
   words verbatim. A `Covers:` line after `Why:` names the skill section
   that covers the point, so the routing answer is kept rather than lost
   once the item is sorted.
-- Every feedback bead carries `Plugins: <plugin> <version>, ...` after
-  `Skill:`: each plugin in `~/.claude/plugins/installed_plugins.json`
-  with the version of its first install, `Plugins: unknown` when the
-  file cannot be read. A comment added to an open bead starts with its
-  own `Plugins:` line, since a repeat is the report that most needs
-  dating. Reports kept arriving for points a later version had already
-  fixed, with nothing to say which version the reporter ran; the line
-  lets triage tell a stale report from a recurrence after the fix
-  landed. The installed list is read, not a loaded skill's path, so it
-  covers agents and plugins whose skills were not loaded.
+- Every feedback bead carries
+  `Plugins: workflow <version>, bjornstack <version>` after `Skill:`,
+  read from `~/.claude/plugins/installed_plugins.json` with the version
+  of the first install; one not installed is left out, and
+  `Plugins: unknown` stands when the file cannot be read or has neither.
+  A comment added to an open bead starts with its own `Plugins:` line,
+  since a repeat is the report that most needs dating. Reports kept
+  arriving for points a later version had already fixed, with nothing to
+  say which version the reporter ran; the line lets triage tell a stale
+  report from a recurrence after the fix landed. No other plugin is
+  listed: a plugin named after a client would identify the project in an
+  external bead, and a run told to hide the project's name filed the
+  whole list. The installed list is read, not a loaded skill's path, so
+  it covers agents and plugins whose skills were not loaded.
 - A repeat joins the record that holds it. Once per run, after grouping
   and before filing, the run lists the open feedback beads of the skill
   (`'<base-dir>/scripts/target-bd' list --status open --label feedback --label area:<skill-name> --exclude-label feedback:uncovered --limit 0 --json`,

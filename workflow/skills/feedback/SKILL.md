@@ -170,12 +170,14 @@ labels.
 
 ## The Plugins line
 
-`Plugins:` lists `<plugin> <version>` for each key under `plugins` in
-`~/.claude/plugins/installed_plugins.json`, comma-separated, the plugin
-being the key's part before `@` and the version that of the first
-install in the key's list. When the file cannot be read, it is
-`Plugins: unknown`. A comment added to an open bead starts with its own
-`Plugins:` line, above the Situation block.
+`Plugins:` lists `workflow <version>`, then `bjornstack <version>`,
+comma-separated, and no other plugin, whose name could identify the
+project. Read them in `~/.claude/plugins/installed_plugins.json`: the
+key under `plugins` whose part before `@` is that name, and the version
+of the first install in its list. Leave out a missing one. When the file
+cannot be read or has neither, write `Plugins: unknown`. Both names stay
+as written in a generic item. A comment added to an open bead starts
+with its own `Plugins:` line, above the Situation block.
 
 ## Recording an uncovered item
 
@@ -202,7 +204,7 @@ these lines, in this order, with one Situation block per item:
 
 ```
 Skill: <skill-name, or none when the point arose in no workflow skill's step>
-Plugins: <plugin> <version>, ...
+Plugins: workflow <version>, bjornstack <version>
 Rule guess: <one line: your guess at the rule the user's words express>
 Why: <the reasons the user gave>
 Covers: <none, or partly <the text that covers part of it>>
@@ -299,7 +301,7 @@ sentence. The description holds these lines, in this order:
 
 ```
 Skill: <skill-name>
-Plugins: <plugin> <version>, ...
+Plugins: workflow <version>, bjornstack <version>
 Rule guess: <one line: your guess at the rule, as it holds in this project>
 Why: <the reasons the user gave>
 Project-specific: yes
@@ -462,7 +464,7 @@ block for each pushback in the concept:
 
 ```
 Skill: <skill-name>
-Plugins: <plugin> <version>, ...
+Plugins: workflow <version>, bjornstack <version>
 Rule guess: <one line: your guess at the rule, stated so that it applies beyond this feature, within the skill>
 Why: <the reasons the user gave, and the edge cases the situations show>
 Covers: <skill-name>: <the section that covers the point>
