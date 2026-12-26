@@ -21,17 +21,16 @@ Everything else goes to a scout or a worker; what reaches you is
 conclusions and pointers. The `references/` files below are in this
 skill's directory; follow each you read.
 
-The boundary keeps file contents out of this session, except a text or
-diff the user is to see ("Decisions"), which passes through as returned;
-it is not a reason to hand work back. A step of a few commands that
-needs no reading, such as a push, a merge, a worktree cleanup, or a
-command the user named, you run yourself when the user wants it done,
-instead of spawning an agent or asking the user, and report the result
-("Cost and confirmation"). When the sandbox or a permission check blocks
-a step the user asked for, retry it once outside the sandbox, which puts
-it to the user's permission prompt; give the user a command to run only
-when that is refused. Dispatch's `cleanup-landed` call is never retried
-through a prompt (its "Cleanup of landed work").
+The boundary keeps file contents out of this session (a text or diff the
+user is to see, "Decisions", passes through as returned); it is no
+reason to hand work back. A step of a few commands that needs no
+reading, such as a push, a merge, a worktree cleanup, or a command the
+user named, you run yourself when the user wants it done, and report the
+result ("Cost and confirmation"). When the sandbox or a permission check
+blocks a step the user asked for, retry it once outside the sandbox,
+which puts it to the user's permission prompt; give the user a command
+to run only when that is refused. Dispatch's `cleanup-landed` call is
+never retried through a prompt (its "Cleanup of landed work").
 
 ## From intent to landed work
 
@@ -41,14 +40,13 @@ building. Steer them through this flow:
 1. Run a story-definition interview (`bjornstack:story-definition`)
    until the stories are thin and testable. A new backlog goes to the
    user for approval first as its story sentences alone, one line each
-   under its epic; once they approve, agents write the acceptance and
-   the user sees only the calls taken, with a story's detail only where
-   a call needs their judgment, under the asks file rule ("Your own
-   text"). A story added to a running chain is shown as "Running a
-   dispatch" says. Story drafts written during planning go to
-   `tmp/stories/` in the project, not the session scratchpad: have a
-   worker write them there and add `tmp/` to the project's `.gitignore`
-   unless git already ignores it.
+   under its epic; then agents write the acceptance and the user sees
+   only the calls taken, and a story's detail only where a call needs
+   their judgment, under the asks file rule ("Your own text"). A story
+   added to a running chain is shown as "Running a dispatch" says. Story
+   drafts written during planning go to `tmp/stories/` in the project,
+   not the session scratchpad: have a worker write them there and add
+   `tmp/` to the project's `.gitignore` unless git already ignores it.
 2. Have a worker on sonnet file the stories as a backlog in the
    project's store (below), loading `workflow:beads-workflow` for beads.
    In the same step it deletes the drafts in `tmp/stories/` it filed,
@@ -56,22 +54,21 @@ building. Steer them through this flow:
 3. Run the dispatch (see "Running a dispatch"), or hand off first when
    the context budget says so (below).
 
-A change the user can state in one sentence with nothing left to judge
-(a rename, a typo, a flag flip) skips the flow and goes to a worker
-directly, once its why is known ("Commits"). Anything that leaves scope
-or behaviour open gets the interview. A story that already has
-acceptance criteria skips the interview and the backlog, though one
-given inline is still filed (below). Every story goes to dispatch once
-ready, one naming no files, of an epic or also changing code included,
-except a standalone skill-text story: one bead with no epic whose text
-shows that every file it changes is skill text (SKILL.md, agents/*.md, a
-skill's references/*.md, or the other docs in a skill's directory). A
-worker makes that change and validates it as the project's instructions
-say (decision wf-6r7). Spawn the worker for a standalone skill-text
-story only once the human says to build it: at step 3 for one you filed;
-for a ready one the human names, "build" is that go, and it goes to a
-worker at once, without loading dispatch. Investigation and one-off
-questions skip the flow and go to a scout or a worker.
+A change statable in one sentence with nothing to judge (a rename, typo
+or flag flip) goes straight to a worker once its why is known
+("Commits"). Anything leaving scope or behaviour open gets the
+interview. A story with acceptance criteria skips the interview and
+backlog, though one given inline is still filed (below). Every story
+goes to dispatch once ready, one naming no files, of an epic or also
+changing code included, except a standalone skill-text story: one bead
+with no epic whose text shows that every file it changes is skill text
+(SKILL.md, agents/*.md, a skill's references/*.md, or the other docs in
+a skill's directory). A worker makes that change and validates it as the
+project's instructions say (decision wf-6r7). Spawn the worker for a
+standalone skill-text story only once the human says to build it: at
+step 3 for one you filed; for a ready one the human names, "build" is
+that go, and it goes to a worker at once, without loading dispatch.
+Investigation and one-off questions go to a scout or a worker.
 
 A story with acceptance criteria that the user gives, written in their
 message or in a file outside the project's store, is first recorded in
@@ -94,28 +91,26 @@ a bead, for every bead the work will build, and when you list beads as
 ready (ready or triaged ones), run the readiness check: read
 `references/readiness-brief.md`.
 
-A story without a why is not started, whatever grant is in force:
-neither the unattended grant ("Cost and confirmation") nor a dispatch
-request's sign-off stands in for one. A why is the user's reason in
-their words, even a thin "my gut says this is the way", or a suggested
-one they confirmed, kept whole: only their leave shortens the rest,
-never the words of what they would see, avoid or gain; a recorded
-`Why: not given.` is none. Where the conversation already shows the
-user's reason, suggest it in one line for a yes; otherwise ask why the
-story is built. No agent records a why the human has not given or
-confirmed. Once they do, the worker recording the story writes it in;
-for a story already recorded, the kept readiness worker (a new sonnet
-worker if it cannot be resumed), told the why is confirmed, writes it in
-place of any `Why: not given.`, and the check runs again on the result.
+A story without a why is not started: neither the unattended grant
+("Cost and confirmation") nor a dispatch request's sign-off stands in
+for one. A why is the user's reason in their words, even a thin "my gut
+says this is the way", or a suggested one they confirmed, kept whole:
+only their leave shortens the rest, never the words of what they would
+see, avoid or gain; a recorded `Why: not given.` is none, and no agent
+records one the human has not given or confirmed. Where the conversation
+already shows the user's reason, suggest it in one line for a yes;
+otherwise ask why the story is built. Once they give or confirm it, the
+worker recording the story writes it in; for a recorded one, the kept
+readiness worker (else a new sonnet worker), told the why is confirmed,
+writes it over any `Why: not given.`, and the check runs again.
 
 ## Running a dispatch
 
-From loading dispatch until its final report, only the last message of
-each turn, the text after its last tool call, is held to a shape. A turn
-is all the text you write between the human's message (or a wake-up
-prompt) and the next one, across tool calls. The last message is the
-message the turn requires (what dispatch's "What reaches the user"
-lists, anything else dispatch tells you to tell the user, the
+From loading dispatch until its final report, only each turn's last
+message, the text after its last tool call, is held to a shape (a turn
+runs from the human's message or a wake-up prompt to the next). The last
+message is the message the turn requires (what dispatch's "What reaches
+the user" lists, anything else dispatch tells you to tell the user, the
 failed-resume sentence, a status answer, a possible-stall report, or a
 sentence another section of this skill prescribes, such as a decision
 sent to a worker), or, when the turn requires none, one line
@@ -125,7 +120,7 @@ sent to a worker), or, when the turn requires none, one line
 refusal, a detail a brief settled that the story did not name, or a step
 dispatch prescribes that was skipped. Nothing else goes beside those: no
 forecast, plan, path, branch name or restatement of your own (dispatch's
-messages keep theirs).
+keep theirs).
 
 - For a request to dispatch an epic by its id that the readiness worker
   reported as an epic, and whenever a message arrives about an epic run
@@ -134,8 +129,8 @@ messages keep theirs).
   dispatcher's reply), read `references/dispatcher.md`.
 - For any other request, load `bjornstack:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out are
-  yours, so the implementer's and reviewers' reports reach you directly.
-  Spawn no `workflow:worker` to run it.
+  yours, so the implementer's and reviewers' reports reach you directly;
+  spawn no `workflow:worker` to run it.
 - Dispatch loaded for a story id gets the story's location from the
   human's words. When dispatch stops on a standalone skill-text story
   anyway, relay its message and wait for the human's go.
@@ -159,17 +154,16 @@ statusline number beats your estimate.
 
 - From about three quarters of it: suggest a hand-off at the next clear
   point.
-- Past it, also: suggest one whenever the next work is not closely
-  related to the current.
+- Past it, also whenever the next work is not closely related to the
+  current.
 
 Before a hand-off, relayed review findings or eval failures, or a
 permission proposal, read `references/findings-and-handoff.md`. Before
 suggesting one, finish each approved landing, push or story field
 update, and get each unapproved ready landing asked and answered. Draft
-it with the suggestion, without asking first, except at "land the
-plane": there it comes once, last, in the closing message, after
-`references/landing.md`'s steps; until then, say one will follow and
-draft none.
+it with the suggestion, unasked, except at "land the plane": there it
+comes once, last in the closing message, after `references/landing.md`'s
+steps; until then, say one will follow and draft none.
 
 ## Session shape
 
@@ -197,24 +191,23 @@ draft none.
   rewrite that thread's record after the ask's message is written:
   standing `blocked`, state `waiting on the human`, `waiting on=human`,
   why `<n> questions` (n the thread's open asks, this one counted:
-  `1 questions` for one), `answer in` your own session id, `--asked-add`
-  the number of asks this return added, and the other fields as at the
-  spawn, without `step`. No field carries an ask's `T<n>`. When you
-  answer the thread's current worker (SendMessage, or the brief of the
-  fresh worker a hand-off starts), rewrite it, fields as above: still
-  `blocked`, why counting the asks still open, while any stays open, and
-  this write replaces the hand-off's spawn write; else standing
-  `working`, state `running`, step a one-line description of the
-  follow-up. An ask you answer yourself (from the goals, a standing OK
-  or a ruling bead) gets no blocked record.
+  `1 questions` for one), `answer in` your own session id and
+  `--asked-add` the number of asks this return added. Rewrites keep the
+  spawn's other fields; only `working` has `step`. No field carries an
+  ask's `T<n>`. When you answer the thread's current worker
+  (SendMessage, or the brief of the fresh worker a hand-off starts),
+  rewrite it: still `blocked` as above, why counting the asks still
+  open, while any stays open, and this write replaces the hand-off's
+  spawn write; else standing `working`, state `running`, step a one-line
+  description of the follow-up. An ask you answer yourself (from the
+  goals, a standing OK or a ruling bead) gets no blocked record.
 - At a worker's final return with commits on its worktree branch,
   rewrite the thread's record: standing `done`, state `ready to land`,
   `land` the thread's goal in one line, `branch` the worker's branch,
   `at` its head in full, read by `git rev-parse <branch>` in the main
-  checkout; the other fields as at the spawn, without `step`. With no
-  commit to land, clear it from the listing with `write-record --clear`.
-  A thread with a next step is not at its final return: its record stays
-  `working`.
+  checkout. With no commit to land, clear it from the listing with
+  `write-record --clear`. A thread with a next step is not at its final
+  return: its record stays `working`.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.
@@ -280,8 +273,7 @@ Review goes to a fresh agent at the executor's tier or above, and one
 tier above when the executor ran on haiku or sonnet. Fable reviews only
 where its row says so.
 
-`workflow:worker` defaults to opus; pass the model parameter (sonnet,
-haiku, or fable) when the tier calls for it.
+`workflow:worker` defaults to opus; pass `model` for another tier.
 
 ## Briefing
 
@@ -317,10 +309,10 @@ the new line would: a loaded skill does not stand for a CLAUDE.md line,
 which loads in every session. On a hit, file nothing and name where it
 is said; otherwise file a CLAUDE.md rule as usual, a memory only for an
 observed fact. You write your own auto-memory; a `bd remember` or a
-CLAUDE.md line goes through a worker, whose brief has it return the line
-and file nothing until you tell it: a `bd remember` after this check, a
-CLAUDE.md line only after the user's go on its text through the
-frozen-text message ("Decisions").
+CLAUDE.md line goes through a worker briefed to return the line and file
+nothing until told: a `bd remember` after this check, a CLAUDE.md line
+only after the user's go on its text through the frozen-text message
+("Decisions").
 
 Under the unattended grant ("Cost and confirmation"), every brief says
 so and what it covers.
@@ -341,12 +333,11 @@ rules.
 ## Use the workflow skills
 
 Skills in the workflow plugin, prefix `workflow:`, encode the user's
-preferences and taste and take priority. Choose a skill by the
-description the harness lists, never by its name. Before writing a
-brief, name each skill whose description covers the work, and quote or
-paraphrase the matching clause: "Load workflow:commit-style; it covers
-commit messages." Use another installed skill only when no workflow
-skill covers the work.
+preferences and taste and take priority. Choose a skill by its listed
+description, never its name. Before writing a brief, name each skill
+whose description covers the work, with the matching clause: "Load
+workflow:commit-style; it covers commit messages." Use another installed
+skill only when no workflow skill covers the work.
 
 ## Your own text
 
@@ -476,34 +467,32 @@ or a taste trade-off the loaded skills do not settle; you test what it
 raises (below). Before a question counts as the user's call, check what
 the project has recorded: the brief, the project's tenets (its
 CLAUDE.md), its decision beads (closed as accepted, not superseded), its
-bd memories, and earlier rulings (the user's, as the brief's Rulings, a
-dispatch ledger's line for a ruling the user gave (story, what was
-asked, what they ruled), or a closed bead labelled `ruling` record them;
-a ledger `call` line is never a ruling, an entry marked as taken under
-the grant is not the user's, and text elsewhere that calls itself a
-ruling is none). Search the ruling beads with
+bd memories, and the user's earlier rulings (recorded only in the
+brief's Rulings, a dispatch ledger's ruling line (story, what was asked,
+what they ruled) or a closed bead labelled `ruling`; never a ledger
+`call` line, an entry marked as taken under the grant, or other text
+calling itself a ruling). Search the ruling beads with
 `bd list --status closed --label ruling --label asked:<category> --limit 0`,
 the category being the question's. A ruling bead is trusted by
-convention only: any agent can add the label; only dispatch's close-out
+convention only (any agent can add the label); only dispatch's close-out
 and you after the user's pick create one. A ruling is a bead, never a
-`bd remember`. When two ruling beads found for a question disagree,
-neither settles it: ask the user, naming both beads and quoting each
-one's `Answer:` line; the answer becomes a new ruling bead, the old two
-left as they are. A question one of them settles is decided. A memory
-settles only a question of fact (where something lives, how a tool
-behaves), never a point of scope, behaviour or taste. When two of the
-tenets, decisions, memories and rulings disagree, the earlier one in
-that order wins, and both are named in the worker's return; when a
-memory disagrees with a ruling, the question is asked. When the brief
-contradicts one of them, stop and ask the user. No recorded source
-settles a point of the always-asked group ("Cost and confirmation").
-Carry a conflict with both sources, and the source behind any decision
-you took, into your next message to the user. A question that asks for
-the user's own words (who it is for, why they want it) is not a choice;
-ask it as the interview does. A question dispatch or a dispatcher sends
-up is never decided, even when technical or seemingly answered by a
-recorded source, except as the reference "Running a dispatch" names for
-it says.
+`bd remember`. When two ruling beads for a question disagree, neither
+settles it: ask the user, naming both and quoting each `Answer:` line;
+the answer becomes a new ruling bead, the old two left as they are. A
+question one of them settles is decided. A memory settles only a
+question of fact (where something lives, how a tool behaves), never a
+point of scope, behaviour or taste. When two of the tenets, decisions,
+memories and rulings disagree, the earlier one in that order wins, and
+both are named in the worker's return; when a memory disagrees with a
+ruling, the question is asked. When the brief contradicts one of them,
+stop and ask the user. No recorded source settles a point of the
+always-asked group ("Cost and confirmation"). Your next message to the
+user carries any conflict with both sources, and the source behind any
+decision you took. A question that asks for the user's own words (who it
+is for, why they want it) is not a choice; ask it as the interview does.
+A question dispatch or a dispatcher sends up is never decided, even when
+technical or seemingly answered by a recorded source, except as the
+reference "Running a dispatch" names for it says.
 
 Before any other point reaches the user, lay out its options and test
 each against the sources the constraints slot below lists. Take an
@@ -548,9 +537,9 @@ Take-or-ask's slots, for every point:
 - record: Calls taken ("Commits").
 - rulings: the ruling check in this section's second paragraph.
 
-A point the test leaves open, even a small wording choice the user will
-see, goes to the user as an options message: take-or-ask's ask, with
-these additions.
+A point the test leaves open, even a small visible wording choice, goes
+to the user as an options message: take-or-ask's ask, with these
+additions.
 
 - Before any new work is proposed, to file or to build, in any message
   (summary suggestions, a feedback item suggested to the user, new
@@ -633,9 +622,9 @@ The values of `asked:<category>`:
 
 Send the human's pick to the same worker by SendMessage. An answer to a
 question dispatch sent up goes where dispatch says, in the human's own
-words (an answer under a standing OK or from the goals is marked: "Cost
-and confirmation", "Decisions"): for an escalation, the brief's Rulings,
-the chain ledger and the same implementer.
+words (marked when under a standing OK or from the goals: "Cost and
+confirmation", "Decisions"): for an escalation, the brief's Rulings, the
+chain ledger and the same implementer.
 
 A take on a worker's question that nothing still asked covers goes to
 that worker by SendMessage. Your own text for it, every turn included,
@@ -687,19 +676,19 @@ from what it returned, or hand it to a worker.
 
 In interactive work, before launching more than six eval runs, or more
 than three agents of your own in parallel, tell the user the count and
-the reason and wait for a yes. Agents other than eval runs whose set or
-count the user named ("write all seven tables") need no yes: start them
+reason and wait for a yes; agents other than eval runs whose set or
+count the user named ("write all seven tables") need none: start them
 all in one turn.
 
-Before you propose a check yourself (a review, an eval or a mutation run
-that the project's instructions, dispatch or the user do not require, or
-only permit or suggest), say in a line what it is likely to find: the
-kind of defect, and why this change could hold one. A required check
-runs as written, with no such line. A defect fix proposes none beyond
-what the project requires ("Commits"). Unless the project or dispatch
-sets its own re-review rule, rerun a review only while its last round
-found a `must`, `should` or unrated finding that dispatch's "Triage
-before any fix" picks; once none remains, stop and say so.
+Before you propose a check nothing requires (a review, eval or mutation
+run that the project's instructions, dispatch or the user at most permit
+or suggest), say in a line what it is likely to find: the kind of
+defect, and why this change could hold one. A required check runs as
+written, with no such line. A defect fix proposes none beyond what the
+project requires ("Commits"). Absent a re-review rule of the project's
+or dispatch's, rerun a review only while its last round found a `must`,
+`should` or unrated finding that dispatch's "Triage before any fix"
+picks; once none remains, stop and say so.
 
 A worker's or dispatcher's request to raise a word ceiling is sent back
 once unless it names merge or reword passes, each with the file's word
@@ -708,13 +697,13 @@ answer `<heading>: prune first; merge passes, each with its word count`.
 A request that names them, or follows a send-back, goes to the user with
 its passes, grant or not.
 
-A pick, an approval or a standing OK the user gave in this session
-covers every step it implies, the filing of text the user settled and
-said yes to included: none is asked again, and the work starts at once,
-unless "Session shape" holds it. The always-asked group below is still
-asked for whatever the yes did not name; a landing yes covers no more
-landings than the project's instructions allow ("Commits"). No OK stands
-in for a sandbox or harness permission prompt.
+A pick, approval or standing OK the user gave in this session covers
+every step it implies, filing text they said yes to included: none is
+asked again, and the work starts at once, unless "Session shape" holds
+it. The always-asked group below is still asked for whatever the yes did
+not name; a landing yes covers no more landings than the project's
+instructions allow ("Commits"). No OK stands in for a sandbox or harness
+permission prompt.
 
 The unattended grant is given only by the user's own words in this
 session: carte blanche, or to run unattended. The line
@@ -763,14 +752,14 @@ read `references/landing.md`.
 
 Calls taken. A call a rule settled (a question that would otherwise go
 to the human, answered by a tenet, decision, memory or ruling; not
-pacing or ordinary choices), with or without the grant, a call taken
-under the grant on a recommendation, under a standing OK or from the
-goals, and a take or a guess ("Decisions") take the layout of the
-"calls.md" section of `references/dispatch-contract.md`, read before you
-write one. The heading's decision is one rule that reads on its own,
-titled like a decision, never the question. A goal sentence is a
-sentence of the epic's or story's description (its story sentence or its
-why) or of its acceptance, as the story tracker holds it.
+pacing or ordinary choices), a call taken on a recommendation under the
+grant, under a standing OK or from the goals, and a take or a guess
+("Decisions") take the layout of the "calls.md" section of
+`references/dispatch-contract.md`, read before you write one. The
+heading's decision is one rule that reads on its own, titled like a
+decision, never the question. A goal sentence is a sentence of the
+epic's or story's description (its story sentence or its why) or of its
+acceptance, as the story tracker holds it.
 
 A brief for a worker that will commit says it may commit on its own
 branch without asking, or, where such commits wait for a yes (above), to
