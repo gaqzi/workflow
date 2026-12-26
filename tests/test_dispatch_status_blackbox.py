@@ -869,6 +869,60 @@ def test_a_record_with_an_unsafe_unit_or_session_is_refused_with_nothing_printed
     )
 
 
+HELD_FOR_WORK = record_file(
+    "wf-x",
+    FEATURE_SESSION,
+    "blocked",
+    "waiting on other work",
+    waiting_on="work",
+    why="the new log format reaches main first",
+)
+ASKING_THE_OWNER = record_file(
+    "wf-x", FEATURE_SESSION, "blocked", "waiting on the human"
+)
+
+
+@pytest.mark.parametrize(
+    "record, state_lines",
+    [
+        pytest.param(
+            HELD_FOR_WORK,
+            [
+                "state: waiting on other work",
+                "waiting on: bs-y.2 in /work/q: the new log format reaches main first",
+            ],
+            id="an epic held for other work says what it waits for",
+        ),
+        pytest.param(
+            ASKING_THE_OWNER,
+            ["state: waiting on the human"],
+            id="an epic waiting on the owner prints no waiting on line",
+        ),
+    ],
+)
+def test_show_says_what_a_blocked_epic_waits_for_only_when_it_is_other_work(
+    tmp_path, feature_repo, record, state_lines
+):
+    write_ledger(feature_ledger(feature_repo), records={"wf-x": record})
+    worktree = (feature_repo / ".claude/worktrees/wf-x-feed").resolve()
+    after_state = [
+        f"session: {FEATURE_SESSION}",
+        "mode: dispatcher",
+        "activity: unknown",
+        "branch: worktree-wf-x-feed",
+        f"worktree: {worktree}",
+        f"ledger: {worktree}/.dispatch/wf-x-feed/ledger.md",
+    ]
+
+    code, stdout, stderr = feature_status(tmp_path, feature_repo, ["show", "wf-x"])
+
+    assert (code, stdout.splitlines(), stderr) == (
+        0,
+        [*state_lines, *after_state],
+        "",
+    )
+
+
 # landed and in-session records
 
 LANDED = record_file("wf-x", FEATURE_SESSION, "landed", "landed")

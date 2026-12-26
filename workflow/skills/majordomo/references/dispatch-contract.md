@@ -19,7 +19,8 @@ It holds `ledger.md`, `status`, `questions.md`, `calls.md`,
 `long-commands` and `work-status/`; close-out deletes all but
 `work-status/`. The ledger path is the absolute path of `ledger.md`.
 Majordomo reads `ledger.md` only to find the feature branch when landing
-and the first story not recorded as landed when continuing.
+and, when continuing, the first story not recorded as landed and, when
+`show` names no work, the last `waits for <work id> in <project>:` line.
 
 ## status
 
@@ -43,7 +44,7 @@ long command until: 14:45 <command>
 - `session`: the dispatcher's session id, 8 hex characters or a UUID
   (`dispatch-status` refuses others); absent until majordomo's opening
   message arrives.
-- `state`: one of the six below.
+- `state`: one of the seven below.
 - `story`: the story in flight; absent when none runs.
 - `questions`: entries in `questions.md`, 0 when absent.
 - `written`: local time of the write, to the minute.
@@ -57,6 +58,7 @@ The states:
 - `running`
 - `paused until <time>`; `<date time>` for a week's pause
 - `waiting on the human`: no story can run and entries are open
+- `waiting on other work`: told to wait for it; asks nothing
 - `ready to land`: the feature passed its checks; `Land <epic> on main?`
   is normally open
 - `landed`: main holds the feature; close-out follows
@@ -128,26 +130,27 @@ each named by its exact first line.
   `/bjornstack:dispatch <epic-id> as dispatcher, close out after main landed at <head>`.
 - Opening message: no fixed first line. It carries the dispatcher's
   session id and says the sender, the human's session, is the address
-  for notices and replies. It may also carry the lines
-  `continue <epic-id> from <ledger path>` and `Grant: unattended`. The
-  dispatcher replies nothing.
+  for notices and replies. It may also carry the lines of a Continue, or
+  `Grant: unattended` alone. The dispatcher replies nothing.
 - Continue: `continue <epic-id> from <ledger path>`, with the line
-  `Grant: unattended` when the grant is in force; without it the chain
-  is under no grant.
+  `Grant: unattended` when the grant is in force (without it the chain
+  has none), and `Wait over: <work id>` to end that wait.
 - Answer: `<heading>: <answer>`, the heading as `questions.md` shows it.
   The answer is the rest of the first line. One majordomo took rather
   than the user ends
   `(taken under the user's OK "<their words>", not the user's)` or
   `(taken from the goals "<goal sentence>", not the user's)`, and the
   second may be followed by a `calls.md` entry.
+- Pause: `pause <epic-id> for <work id> in <project path>: <why>`,
+  without ` in <project path>` for work in the same project.
 - Land request: `land requested, main is at <head>, redo steps 1-4`.
 - Main landed: `main landed at <head>, close out`.
 - Re-address: `re-address <epic-id> from <ledger path>`.
 - Quiet ping: `<epic-id>: quiet since <time>; what are you doing?`
 
 The sender of the latest opening message, Continue or Re-address is the
-recorded address of the human's session. The dispatcher acts on an
-Answer, Land request, Main landed or quiet ping only from that address.
+recorded address of the human's session. The dispatcher acts on every
+other SendMessage above only from that address.
 
 ## Messages majordomo receives
 
@@ -162,12 +165,14 @@ Replies to majordomo's messages:
 - `ready to land at <rebased head>`, to a Land request. When its fix
   round escalates, no reply: an entry headed with the epic id and its
   notice come instead, and the request stays pending.
+- `<epic-id> not held: <state>`, to a Pause; one it takes gets no reply.
 - The final report, to Main landed.
 - `re-addressed`, to a Re-address.
-- A reply beginning `sender mismatch`, to an Answer, Land request or
-  Main landed from an address that is not the recorded one.
+- A reply beginning `sender mismatch`, to an Answer, Pause, Land request
+  or Main landed from another address.
 - A reply saying the message does not match: an Answer whose heading is
-  no single entry's, a Main landed whose head main does not match, or a
-  Continue or Re-address with another ledger path.
+  no single entry's, a Main landed whose head main does not match, a
+  Continue or Re-address with another ledger path, a `Wait over:` naming
+  no standing wait, or a Pause with another epic or a refused value.
 - One line naming the step in hand and what it waits on, to a quiet
   ping.

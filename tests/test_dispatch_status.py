@@ -1612,6 +1612,80 @@ def test_a_blocked_record_lists_waiting_with_its_questions_and_no_step():
     )
 
 
+def record_held_for_work():
+    return blocked_record() | {
+        "state": "waiting on other work",
+        "waiting on": "work",
+        "work": "bs-y.2",
+        "work project": "/work/q",
+        "why": "the new log format reaches main first",
+    }
+
+
+def test_a_record_held_for_other_work_lists_that_state():
+    held = record_held_for_work()
+
+    assert (
+        ds.list_line(
+            wf_x(record=held, status=ds.effective_status(held, None)),
+            listing(agent_entry(sessionId="3f2a9c1e")),
+            SOCKETS,
+        )
+        == "wf-x waiting-on-other-work questions:0 dispatcher:alive"
+    )
+
+
+WFX_SHOW_TAIL = [
+    "session: 3f2a9c1e",
+    "mode: dispatcher",
+    ACTIVITY,
+    "branch: unknown",
+    f"worktree: {ROOT}/.claude/worktrees/wf-x-feed",
+    f"ledger: {WFX_LEDGER}/ledger.md",
+]
+
+
+@pytest.mark.parametrize(
+    "held, want",
+    [
+        pytest.param(
+            record_held_for_work(),
+            [
+                "state: waiting on other work",
+                "waiting on: bs-y.2 in /work/q: the new log format reaches main first",
+                *WFX_SHOW_TAIL,
+            ],
+            id="a record waiting on work says what for right after the state",
+        ),
+        pytest.param(
+            blocked_record()
+            | {
+                "state": "waiting on the human",
+                "waiting on": "human",
+                "why": "1 questions",
+                "answer in": "77aa88bb",
+            },
+            ["state: waiting on the human", *WFX_SHOW_TAIL],
+            id="a record waiting on the human says no such thing",
+        ),
+        pytest.param(
+            blocked_record()
+            | {
+                "state": "paused until 14:45",
+                "waiting on": "2026-12-18T14:45:00+01:00",
+                "why": "usage window",
+            },
+            ["state: paused until 14:45", *WFX_SHOW_TAIL],
+            id="a record waiting on a time says no such thing",
+        ),
+    ],
+)
+def test_show_lines_say_waiting_on_only_for_a_record_waiting_on_work(held, want):
+    entry = wf_x(record=held, status=ds.effective_status(held, None))
+
+    assert ds.show_lines(entry, {}, ACTIVITY) == want
+
+
 def test_show_lines_of_a_dispatch_with_a_record_and_no_status_take_state_and_session():
     lines = ds.show_lines(wf_x(), {}, ACTIVITY)
 

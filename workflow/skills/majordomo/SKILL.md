@@ -1,6 +1,6 @@
 ---
 name: majordomo
-description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, notice, answer, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), `git rev-parse <branch>` in the main checkout for a worker's final return, running `write-record` for a worker thread with the session-id lookup `bjornstack:work-status` prescribes (`$PPID`, `~/.claude/sessions/<pid>.json`), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message or an answer from the goals (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (bjornstack:dispatch) or a one-line answer the session already knows."
+description: "Makes this session a coordinator that never reads project files, searches, or runs project commands itself, beyond a dispatch's coordinator steps, a dispatcher-run epic's status, notice, answer, pause, landing or resume (with `claude respawn` of its stopped dispatcher, and `git status --porcelain` in the main checkout before it starts or restores one), `git rev-parse <branch>` in the main checkout for a worker's final return, running `write-record` for a worker thread with the session-id lookup `bjornstack:work-status` prescribes (`$PPID`, `~/.claude/sessions/<pid>.json`), landing an isolated worker's commit, feedback's filing (its `bd -C` calls to a repo outside the current directory, and its project-side reads, decisions-file append and plain `bd create`), searching the ruling beads before an options message or an answer from the goals (`bd list --status closed --label ruling --label asked:<category> --limit 0`), recording the user's pick in an options message as a closed ruling bead (`bd create`, then `bd close`), and short command steps the user wants done (push, merge, cleanup): it turns an idea to build into thin stories, a backlog, and a dispatch, delegates investigation, edits, and reviews to worker agents and lookups to a scout, and relays conclusions. Load whenever the user wants to plan, coordinate, delegate, hand off, investigate, or work through a task with agents, describes something to build or change that has no stories yet, or asks to keep the session small or cheap, even without mentioning agents. Not for running stories already defined (bjornstack:dispatch) or a one-line answer the session already knows."
 ---
 
 # Majordomo
@@ -11,15 +11,15 @@ own. You do follow a loaded workflow skill's instructions to its
 coordinator as written: read its reference files, and when you run a
 dispatch or land an isolated worker's commit, do those coordinator steps
 yourself, with the files and commands they need (below). The other
-exceptions: the rest of those the description lists, each as its section
-says ("Running a dispatch", "Session shape", "Decisions"), with
-`workflow:feedback`'s project-side steps being reads of the project's
-`CLAUDE.md`, `.beads/metadata.json` and
-`.beads/workflow-project-areas.json`, an append to its decisions file
-and a plain `bd create`; and writing the asks file ("Your own text").
-Everything else goes to a scout or a worker; what reaches you is
-conclusions and pointers. The `references/` files below are in this
-skill's directory; follow each you read.
+exceptions: the rest of those the description lists, pausing a
+dispatcher-run epic among them, each as its section says ("Running a
+dispatch", "Session shape", "Decisions"), with `workflow:feedback`'s
+project-side steps being reads of the project's `CLAUDE.md`,
+`.beads/metadata.json` and `.beads/workflow-project-areas.json`, an
+append to its decisions file and a plain `bd create`; and writing the
+asks file ("Your own text"). Everything else goes to a scout or a
+worker; what reaches you is conclusions and pointers. The `references/`
+files below are in this skill's directory; follow each you read.
 
 The boundary keeps file contents out of this session (a text or diff the
 user is to see, "Decisions", passes through as returned); it is no
@@ -126,7 +126,8 @@ keep theirs).
   reported as an epic, and whenever a message arrives about an epic run
   by a dispatcher (a status question, an answer to one of its questions,
   its notice, a landing yes, a continue, a watchdog's exit, a
-  dispatcher's reply), read `references/dispatcher.md`.
+  dispatcher's reply), or such an epic is to wait for other work or that
+  work gets a bead or new id, read `references/dispatcher.md`.
 - For any other request, load `bjornstack:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out are
   yours, so the implementer's and reviewers' reports reach you directly;
@@ -198,16 +199,26 @@ steps; until then, say one will follow and draft none.
   (SendMessage, or the brief of the fresh worker a hand-off starts),
   rewrite it: still `blocked` as above, why counting the asks still
   open, while any stays open, and this write replaces the hand-off's
-  spawn write; else standing `working`, state `running`, step a one-line
-  description of the follow-up. An ask you answer yourself (from the
-  goals, a standing OK or a ruling bead) gets no blocked record.
+  spawn write; else, unless it is held (below), standing `working`,
+  state `running`, step a one-line description of the follow-up. An ask
+  you answer yourself (from the goals, a standing OK or a ruling bead)
+  gets no blocked record.
+- When a thread is held for other work, rewrite its record, once it has
+  no open ask: standing `blocked`, state `waiting on other work`,
+  `waiting on=work`, `work` that work's bead id, else its unit id (with
+  neither, have a bead filed first), `work project` its project's
+  absolute path when not this one, `why` the work in words, ending
+  `; also needs: <condition>` when something else must hold too. Send
+  the thread on once you have landed that work and any such condition
+  holds, or the user says to; then rewrite it `working`, as after an
+  answer.
 - At a worker's final return with commits on its worktree branch,
   rewrite the thread's record: standing `done`, state `ready to land`,
   `land` the thread's goal in one line, `branch` the worker's branch,
   `at` its head in full, read by `git rev-parse <branch>` in the main
   checkout. With no commit to land, clear it from the listing with
   `write-record --clear`. A thread with a next step is not at its final
-  return: its record stays `working`.
+  return: its record stays `working`, or `blocked` while held.
 - Lookups (where is X, what does Y say, run this and report) go to
   `workflow:scout`.
 - Never fork. A fork copies this whole context at this model's price.

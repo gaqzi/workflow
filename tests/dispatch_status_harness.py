@@ -69,14 +69,17 @@ def record_file(
     waiting_on="human",
     why="1 questions",
     answer_in="77aa88bb",
+    work="bs-y.2",
+    work_project="/work/q",
     extra=(),
     mode="dispatcher",
     main_at="4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a",
 ):
     """The text of a version 1 work-status record of a dispatcher.
 
-    A working record carries a step; a blocked one carries waiting on, why and
-    answer in; a landed one carries `main at`. `extra` lines go at the end.
+    A working record carries a step; a blocked one carries waiting on and why,
+    plus answer in when it waits on the human, or work and work project when it
+    waits on work; a landed one carries `main at`. `extra` lines go at the end.
     """
     lines = [
         "version: 1",
@@ -93,11 +96,11 @@ def record_file(
     if standing == "working" and step is not None:
         lines.append(f"step: {step}")
     if standing == "blocked":
-        lines += [
-            f"waiting on: {waiting_on}",
-            f"why: {why}",
-            f"answer in: {answer_in}",
-        ]
+        lines += [f"waiting on: {waiting_on}", f"why: {why}"]
+        if waiting_on == "human":
+            lines.append(f"answer in: {answer_in}")
+        if waiting_on == "work":
+            lines += [f"work: {work}", f"work project: {work_project}"]
     if standing == "landed":
         lines.append(f"main at: {main_at}")
     return "\n".join([*lines, *extra]) + "\n"

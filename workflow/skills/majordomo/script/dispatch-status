@@ -35,6 +35,9 @@ it, with each `leftover: <value>` line of the record printed after ledger:,
 before the questions. A record whose mode is in-session ends its list line with
 `dispatcher:in-session` (no dispatcher to look up).
 
+`show <epic>` prints `waiting on: <work> in <work project>: <why>` right after the
+state: line when the record's `waiting on` is `work`.
+
 `show <epic>` prints `mode: <mode>` from the record (`none` with no record)
 after the session: line, and also prints `activity: <HH:MM> moving|quiet` after the session:
 line, or `activity: unknown`. A quiet dispatcher whose status holds a
@@ -349,12 +352,21 @@ def activity_line(status, newest, now, long_commands=None):
     return f"activity: {written:%H:%M} {'quiet' if quiet else 'moving'}"
 
 
+def work_wait_lines(record):
+    """The `waiting on:` line of a record waiting on other work, as a list; empty for any other."""
+    if record is None or record.get("waiting on") != "work":
+        return []
+    return [f"waiting on: {record['work']} in {record['work project']}: {record['why']}"]
+
+
 def show_lines(entry, branches, activity):
     status = entry["status"]
     worktree = entry["worktree"]
-    leftovers = (entry.get("record") or {}).get("leftover", [])
+    record = entry.get("record")
+    leftovers = (record or {}).get("leftover", [])
     return [
         f"state: {status['state'] if status else 'no-status'}",
+        *work_wait_lines(record),
         f"session: {(status or {}).get('session', 'none')}",
         f"mode: {record_mode(entry)}",
         activity,

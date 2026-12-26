@@ -251,6 +251,11 @@ def test_find_entry_picks_the_epics_line_from_the_listing(epic, lines, want):
             id="waiting on the human",
         ),
         pytest.param(
+            ("waiting on other work", None),
+            "E: dispatcher stopped while waiting on other work",
+            id="waiting on other work",
+        ),
+        pytest.param(
             ("ready to land", None),
             "E: dispatcher stopped while ready to land",
             id="ready to land",

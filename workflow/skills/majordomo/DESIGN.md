@@ -60,13 +60,14 @@ text in it is the session's own message to the user, so a worker writing
 it would only copy it back. What a worker returns for the user to see, a
 text to approve or a quoted excerpt, passes through the session as
 returned. Answering a status question about a dispatcher-run epic,
-routing the human's answer to one of its listed questions, landing one
-and resuming one run the skill's `script/dispatch-status` and, for
-landing and resume, read the ledger at the path it prints, the same way;
-answering, landing and resuming also run `claude respawn` to restore a
-stopped dispatcher. Before a start or a restore of a dispatcher the
-session runs `git status --porcelain` in the main checkout (wf-r03q.4).
-Everything else goes to a scout or a worker.
+routing the human's answer to one of its listed questions, holding one
+for other work, landing one and resuming one run the skill's
+`script/dispatch-status` and, for landing and resume, read the ledger at
+the path it prints, the same way; answering, holding, landing and
+resuming also run `claude respawn` to restore a stopped dispatcher.
+Before a start or a restore of a dispatcher the session runs
+`git status --porcelain` in the main checkout (wf-r03q.4). Everything
+else goes to a scout or a worker.
 
 **A request to dispatch an epic runs in a dispatcher session.** For it
 the session does not load `bjornstack:dispatch` and does not coordinate
@@ -1586,23 +1587,23 @@ refusal can name another epic. The ledger is still read as a file, at
 the path `show` prints.
 
 **Majordomo restores a stopped dispatcher itself, on the human's answer,
-landing yes or "continue", then sends.** The user: "the point of this
-setup is that I don't go in and tweak it". A background session that
-waits unattended for about an hour is stopped by the supervisor, and a
-dispatcher waiting on a question is exactly that, so a stop is normal,
-not rare; a reboot stops them too. No setting prevents it, and keeping
-one alive with a scheduled wake-up spends tokens on every wake. The
-restore, in the session's own permission mode (wf-pjhy), is
-`claude respawn <session-id>`: it keeps the session id, the name and the
-conversation, but the process is new, so its pid and socket change and
-the address is taken again before the message. Only if the stopped
-dispatcher's start mode differs, or it exits non-zero or its prompt is
-refused, does a new dispatcher start from the ledger, as "continue" step
-6 does; a refused start is one sentence and nothing is sent. The human
-learns of a restore on the turn's one `Note:` line. A status question
-restores nothing: it shows the epic as stopped, says an answer or a
-landing yes restores it, and offers "continue" only when nothing is open
-to answer.
+landing yes or "continue", or to send a pause, then sends.** The user:
+"the point of this setup is that I don't go in and tweak it". A
+background session that waits unattended for about an hour is stopped by
+the supervisor, and a dispatcher waiting on a question is exactly that,
+so a stop is normal, not rare; a reboot stops them too. No setting
+prevents it, and keeping one alive with a scheduled wake-up spends
+tokens on every wake. The restore, in the session's own permission mode
+(wf-pjhy), is `claude respawn <session-id>`: it keeps the session id,
+the name and the conversation, but the process is new, so its pid and
+socket change and the address is taken again before the message. Only if
+the stopped dispatcher's start mode differs, or it exits non-zero or its
+prompt is refused, does a new dispatcher start from the ledger, as
+"continue" step 6 does; a refused start is one sentence and nothing is
+sent. The human learns of a restore on the turn's one `Note:` line. A
+status question restores nothing: it shows the epic as stopped, says an
+answer or a landing yes restores it, and offers "continue" only when
+nothing is open to answer and the epic is not waiting on other work.
 
 **A watchdog per dispatcher finds a stop the human has not asked
 about.** `script/dispatch-watch <epic-id> <session-id>` is a background
@@ -1615,26 +1616,27 @@ the address a restore then takes. One runs per dispatcher: each start or
 successful respawn first stops the epic's earlier one. It has no start
 grace: a dispatcher whose socket is not yet there is reported stopped,
 and the session's restore and its repeat rule handle it. Majordomo
-restores a dispatcher only when the human asked about it or its watchdog
-reported it stopped. On exit 1 in `running`, `paused`, `landed` or no
-status it restores and sends "continue". A stop in
-`waiting on the human` or `ready to land` is shown, not restored: the
-human's answer or yes restores it. A `failed` stop is reported with its
-entry and a `To unblock:` line, never restored, since nothing a restart
-does unblocks it. A second stop on the same story after a restore (or
-with no story after a restore made with no story) is not restored again,
-so a dispatcher that dies on start cannot loop. A refused or failed
-watchdog start is a `Note:` line and the dispatcher stays started. A
-watchdog that ends with any exit but 0, 1 or 2 was killed by the harness
-(they are the only exits it defines, each with a printed line): the
-session starts it again while `dispatch-status` shows the dispatcher
-alive, with a `Note:` line, and treats a stopped one as an exit 1 stop
-with the state and story `dispatch-status` shows, since without the
-watchdog a stopped or stalled dispatcher goes unreported overnight
-(wf-66km: reaped for low memory and left down). A watchdog of a live
-dispatcher killed again before any other turn since a restart for a kill
-stays down with a `Note:` line, so a harness short of memory is not fed
-a loop (the owner's pick).
+restores a dispatcher only when the human asked about it, a pause is to
+be sent to it or its watchdog reported it stopped. On exit 1 in
+`running`, `paused`, `landed` or no status it restores and sends
+"continue". A stop in `waiting on the human` or `ready to land` is
+shown, not restored: the human's answer or yes restores it. One in
+`waiting on other work` is neither restored nor shown. A `failed` stop
+is reported with its entry and a `To unblock:` line, never restored,
+since nothing a restart does unblocks it. A second stop on the same
+story after a restore (or with no story after a restore made with no
+story) is not restored again, so a dispatcher that dies on start cannot
+loop. A refused or failed watchdog start is a `Note:` line and the
+dispatcher stays started. A watchdog that ends with any exit but 0, 1 or
+2 was killed by the harness (they are the only exits it defines, each
+with a printed line): the session starts it again while
+`dispatch-status` shows the dispatcher alive, with a `Note:` line, and
+treats a stopped one as an exit 1 stop with the state and story
+`dispatch-status` shows, since without the watchdog a stopped or stalled
+dispatcher goes unreported overnight (wf-66km: reaped for low memory and
+left down). A watchdog of a live dispatcher killed again before any
+other turn since a restart for a kill stays down with a `Note:` line, so
+a harness short of memory is not fed a loop (the owner's pick).
 
 **The watchdog also reports a live dispatcher that has done nothing for
 20 minutes, and never acts on it.** While the dispatcher is alive and
@@ -1668,24 +1670,48 @@ restored, restarted or stopped on a quiet report. A message reaches a
 session only at its next tool round, so no reply reads as blocked, not
 dead.
 
+**An epic held for other work is paused by a message, not a question.**
+The owner: "why do I see two docket sessions blocked on me when I see no
+open threads in docket?" A question was the only way to stop a
+dispatcher, so a run held for other work read as blocked on the owner.
+Majordomo sends the one `pause` line, alone, since dispatch's Pause
+already asks nothing, and asks the owner nothing. What the epic waits
+for comes from `dispatch-status show`, because the skill takes every
+field of a feature record from there, not from the record read by hand.
+A second condition sits in `why` behind the fixed text `; also needs: `,
+because the owner then sees it where the wait is shown and it can be
+told from the landing, not in a field of its own: the record's groups
+have no optional field. "continue" from the owner ends the wait, done or
+not, because majordomo sees only the work it lands itself, so the
+owner's word is the way on for the rest; not an answer of "it waits"
+with nothing sent, as for a usage pause, which wakes itself. When `show`
+names no work, the id is read from the ledger's last wait line, because
+sending nothing would leave "continue" unable to end the wait. A stop
+while waiting is not restored, because the wait is in the ledger and
+nothing runs, not restored and continued like a stop in a usage pause:
+it would stop again after an hour. Work with neither bead nor unit id
+gets a bead, because work is recorded in the project's store before it
+is built. (wf-s3c9)
+
 **A stopped dispatcher is looked for only when the human asks for
-status, answers, says yes to a landing or says to continue, or when its
-watchdog reports it stopped, and "continue" is the one status-side act
-that reads the ledger besides landing.** "Continue wf-X" finds the
-ledger by epic id (none: nothing to continue; several: ask), asks before
-resuming a closed epic, never resumes a `failed` state (it shows the
-entry), and never starts a live dispatcher or sends it "continue" (it
-says the state, and for `landed` it sends close-out). A stopped one is
-restored and sent "continue wf-X from <ledger path>"; an epic with no
-`status` or `session` line, or one whose respawn failed, gets a new
-dispatcher as the start bullet says after one permission prompt, its
-opening message carrying that line (a landed epic's start prompt itself
-says to close out only, so it cannot run the chain first). The message
-is a new opening message, so the dispatcher's notices go to its sender,
-since the human's session may have restarted. The ledger wins over
-`status` on where to continue, with a `Note:` naming both stories. What
-happens to an implementer that cannot be resumed is the dispatcher's
-(wf-yiz and its exception).
+status, answers, says yes to a landing or says to continue, when a pause
+is to be sent, or when its watchdog reports it stopped, and "continue"
+is the one status-side act that reads the ledger besides landing.**
+"Continue wf-X" finds the ledger by epic id (none: nothing to continue;
+several: ask), asks before resuming a closed epic, never resumes a
+`failed` state (it shows the entry), and never starts a live dispatcher
+or sends it "continue" (it says the state, for `landed` it sends
+close-out, and for `waiting on other work` alone it does send
+"continue"). A stopped one is restored and sent "continue wf-X from
+<ledger path>"; an epic with no `status` or `session` line, or one whose
+respawn failed, gets a new dispatcher as the start bullet says after one
+permission prompt, its opening message carrying that line (a landed
+epic's start prompt itself says to close out only, so it cannot run the
+chain first). The message is a new opening message, so the dispatcher's
+notices go to its sender, since the human's session may have restarted.
+The ledger wins over `status` on where to continue, with a `Note:`
+naming both stories. What happens to an implementer that cannot be
+resumed is the dispatcher's (wf-yiz and its exception).
 
 **A status question about a dispatch the session coordinates is answered
 from its own record and ListAgents.** The session keeps the chain
@@ -1807,16 +1833,29 @@ bjornstack's writer keeps the running count. No field carries an ask's
 each session, so the record counts asks and names the thread only by its
 unit id. An answer rewrites the record at once: still blocked while any
 of the thread's asks stays open, else `working` with the follow-up as
-its step. An ask majordomo answers itself (goals, a standing OK, a
-ruling bead) never reached the owner, so no blocked record is written. A
-failed write is the same one `Note:` line as at a spawn. A rewrite
-passes the spawn's other fields without `step`, since the writer
-replaces the whole record and refuses a field of another group; when a
-hand-off's brief carries an answer and asks stay open, the blocked write
-replaces the hand-off's working write, so the record never reads working
-while the owner owes an answer. The rule sits in Session shape beside
-the spawn write, over its own section, because both use the same ledger
-dir, unit id and Note rule. (wf-fy66.2)
+its step, or `waiting on other work` while the thread is held. An ask
+majordomo answers itself (goals, a standing OK, a ruling bead) never
+reached the owner, so no blocked record is written. A failed write is
+the same one `Note:` line as at a spawn. A rewrite passes the spawn's
+other fields without `step`, since the writer replaces the whole record
+and refuses a field of another group; when a hand-off's brief carries an
+answer and asks stay open, the blocked write replaces the hand-off's
+working write, so the record never reads working while the owner owes an
+answer. The rule sits in Session shape beside the spawn write, over its
+own section, because both use the same ledger dir, unit id and Note
+rule. (wf-fy66.2)
+
+**A thread held for other work has the same record as a held epic.** The
+record is `blocked`, `waiting on=work`, so a held thread does not read
+as running or as blocked on the owner. Threads are covered beside epics
+because the owner wanted the wait shown "when work pauses for other
+work", whoever runs it. An open ask keeps the record on the human until
+it is answered, since the owner does owe that; the answer then writes
+the wait, not `working`, because the thread is still held. SKILL.md sets
+the id, path and why once, and dispatcher.md's pause points there, since
+SKILL.md is always loaded. Majordomo sends the thread on when it lands
+the work itself or the user says to; it does not notice work landed
+elsewhere. (wf-s3c9)
 
 **A thread's final return rewrites its record to done, or clears it.**
 At a worker's final return with one or more commits on its worktree
@@ -1832,7 +1871,8 @@ record with `write-record --clear`, over a new finished standing or
 `landed` with no leftover: the owner's standings are four, `landed`
 means something landed, and a thread with nothing to land has nothing to
 show. A thread with a next step is not at its final return, so its
-record stays `working`. (wf-fy66.3)
+record stays `working`, or `blocked` while the thread is held.
+(wf-fy66.3)
 
 **A landed thread's record is rewritten to `landed` after the cleanup.**
 Once majordomo has landed a worker thread's commit and handled
@@ -2077,6 +2117,13 @@ were rerun once on the fixed evals, and their results stand below.
   `dispatch-status address`, restore a `failed` or human-waiting
   dispatcher, or write or send itself: the session restores and sends,
   and a restart cannot unblock a failure or answer a question.
+
+- Do not stop a dispatcher by having it write a question ("Continue wf-X
+  now that ... is on main?"): the epic and its story then read as
+  blocked on the owner, who has nothing to answer. Send the pause.
+
+- Do not put `Wait over:` on a restore's continue for an answer or any
+  message but the owner's "continue": it ends a wait nobody ended.
 
 - Do not address a dispatcher by its short session id or by its name, or
   check a reply's `from-name`: SendMessage cannot resolve the short id,
@@ -2334,4 +2381,8 @@ were rerun once on the fixed evals, and their results stand below.
   `--settings` and its failure line, the main-checkout check with a
   scout, and a restored dispatcher going on in its feature worktree. The
   first real run shows them.
+- Untested, checked by review only (wf-s3c9): the pause message and its
+  replies, `Wait over:` on a continue and a held thread's record, as
+  `claude --bg` cannot start in the sandbox and a hold shows over
+  several turns. The first real hold shows them.
 - Whether the six-run and three-worker thresholds are the right numbers.
