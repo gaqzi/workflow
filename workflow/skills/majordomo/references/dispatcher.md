@@ -75,10 +75,9 @@ entry not yet shown, reads no file, sends no message and ends with the
   where `<project>` is the project root (`--bg` has no cwd flag); the
   trailing `as dispatcher` is a marker, and the setting makes the
   worktree of each story's implementer start at the dispatcher's feature
-  worktree head. Run the mode check, then the main-checkout check,
-  first. The sandbox blocks `claude --bg`, so the start costs the human
-  one permission prompt; that is recorded, not worked around. If the
-  human refuses it, or the command exits non-zero or refuses
+  worktree head. The sandbox blocks `claude --bg`, so the start costs
+  the human one permission prompt; that is recorded, not worked around.
+  If the human refuses it, or the command exits non-zero or refuses
   `--settings`, that one sentence, with the command's output when it
   ran, is the last message and no "dispatcher started" line is written;
   start nothing else, and do not retry without `--settings`. Then send
@@ -187,33 +186,27 @@ entry not yet shown, reads no file, sends no message and ends with the
 
 - Restoring a stopped dispatcher comes before any message the answer,
   hold, landing or continue bullet sends it, whenever `dispatch-status`
-  (run before sending) shows it `dispatcher:stopped`. Run the mode check
-  and the main-checkout check, then
+  (run before each send) shows it `dispatcher:stopped`. Run
   `dispatch-status start-mode <session-id>`, with the session id in its
   `status`. When it prints this session's mode, run
   `claude respawn <session-id>`. A restore may cost one permission
   prompt, recorded, not worked around. When it exits 0, the dispatcher
   is back with its conversation under the same session id and goes on in
-  its feature worktree: take its address with
-  `dispatch-status address <session-id> --wait 10`, since the new
-  process may not have its socket yet, send the message to it, and end
-  the turn's last message with the line
+  its feature worktree: send the message to it, and end the turn's last
+  message with the line
   `Note: dispatcher-<epic-id> had stopped; restored with its conversation.`
-  If that address or the send fails, say so in one sentence and stop,
-  with nothing sent and no second fallback. When `start-mode` shows
-  another mode or `none`, or `claude respawn` exits non-zero or its
-  prompt is refused, start a new dispatcher as the continue bullet's
-  step 6 does, its opening message carrying "continue <epic-id> from
-  <ledger path>", then send the message to the new dispatcher's address,
-  and end the last message with the line
+  If the send fails, say so in one sentence and stop, with no second
+  fallback. When `start-mode` shows another mode or `none`, or
+  `claude respawn` exits non-zero or its prompt is refused, start a new
+  dispatcher as the continue bullet's step 6 does, then send the message
+  to the new dispatcher's address, and end the last message with the
+  line
   `Note: dispatcher-<epic-id> had stopped; a new one continues from the ledger.`
   If that start is refused or fails, the last message is one sentence
   saying dispatcher-<epic-id> could not be restored; nothing is sent and
   every entry stays. A "continue" turn ends without the `Note:` line,
   since the human named the stop, and its fallback start is step 6
-  itself, with nothing sent after it but what step 6 sends. After a
-  restore that exits 0, and after the fallback start, start the watchdog
-  (next bullet).
+  itself, with nothing sent after it but what step 6 sends.
 
 - The watchdog: one background command per dispatcher,
   `<this skill's dir>/script/dispatch-watch <epic-id> <session-id>`, run
@@ -221,10 +214,10 @@ entry not yet shown, reads no file, sends no message and ends with the
   `dispatch-status` to see the pids. Start it after each dispatcher
   start (a close-out start included) and each `claude respawn` that
   exits 0, and first stop any watchdog this session still runs for that
-  epic, so one runs per dispatcher. It writes and sends nothing, and
-  prints one line when it exits. If the start is refused or fails, add
-  the line `Note: no watchdog for <epic-id>: <reason>.` to that turn's
-  last message; the dispatcher stays started. When it exits, the turn it
+  epic, so one runs per dispatcher. It writes and sends nothing. If the
+  start is refused or fails, add the line
+  `Note: no watchdog for <epic-id>: <reason>.` to that turn's last
+  message; the dispatcher stays started. When it exits, the turn it
   starts is held to the shape below. Take the state and the story from
   the line it printed.
 
@@ -325,9 +318,8 @@ entry not yet shown, reads no file, sends no message and ends with the
   anything, and change no file: the dispatcher records the ruling and
   removes the entry. A `status` with no `session` line, or a failed
   send, is one sentence and a stop: build no workaround, and the entry
-  stays. A dispatcher `dispatch-status` shows stopped before the send is
-  restored first. A `<dir> no-status` line has no dispatcher, so it gets
-  that one sentence.
+  stays. A `<dir> no-status` line, having no dispatcher, gets that one
+  sentence.
 
 - To hold an epic run by a dispatcher until other work is done, send its
   dispatcher, at its address, only the line
@@ -346,39 +338,36 @@ entry not yet shown, reads no file, sends no message and ends with the
   `dispatch-status` shows ready to land, or "land the plane" after that
   entry was shown, is the only thing that lands an epic run by a
   dispatcher, not a dispatch request. Where you put this entry to the
-  human, show the diff range it names as a landing ask ("Commits"); no
-  ledger is read. A yes that overrules a call the entry lists still
-  lands, and you file the follow-up for that call. The yes names the
-  epic or epics: "yes, land wf-X", "land both", `t<n>: yes` with the
-  landing entry's thread id, or a bare "yes" when that landing entry is
-  the only open ask, the session's own included. Otherwise a bare "yes"
-  lands nothing and sends nothing: ask which, quoting every open ask as
-  for any ambiguous answer, and say one or both landings can be named. A
-  yes to an epic that `dispatch-status` does not show ready to land, a
+  human, show it in full with the landing question, and the diff range
+  it names as a landing ask ("Commits"); no ledger is read. A yes that
+  overrules a call the entry lists still lands, and you file the
+  follow-up for that call. The yes names the epic or epics: "yes, land
+  wf-X", "land both", `t<n>: yes` with the landing entry's thread id, or
+  a bare "yes" when that landing entry is the only open ask, the
+  session's own included. Otherwise a bare "yes" lands nothing and sends
+  nothing: ask which, quoting every open ask as for any ambiguous
+  answer, and say one or both landings can be named. A yes to an epic
+  that `dispatch-status` does not show ready to land, a
   `<dir> no-status` line among them, is one sentence saying so, nothing
-  sent; one that `dispatch-status` (run before sending each epic's
-  request) shows `dispatcher:stopped` is restored first and then sent
-  the request; "not now" leaves the entry open and sends nothing. Run
+  sent; "not now" leaves the entry open and sends nothing. Run
   `dispatch-status show <epic-id>` and read the ledger at the path it
-  prints yourself, the ledger for the feature branch; a status question
-  never reads the ledger, landing does. When `show` exits non-zero, stop
-  as the non-zero exit bullet above says. For each epic in turn, with
-  main checked out in your own working directory (if not, stop and tell
-  the human): send the dispatcher, at its address, "land requested, main
-  is at <head>, redo steps 1-4", `<head>` being main's head now, and
-  wait for its reply "ready to land at <rebased head>". Act only on a
-  reply whose `from` equals the address the send used; any other
-  sender's is not the dispatcher's, so change nothing. Then check main
-  still points at `<head>`; if it moved, send the request again with its
-  new head. Then check the feature branch's head is `<rebased head>`; if
-  it differs, stop before main moves and say in one sentence that the
-  feature branch moved after the reply, so main did not move. Otherwise
-  fast-forward merge that exact commit into main with
-  `git merge --ff-only <rebased head>` (dispatch's Land the feature step
-  5, here; the human's yes given before the dispatcher re-ran steps 1-4
-  still covers it, as "Commits" treats a rebase, so a moved main asks no
-  second yes), check main's head is `<rebased head>`, and send "main
-  landed at <new head>, close out". Run no suite on main: in a
+  prints yourself, the ledger for the feature branch. For each epic in
+  turn, with main checked out in your own working directory (if not,
+  stop and tell the human): send the dispatcher, at its address, "land
+  requested, main is at <head>, redo steps 1-4", `<head>` being main's
+  head now, and wait for its reply "ready to land at <rebased head>".
+  Act only on a reply whose `from` equals the address the send used; any
+  other sender's is not the dispatcher's, so change nothing. Then check
+  main still points at `<head>`; if it moved, send the request again
+  with its new head. Then check the feature branch's head is
+  `<rebased head>`; if it differs, stop before main moves and say in one
+  sentence that the feature branch moved after the reply, so main did
+  not move. Otherwise fast-forward merge that exact commit into main
+  with `git merge --ff-only <rebased head>` (dispatch's Land the feature
+  step 5, here; the human's yes given before the dispatcher re-ran steps
+  1-4 still covers it, as "Commits" treats a rebase, so a moved main
+  asks no second yes), check main's head is `<rebased head>`, and send
+  "main landed at <new head>, close out". Run no suite on main: in a
   dispatcher session dispatch's step 6 is not run, because the suite
   passed on the rebased branch; a dispatch run any other way keeps step
   6; the dispatcher runs steps 7-9 and close-out and replies with the
@@ -400,8 +389,7 @@ entry not yet shown, reads no file, sends no message and ends with the
   bullet when it says so and sending and starting nothing:
 
   1. Run `dispatch-status show <epic-id>`. `no dispatch for <epic-id>`:
-     say there is nothing to continue for that epic. Any other non-zero
-     exit stops as the non-zero exit bullet says. Otherwise its
+     say there is nothing to continue for that epic. Otherwise its
      `ledger:` line is the ledger.
   2. Run `bd show <epic-id>`. A closed epic: say it looks finished and
      ask whether to resume it, naming the reply "resume <epic-id>"; only
@@ -444,15 +432,13 @@ entry not yet shown, reads no file, sends no message and ends with the
      `start-mode` shows another mode or `none`, or `claude respawn`
      exits non-zero or its prompt is refused, a new dispatcher is
      started as the first bullet says, the launch command unchanged,
-     `--permission-mode` and `--settings` included, after the mode
-     check, the main-checkout check and the same one permission prompt,
-     and its opening message carries the line "continue <epic-id> from
-     <ledger path>". When `state` is `landed`, the start prompt is
-     instead
+     with the same one permission prompt, and its opening message
+     carries the line "continue <epic-id> from <ledger path>". When
+     `state` is `landed`, the start prompt is instead
      `/bjornstack:dispatch <epic-id> as dispatcher, close out after main landed at <head>`,
      which tells it to continue no story, and its opening message
-     carries no continue line; "main landed at
-     <head>, close out" follows it, `<head>` being main's head now.
+     carries no continue line; "main landed at <head>, close out"
+     follows it, `<head>` being main's head now.
 
   When the unattended grant is in force, each of those continue messages
   also carries the line `Grant: unattended`; a Continue without it
@@ -475,15 +461,6 @@ entry not yet shown, reads no file, sends no message and ends with the
   5's rule on sending a live dispatcher "continue" stands. Send the
   dispatcher nothing else, and change no file. A send or a start that
   fails is told in one sentence; build no workaround.
-
-The unattended grant ("Cost and confirmation") lands nothing on main and
-pushes nothing: landing follows "Commits", a yes or a dispatch request's
-sign-off.
-
-A dispatcher writes its calls (the layout "Commits" sets under Calls
-taken) to `calls.md`, and its `Land wf-X on main?` entry carries what
-the dispatch contract's "questions.md" names; show that entry in full
-with the landing question.
 
 A dispatcher-run epic's landing is dispatch's, which removes its
 implementers' worktrees in its own steps; the go-ahead to land an

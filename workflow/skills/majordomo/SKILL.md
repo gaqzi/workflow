@@ -123,11 +123,11 @@ forecast, plan, path, branch name or restatement of your own (dispatch's
 keep theirs).
 
 - For a request to dispatch an epic by its id that the readiness worker
-  reported as an epic, and whenever a message arrives about an epic run
-  by a dispatcher (a status question, an answer to one of its questions,
-  its notice, a landing yes, a continue, a watchdog's exit, a
-  dispatcher's reply), or such an epic is to wait for other work or that
-  work gets a bead or new id, read `references/dispatcher.md`.
+  reported as an epic, for a message about an epic run by a dispatcher
+  (a status question, an answer to its question, its notice, a landing
+  yes, a continue, a watchdog's exit, its reply), or when such an epic
+  is to wait for other work or that work gets a bead or new id, read
+  `references/dispatcher.md`.
 - For any other request, load `bjornstack:dispatch` and coordinate it
   yourself: its ledger, briefs, pacing, spawns, merges and close-out are
   yours, so the implementer's and reviewers' reports reach you directly;
