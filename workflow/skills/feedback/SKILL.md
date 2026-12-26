@@ -581,10 +581,10 @@ user takes is theirs to make.
 It reads every open bead labelled `feedback` and `triage`: in both
 targets, through `target-bd` as "Where it goes" runs it for each, and in
 each repo the user names, else the session's project, with `bd -C`. This
-`bd -C`, an exception to decision wf-0hx, serves these reads alone. A
-repo to read that is not a directory holding its own `.beads` stops the
-run before any `bd` call: say which repo and why, and do not look for
-another path. Compare the `project_id` in each repo's
+`bd -C`, an exception to decision wf-0hx, serves the review's reads
+alone. A repo to read that is not a directory holding its own `.beads`
+stops the run before any `bd` call: say which repo and why, and do not
+look for another path. Compare `project_id` in each repo's
 `.beads/metadata.json`: repos with the same value are read once, through
 `target-bd` when one is a target, and a repo whose value cannot be read
 is read on its own. Read the open beads and then each one's comments:
@@ -606,14 +606,16 @@ Each bead read is one kind: uncovered when labelled
 `Project-specific: yes`; otherwise a skill item.
 
 Before grouping, set aside the beads shipped text covers, as
-`<base-dir>/references/covered.md` says.
+`<base-dir>/references/covered.md` says, and read each repo's below-bar
+findings, grouped and counted with the beads, as
+`<base-dir>/references/below-bar.md` says.
 
 Group the beads by the preference they express, with the test in
 "Filing" applied to their titles and `Rule guess:` lines: beads one
 check would settle, flagging only what each names, are one group, across
 repos. A group holds one kind only: skill items group with skill items,
 uncovered and project items together. A group's count is its Situation
-blocks, in descriptions and comments.
+blocks, in descriptions and comments, plus its findings.
 
 Put each group whose count is three or more to the user as a candidate
 rule:
@@ -628,7 +630,8 @@ rule:
   `Category:` line counts as `unrecorded`;
 - each Situation's `User said:` line, verbatim.
 
-Then list each group below three in one line: its rule, its count and
-its bead ids. When the user names one skill or layer (a glob), also
-follow `<base-dir>/references/pruning.md`; with none named, ask which.
-Ask which candidates the user takes, and act on none of them.
+Then list each group below three that holds a bead in one line: its
+rule, its count and its bead ids. When the user names one skill or layer
+(a glob), also follow `<base-dir>/references/pruning.md`; with none
+named, ask which. Ask which candidates the user takes, and act on none
+of them.

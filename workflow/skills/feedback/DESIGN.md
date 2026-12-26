@@ -297,11 +297,25 @@ Non-goals:
   kind, uncovered and project items together; a candidate shows its
   category counts, blocks without a `Category:` line as unrecorded.
   Beads are grouped by preference with Filing's grouping test over
-  titles and Rule guesses; a group's count is its Situation blocks. A
-  group of three or more (tenet 5's threshold) is put to the user with
-  its rule, tier, count, bead ids and verbatim user words; the rest get
-  one line each. It files, comments, relabels, moves and applies
-  nothing.
+  titles and Rule guesses; a group's count is its Situation blocks plus
+  its below-bar findings. A group of three or more (tenet 5's threshold)
+  is put to the user with its rule, tier, count, bead ids and verbatim
+  user words; the rest that hold a bead get one line each. It files,
+  comments, relabels, moves and applies nothing.
+- The review also reads the open below-bar collector of each repo it
+  reads and counts each finding there as one occurrence, in the same
+  groups as the beads. The user: feedback is there "to allow agents to
+  suggest problems to fix", and "maybe the issue is more whether we're
+  raising things properly during feedback review". One pattern can sit
+  in both, and in more than one repo, without reaching three in any one
+  list: tidying mixed into a behaviour commit was two findings here, one
+  in bjornstack and a feedback bead in each. A list of its own was
+  rejected for hiding that. A group of findings alone below three is not
+  listed, only counted, since the collectors hold hundreds. The review
+  writes nothing to a collector; its triage, which judges findings one
+  by one, stays the only thing that closes it. The procedure is
+  `references/below-bar.md`, so SKILL.md stays under its word ceiling.
+  Untested beyond review.
 - Before grouping, the review sets aside each bead whose `Rule guess:` a
   text on main fully states, in the bead's repo or in the target holding
   its `Skill:`, shown one line each as
