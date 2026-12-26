@@ -2,8 +2,8 @@
   "database": "dolt",
   "backend": "dolt",
   "dolt_mode": "server",
-  "dolt_database": "wf",
-  "project_id": "f5432032-3769-44ec-af61-4c98e4e06f44",
+  "dolt_database": "workflow",
+  "project_id": "8b0430fc-8e88-4deb-9baa-9e62c372e867",
   "global_dolt_database": "beads_global",
   "global_project_id": "00000000-0000-0000-0000-000000000000"
 }
