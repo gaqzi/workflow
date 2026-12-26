@@ -406,10 +406,9 @@ What it leaves unfiled depends on the call:
 - The count query failed: no concept is affected. Only the open count
   changes, and `<k>` stays as it was.
 
-The count query still runs after other calls to the target failed. "Open
-count unavailable" rests only on the count query's own result (or on the
-target having no `.beads`, where it is not run), never on another call's
-failure.
+The count query still runs after other calls to the target failed, and
+only its own failure, or a target with no `.beads`, makes the open count
+unavailable.
 
 ## Filing
 
@@ -584,12 +583,10 @@ each repo the user names, else the session's project, with `bd -C`. This
 `bd -C`, an exception to decision wf-0hx, serves these reads alone. A
 repo to read that is not a directory holding its own `.beads` stops the
 run before any `bd` call: say which repo and why, and do not look for
-another path. Repos that share one database are read once: read
-`project_id` from each repo's `.beads/metadata.json`, and of repos with
-the same value read only one. A repo whose `project_id` equals a
-target's is read once, through `target-bd`, not with `bd -C`. A repo
-whose `project_id` cannot be read is read on its own. Read the open
-beads and then each one's comments:
+another path. Compare the `project_id` in each repo's
+`.beads/metadata.json`: repos with the same value are read once, through
+`target-bd` when one is a target, and a repo whose value cannot be read
+is read on its own. Read the open beads and then each one's comments:
 
 ```bash
 '<base-dir>/scripts/target-bd' list --label feedback --label triage --status open --limit 0 --json
