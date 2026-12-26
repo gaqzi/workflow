@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads every dispatch's state and open questions; writes nothing.
 
-Usage: dispatch-status [show <epic> | questions | start-mode <session-id> | address <session-id> [--wait <seconds>]]
+Usage: dispatch-status [show <epic> | questions | waiting | start-mode <session-id> | address <session-id> [--wait <seconds>]]
 
 Finds the main checkout from the current directory (any worktree works), then
 reads each dispatch's records and questions.md wherever the ledger sits:
@@ -35,6 +35,19 @@ it, with each `leftover: <value>` line of the record printed after ledger:,
 before the questions. A record whose mode is in-session ends its list line with
 `dispatcher:in-session` (no dispatcher to look up).
 
+`waiting` lists every dispatch whose feature record has `waiting on: work`, in
+the project it runs in and in the project of every session `claude agents`
+lists, running or stopped, ordered by project, then epic, as
+`<epic> in <project> dispatcher:<alive|stopped|in-session> session:<id> waits
+for <work> in <work project>: <why>`. A listed folder that is gone or in no git
+repository is passed over. A folder, project or record it cannot read, a git
+failure for a listed folder and a record with unsafe ids are each named in one
+stderr line, the rest are listed, and it exits 1. A project where an epic has
+two ledgers is left out whole. A project whose path contains ` dispatcher:` is
+unreadable, since its lines could read as another project's runs; its path is
+printed quoted. It fails as the list does on a failed or pid-less listing. It
+writes, sends and restores nothing.
+
 `show <epic>` prints `waiting on: <work> in <work project>: <why>` right after the
 state: line when the record's `waiting on` is `work`.
 
@@ -57,9 +70,11 @@ value fails with exit 1 and one stderr line.
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -290,6 +305,34 @@ def waits_on_work(record):
     return record is not None and record.get("waiting on") == "work"
 
 
+def waiting_runs(runs):
+    """The (project, dispatch) runs that wait on work, ordered by project, then epic."""
+    waiting = [(project, entry) for project, entry in runs if waits_on_work(entry.get("record"))]
+    return sorted(waiting, key=lambda run_: (run_[0], epic_of(run_[1])))
+
+
+def waiting_line(project, entry, agents, socket_files):
+    record = entry["record"]
+    if record_mode(entry) == "in-session":
+        dispatcher = "dispatcher:in-session"
+    else:
+        dispatcher = dispatcher_state(record["session"], agents, socket_files)
+    return (
+        f"{epic_of(entry)} in {project} {dispatcher} session:{record['session']} "
+        f"waits for {record['work']} in {record['work project']}: {record['why']}"
+    )
+
+
+WAIT_FIELDS = ("mode", "work", "work project", "why")
+
+
+def missing_wait_field(record):
+    """The first field a record waiting on work lacks, or None."""
+    if not waits_on_work(record):
+        return None
+    return next((name for name in WAIT_FIELDS if name not in record), None)
+
+
 def parse_worktrees(porcelain):
     branches = {}
     path = None
@@ -435,6 +478,48 @@ def main_checkout():
     return checkout_holding(result.stdout)
 
 
+@contextmanager
+def c_locale():
+    """Run the block with LC_ALL=C, so that subprocesses print untranslated messages."""
+    before = os.environ.get("LC_ALL")
+    os.environ["LC_ALL"] = "C"
+    try:
+        yield
+    finally:
+        if before is None:
+            del os.environ["LC_ALL"]
+        else:
+            os.environ["LC_ALL"] = before
+
+
+def stat_if_present(path):
+    """The stat of path, or None when nothing is there; raises OSError when it cannot be told."""
+    try:
+        return os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
+def is_folder(path):
+    """True for a directory, False when there is none; raises OSError when it cannot be told."""
+    found = stat_if_present(path)
+    return found is not None and stat.S_ISDIR(found.st_mode)
+
+
+def checkout_of(folder):
+    """The main checkout of folder, or None when it is gone or in no git repository."""
+    if not is_folder(folder):
+        return None
+    with c_locale():
+        result = git_common_dir(folder)
+    if result.returncode == 0:
+        return checkout_holding(result.stdout, folder)
+    if "not a git repository" in result.stderr:
+        return None
+    reason = " ".join(result.stderr.split())
+    raise Unreadable(f"{folder}: git rev-parse failed: {reason}")
+
+
 def read_optional(path):
     return path.read_text() if path.is_file() else None
 
@@ -484,9 +569,128 @@ def discover(root):
     return found
 
 
+def list_folder(folder, unread):
+    """The sorted paths in folder, none when it is gone; an unreadable one adds a line to unread."""
+    try:
+        return sorted(folder.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError as error:
+        unread.append(f"{folder}: {error}")
+        return []
+
+
+def may_hold_ledger(ledger_dir):
+    """False only when ledger_dir is known to hold no ledger.md."""
+    try:
+        return stat_if_present(ledger_dir / "ledger.md") is not None
+    except OSError:
+        return True
+
+
+def waiting_ledgers_of(root, unread):
+    """The (ledger dir, worktree) pairs of a project; the worktree is None at the root.
+
+    Adds a line to unread for each folder that cannot be listed. A ledger dir
+    that cannot be looked into is returned, for its read to name it. Raises
+    Unreadable for a root whose path would make a waiting line read wrongly.
+    """
+    if " dispatcher:" in str(root):
+        raise Unreadable(f"{str(root)!r}: a project path may not contain ' dispatcher:'")
+    found = [
+        (ledger_dir, None)
+        for ledger_dir in list_folder(root / ".dispatch", unread)
+        if may_hold_ledger(ledger_dir)
+    ]
+    for worktree in list_folder(root / ".claude/worktrees", unread):
+        for ledger_dir in list_folder(worktree / ".dispatch", unread):
+            if ledger_dir.name == worktree.name and may_hold_ledger(ledger_dir):
+                found.append((ledger_dir, str(worktree)))
+    return found
+
+
+def read_dispatch_strictly(ledger_dir, worktree):
+    """As read_dispatch, but raises OSError where that would take a file it cannot reach as absent."""
+    for name in ("status", "questions.md", "long-commands"):
+        stat_if_present(ledger_dir / name)
+    records = ledger_dir / "work-status"
+    if is_folder(records):
+        for path in records.iterdir():
+            stat_if_present(path)
+    return read_dispatch(ledger_dir, worktree)
+
+
+def read_projects(folders, checkout_of, find_ledgers, read_ledger):
+    """The (project, dispatch) runs of the folders' projects, and one line per thing unread.
+
+    Each project is read once. A record with unsafe ids gives no run, and a
+    project with two ledgers for an epic gives none at all.
+    """
+    runs, errors, seen = [], [], set()
+    for folder in dict.fromkeys(folders):
+        try:
+            project = checkout_of(folder)
+            if project is None or project in seen:
+                continue
+            seen.add(project)
+            ledgers = find_ledgers(project)
+        except Unreadable as error:
+            errors.append(str(error))
+            continue
+        except OSError as error:
+            errors.append(f"{folder}: {error}")
+            continue
+        entries, unread = read_ledgers(ledgers, read_ledger)
+        safe, unsafe = split_unsafe(entries)
+        errors.extend(unread + unsafe)
+        duplicates = duplicates_for(safe)
+        if duplicates:
+            errors.extend(duplicates)
+            continue
+        runs.extend((project, entry) for entry in safe)
+    return runs, errors
+
+
+def split_unsafe(entries):
+    """The entries with safe ids, and one line for each of the others."""
+    safe, errors = [], []
+    for entry in entries:
+        messages = unsafe_ids([entry])
+        if messages:
+            errors.append("; ".join(messages))
+        else:
+            safe.append(entry)
+    return safe, errors
+
+
+def read_ledgers(ledgers, read_ledger):
+    """The dispatches of the ledgers that can be read, and one line per ledger that cannot."""
+    entries, errors = [], []
+    for ledger_dir, worktree in ledgers:
+        try:
+            entry = read_ledger(ledger_dir, worktree)
+        except Unreadable as error:
+            errors.append(str(error))
+        except (OSError, UnicodeDecodeError) as error:
+            errors.append(f"{ledger_dir}: {error}")
+        except KeyError as error:
+            errors.append(f"{ledger_dir}: the record has no {error} field")
+        else:
+            missing = missing_wait_field(entry.get("record"))
+            if missing:
+                errors.append(f"{ledger_dir}: the record has no {missing!r} field")
+            else:
+                entries.append(entry)
+    return entries, errors
+
+
 def fail(message):
     print(message, file=sys.stderr)
     sys.exit(1)
+
+
+def escape_control_characters(text):
+    return CONTROL_CHARACTER.sub(lambda match: repr(match[0])[1:-1], text)
 
 
 def list_agents():
@@ -497,7 +701,7 @@ def list_agents():
 
 
 USAGE = (
-    "usage: dispatch-status [show <epic> | questions | start-mode <session-id> "
+    "usage: dispatch-status [show <epic> | questions | waiting | start-mode <session-id> "
     "| address <session-id> [--wait <seconds>]]"
 )
 BLIND_MESSAGE = (
@@ -621,7 +825,34 @@ def list_socket_files():
         return set()
 
 
+def print_waiting():
+    try:
+        root = main_checkout()
+    except Unreadable as error:
+        fail(str(error))
+    agents = list_agents()
+    if listing_is_blind(agents):
+        fail(BLIND_MESSAGE)
+    folders = [str(root), *[agent["cwd"] for agent in agents if agent.get("cwd")]]
+    unlisted = []
+    runs, errors = read_projects(
+        folders,
+        checkout_of,
+        lambda project: waiting_ledgers_of(project, unlisted),
+        read_dispatch_strictly,
+    )
+    errors = unlisted + errors
+    socket_files = list_socket_files()
+    for project, entry in waiting_runs(runs):
+        print(escape_control_characters(waiting_line(project, entry, agents, socket_files)))
+    if errors:
+        fail("\n".join(escape_control_characters(error) for error in errors))
+
+
 def main(argv):
+    if argv == ["waiting"]:
+        print_waiting()
+        return
     if argv and argv[0] == "address":
         parsed = parse_address_args(argv[1:])
         if parsed is None:

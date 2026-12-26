@@ -13,13 +13,14 @@ failed opening message. Each turn below may also end with at most the
 `Note:` line its own bullet sets (for an answer, landing or hold turn,
 the restore bullet's), and a turn that starts a watchdog also the
 watchdog bullet's. The mode check's message replaces the last message of
-any turn that would start or restore a dispatcher. An answer turn (the
-human answers a listed question) ends with
-`<heading>: answer sent to dispatcher-<epic-id>.`, a landing turn (a yes
-to a landing) with `<epic>: land requested.`; either may instead end
-with the question, could-not-be-restored sentence or one failure
-sentence that their bullets and the restore bullet set. A hold turn ends
-as the hold bullet says. A resume turn ends with
+any turn that would start or restore a dispatcher. A turn that lands on
+main may also hold the waiting-run lines `references/landing.md` and the
+wait-over bullet set. An answer turn (the human answers a listed
+question) ends with `<heading>: answer sent to dispatcher-<epic-id>.`, a
+landing turn (a yes to a landing) with `<epic>: land requested.`; either
+may instead end with the question, could-not-be-restored sentence or one
+failure sentence that their bullets and the restore bullet set. A hold
+turn ends as the hold bullet says. A resume turn ends with
 `<epic-id>: continue sent to dispatcher-<epic-id>.` (also for a stopped
 dispatcher in `landed`, which closes out itself),
 `<epic-id>: close-out sent to dispatcher-<epic-id>.` for a live
@@ -173,15 +174,17 @@ entry not yet shown, reads no file, sends no message and ends with the
   continue <epic-id>"), but never an epic in `waiting on other work`.
   The status answer sends nothing, restores none and reads no ledger. A
   stopped dispatcher is noticed only on a status question, answer, hold,
-  landing yes, continue or watchdog exit 1, never when this skill loads.
+  landing yes, continue, wait over or watchdog exit 1, never when this
+  skill loads.
 
 - When any `dispatch-status` call exits non-zero (the listing fails, an
   epic has two ledgers, a usage error, `no dispatch for <epic-id>`),
   tell the human in one sentence with the script's message and stop the
   turn. Never read a `status`, a `questions.md` or the listing by hand
-  instead. The script refuses every command while any epic has two
+  instead. The script refuses every other command while any epic has two
   ledgers, so that refusal may name another epic than the one asked
-  about. The one exception is `no dispatch for <epic-id>` from `show` in
+  about. The exceptions are `waiting`, as `references/landing.md` says,
+  a wait-over send, and `no dispatch for <epic-id>` from `show` in
   continue step 1.
 
 - Restoring a stopped dispatcher comes before any message the answer,
@@ -461,6 +464,32 @@ entry not yet shown, reads no file, sends no message and ends with the
   5's rule on sending a live dispatcher "continue" stands. Send the
   dispatcher nothing else, and change no file. A send or a start that
   fails is told in one sentence; build no workaround.
+
+- A wait that is over, for a run `references/landing.md` matched, needs
+  no yes. Its `waiting` line gives the project, dispatcher and session.
+
+  - `dispatcher:alive` or `stopped`, in your project: do as for the
+    human's "continue <epic-id>" on an epic in `waiting on other work`,
+    a stopped one restored first, then sent
+    `continue <epic-id> from <ledger path>` with `Wait over: <work id>`.
+  - The same, in another project: send nothing; the last message has
+    `<epic-id> in <project>: <work id> landed. Say continue <epic-id> in a session there.`
+  - `dispatcher:in-session` with your session id: end the wait and
+    continue the chain from its ledger.
+  - `dispatcher:in-session` with another's, in any project: send that
+    session, at its `dispatch-status address <session-id>`,
+    `<epic-id>: <work id> landed, wait over`.
+
+  The last message has a line per run told,
+  `<epic-id>: <work id> landed; told to continue.`, or, when the
+  restore, address or send fails,
+  `<epic-id>: <work id> landed, but it could not be told: <the error>. Say continue <epic-id> to retry.`
+  That line replaces their sentence or the mode check's, and the other
+  runs and turn go on. No retry beyond the restore's fallback start.
+
+- An `<epic-id>: <work id> landed, wait over` line, for a dispatch you
+  coordinate whose ledger waits for that work: end the wait and continue
+  the chain. For any other, change nothing.
 
 A dispatcher-run epic's landing is dispatch's, which removes its
 implementers' worktrees in its own steps; the go-ahead to land an

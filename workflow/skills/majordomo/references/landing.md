@@ -73,3 +73,21 @@ With every shown landing done, asks or not, run the project's version
 bump, if any, once, and push main and the story tracker. The closing
 message, not the hand-off, puts every other open ask again whole and
 names as still open each ask and epic escalated instead of landed.
+
+In a turn that lands on main, by you or dispatch in this session (a
+worker's branch, a dispatcher's epic once `main landed` is sent, a
+coordinated dispatch after its step 6, a merge the user asked for), run
+`<this skill's dir>/script/dispatch-status waiting` once, after the last
+landing, before the last message, whatever you remember of paused runs.
+Its failure stops nothing: handle the listed runs; each stderr line is
+one line of the last message. A run matches when the project after
+`waits for … in` is the landing's and the work id is the landed epic's,
+a story's landed with it, or the landed thread's unit or briefed bead; a
+`landed` record counts for nothing. Resume no other; mention one only if
+its why seems to name what landed (say, a renamed bead):
+`<epic-id> waits for <work id>; that may be what just landed. Say continue <epic-id> if so.`
+A why with `; also needs: <condition>` matches only once the user's
+words in this session or a bead it names show it, or you make it hold,
+resuming it then; until then:
+`<epic-id>: <work id> landed; still needs <condition>.` Resume a match
+as `references/dispatcher.md`'s "A wait that is over" says.

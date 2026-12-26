@@ -1582,28 +1582,33 @@ send, restore a stopped dispatcher first) stay in the skill text. Any
 non-zero exit is one sentence with the script's message and ends the
 turn, never a hand read in its place; only `show`'s
 `no dispatch for <epic>` in continue step 1 means nothing to continue.
-The script refuses every command while any epic has two ledgers, so the
-refusal can name another epic. The ledger is still read as a file, at
-the path `show` prints.
+The script refuses every command but `waiting` while any epic has two
+ledgers, so the refusal can name another epic; `waiting` leaves out only
+that project. Two failures leave the turn running: a `waiting` call's,
+whose other runs are still handled, and one in telling a matched run (a
+wait-over send, its `address` call included), which gets the
+could-not-be-told line while the other runs go on. The ledger is still
+read as a file, at the path `show` prints.
 
 **Majordomo restores a stopped dispatcher itself, on the human's answer,
-landing yes or "continue", or to send a pause, then sends.** The user:
-"the point of this setup is that I don't go in and tweak it". A
-background session that waits unattended for about an hour is stopped by
-the supervisor, and a dispatcher waiting on a question is exactly that,
-so a stop is normal, not rare; a reboot stops them too. No setting
-prevents it, and keeping one alive with a scheduled wake-up spends
-tokens on every wake. The restore, in the session's own permission mode
-(wf-pjhy), is `claude respawn <session-id>`: it keeps the session id,
-the name and the conversation, but the process is new, so its pid and
-socket change and the address is taken again before the message. Only if
-the stopped dispatcher's start mode differs, or it exits non-zero or its
-prompt is refused, does a new dispatcher start from the ledger, as
-"continue" step 6 does; a refused start is one sentence and nothing is
-sent. The human learns of a restore on the turn's one `Note:` line. A
-status question restores nothing: it shows the epic as stopped, says an
-answer or a landing yes restores it, and offers "continue" only when
-nothing is open to answer and the epic is not waiting on other work.
+landing yes or "continue", or to send a pause or end a wait, then
+sends.** The user: "the point of this setup is that I don't go in and
+tweak it". A background session that waits unattended for about an hour
+is stopped by the supervisor, and a dispatcher waiting on a question is
+exactly that, so a stop is normal, not rare; a reboot stops them too. No
+setting prevents it, and keeping one alive with a scheduled wake-up
+spends tokens on every wake. The restore, in the session's own
+permission mode (wf-pjhy), is `claude respawn <session-id>`: it keeps
+the session id, the name and the conversation, but the process is new,
+so its pid and socket change and the address is taken again before the
+message. Only if the stopped dispatcher's start mode differs, or it
+exits non-zero or its prompt is refused, does a new dispatcher start
+from the ledger, as "continue" step 6 does; a refused start is one
+sentence and nothing is sent. The human learns of a restore on the
+turn's one `Note:` line. A status question restores nothing: it shows
+the epic as stopped, says an answer or a landing yes restores it, and
+offers "continue" only when nothing is open to answer and the epic is
+not waiting on other work.
 
 **A watchdog per dispatcher finds a stop the human has not asked
 about.** `script/dispatch-watch <epic-id> <session-id>` is a background
@@ -1693,15 +1698,39 @@ it would stop again after an hour. Work with neither bead nor unit id
 gets a bead, because work is recorded in the project's store before it
 is built. (wf-s3c9)
 
+**After a landing on main, majordomo resumes the runs that waited for
+it.** The owner: "how will these sessions be informed that it's ready?
+does this happen through claude messaging, the scheduler, how?", and
+picked a majordomo check, knowing it "misses work landed by anything
+other than majordomo"; for those, "continue <epic-id>" is the way on.
+The search is `dispatch-status waiting`, which reads the feature records
+on disk, because a successor session after a hand-off has nothing else
+to find a run by. It reads the project it runs in and every project a
+`claude agents` entry sits in, stopped sessions included, so no index of
+paused runs has to be kept true. It runs after every landing, whatever
+the session remembers, and its failure does not stop the landing turn:
+what it could read is handled. The match is exact, on work id and
+project, with an epic's landing matching a wait for one of its stories
+(a story reaches main only with its epic, wf-0n9); a `why` that only
+seems to name the work makes a line for the owner, never a resume
+(CLAUDE.md tenet 8). The trigger is the landing step, not a `landed`
+record, which has been reported not to update (wf-s3bm, bs-aqew). A
+match needs no yes, because the pick covers it. A dispatcher in another
+project is only named to the owner, because its questions, watchdog and
+landing would come to a session of the wrong project. A chain another
+session coordinates is told by message, not by writing its ledger, which
+has one writer. A landing interrupted before the search leaves the run
+held for "continue", and a second `Wait over:` changes nothing.
+
 **A stopped dispatcher is looked for only when the human asks for
 status, answers, says yes to a landing or says to continue, when a pause
-is to be sent, or when its watchdog reports it stopped, and "continue"
-is the one status-side act that reads the ledger besides landing.**
-"Continue wf-X" finds the ledger by epic id (none: nothing to continue;
-several: ask), asks before resuming a closed epic, never resumes a
-`failed` state (it shows the entry), and never starts a live dispatcher
-or sends it "continue" (it says the state, for `landed` it sends
-close-out, and for `waiting on other work` alone it does send
+is to be sent or a wait is over, or when its watchdog reports it
+stopped, and "continue" is the one status-side act that reads the ledger
+besides landing.** "Continue wf-X" finds the ledger by epic id (none:
+nothing to continue; several: ask), asks before resuming a closed epic,
+never resumes a `failed` state (it shows the entry), and never starts a
+live dispatcher or sends it "continue" (it says the state, for `landed`
+it sends close-out, and for `waiting on other work` alone it does send
 "continue"). A stopped one is restored and sent "continue wf-X from
 <ledger path>"; an epic with no `status` or `session` line, or one whose
 respawn failed, gets a new dispatcher as the start bullet says after one
@@ -2385,4 +2414,9 @@ were rerun once on the fixed evals, and their results stand below.
   replies, `Wait over:` on a continue and a held thread's record, as
   `claude --bg` cannot start in the sandbox and a hold shows over
   several turns. The first real hold shows them.
+- Untested, checked by review only (wf-5kjk): the search after a
+  landing, which runs it finds a match, the restore and send on a match
+  and their failure lines, and the `wait over` message between sessions,
+  as `claude --bg` cannot start in the sandbox and a landing with a held
+  run shows over several turns. The first real one shows them.
 - Whether the six-run and three-worker thresholds are the right numbers.

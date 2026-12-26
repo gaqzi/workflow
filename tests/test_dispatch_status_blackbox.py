@@ -24,6 +24,9 @@ text and the two failure messages are pure functions pinned in
 tests/test_dispatch_status.py. This file keeps the three brief scenarios (a
 live dispatcher, a stopped one, a pid with no socket file), each against a
 real socket directory given through DISPATCH_STATUS_SOCKET_DIR.
+
+The `waiting` command: this file keeps only the brief's first and third
+scenarios; everything else is pinned in tests/test_dispatch_status.py.
 """
 
 import json
@@ -1078,3 +1081,77 @@ def test_a_record_whose_unit_is_not_its_file_name_is_refused(tmp_path, feature_r
         "",
         f"{ledger.resolve()}/work-status/wf-x: unit wf-other does not match the file name\n",
     )
+
+
+WHY = "the new log format reaches main first"
+
+
+def hold_wf_x(project, work_project, **record_overrides):
+    """wf-x's ledger in its feature worktree's place, held for wf-y.2."""
+    wait = {
+        "waiting_on": "work",
+        "work": "wf-y.2",
+        "work_project": str(work_project),
+        "why": WHY,
+        **record_overrides,
+    }
+    state = (
+        "waiting on other work"
+        if wait["waiting_on"] == "work"
+        else "waiting on the human"
+    )
+    write_ledger(
+        project / ".claude/worktrees/wf-x-feed/.dispatch/wf-x-feed",
+        records={
+            "wf-x": record_file("wf-x", FEATURE_SESSION, "blocked", state, **wait)
+        },
+    )
+
+
+def owner_and_stopped_dispatcher(owner_folder, dispatcher_folder):
+    return agents_listing(
+        {
+            "id": "0e0e0e0e",
+            "sessionId": "0e0e0e0e",
+            "state": "running",
+            "pid": 4242,
+            "cwd": str(owner_folder),
+        },
+        {
+            "id": FEATURE_SESSION,
+            "sessionId": FEATURE_SESSION,
+            "state": "stopped",
+            "pid": None,
+            "cwd": str(dispatcher_folder),
+        },
+    )
+
+
+def held_line(project, work_project):
+    return (
+        f"wf-x in {project} dispatcher:stopped session:{FEATURE_SESSION} "
+        f"waits for wf-y.2 in {work_project}: {WHY}\n"
+    )
+
+
+def test_a_held_run_is_found_although_its_dispatcher_has_stopped(tmp_path, repo):
+    project = repo.resolve()
+    hold_wf_x(repo, project)
+
+    assert run_script(
+        tmp_path,
+        repo,
+        ["waiting"],
+        listing=owner_and_stopped_dispatcher(repo, repo),
+    ) == (0, held_line(project, project), "")
+
+
+def test_a_run_that_waits_on_the_owner_is_not_listed(tmp_path, repo):
+    hold_wf_x(repo, repo.resolve(), waiting_on="human")
+
+    assert run_script(
+        tmp_path,
+        repo,
+        ["waiting"],
+        listing=owner_and_stopped_dispatcher(repo, repo),
+    ) == (0, "", "")

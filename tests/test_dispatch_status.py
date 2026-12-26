@@ -1,8 +1,11 @@
 """The pure functions of majordomo's dispatch-status script.
 
-Solitary unit layer: data in, data out, no subprocess, no mock. Discovery of
-ledger directories, `git worktree list` and `claude agents` are I/O and belong
-to the coordinator, which the black-box test covers.
+Solitary unit layer: data in, data out, no subprocess. `git worktree list` and
+the discovery the list, `show` and `questions` do are covered by the black-box
+test. `checkout_of` and `main(["waiting"])` run here with the script's `run`
+replaced, over real folders and records under tmp_path, so no real tool runs.
+The exception is the contract of `git rev-parse --git-common-dir`: its
+`checkout_of` tests run against the fake and, marked slow, against real git.
 
 State nouns:
 - dispatch: one discovered dispatch, a dict with
@@ -18,15 +21,31 @@ State nouns:
 - activity: `activity_line`'s arguments, the parsed status, the newest
   transcript write time and the clock. The default is a running dispatcher
   that wrote at 16:41 when it is 16:50, which is moving.
+- run: a (project, dispatch) pair, the project being its main checkout's Path.
+  A waiting dispatch is one whose feature record waits on work; the default is
+  wf-x of the acceptance background.
+- the collaborators of `read_projects`, doubled in memory: `checkout_of(folder)`
+  gives the folder's main checkout, or None for a folder that is gone or in no
+  git repository; `find_ledgers(project)` gives the (ledger dir, worktree)
+  pairs of a project; `read_ledger(ledger_dir, worktree)` gives the dispatch
+  there or raises.
+- tools: the double of the script's `run`, answering `claude agents` with a
+  listing and `git rev-parse --git-common-dir` by folder; a folder it has no
+  answer for is in no git repository, and one that may not be entered raises
+  PermissionError, as subprocess does.
 The default dispatch is epic A of the acceptance background.
 """
 
 import importlib.machinery
 import importlib.util
+import json
+import os
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+from dispatch_status_harness import git, record_file, write_ledger
 
 SCRIPT = (
     Path(__file__).resolve().parent.parent
@@ -1900,3 +1919,682 @@ def test_unsafe_record_field_names_the_first_field_holding_a_control_character(
     fields, want
 ):
     assert ds.unsafe_record_field(fields) == want
+
+
+# waiting_line, waiting_runs
+
+P = Path("/work/p")
+Q = Path("/work/q")
+WHY = "the new log format reaches main first"
+
+
+def waiting_record(**overrides):
+    return {
+        "unit": "wf-x",
+        "mode": "dispatcher",
+        "session": "3f2a9c1e",
+        "standing": "blocked",
+        "state": "waiting on other work",
+        "waiting on": "work",
+        "work": "wf-y.2",
+        "work project": "/work/p",
+        "why": WHY,
+        **overrides,
+    }
+
+
+def waiting_dispatch(project=Q, **record_overrides):
+    record = waiting_record(**record_overrides)
+    unit = record["unit"]
+    return dispatch(
+        dir=f"{unit}-feed",
+        status={
+            "epic": unit,
+            "session": record["session"],
+            "state": record["state"],
+        },
+        record=record,
+        ledger=f"{project}/.dispatch/{unit}-feed",
+    )
+
+
+def held_line(dispatcher):
+    return (
+        f"wf-x in /work/q {dispatcher} session:3f2a9c1e "
+        f"waits for wf-y.2 in /work/p: {WHY}"
+    )
+
+
+@pytest.mark.parametrize(
+    "mode, pid, want",
+    [
+        pytest.param(
+            "dispatcher",
+            4242,
+            held_line("dispatcher:alive"),
+            id="a run with a live dispatcher says alive",
+        ),
+        pytest.param(
+            "dispatcher",
+            None,
+            held_line("dispatcher:stopped"),
+            id="a run whose dispatcher has no pid says stopped",
+        ),
+        pytest.param(
+            "in-session",
+            4242,
+            held_line("dispatcher:in-session"),
+            id="a run in a user's own session says in-session",
+        ),
+    ],
+)
+def test_waiting_line(mode, pid, want):
+    agents = listing(agent_entry(id="3f2a9c1e", sessionId="3f2a9c1e", pid=pid))
+
+    assert ds.waiting_line(Q, waiting_dispatch(mode=mode), agents, SOCKETS) == want
+
+
+def test_waiting_runs_keeps_only_the_runs_whose_record_waits_on_work():
+    held = (Q, waiting_dispatch())
+    held_for_other_work = (
+        Q,
+        waiting_dispatch(unit="wf-z", work="bs-9", **{"work project": "/work/r"}),
+    )
+    on_the_owner = (Q, waiting_dispatch(unit="wf-a", **{"waiting on": "human"}))
+    on_a_time = (
+        Q,
+        waiting_dispatch(unit="wf-b", **{"waiting on": "2026-12-18T13:45:00Z"}),
+    )
+    working = (
+        Q,
+        dispatch(
+            record={
+                key: value
+                for key, value in waiting_record(standing="working").items()
+                if key not in ("waiting on", "work", "work project", "why")
+            }
+        ),
+    )
+    with_no_record = (Q, dispatch_b())
+
+    assert ds.waiting_runs(
+        [held, on_the_owner, on_a_time, working, with_no_record, held_for_other_work]
+    ) == [held, held_for_other_work]
+
+
+def test_waiting_runs_are_ordered_by_project_then_by_epic():
+    p_z = (P, waiting_dispatch(P, unit="wf-z"))
+    q_a = (Q, waiting_dispatch(unit="wf-a"))
+    q_b = (Q, waiting_dispatch(unit="wf-b"))
+
+    assert ds.waiting_runs([q_b, q_a, p_z]) == [p_z, q_a, q_b]
+
+
+# read_projects
+
+P_RUN = (P, waiting_dispatch(P, unit="wf-p"))
+Q_RUN = (Q, waiting_dispatch(unit="wf-q"))
+Q_BROKEN = Path("/work/q/.dispatch/wf-a-one")
+
+
+def ledger_of(run):
+    return Path(run[1]["ledger"])
+
+
+def read_projects(folders, ledgers, dispatches):
+    """read_projects over P and Q, with `ledgers` and `dispatches` in memory.
+
+    A value that is an exception is raised. A folder missing from the checkouts
+    is gone or in no git repository.
+    """
+    checkouts = {
+        "/work/p": P,
+        "/work/p/.claude/worktrees/wf-x-feed": P,
+        "/work/q": Q,
+    }
+
+    def answer(value):
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    return ds.read_projects(
+        folders,
+        checkouts.get,
+        lambda project: [(ledger, None) for ledger in answer(ledgers[project])],
+        lambda ledger, worktree: answer(dispatches[ledger]),
+    )
+
+
+def test_read_projects_reads_each_project_once_and_passes_over_a_folder_with_none():
+    folders = [
+        "/work/p",
+        "/work/gone",
+        "/work/p/.claude/worktrees/wf-x-feed",
+        "/work/q",
+        "/work/p",
+    ]
+
+    assert read_projects(
+        folders,
+        {P: [ledger_of(P_RUN)], Q: [ledger_of(Q_RUN)]},
+        {ledger_of(P_RUN): P_RUN[1], ledger_of(Q_RUN): Q_RUN[1]},
+    ) == ([P_RUN, Q_RUN], [])
+
+
+def assert_one_line_holding(errors, *facts):
+    assert [
+        ([fact for fact in facts if fact not in error], "\n" in error)
+        for error in errors
+    ] == [([], False)]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(
+            ds.Unreadable(f"{Q_BROKEN}/work-status/wf-a: not a version 1 record"),
+            id="a record that is no version 1 record",
+        ),
+        pytest.param(
+            PermissionError(13, "Permission denied"),
+            id="a file it may not open",
+        ),
+        pytest.param(
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+            id="a file that is not text",
+        ),
+    ],
+)
+def test_read_projects_names_a_record_it_cannot_read_and_reads_the_rest(error):
+    runs, errors = read_projects(
+        ["/work/q", "/work/p"],
+        {Q: [Q_BROKEN, ledger_of(Q_RUN)], P: [ledger_of(P_RUN)]},
+        {Q_BROKEN: error, ledger_of(Q_RUN): Q_RUN[1], ledger_of(P_RUN): P_RUN[1]},
+    )
+
+    assert runs == [Q_RUN, P_RUN]
+    assert_one_line_holding(errors, str(Q_BROKEN), str(error))
+
+
+def test_read_projects_leaves_out_a_project_where_an_epic_has_two_ledgers():
+    one = Path("/work/q/.dispatch/wf-q-feed")
+    old = Path("/work/q/.dispatch/wf-q-old")
+
+    runs, errors = read_projects(
+        ["/work/q", "/work/p"],
+        {Q: [one, old], P: [ledger_of(P_RUN)]},
+        {
+            one: Q_RUN[1],
+            old: {**Q_RUN[1], "dir": "wf-q-old", "ledger": str(old)},
+            ledger_of(P_RUN): P_RUN[1],
+        },
+    )
+
+    assert runs == [P_RUN]
+    assert_one_line_holding(errors, f"epic wf-q has two ledgers: {one} and {old}")
+
+
+def test_read_projects_leaves_out_only_the_record_with_unsafe_ids_in_one_line():
+    bad = Path("/work/q/.dispatch/wf-a-one")
+    record = {**Q_RUN[1]["record"], "unit": "a$(id)", "session": "x"}
+    unsafe = {**Q_RUN[1], "dir": "wf-a-one", "record": record, "ledger": str(bad)}
+
+    runs, errors = read_projects(
+        ["/work/q", "/work/p"],
+        {Q: [bad, ledger_of(Q_RUN)], P: [ledger_of(P_RUN)]},
+        {bad: unsafe, ledger_of(Q_RUN): Q_RUN[1], ledger_of(P_RUN): P_RUN[1]},
+    )
+
+    assert runs == [Q_RUN, P_RUN]
+    assert_one_line_holding(errors, str(bad), "unsafe")
+
+
+# checkout_of, main waiting
+
+HELD_SESSION = "3f2a9c1e"
+NO_REPOSITORY = "fatal: not a git repository (or any of the parent directories): .git\n"
+
+
+def completed(stdout="", returncode=0, stderr=""):
+    return subprocess.CompletedProcess([], returncode, stdout, stderr)
+
+
+def fake_tools(monkeypatch, checkouts, claude=None):
+    """Replace the script's `run`.
+
+    `checkouts` maps a folder to what git answers there: the common dir as
+    text, or a failed result. None as the folder is the current directory.
+    """
+
+    def run(command, cwd=None):
+        if command == ["claude", "agents", "--json", "--all"]:
+            return claude
+        assert command == ["git", "rev-parse", "--git-common-dir"]
+        folder = None if cwd is None else str(cwd)
+        if folder is not None and not os.access(folder, os.X_OK):
+            raise PermissionError(13, "Permission denied", folder)
+        answer = checkouts.get(folder, completed(returncode=128, stderr=NO_REPOSITORY))
+        return completed(f"{answer}\n") if isinstance(answer, str) else answer
+
+    monkeypatch.setattr(ds, "run", run)
+
+
+WORKTREE = "repo/.claude/worktrees/wf-x-feed"
+
+
+def fake_git_folders(base, monkeypatch):
+    """A repository, a worktree of it and a plain folder, with git faked."""
+    (base / WORKTREE).mkdir(parents=True)
+    (base / "plain").mkdir()
+    fake_tools(
+        monkeypatch,
+        {str(base / "repo"): ".git", str(base / WORKTREE): f"{base}/repo/.git"},
+    )
+
+
+def real_git_folders(base, monkeypatch):
+    """The same folders made by real git, which sees no config or repository outside."""
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(base))
+    (base / "repo").mkdir()
+    (base / "plain").mkdir()
+    git(base / "repo", "init", "-q")
+    git(base / "repo", "commit", "-q", "--allow-empty", "-m", "start")
+    git(base / "repo", "worktree", "add", "-q", str(base / WORKTREE))
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(fake_git_folders, id="fake git"),
+        pytest.param(real_git_folders, id="real git", marks=pytest.mark.slow),
+    ]
+)
+def git_folders(request, tmp_path, monkeypatch):
+    base = tmp_path.resolve()
+    request.param(base, monkeypatch)
+    return base
+
+
+@pytest.mark.parametrize(
+    "folder, want",
+    [
+        pytest.param("repo", "repo", id="a main checkout is itself"),
+        pytest.param(
+            WORKTREE,
+            "repo",
+            id="a worktree leads to the main checkout of its repository",
+        ),
+    ],
+)
+def test_checkout_of_a_folder_in_a_repository(git_folders, folder, want):
+    assert ds.checkout_of(str(git_folders / folder)) == git_folders / want
+
+
+def test_checkout_of_a_folder_in_no_git_repository_is_none(git_folders):
+    assert ds.checkout_of(str(git_folders / "plain")) is None
+
+
+def test_checkout_of_a_folder_that_is_gone_is_none(tmp_path, monkeypatch):
+    fake_tools(monkeypatch, {})
+
+    assert ds.checkout_of(str(tmp_path / "gone")) is None
+
+
+def test_checkout_of_asks_git_in_the_c_locale_so_its_message_is_untranslated(
+    tmp_path, monkeypatch
+):
+    seen = []
+
+    def run(command, cwd=None):
+        seen.append(os.environ.get("LC_ALL"))
+        return completed(".git\n")
+
+    monkeypatch.setenv("LC_ALL", "sv_SE.UTF-8")
+    monkeypatch.setattr(ds, "run", run)
+
+    ds.checkout_of(str(tmp_path))
+
+    assert seen == ["C"]
+
+
+def hold(project, unit, without=None, text=None):
+    """A ledger at the project root whose record waits for wf-y.2 in /work/p.
+
+    `without` leaves that field's line out of the record; `text` replaces it.
+    """
+    record = record_file(
+        unit,
+        HELD_SESSION,
+        "blocked",
+        "waiting on other work",
+        waiting_on="work",
+        work="wf-y.2",
+        work_project="/work/p",
+        why=WHY,
+    )
+    lines = [
+        line
+        for line in record.splitlines()
+        if without is None or not line.startswith(f"{without}: ")
+    ]
+    ledger = project / f".dispatch/{unit}-feed"
+    write_ledger(ledger, records={unit: text or "\n".join(lines) + "\n"})
+    return ledger
+
+
+def held_output(project, unit, dispatcher="dispatcher:stopped"):
+    return (
+        f"{unit} in {project} {dispatcher} session:{HELD_SESSION} "
+        f"waits for wf-y.2 in /work/p: {WHY}\n"
+    )
+
+
+def listed_in(*folders, pid=None):
+    """A successful `claude agents`: the owner in the first folder, then the run's.
+
+    The run's session is stopped unless `pid` is given.
+    """
+    owner = agent_entry(id="0e0e0e0e", sessionId="0e0e0e0e", cwd=str(folders[0]))
+    stopped = [
+        {"id": HELD_SESSION, "sessionId": HELD_SESSION, "cwd": str(folder), "pid": pid}
+        for folder in folders[1:]
+    ]
+    return completed(json.dumps([owner, *stopped]))
+
+
+@pytest.fixture
+def projects(tmp_path, monkeypatch):
+    """The owner's project p, the current directory, and another project q."""
+    base = tmp_path.resolve()
+    p, q = base / "p", base / "q"
+    p.mkdir()
+    q.mkdir()
+    monkeypatch.chdir(p)
+    monkeypatch.setenv("DISPATCH_STATUS_SOCKET_DIR", str(base / "socks"))
+    return p, q
+
+
+def two_projects(monkeypatch, p, q, q_answer=None, pid=None):
+    fake_tools(
+        monkeypatch,
+        {None: f"{p}/.git", str(p): f"{p}/.git", str(q): q_answer or f"{q}/.git"},
+        listed_in(p, q, pid=pid),
+    )
+
+
+@pytest.fixture
+def lock():
+    """Take every permission off a path, and give it back after the test."""
+    locked = []
+
+    def take(path):
+        path.chmod(0)
+        locked.append(path)
+
+    yield take
+    for path in reversed(locked):
+        path.chmod(0o755)
+
+
+def run_waiting(capsys):
+    try:
+        ds.main(["waiting"])
+        code = 0
+    except SystemExit as exit_:
+        code = exit_.code
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+@pytest.mark.parametrize(
+    "locked",
+    [
+        pytest.param(".dispatch", id="a project whose .dispatch may not be read"),
+        pytest.param(".", id="a project whose root may not be entered"),
+    ],
+)
+def test_waiting_names_a_project_it_cannot_read_and_lists_the_rest(
+    monkeypatch, capsys, projects, lock, locked
+):
+    p, q = projects
+    hold(p, "wf-p")
+    hold(q, "wf-q")
+    two_projects(monkeypatch, p, q)
+    lock(q / locked)
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p"))
+    assert_one_line_holding(err.splitlines(), str(q), "Permission denied")
+
+
+@pytest.mark.parametrize(
+    "locked",
+    [
+        pytest.param(
+            ".claude/worktrees", id="a project whose worktrees may not be listed"
+        ),
+        pytest.param(
+            ".claude/worktrees/wf-w-feed/.dispatch",
+            id="a worktree whose .dispatch may not be listed",
+        ),
+    ],
+)
+def test_waiting_names_a_worktree_folder_it_cannot_read_and_lists_the_rest(
+    monkeypatch, capsys, projects, lock, locked
+):
+    p, q = projects
+    hold(p, "wf-p")
+    hold(q, "wf-q")
+    hold(q / ".claude/worktrees/wf-w-feed", "wf-w")
+    two_projects(monkeypatch, p, q)
+    lock(q / locked)
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p") + held_output(q, "wf-q"))
+    assert_one_line_holding(err.splitlines(), str(q / locked), "Permission denied")
+
+
+def the_ledger_dir(ledger):
+    return ledger
+
+
+def the_record(ledger):
+    return ledger / "work-status/wf-a"
+
+
+def the_record_folder(ledger):
+    return ledger / "work-status"
+
+
+def the_folder_its_status_links_into(ledger):
+    """Make the status file a link into a folder of its own, which it returns."""
+    elsewhere = ledger.parent.parent / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "status").write_text("state: running\n")
+    (ledger / "status").symlink_to(elsewhere / "status")
+    return elsewhere
+
+
+@pytest.mark.parametrize(
+    "path_to_lock",
+    [
+        pytest.param(the_ledger_dir, id="a ledger dir that may not be entered"),
+        pytest.param(the_record, id="a record that may not be read"),
+        pytest.param(the_record_folder, id="a work-status dir that may not be read"),
+        pytest.param(
+            the_folder_its_status_links_into,
+            id="a status file that may not be looked up",
+        ),
+    ],
+)
+def test_waiting_names_a_ledger_it_cannot_read_and_lists_the_projects_other_runs(
+    monkeypatch, capsys, projects, lock, path_to_lock
+):
+    p, q = projects
+    broken = hold(p, "wf-a")
+    hold(p, "wf-p")
+    two_projects(monkeypatch, p, q)
+    lock(path_to_lock(broken))
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p"))
+    assert_one_line_holding(err.splitlines(), str(broken), "Permission denied")
+
+
+def test_waiting_names_a_folder_git_refuses_in_one_line_and_lists_the_rest(
+    monkeypatch, capsys, projects
+):
+    p, q = projects
+    hold(p, "wf-p")
+    refusal = completed(
+        returncode=128,
+        stderr=(
+            f"fatal: detected dubious ownership in repository at '{q}'\n"
+            "To add an exception for this directory, call:\n"
+            "\n"
+            f"\tgit config --global --add safe.directory {q}\n"
+        ),
+    )
+    two_projects(monkeypatch, p, q, q_answer=refusal, pid=77)
+    (p.parent / "socks").mkdir()
+    (p.parent / "socks/77.sock").touch()
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p", "dispatcher:alive"))
+    assert_one_line_holding(err.splitlines(), str(q), "dubious ownership")
+
+
+@pytest.mark.parametrize(
+    "without, text, fact",
+    [
+        pytest.param(
+            None, "version: 2\n", "version 1", id="a record of another version"
+        ),
+        pytest.param("why", None, "'why'", id="a record with no why"),
+        pytest.param(
+            "work project",
+            None,
+            "'work project'",
+            id="a record with no work project",
+        ),
+        pytest.param("work", None, "'work'", id="a record with no work"),
+        pytest.param("mode", None, "'mode'", id="a record with no mode"),
+        pytest.param("unit", None, "'unit'", id="a record with no unit"),
+    ],
+)
+def test_waiting_names_an_unreadable_record_and_lists_the_rest(
+    monkeypatch, capsys, projects, without, text, fact
+):
+    p, q = projects
+    broken = hold(p, "wf-a", without=without, text=text)
+    hold(p, "wf-p")
+    two_projects(monkeypatch, p, q)
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p"))
+    assert_one_line_holding(err.splitlines(), str(broken), fact)
+
+
+def test_waiting_prints_one_line_for_a_project_whose_path_holds_a_newline(
+    monkeypatch, capsys, projects
+):
+    p, _ = projects
+    odd = p.parent / "q\nforged"
+    hold(odd, "wf-q")
+    two_projects(monkeypatch, p, odd)
+
+    assert run_waiting(capsys) == (0, held_output(f"{p.parent}/q\\nforged", "wf-q"), "")
+
+
+def test_waiting_names_a_project_whose_path_reads_as_a_run_and_lists_the_rest(
+    monkeypatch, capsys, projects
+):
+    p, _ = projects
+    forged = p.parent / f"p dispatcher:stopped waits for wf-y.2 in {p}: ready"
+    hold(p, "wf-p")
+    hold(forged, "wf-q")
+    two_projects(monkeypatch, p, forged)
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p"))
+    assert_one_line_holding(err.splitlines(), repr(str(forged)))
+
+
+def test_waiting_lists_a_project_whose_path_holds_spaces(monkeypatch, capsys, projects):
+    p, _ = projects
+    spaced = p.parent / "my other project"
+    hold(spaced, "wf-q")
+    two_projects(monkeypatch, p, spaced)
+
+    assert run_waiting(capsys) == (0, held_output(spaced, "wf-q"), "")
+
+
+def test_waiting_reads_the_project_it_runs_in_when_no_listed_session_is_there(
+    monkeypatch, capsys, projects
+):
+    p, q = projects
+    hold(p, "wf-p")
+    fake_tools(
+        monkeypatch,
+        {None: f"{p}/.git", str(p): f"{p}/.git", str(q): f"{q}/.git"},
+        listed_in(q),
+    )
+
+    assert run_waiting(capsys) == (0, held_output(p, "wf-p"), "")
+
+
+def test_waiting_names_a_ledger_with_a_newline_in_its_name_in_one_line(
+    monkeypatch, capsys, projects
+):
+    p, q = projects
+    write_ledger(p / ".dispatch/a\nsecond line")
+    hold(p, "wf-p")
+    two_projects(monkeypatch, p, q)
+
+    code, out, err = run_waiting(capsys)
+
+    assert (code, out) == (1, held_output(p, "wf-p"))
+    escaped = f"{p}/.dispatch/a\\nsecond line"
+    assert_one_line_holding(err.splitlines(), escaped, "unsafe directory name")
+
+
+BLIND_LINE = (
+    "dispatch-status: the claude agents listing carries no pids (sandboxed?); "
+    "run it outside the sandbox\n"
+)
+
+
+@pytest.mark.parametrize(
+    "claude, message",
+    [
+        pytest.param(
+            completed(returncode=1, stderr="unable to list agents\n"),
+            "unable to list agents\n",
+            id="a listing that fails gives its message and no run",
+        ),
+        pytest.param(
+            completed(json.dumps([agent_entry(pid=None)])),
+            BLIND_LINE,
+            id="a listing where no entry has a pid gives no run",
+        ),
+        pytest.param(completed("[]"), BLIND_LINE, id="an empty listing gives no run"),
+    ],
+)
+def test_waiting_stops_on_a_listing_it_cannot_use(
+    monkeypatch, capsys, projects, claude, message
+):
+    p, _ = projects
+    hold(p, "wf-p")
+    fake_tools(monkeypatch, {None: f"{p}/.git", str(p): f"{p}/.git"}, claude)
+
+    assert run_waiting(capsys) == (1, "", message)

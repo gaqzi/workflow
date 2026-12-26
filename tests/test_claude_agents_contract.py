@@ -32,7 +32,7 @@ import pytest
 pytestmark = [pytest.mark.slow, pytest.mark.real_claude]
 
 RECORDING = Path(__file__).resolve().parent / "fixtures/claude_agents.json"
-READ_BY_SCRIPT = {"id", "sessionId", "state"}
+READ_BY_SCRIPT = {"id", "sessionId", "state", "cwd"}
 
 
 @pytest.fixture(scope="module")
