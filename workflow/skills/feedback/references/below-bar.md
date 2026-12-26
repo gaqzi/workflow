@@ -20,10 +20,10 @@ when the output is cut off: a partial count undercounts.
 ## What counts
 
 Each separate defect is one occurrence, however many a comment or its
-`Finding:` line holds. One copied from an older collector counts once.
-Leave out one that its own or a later comment says is fixed, settled or
-resolved; one moved to its own bead still counts, unless the review
-reads that bead too.
+`Finding:` line holds. One copied from an older collector counts once; a
+guess noted in two sessions counts twice. Leave out one that its own or
+a later comment says is fixed, settled or resolved; one moved to its own
+bead still counts, unless the review reads that bead too.
 
 ## Grouping
 
@@ -41,8 +41,9 @@ lists each as `<repo> <collector-id>: <finding> (<where>)`. A finding
 has no tier, category or `User said:` line, so it adds nothing to those;
 a candidate of findings alone shows its tier as `none`. When a text on
 main in any repo read, or in a target, fully states the rule, give its
-`<file:line>`: the rule was missed, not missing. After the groups, give
-in one line the number of findings read and the number in no candidate.
+`<file:line>`: the rule was missed, or added since. After the groups,
+give in one line the number of findings read and the number in no
+candidate.
 
 Write nothing to a collector: closing it, and turning a single finding
 into a bead, belong to its own triage.

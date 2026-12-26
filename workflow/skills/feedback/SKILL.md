@@ -36,7 +36,9 @@ writes it to run the same review.
 - A pushback the user made: they rejected or corrected what a workflow
   skill, or you, proposed or did.
 - A defect observed in a run, with what it cost: a restart, a stopped
-  story, a question that should not have reached the user.
+  story, a question that should not have reached the user, or a step
+  stopped, redone or gone wrong because of a skill's text, however
+  small.
 - An explicit agreement with a suggestion no text covers: you put a
   choice or suggestion of your own to the user that no text settled (see
   "Whose item it is"), and the user accepted that suggestion in words
@@ -48,10 +50,11 @@ writes it to run the same review.
   it is", with the user's words as `User said:` and the reason they
   gave, if any, in `Why:`.
 
-An improvement idea of your own, with no observed cost, is not an item
-and is not filed. A plain approval files nothing, whether of what a text
-covers or of a go-ahead that names no suggestion ("Looks right,
-continue"). A session with no items files nothing.
+An improvement idea of your own, with no observed cost, is not filed.
+Nor is a guess at unclear skill text after which the work carried on:
+note it below the bar, as `<base-dir>/references/guesses.md` says. A
+plain approval files nothing, whether of what a text covers or a
+go-ahead naming no suggestion ("Looks right, continue").
 
 The skill an item concerns is the workflow skill whose rule or text the
 pushback is about, not merely one that was loaded: when several are
@@ -69,23 +72,25 @@ else the user corrected belongs to the project at hand, the git repo the
 session runs in, and never goes to the target.
 
 Sort a pushback by which text covers the point the user corrected, as
-that text stood when the step ran (a rule added after the correction
-does not count). A text covers the point when it states a rule or
-default for that point itself, not merely for the activity the point
-arose in: a project process that defines a review covers who reviews,
-not which skills a brief names, unless it says so. A text covers it
-partly when its rule settles part of what the user corrected and leaves
-the rest open. It is the skill's when a workflow skill's rule or default
-covers that point, whether the agent followed the rule or broke it. It
-is the project's when the project's instructions cover it (its
-CLAUDE.md, or a process document that file points to). When both cover
-it, it is the project's: the project's instructions override a skill's.
-A workflow skill that CLAUDE.md names is still the skill's text, not a
-project document. It is uncovered when no text covers it, or texts cover
-it only partly; an uncovered item belongs to the project too, and goes
-to "Recording an uncovered item". Ask which text covers the point, not
-which text could gain a rule: stated broadly enough, any correction
-seems to hold in every project, and that does not make it the skill's.
+that text stood when the step ran. A text covers the point when it
+states a rule or default for that point itself, not merely for the
+activity the point arose in: a project process that defines a review
+covers who reviews, not which skills a brief names, unless it says so. A
+text covers it partly when its rule settles part of what the user
+corrected and leaves the rest open. It is the skill's when a workflow
+skill's rule or default covers that point, whether the agent followed
+the rule or broke it. It is the project's when the project's
+instructions cover it (its CLAUDE.md, or a process document that file
+points to). When both cover it, it is the project's: the project's
+instructions override a skill's. A workflow skill that CLAUDE.md names
+is still the skill's text, not a project document. It is uncovered when
+no text covers it, or texts cover it only partly; an uncovered item
+belongs to the project too, and goes to "Recording an uncovered item". A
+defect a skill's text caused, with no pushback behind it, is the skill's
+unless the project's instructions cover it. Ask which text covers the
+point, not which text could gain a rule: stated broadly enough, any
+correction seems to hold in every project, and that does not make it the
+skill's.
 
 Never sort from memory: open each text that could cover the point, files
 it points to included: the project's instructions, each such skill (base
@@ -564,7 +569,7 @@ not filed because a call failed is printed in its generic form, with
 `User said:` as made generic, never the user's exact words.
 
 When the session loaded no workflow skill other than feedback, the line
-is `Feedback: 0 filed this session.` and nothing is read from the
+is `Feedback: 0 filed this session.` and no count is read from the
 target, or `Feedback: 0 filed this session, <p> routed to the project.`
 when the run recorded project items.
 

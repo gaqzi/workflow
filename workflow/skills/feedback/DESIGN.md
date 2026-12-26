@@ -62,22 +62,40 @@ Non-goals:
   skill or the agent proposed or did (a correction of plain agent work
   is an uncovered or project item, since no skill text covers it), or a
   defect observed in a run with what it cost (a restart, a stopped
-  story, a question that should not have reached the user). An agent's
-  own improvement idea with no observed cost is not filed. The observed
-  cost is what makes an item worth a rule; an idea with none gives the
-  later pass nothing to weigh. This narrows capture; it adds no
-  confirmation step. An explicit agreement with a suggestion of the
-  agent's that no text covers (the user's words pick or name it) is also
-  an item, always uncovered with `Covers: none`: the user chose it over
-  scoring every response, as a cheaper way to surface the preferences no
-  tenet states. An approval the user changed or added to ("yes, but tag
-  the commit") is also an item, filed like a pushback: an amendment is
-  the user correcting something a rule should settle (decision wf-f8qc),
-  and the repeats show which rule is missing. A plain approval (of what
-  a text covers, or a go-ahead naming no suggestion) files nothing, so
-  an ordinary "continue" does not flood the project. Costs an agent hits
-  stay with beads-workflow's create check; feedback files only what the
-  user said.
+  story, a question that should not have reached the user, a step
+  stopped, redone or gone wrong because of a skill's text, however
+  small). An agent's own improvement idea with no observed cost is not
+  filed. The observed cost is what makes an item worth a rule; an idea
+  with none gives the later pass nothing to weigh. This narrows capture;
+  it adds no confirmation step. An explicit agreement with a suggestion
+  of the agent's that no text covers (the user's words pick or name it)
+  is also an item, always uncovered with `Covers: none`: the user chose
+  it over scoring every response, as a cheaper way to surface the
+  preferences no tenet states. An approval the user changed or added to
+  ("yes, but tag the commit") is also an item, filed like a pushback: an
+  amendment is the user correcting something a rule should settle
+  (decision wf-f8qc), and the repeats show which rule is missing. A
+  plain approval (of what a text covers, or a go-ahead naming no
+  suggestion) files nothing, so an ordinary "continue" does not flood
+  the project. Other costs an agent hits stay with beads-workflow's
+  create check.
+- An agent's guess at unclear skill text, after which the work carried
+  on, is no item but a comment on the below-bar collector in the skill's
+  target, where the review counts it with the rest. The user wants
+  feedback beads to be "more clearly observed problems" and high-volume
+  notes below the bar. The line between the two is whether anything was
+  redone, stopped or came out wrong, never how much, because size would
+  be one more thing to guess. A defect a skill's text caused, with no
+  pushback behind it, is the skill's even when that text covers the
+  point only partly or not at all, unless the project's instructions
+  cover it: sorted by cover alone, the costly case would stay in the
+  project while the harmless guess reached the skill's repo. Nobody
+  notices a guess that passes: in a trial of four runs every agent
+  guessed at `Category:`, they split two and two, and none said so until
+  asked. A repeat is noted again rather than matched, since the count is
+  the signal. The procedure is `references/guesses.md`, so SKILL.md
+  stays under its word ceiling. Untested beyond review and a scratch run
+  of its bd commands.
 - Every Situation block holds a `Category:` line, the kind of decision
   the user's words were about (commit-land, scope, freeze-text,
   technical, process, undefined-behaviour, taste-wording, cost, other,
@@ -247,11 +265,12 @@ Non-goals:
   project's process said so at the time. A target holding one project's
   convention would feed the later rule-processing pass corrections that
   are wrong for every other project.
-- An uncovered item goes to the project's beads, never to the target
-  unless the project is the target, when the project has a top-level
-  `.beads`, whatever its CLAUDE.md names for decisions and with no
-  question. It is one open task per concept (Filing's grouping test),
-  labeled `feedback`, `feedback:uncovered` and `triage`, plus
+- An uncovered item (never a defect a skill's text caused with no
+  pushback behind it, above) goes to the project's beads, never to the
+  target unless the project is the target, when the project has a
+  top-level `.beads`, whatever its CLAUDE.md names for decisions and
+  with no question. It is one open task per concept (Filing's grouping
+  test), labeled `feedback`, `feedback:uncovered` and `triage`, plus
   `area:<skill-name>` only when that name is an exact key of the
   project's areas file (in this repo, every workflow skill), plus
   `asked:<category>` (absent for none), filed with plain `bd` in the

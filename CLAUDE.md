@@ -247,12 +247,14 @@ Labels this project uses beyond the workflow's own (`feedback`,
   "Reviewing feedback") reads with every other open bead labelled
   feedback and triage; `bd list --label-pattern 'feedback:*'` lists
   every label the feedback process owns.
-- `review:below-bar` (owned by dispatch's review triage, and by any
-  review that defers a finding under tenet 9): the one unclosed
-  collector bead, "Below-bar review findings", labelled `area:repo` too,
-  holding the findings deferred under tenet 9. Its status is deferred,
-  which keeps it out of `bd ready`. How to find or create it, the
-  comment template, and how triage closes it are in bjornstack's
-  dispatch, `plugin/skills/dispatch/references/code-profile.md`,
-  "Below-bar collector". `bd list --label review:below-bar` lists every
-  collector, closed ones included.
+- `review:below-bar` (owned by dispatch's review triage, by any review
+  that defers a finding under tenet 9, and by workflow:feedback, which
+  notes agents' guesses at skill text there and reads it in the feedback
+  review): the one unclosed collector bead, "Below-bar review findings",
+  labelled `area:repo` too, holding the findings deferred under tenet 9
+  and those guesses. Its status is deferred, which keeps it out of
+  `bd ready`. How to find or create it, a finding's comment template,
+  and how triage closes it are in bjornstack's dispatch,
+  `plugin/skills/dispatch/references/code-profile.md`, "Below-bar
+  collector". `bd list --label review:below-bar` lists every collector,
+  closed ones included.
