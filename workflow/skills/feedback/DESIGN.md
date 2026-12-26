@@ -231,14 +231,18 @@ Non-goals:
   covers the point, not which could gain a rule, because any correction
   restated broadly seems to hold in every project; and not which text
   produced the output, because every gap comes from some step, and a
-  broken rule would then read as no rule. Evidence: wf-c2g, a reviewer
-  brief under a project's own review process that did not name the
-  document type's editor skill, filed as majordomo's: majordomo's rule
-  to name each skill whose description covers the work covers that
-  point, so it is the skill's unless the project's process said so at
-  the time. A target holding one project's convention would feed the
-  later rule-processing pass corrections that are wrong for every other
-  project.
+  broken rule would then read as no rule. The agent opens every text
+  that could cover the point before sorting, the project's instructions,
+  other skills and agent files included, not only the skill whose step
+  ran: a wrong `Covers:` raises no error, and in a trial a rule that sat
+  only in a reference file would have been filed as `none` from memory.
+  Evidence: wf-c2g, a reviewer brief under a project's own review
+  process that did not name the document type's editor skill, filed as
+  majordomo's: majordomo's rule to name each skill whose description
+  covers the work covers that point, so it is the skill's unless the
+  project's process said so at the time. A target holding one project's
+  convention would feed the later rule-processing pass corrections that
+  are wrong for every other project.
 - An uncovered item goes to the project's beads, never to the target
   unless the project is the target, when the project has a top-level
   `.beads`, whatever its CLAUDE.md names for decisions and with no

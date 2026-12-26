@@ -87,6 +87,11 @@ to "Recording an uncovered item". Ask which text covers the point, not
 which text could gain a rule: stated broadly enough, any correction
 seems to hold in every project, and that does not make it the skill's.
 
+Never sort from memory: open each text that could cover the point, files
+it points to included: the project's instructions, each such skill (base
+directory, else installed plugin) and agent's file (its plugin's
+`agents/`).
+
 Keep the answer as the item's `Covers:` value: the text that covers the
 point, named as a tenet (`tenet 5`), a decision by its id (`wf-gck`), a
 skill section (`story-definition: Skeleton phase`) or a section of the
