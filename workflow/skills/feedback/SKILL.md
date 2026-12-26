@@ -356,13 +356,12 @@ the agent spawned, under:
 privacy rules and `source:external` apply to each target on its own, and
 a run with items for both handles each target apart. Run every `bd` call
 to a target through the wrapper script `target-bd`, never `bd -C`. For a
-bjornstack target, every `target-bd` command in this skill is run with
-`FEEDBACK_REPO` set to that target on the call, as in the second command
-below. `<base-dir>` in the commands below stands for the skill's base
-directory, given when the skill loads and written in single quotes, with
-any `'` in it written as `'\''`. Never use the bare relative path
-`scripts/target-bd`: the session runs in the project, which may hold a
-script of that name or none:
+bjornstack target, set `FEEDBACK_REPO` to it on every such call, as in
+the second command below. `<base-dir>` in the commands below stands for
+the skill's base directory, given when the skill loads and written in
+single quotes, with any `'` in it written as `'\''`. Never use the bare
+relative path `scripts/target-bd`: the session runs in the project,
+which may hold a script of that name or none:
 
 ```bash
 '<base-dir>/scripts/target-bd' <bd args...>
@@ -524,13 +523,11 @@ record is not counted.
 Feedback: <n> filed this session, <p> routed to the project, <m> open for <skill-name>.
 ```
 
-`<n>` is the number of beads in the target you created plus the number
-you commented on in this session, for that skill only. `<m>` is the
-number of open beads labeled `feedback` and `area:<skill-name>`, and not
-`feedback:uncovered`, in the target (the length of the list below; for a
-bjornstack target, the listed beads that are the skill's, as "Where it
-goes" says), counted after the run has filed, so it includes what the
-run just created. Read it from the target, not from memory:
+`<n>` is the number of beads in the target you created or commented on
+in this session, for that skill only. `<m>` is the length of the list
+below (for a bjornstack target, of the listed beads that are the
+skill's, as "Where it goes" says), read from the target after the run
+has filed, never from memory:
 
 ```bash
 '<base-dir>/scripts/target-bd' list \
