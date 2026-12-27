@@ -31,15 +31,19 @@ EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
 ONE_SHA = "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
 FIRST_RELEASE = "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3"
-PREVIOUS_RELEASE = "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
+HANDOVER_NOTE = (
+    "No action is needed: script/fmt and script/fmt.d/markdown now belong to the"
+    " repo and are no longer updated by project-setup; an update leaves them as"
+    " they are. bjornstack's shared script/fmt can replace them."
+)
 FLAKE_RELEASE = "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
+PREVIOUS_RELEASE = "c54af8c0de422842484779dfa376b2c0067399e05570e0ea29eb327491049666"
+HANDOVER_RELEASE = "f7f790f8334dab8506c471969632b4339f379008ec17e3e030188658543dd98b"
 KEYS = [
     "script/context",
     "script/decisions",
     ".beads/PRIME.md#block",
     "CLAUDE.md#block",
-    "script/fmt",
-    "script/fmt.d/markdown",
 ]
 
 
@@ -141,7 +145,7 @@ def test_the_release_name_is_the_sha256_of_its_shipped_files_in_key_order():
 
     got = shipped(list(release_manifest()["files"]), read_from_release)
 
-    assert got == Shipped(6, 6, current)
+    assert got == Shipped(4, 4, current)
 
 
 def test_the_manifest_state_of_a_first_release_with_a_note():
@@ -168,6 +172,14 @@ def test_the_current_release_follows_the_previous_release():
     got = release_manifest()["from"]
 
     assert got == PREVIOUS_RELEASE
+
+
+def test_the_handover_release_note_says_the_formatter_now_belongs_to_the_repo():
+    handover_release = SKILL_DIR / "releases" / HANDOVER_RELEASE
+
+    got = json.loads((handover_release / "release.json").read_text())["note"]
+
+    assert got == HANDOVER_NOTE
 
 
 def test_the_first_release_has_no_predecessor_and_a_possessive_note():

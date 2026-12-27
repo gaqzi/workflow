@@ -8,6 +8,9 @@ release's name to .beads/migrated, or exits 1 when it is the failing one.
 
 import hashlib
 import json
+import shutil
+
+from project_setup.scripts import SKILL_DIR
 
 NAMES = ("R1", "R2", "R3")
 PARENTS = {"R1": None, "R2": "R1", "R3": "R2"}
@@ -162,3 +165,19 @@ class ReleaseChainBuilder:
 
 def release_chain():
     return ReleaseChainBuilder()
+
+
+def child_of_the_real_release(chain):
+    """chain holds the real shipped release and a child that changes script/context, hashed in its own release.json."""
+    real = (SKILL_DIR / "releases" / "current").read_text().strip()
+    shutil.copytree(SKILL_DIR / "releases" / real, chain / real)
+    shutil.copytree(chain / real, chain / "child")
+    context = chain / "child" / "files" / "script" / "context"
+    context.write_text(context.read_text() + "# child release\n")
+    manifest = json.loads((chain / "child" / "release.json").read_text())
+    manifest["from"] = real
+    manifest["files"]["script/context"] = hashlib.sha256(
+        context.read_bytes()
+    ).hexdigest()
+    (chain / "child" / "release.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (chain / "current").write_text("child\n")

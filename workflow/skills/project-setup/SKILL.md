@@ -1,6 +1,6 @@
 ---
 name: project-setup
-description: Installs and keeps current a repo's convention for tracking work and decisions: shipped scripts, formatter, two marked blocks, stamped. Run as /project-setup install, or /project-setup update on a repo already set up.
+description: Installs and keeps current a repo's convention for tracking work and decisions: shipped scripts, two marked blocks, stamped. Run as /project-setup install, or /project-setup update on a repo already set up.
 argument-hint: install | update
 disable-model-invocation: true
 ---

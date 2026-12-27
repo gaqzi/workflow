@@ -31,7 +31,9 @@
 #     script/fmt.d/markdown), after checking them against the stamp like the
 #     four files above, and refuses before writing when script/fmt.d exists
 #     but is not a writable searchable directory; it never installs a
-#     formatter into a stamp without those keys.
+#     formatter into a stamp without those keys. A release that ships no
+#     formatter leaves those files unread and unwritten, whatever the repo
+#     did to them, and its stamp no longer lists them.
 #   - Stamp already at the release (its release is the one installed and it
 #     has no "migrated"): it says so and writes nothing.
 #

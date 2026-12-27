@@ -29,9 +29,7 @@ kind of mismatch, not per key times kind. The lower layers have nothing to
 pin: the installer is a script, so there is no unit under this file.
 """
 
-import hashlib
 import json
-import shutil
 from dataclasses import dataclass, replace
 
 import pytest
@@ -39,6 +37,7 @@ import pytest
 from project_setup import a
 from project_setup.a.release_chain import (
     OPEN_MARKER,
+    child_of_the_real_release,
     claude_block_of,
     context_of,
     decisions_of,
@@ -52,7 +51,6 @@ from project_setup.installer import (
     run_install_on_chain,
 )
 from project_setup.readback import migrated, refusal_keys, stamp_release, text_of
-from project_setup.scripts import SKILL_DIR
 
 pytestmark = pytest.mark.slow
 
@@ -320,22 +318,6 @@ def test_an_edited_file_is_refused_without_echoing_its_contents(tmp_path):
     ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
     assert (ran.exit_code, SECRET in ran.output) == (1, False)
-
-
-def child_of_the_real_release(chain):
-    """chain holds the real shipped release and a child that changes script/context, hashed in its own release.json."""
-    real = (SKILL_DIR / "releases" / "current").read_text().strip()
-    shutil.copytree(SKILL_DIR / "releases" / real, chain / real)
-    shutil.copytree(chain / real, chain / "child")
-    context = chain / "child" / "files" / "script" / "context"
-    context.write_text(context.read_text() + "# child release\n")
-    manifest = json.loads((chain / "child" / "release.json").read_text())
-    manifest["from"] = real
-    manifest["files"]["script/context"] = hashlib.sha256(
-        context.read_bytes()
-    ).hexdigest()
-    (chain / "child" / "release.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (chain / "current").write_text("child\n")
 
 
 @dataclass(frozen=True)

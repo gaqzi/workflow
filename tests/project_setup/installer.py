@@ -19,7 +19,7 @@ import subprocess
 from dataclasses import dataclass
 
 from project_setup import a
-from project_setup.scripts import SKILL_DIR, env_without_beads
+from project_setup.scripts import FORMATTER_RELEASE, SKILL_DIR, env_without_beads
 
 INSTALL = SKILL_DIR / "script" / "install"
 TIMED_OUT = 124
@@ -79,6 +79,19 @@ def run_install_on_chain(root, chain, *args, env=None):
     """script/install --to <root> <args> against the release chain at chain (a path or a name)."""
     return run_install(
         root, *args, env={**(env or {}), "PROJECT_SETUP_RELEASES": str(chain)}
+    )
+
+
+def install_formatter_release(root, *args, env=None):
+    """An install naming the newest release that ships script/fmt, areas api and web."""
+    return run_install(
+        root,
+        "--areas",
+        API_AND_WEB_AREAS,
+        "--release",
+        FORMATTER_RELEASE,
+        *args,
+        env=env,
     )
 
 

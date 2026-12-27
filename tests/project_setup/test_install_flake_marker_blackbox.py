@@ -13,8 +13,10 @@ the two refusals the story names (a fresh repo with no marker, a stamped
 repo with two values), the precedence over the uv refusal, and the
 installs that go ahead (one marker, the same value twice, an indented
 marker with trailing text, a repo already at the current release, which is
-not refused even with no marker). A repo with no flake.nix installs as
-before, which the other install tests already cover.
+not refused even with no marker). The precedence row installs the newest
+release that ships the formatter, since only such a release asks for uv;
+the other rows install the current release or a test chain. A repo with no
+flake.nix installs as before, which the other install tests already cover.
 
 The expected release name is read from releases/current, the independent
 oracle the installer's own output is compared against.
@@ -25,7 +27,12 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.installer import API_AND_WEB_AREAS, run_install, run_install_on_chain
+from project_setup.installer import (
+    API_AND_WEB_AREAS,
+    install_formatter_release,
+    run_install,
+    run_install_on_chain,
+)
 from project_setup.readback import git_status, stamp_release
 from project_setup.scripts import release_dir
 
@@ -74,6 +81,10 @@ def observe(root, chain=None):
     else:
         ran = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)
 
+    return read_back(root, ran)
+
+
+def read_back(root, ran):
     return Flaked(
         exit_code=ran.exit_code,
         output=ran.output,
@@ -139,7 +150,7 @@ def test_a_flake_with_no_marker_is_refused_before_a_missing_uv_is(tmp_path):
         .build(tmp_path / "repo")
     )
 
-    got = observe(root)
+    got = read_back(root, install_formatter_release(root))
 
     assert got == flaked()
 

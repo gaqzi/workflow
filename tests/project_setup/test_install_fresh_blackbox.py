@@ -11,8 +11,9 @@ releases/current, not written here: that file is the independent oracle the
 installed files are compared against, and a literal copy would go stale
 with every release.
 
-The first two tests are a fresh install, read in full as one Installed
-state, and the same install with CLAUDE.md at mode 640. The last test runs
+The first three tests are a fresh install, read in full as one Installed
+state, the same install where .tool-versions names no uv, and with
+CLAUDE.md at mode 640. The last test runs
 the installer as the skill runs it, from the repo with no --to.
 """
 
@@ -73,6 +74,8 @@ class Installed:
     area_keys: tuple
     claude_mode_after: str
     temp_files: int
+    formatter_paths: tuple
+    formatter_notice_printed: bool
 
 
 def installed(**overrides):
@@ -89,8 +92,6 @@ def installed(**overrides):
                 "script/decisions",
                 ".beads/PRIME.md#block",
                 "CLAUDE.md#block",
-                "script/fmt",
-                "script/fmt.d/markdown",
             ),
             stamp_hashes_are_64_hex=True,
             script_context_is_the_releases=True,
@@ -115,6 +116,8 @@ def installed(**overrides):
             area_keys=("api", "web"),
             claude_mode_after="-rw-r--r--",
             temp_files=0,
+            formatter_paths=(),
+            formatter_notice_printed=False,
         ),
         **overrides,
     )
@@ -185,11 +188,23 @@ def install_and_observe(root, start):
         area_keys=tuple(areas["areas"]),
         claude_mode_after=mode_of(root / "CLAUDE.md"),
         temp_files=temp_files(root),
+        formatter_paths=tuple(
+            path for path in ("script/fmt", "script/fmt.d") if (root / path).exists()
+        ),
+        formatter_notice_printed="script/fmt installed" in ran.output,
     )
 
 
 def test_a_fresh_install_writes_the_release_and_stamps_it(tmp_path):
     got = install_and_observe(tmp_path / "repo", a.repo())
+
+    assert got == installed()
+
+
+def test_a_fresh_install_succeeds_in_a_repo_whose_tool_versions_names_no_uv(tmp_path):
+    got = install_and_observe(
+        tmp_path / "repo", a.repo().with_tool_versions("python 3.12.0\n")
+    )
 
     assert got == installed()
 

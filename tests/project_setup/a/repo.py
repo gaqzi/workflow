@@ -252,6 +252,22 @@ class RepoBuilder:
         self._steps.append(lambda root: _commit_everything(root, "everything"))
         return self
 
+    def with_formatter_release_installed(self):
+        """Installed by the installer at the newest release that ships script/fmt, areas api and web."""
+
+        def install(root):
+            # installer.py imports project_setup.a at load, so a top-level import here is circular
+            from project_setup.installer import install_formatter_release
+
+            installed = install_formatter_release(root)
+            if installed.exit_code != 0:
+                raise RuntimeError(
+                    f"install exited {installed.exit_code}: {installed.output}"
+                )
+
+        self._steps.append(install)
+        return self
+
     def with_stamped_release(self, name):
         """After the install, the stamp names another release."""
 

@@ -42,8 +42,7 @@ Non-goals:
   `tests/project_setup/test_install_*_blackbox.py`; a model editing
   those files could not be.
 - Shipped versus repo-owned. Shipped text is identical in every repo:
-  `script/context`, `script/decisions`, the markdown formatter
-  `script/fmt` and `script/fmt.d/markdown`, and the bodies of two marked
+  `script/context`, `script/decisions` and the bodies of two marked
   blocks (`.beads/PRIME.md`, `CLAUDE.md`). They are copied into the
   repo, not called from the plugin, so a collaborator or CI without the
   plugin can run them and a repo stamped on an older release keeps that
@@ -58,33 +57,44 @@ Non-goals:
   stamp is the one place a release is named. A missing marker pair on a
   stamped repo is a mismatch.
 - Stamp. `.beads/workflow-project-setup.json` holds the release and the
-  hash of each shipped thing (the six: the four scripts and the two
-  blocks), written by the installer only. On a stamped repo the
-  installer hashes only the four it manages (script/context,
-  script/decisions and the two blocks) and refuses on any mismatch,
-  naming each, plus each formatter file (`script/fmt`,
-  `script/fmt.d/markdown`) the stamp lists, so a hand edit is never lost
-  to an update. Its release and files mean "the repo's files come from
-  this release" and move only at the upgrade's last write, which also
-  removes `migrated`. After each migration that completes, the upgrade
-  writes only an optional `migrated`, the last release whose migration
-  completed, so a failed run names the files' release and the migrations
-  done, and a retry runs only the migrations after `migrated`. A stamp
-  is already at a release only when it names it and has no `migrated`.
-- Formatter precondition. A fresh install of a release that holds
-  `files/script/fmt` needs a `.tool-versions` line whose first field is
-  `uv`, since `script/fmt.d/markdown` runs a pinned mdformat through
-  `uvx`, so the repo needs no pyproject. The formatter's transitive
-  dependencies are frozen with `uvx --exclude-newer`, and that date
-  moves with the pin. The check is the last one before the first write,
-  after every other refusal and the beads, hooks and backup plans, so a
-  repo without uv is left untouched. The last output line tells the
-  maintainer to call `script/fmt` from `script/test`. An upgrade
-  rewrites the formatter files its stamp lists, with the other scripts
-  and under the same backup and restore, and the new stamp lists them
-  with the new release's hashes. It never installs a formatter into a
-  stamp that lists none: a stamp lists a formatter key only when the
-  stamp it replaces did.
+  hash of each shipped thing (the two scripts and the two blocks),
+  written by the installer only. On a stamped repo the installer hashes
+  those four and refuses on any mismatch, naming each, plus, when the
+  release it installs ships a formatter, each formatter file
+  (`script/fmt`, `script/fmt.d/markdown`) the stamp lists, so a hand
+  edit is never lost to an update. Its release and files mean "the
+  repo's files come from this release" and move only at the upgrade's
+  last write, which also removes `migrated`. After each migration that
+  completes, the upgrade writes only an optional `migrated`, the last
+  release whose migration completed, so a failed run names the files'
+  release and the migrations done, and a retry runs only the migrations
+  after `migrated`. A stamp is already at a release only when it names
+  it and has no `migrated`.
+- No formatter (wf-frsw). Only releases before f7f790f8 ship
+  `script/fmt` and `script/fmt.d/markdown`; `install --release <name>`
+  still installs one of them. An update to a release without them leaves
+  both files as they are, edited or removed ones included, and drops
+  them from the stamp, so they are the repo's from then on; its note
+  says that no action is needed and that bjornstack's shared
+  `script/fmt` can replace them. Evidence: the owner, "there's a whole
+  setup that rightfully belongs with bjornstack for making it easier to
+  setup these kinds of checks"; shipped from both places, updating one
+  undoes the other.
+- Formatter precondition, for the releases that ship one. A fresh
+  install of a release that holds `files/script/fmt` needs a
+  `.tool-versions` line whose first field is `uv`, since
+  `script/fmt.d/markdown` runs a pinned mdformat through `uvx`, so the
+  repo needs no pyproject. The formatter's transitive dependencies are
+  frozen with `uvx --exclude-newer`, and that date moves with the pin.
+  The check is the last one before the first write, after every other
+  refusal and the beads, hooks and backup plans, so a repo without uv is
+  left untouched. The last output line tells the maintainer to call
+  `script/fmt` from `script/test`. An upgrade to such a release rewrites
+  the formatter files its stamp lists, with the other scripts and under
+  the same backup and restore, and the new stamp lists them with the new
+  release's hashes. It never installs a formatter into a stamp that
+  lists none: a stamp lists a formatter key only when the stamp it
+  replaces did.
 - Releases. A release is the sha256 of its shipped files; there is no
   version number. Each carries a note and an optional migrate for data
   the installer does not own. A release with a migrate or a manual step
@@ -325,31 +335,32 @@ Non-goals:
   the user said "no need to file" and "why do we need a bead to record
   this change" 19 times in a month. "File beads for anything left" made
   agents file one-offs.
-- Flake guard (wf-u70i, wf-uy43). The shipped `script/context`,
-  `script/decisions`, `script/fmt` and `script/fmt.d/markdown` each
-  carry their own copy of a guard, so a script run outside the project's
-  nix dev shell does not run with the wrong tools. The root is found
-  from the script's own path, never the cwd. In order: no `flake.nix` at
-  the root, run as before; no single marker, refuse with exit 1;
-  `FLAKE_DEV_SHELL` equal to the marker, run; no `nix` on PATH, refuse
-  with exit 1; `FLAKE_GUARD_RERUN` already set, refuse with exit 1,
-  saying `nix develop` entered a shell whose `FLAKE_DEV_SHELL` is not
-  the marker's value; else set `FLAKE_GUARD_RERUN=1` and
-  `exec nix develop` of the same script with its arguments, replacing
-  the process. Why the sentinel: a marker line can pass the parse
-  without being set by the default dev shell (another dev shell, a block
-  comment, a `''` string), and then the re-run shell lacks the value and
-  re-runs again forever, silently, evaluating the flake each pass. One
-  re-run is allowed, and a second entry is refused. The marker is a
-  line, after optional spaces or tabs, `FLAKE_DEV_SHELL = "<name>";`
-  with a non-empty name and trailing text allowed; the same value on two
-  lines is one marker, only differing values are refused, and none is no
-  single marker. `script/install`'s flake check (wf-uy43.2, below) reads
-  markers the same way. Evidence: the owner ruled "agree, record" on the
-  question of whether equal lines count as one marker. The shell scripts
-  use only builtins, since no tool is on hand before the shell; the
-  Python ones use the standard library, and `flake_guard_decision` is a
-  pure function so unit tests can follow it.
+- Flake guard (wf-u70i, wf-uy43). The shipped `script/context` and
+  `script/decisions`, and the `script/fmt` and `script/fmt.d/markdown`
+  of the releases that ship them, each carry their own copy of a guard,
+  so a script run outside the project's nix dev shell does not run with
+  the wrong tools. The root is found from the script's own path, never
+  the cwd. In order: no `flake.nix` at the root, run as before; no
+  single marker, refuse with exit 1; `FLAKE_DEV_SHELL` equal to the
+  marker, run; no `nix` on PATH, refuse with exit 1; `FLAKE_GUARD_RERUN`
+  already set, refuse with exit 1, saying `nix develop` entered a shell
+  whose `FLAKE_DEV_SHELL` is not the marker's value; else set
+  `FLAKE_GUARD_RERUN=1` and `exec nix develop` of the same script with
+  its arguments, replacing the process. Why the sentinel: a marker line
+  can pass the parse without being set by the default dev shell (another
+  dev shell, a block comment, a `''` string), and then the re-run shell
+  lacks the value and re-runs again forever, silently, evaluating the
+  flake each pass. One re-run is allowed, and a second entry is refused.
+  The marker is a line, after optional spaces or tabs,
+  `FLAKE_DEV_SHELL = "<name>";` with a non-empty name and trailing text
+  allowed; the same value on two lines is one marker, only differing
+  values are refused, and none is no single marker. `script/install`'s
+  flake check (wf-uy43.2, below) reads markers the same way. Evidence:
+  the owner ruled "agree, record" on the question of whether equal lines
+  count as one marker. The shell scripts use only builtins, since no
+  tool is on hand before the shell; the Python ones use the standard
+  library, and `flake_guard_decision` is a pure function so unit tests
+  can follow it.
 - Install refuses a flake without the marker (wf-uy43.2).
   `script/install` reads `flake.nix` at the repo root with the same
   marker definition and, when it sets no single `FLAKE_DEV_SHELL`, exits

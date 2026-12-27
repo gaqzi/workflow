@@ -34,9 +34,13 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.installer import API_AND_WEB_AREAS, run_install
+from project_setup.installer import (
+    API_AND_WEB_AREAS,
+    install_formatter_release,
+    run_install,
+)
 from project_setup.readback import refusal_keys, tree_drift, tree_snapshot
-from project_setup.scripts import FORMATTER_RELEASE, formatter_release_dir
+from project_setup.scripts import formatter_release_dir
 from project_setup.shims import bd_calls_path, fake_bd_env, shared_home
 
 RELEASE = formatter_release_dir()
@@ -140,18 +144,6 @@ def stamp_hashes(root):
         return ()
     files = json.loads(path.read_text())["files"]
     return (files.get(FMT), files.get(MARKDOWN))
-
-
-def install_formatter_release(root, *args, env=None):
-    return run_install(
-        root,
-        "--areas",
-        API_AND_WEB_AREAS,
-        "--release",
-        FORMATTER_RELEASE,
-        *args,
-        env=env,
-    )
 
 
 def observe(root):
