@@ -23,7 +23,6 @@ import pytest
 from project_setup.scripts import (
     REPO_ROOT,
     SKILL_DIR,
-    formatter_release_dir,
     release_dir,
 )
 
@@ -74,8 +73,8 @@ def release_manifest():
     return json.loads((release_dir() / "release.json").read_text())
 
 
-def read_from_release(path, release=None):
-    file = (release or release_dir()) / path
+def read_from_release(path):
+    file = release_dir() / path
     return file.read_bytes() if file.is_file() else None
 
 
@@ -199,21 +198,9 @@ def test_the_current_release_ships_its_files_in_this_order():
     assert got == KEYS
 
 
-@pytest.mark.parametrize(
-    ("release", "name"),
-    [
-        pytest.param(release_dir(), "script/context", id="script/context"),
-        pytest.param(release_dir(), "script/decisions", id="script/decisions"),
-        pytest.param(formatter_release_dir(), "script/fmt", id="script/fmt"),
-        pytest.param(
-            formatter_release_dir(),
-            "script/fmt.d/markdown",
-            id="script/fmt.d/markdown",
-        ),
-    ],
-)
-def test_the_release_ships_the_repos_script_byte_for_byte(release, name):
-    got = read_from_release(f"files/{name}", release)
+@pytest.mark.parametrize("name", ["script/context", "script/decisions"])
+def test_the_release_ships_the_repos_script_byte_for_byte(name):
+    got = read_from_release(f"files/{name}")
 
     assert got == (REPO_ROOT / name).read_bytes()
 

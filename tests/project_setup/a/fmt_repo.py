@@ -1,12 +1,16 @@
-"""A repo as script/test and script/fmt see it: the real scripts and pyproject.toml plus the files under test.
+"""A repo as script/test and a formatter see it: real scripts and pyproject.toml plus the files under test.
+
+By default it holds this repo's script/test and script/fmt.d/python.
+`with_release_fmt` puts the formatter release's script/fmt in place of this
+repo's formatters, and `with_release_markdown` adds the release's
+script/fmt.d/markdown to it. `with_stand_in_fmt` puts in a script/fmt that
+only records its call, arguments and CI, and exits as told.
 
 The stub is a `uv` first on PATH, the third-party boundary: `uv run
 --frozen ruff ...` execs the session's real ruff, and `uv run --frozen
 pytest ...` succeeds. `with_recorded_pytest` swaps in a pytest arm that
-records its args and exits 1 or 0 on the slow run instead, and answers
-`pytest --markers` with the markers it is given. `with_stand_in_fmt` replaces
-script/fmt and script/fmt.d/ by a script/fmt that only records its call and CI
-in the same log, and exits as told.
+records its args in the stand-in's log and exits 1 or 0 on the slow run
+instead, and answers `pytest --markers` with the markers it is given.
 """
 
 import os
@@ -15,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from project_setup.scripts import REPO_ROOT
+from project_setup.scripts import REPO_ROOT, formatter_release_dir
 
 EXAMPLE = "tests/project_setup/test_example.py"
 DECISIONS = "script/decisions"
@@ -39,7 +43,6 @@ CLEAN = {
 }
 
 RUFF = Path(sys.executable).parent / "ruff"
-MDFORMAT = Path(sys.executable).parent / "mdformat"
 # every fake formatter appends `<name> <args>` here, next to the repo, not in it
 FMT_CALLS = "fmt-calls"
 # What script/test ran, one line each, in order: the stand-in script/fmt and
@@ -65,16 +68,12 @@ tool=$1
 shift
 case "$tool" in
 ruff) exec "{RUFF}" "$@" ;;
-mdformat) exec "{MDFORMAT}" "$@" ;;
 {pytest_arm}
 esac
 exit 99
 """
 
 
-# The scripts are copied when they exist, so a missing script/fmt shows up as
-# missing behaviour (script/test never calls it) and not as a harness error.
-SCRIPTS = ("test", "fmt")
 FMT_D = "script/fmt.d"
 # the text a file held at the commit before an unstaged change
 BEFORE = "old\n"
@@ -105,7 +104,8 @@ class FmtRepoBuilder:
         self._fake_uv = fake_uv()
         self._state = {path: "untracked" for path in CLEAN}
         self._deleted = {}
-        self._real_formatters = True
+        self._release_fmt = False
+        self._release_markdown = False
         self._fakes = {}
         self._links = {}
         self._stand_in_fmt_exit = None
@@ -145,9 +145,15 @@ class FmtRepoBuilder:
         self._deleted[path] = BEFORE
         return self
 
-    def without_real_formatters(self):
-        self._real_formatters = False
+    def with_release_fmt(self):
+        """The formatter release's script/fmt, with no formatter of this repo."""
+        self._release_fmt = True
         return self
+
+    def with_release_markdown(self):
+        """The release's script/fmt and its script/fmt.d/markdown."""
+        self._release_markdown = True
+        return self.with_release_fmt()
 
     def with_fake_formatter(self, name, types, *, exits=0):
         self._fakes[name] = (types, exits)
@@ -176,21 +182,19 @@ class FmtRepoBuilder:
     def build(self, root):
         """Writes the repo and the fake uv; returns the PATH directory that holds the fake."""
         (root / "script").mkdir(parents=True)
-        stand_in = self._stand_in_fmt_exit is not None
-        for name in ("test",) if stand_in else SCRIPTS:
-            source = REPO_ROOT / "script" / name
-            if source.exists():
-                (root / "script" / name).write_bytes(source.read_bytes())
-        if stand_in:
-            (root / "script" / "fmt").write_text(stand_in_fmt(self._stand_in_fmt_exit))
+        self._copy(REPO_ROOT / "script" / "test", root / "script" / "test")
         (root / "pyproject.toml").write_bytes(
             (REPO_ROOT / "pyproject.toml").read_bytes()
         )
-        if not stand_in and self._real_formatters and (REPO_ROOT / FMT_D).is_dir():
-            (root / FMT_D).mkdir(parents=True)
-            for source in sorted((REPO_ROOT / FMT_D).iterdir()):
-                (root / FMT_D / source.name).write_bytes(source.read_bytes())
-                (root / FMT_D / source.name).chmod(source.stat().st_mode)
+        if self._stand_in_fmt_exit is not None:
+            (root / "script" / "fmt").write_text(stand_in_fmt(self._stand_in_fmt_exit))
+        elif self._release_fmt:
+            release = formatter_release_dir() / "files" / "script"
+            self._copy(release / "fmt", root / "script" / "fmt")
+            if self._release_markdown:
+                self._copy(release / "fmt.d" / "markdown", root / FMT_D / "markdown")
+        else:
+            self._copy(REPO_ROOT / FMT_D / "python", root / FMT_D / "python")
         calls = root.parent / FMT_CALLS
         for name, (types, exits) in self._fakes.items():
             (root / FMT_D).mkdir(parents=True, exist_ok=True)
@@ -202,6 +206,11 @@ class FmtRepoBuilder:
         (fake_bin / "uv").write_text(self._fake_uv)
         (fake_bin / "uv").chmod(stat.S_IRWXU)
         return fake_bin
+
+    def _copy(self, source, target):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source.read_bytes())
+        target.chmod(source.stat().st_mode | stat.S_IXUSR)
 
     def _write(self, root, path, text):
         (root / path).parent.mkdir(parents=True, exist_ok=True)

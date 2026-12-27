@@ -2,8 +2,9 @@
   description = "skills-private development shell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  inputs.bjornstack.url = "github:gaqzi/bjornstack";
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, bjornstack }:
     let
       systems = [ "x86_64-linux" "aarch64-darwin" ];
       forEachSystem = nixpkgs.lib.genAttrs systems;
@@ -33,6 +34,7 @@
               pkgs.gnugrep
               pkgs.findutils
               pkgs.diffutils
+              bjornstack.packages.${system}.default
             ];
             # script/bootstrap re-runs itself through nix develop until it sees
             # this; without it, bootstrap never stops.

@@ -1,12 +1,15 @@
-"""script/fmt's dispatch to script/fmt.d/* and its markdown formatter, black-box.
+"""The release's script/fmt dispatch and markdown formatter, black-box.
 
-Real script/fmt in a real git repo with a stubbed uv. The dispatcher cases
+The formatter release's script/fmt in a real git repo. The dispatcher cases
 use fake formatters that answer `file-types` and record their argv, so what
 each formatter was given is read from that record. The markdown cases use
-the real script/fmt.d/markdown with the real mdformat. The file is small
-because the rules are /bin/sh glue over git and mdformat: the happy path is
-the first dispatch case, the worst blast radius (a formatter fails) is
-its own case, and the rest are rows of the match and selection tables.
+the release's script/fmt.d/markdown with the real uvx and mdformat (network
+on first use), so every case is slow. Only what no other release test proves
+is here: see test_release_fmt_fake_uvx_blackbox.py and
+contract/test_release_fmt_real_uvx.py. The file is small because the rules
+are /bin/sh glue over git and mdformat: the happy path is the first dispatch
+case, the worst blast radius (a formatter fails) is its own case, and the
+rest are rows of the match and selection tables.
 """
 
 import os
@@ -52,11 +55,11 @@ def env_for(fake_bin, *, ci):
     return env
 
 
-def run(builder, tmp_path, *args, ci=False, script="fmt"):
+def run(builder, tmp_path, *args, ci=False):
     root = tmp_path / "repo"
     fake_bin = builder.build(root)
     done = subprocess.run(
-        ["sh", f"script/{script}", *args],
+        ["sh", "script/fmt", *args],
         cwd=root,
         env=env_for(fake_bin, ci=ci),
         stdin=subprocess.DEVNULL,
@@ -85,7 +88,7 @@ def dispatch(builder, tmp_path, *args, ci=False):
 
 
 def fakes():
-    return a.fmt_repo().bare().without_real_formatters()
+    return a.fmt_repo().bare().with_release_fmt()
 
 
 def test_each_formatter_is_given_the_files_it_supports_in_name_order(tmp_path):
@@ -106,7 +109,6 @@ def test_each_formatter_is_given_the_files_it_supports_in_name_order(tmp_path):
 @pytest.mark.parametrize(
     ("types", "path", "given"),
     [
-        pytest.param(MD, "a.md", True, id="a name ending in .md"),
         pytest.param(MD, "a.MD", True, id="a name ending in .MD"),
         pytest.param(MD, "a.Md", False, id="a different case does not match"),
         pytest.param(MD, "amd", False, id="a name with no dot does not match"),
@@ -147,26 +149,6 @@ def test_by_default_only_staged_unstaged_and_untracked_files_are_given(tmp_path)
     assert got == Dispatch(0, (Call("markdown", "fmt", ("c.md", "d.md", "e.md")),))
 
 
-@pytest.mark.parametrize(
-    ("args", "ci", "mode"),
-    [
-        pytest.param(("--all",), False, "fmt", id="--all formats every tracked file"),
-        pytest.param((), True, "fmt --check", id="CI checks every tracked file"),
-    ],
-)
-def test_every_tracked_file_is_given_under_all_or_ci(tmp_path, args, ci, mode):
-    builder = (
-        fakes()
-        .with_fake_formatter("markdown", MD)
-        .with_tracked("a.md", "# A\n")
-        .with_tracked("b.md", "# B\n")
-    )
-
-    got = dispatch(builder, tmp_path, *args, ci=ci)
-
-    assert got == Dispatch(0, (Call("markdown", mode, ("a.md", "b.md")),))
-
-
 def test_a_formatter_with_no_matching_file_is_not_run(tmp_path):
     builder = fakes().with_fake_formatter("markdown", MD).with_file("b.py", "x = 1\n")
 
@@ -203,8 +185,8 @@ def test_a_failing_formatter_does_not_stop_the_others_and_fails_the_run(tmp_path
     )
 
 
-def markdown(builder, tmp_path, *args, ci=False, script="fmt"):
-    root, done = run(builder, tmp_path, *args, ci=ci, script=script)
+def markdown(builder, tmp_path, *args, ci=False):
+    root, done = run(builder, tmp_path, *args, ci=ci)
     return Markdown(
         exit_code=done.returncode,
         files={path: (root / path).read_text() for path in builder.files()},
@@ -215,7 +197,7 @@ def markdown(builder, tmp_path, *args, ci=False, script="fmt"):
 
 
 def md_repo():
-    return a.fmt_repo().bare()
+    return a.fmt_repo().bare().with_release_markdown()
 
 
 PROSE = (
@@ -228,28 +210,12 @@ WRAPPED = (
 )
 
 
-def test_markdown_is_wrapped_at_72_without_changing_its_words(tmp_path):
-    got = markdown(md_repo().with_file("a.md", f"# T\n\n{PROSE}\n"), tmp_path)
-
-    assert got == Markdown(0, {"a.md": f"# T\n\n{WRAPPED}"}, "")
-
-
 def test_backticked_identifiers_gain_no_backslash(tmp_path):
     text = "# T\n\nUse `GIT_` and `agents/*.md` here.\n"
 
     got = markdown(md_repo().with_file("a.md", text), tmp_path)
 
     assert got == Markdown(0, {"a.md": text}, "")
-
-
-def test_ci_fails_an_unformatted_markdown_file_and_leaves_it_alone(tmp_path):
-    builder = a.fmt_repo().with_tracked("a.md", "#  T\n")
-
-    got = markdown(builder, tmp_path, ci=True, script="test")
-
-    assert got.exit_code == 1
-    assert got.files["a.md"] == "#  T\n"
-    assert 'File "a.md" is not formatted.' in got.errors
 
 
 FENCE_LINE = "word " * 17 + "end"
@@ -319,18 +285,6 @@ def test_the_markdown_formatter_drops_decisions_and_eval_fixtures_it_is_given(
         0,
         {"docs/decisions.md": "#  D\n", fixture: "#  E\n", "b.md": "# B\n"},
     )
-
-
-@pytest.mark.parametrize(
-    ("name", "types"),
-    [
-        pytest.param("markdown", "md markdown MD\n", id="markdown"),
-    ],
-)
-def test_the_real_formatters_answer_their_file_types(tmp_path, name, types):
-    _, done = formatter(md_repo(), tmp_path, name, "file-types")
-
-    assert (done.returncode, done.stdout) == (0, types)
 
 
 OPEN = "<!-- workflow:project-setup -->"
