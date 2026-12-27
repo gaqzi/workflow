@@ -364,9 +364,12 @@ def test_a_rules_file_replaced_between_open_and_stat_is_read_from_the_handle_it_
         os.replace(tmp_path / "other.md", tmp_path / ".claude" / "rules" / "testing.md")
         return real_fstat(fd)
 
-    monkeypatch.setattr(os, "fstat", fstat_after_a_swap)
+    # undone right after the read: pytest's output capture calls os.fstat too
+    with monkeypatch.context() as during_the_read:
+        during_the_read.setattr(os, "fstat", fstat_after_a_swap)
+        text = context.read_rules_file("testing")
 
-    assert context.read_rules_file("testing") == "old"
+    assert text == "old"
 
 
 def test_a_rules_file_replaced_after_a_stat_of_its_path_is_not_read_through_the_path(
