@@ -4,8 +4,9 @@ The guard is a few lines of glue at the top of script/context,
 script/decisions, script/fmt and script/fmt.d/markdown that re-runs the
 script through nix develop unless FLAKE_DEV_SHELL equals the value the
 project's flake.nix sets. It is tested here as the shell sees it: the
-scripts of the current release, copied into a temporary project, run as a
-process with a fake nix as the only tool on PATH (as
+current release's script/context and script/decisions and the formatter
+release's script/fmt and script/fmt.d/markdown, copied into a temporary
+project, run as a process with a fake nix as the only tool on PATH (as
 tests/test_flake_guard_blackbox.py does for this repo's own scripts). The
 fake logs its working directory and arguments, one line per call, and
 exits 0; one test swaps in a fake that enters a shell without
@@ -22,7 +23,7 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from project_setup.scripts import release_dir
+from project_setup.scripts import formatter_release_dir, release_dir
 
 CONTEXT = "script/context"
 DECISIONS = "script/decisions"
@@ -78,11 +79,12 @@ def launch(
     cwd="",
     enters_unmarked_shell=False,
 ):
-    """Run the release's copy of `script` in a temp project; PATH holds only the fake nix and dirname."""
+    """Run a release's copy of `script` in a temp project; PATH holds only the fake nix and dirname."""
     root = (tmp_path / "repo").resolve()
     for name in (CONTEXT, DECISIONS, FMT, MARKDOWN):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(release_dir() / "files" / name, root / name)
+        release = formatter_release_dir() if name in SHELL_SCRIPTS else release_dir()
+        shutil.copy2(release / "files" / name, root / name)
     (root / "docs").mkdir(exist_ok=True)
     if flake is not None:
         (root / "flake.nix").write_text(flake)

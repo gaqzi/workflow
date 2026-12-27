@@ -1,6 +1,6 @@
 """The release's script/fmt and markdown formatter, given a fake uvx, black-box.
 
-Real shell scripts from the current release in a real git repo; the only
+Real shell scripts from the formatter release in a real git repo; the only
 stub is a `uvx` first on PATH that records its argv and exits 0, the
 third-party boundary. What uvx was asked to run is read from that record.
 The file is small because the rule is shell glue: the happy path is the
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import pytest
 
 from project_setup import a
-from project_setup.scripts import release_dir
+from project_setup.scripts import formatter_release_dir
 
 OPEN = "<!-- workflow:project-setup -->"
 CLOSE = "<!-- /workflow:project-setup -->"
@@ -92,7 +92,7 @@ def test_a_file_with_a_managed_block_is_formatted_as_a_copy_and_comes_back_as_it
 
 
 def test_the_releases_markdown_formatter_claims_md_markdown_and_MD_files():
-    markdown = release_dir() / "files" / "script" / "fmt.d" / "markdown"
+    markdown = formatter_release_dir() / "files" / "script" / "fmt.d" / "markdown"
 
     done = subprocess.run(
         ["sh", str(markdown), "file-types"],

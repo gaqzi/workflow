@@ -20,7 +20,12 @@ from pathlib import PurePosixPath
 
 import pytest
 
-from project_setup.scripts import REPO_ROOT, SKILL_DIR, release_dir
+from project_setup.scripts import (
+    REPO_ROOT,
+    SKILL_DIR,
+    formatter_release_dir,
+    release_dir,
+)
 
 EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 ONE_TWO_SHA = "25b6746d5172ed6352966a013d93ac846e1110d5a25e8f183b5931f4688842a1"
@@ -65,8 +70,8 @@ def release_manifest():
     return json.loads((release_dir() / "release.json").read_text())
 
 
-def read_from_release(path):
-    file = release_dir() / path
+def read_from_release(path, release=None):
+    file = (release or release_dir()) / path
     return file.read_bytes() if file.is_file() else None
 
 
@@ -183,11 +188,20 @@ def test_the_current_release_ships_its_files_in_this_order():
 
 
 @pytest.mark.parametrize(
-    "name",
-    ["script/context", "script/decisions", "script/fmt", "script/fmt.d/markdown"],
+    ("release", "name"),
+    [
+        pytest.param(release_dir(), "script/context", id="script/context"),
+        pytest.param(release_dir(), "script/decisions", id="script/decisions"),
+        pytest.param(formatter_release_dir(), "script/fmt", id="script/fmt"),
+        pytest.param(
+            formatter_release_dir(),
+            "script/fmt.d/markdown",
+            id="script/fmt.d/markdown",
+        ),
+    ],
 )
-def test_the_release_ships_the_repos_script_byte_for_byte(name):
-    got = read_from_release(f"files/{name}")
+def test_the_release_ships_the_repos_script_byte_for_byte(release, name):
+    got = read_from_release(f"files/{name}", release)
 
     assert got == (REPO_ROOT / name).read_bytes()
 

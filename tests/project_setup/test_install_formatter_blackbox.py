@@ -6,8 +6,8 @@ installer never runs the formatter, so no uvx and no fake of one is needed;
 a run of the installed script/fmt is tested with the release itself.
 
 A fresh bd init repo (which a.repo() gives a `.tool-versions` of `uv 0.11.20`)
-is installed against the real shipped release and read back as one Formatted
-state. The first test is the default: both scripts installed, executable and
+is installed with --release naming the newest shipped release that ships the
+formatter, and read back as one Formatted state. The first test is the default: both scripts installed, executable and
 byte-identical to the release's, the stamp listing both with the manifest
 hashes, and the last output line. The refusals are one table over the start
 state, since each is the same rule (check before the first write) on a
@@ -34,12 +34,12 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.installer import API_AND_WEB_AREAS, install_with_areas, run_install
+from project_setup.installer import API_AND_WEB_AREAS, run_install
 from project_setup.readback import refusal_keys, tree_drift, tree_snapshot
-from project_setup.scripts import release_dir
+from project_setup.scripts import FORMATTER_RELEASE, formatter_release_dir
 from project_setup.shims import bd_calls_path, fake_bd_env, shared_home
 
-RELEASE = release_dir()
+RELEASE = formatter_release_dir()
 MANIFEST = json.loads((RELEASE / "release.json").read_text())["files"]
 FMT, MARKDOWN = "script/fmt", "script/fmt.d/markdown"
 SHIPPED_FMT = (RELEASE / "files" / "script" / "fmt").read_bytes()
@@ -142,10 +142,22 @@ def stamp_hashes(root):
     return (files.get(FMT), files.get(MARKDOWN))
 
 
+def install_formatter_release(root, *args, env=None):
+    return run_install(
+        root,
+        "--areas",
+        API_AND_WEB_AREAS,
+        "--release",
+        FORMATTER_RELEASE,
+        *args,
+        env=env,
+    )
+
+
 def observe(root):
     before = tree_snapshot(root)
 
-    ran = install_with_areas(root)
+    ran = install_formatter_release(root)
 
     lines = ran.output.splitlines()
     return Formatted(
@@ -350,7 +362,7 @@ def test_a_repo_stamped_before_script_fmt_shipped_is_restamped_without_the_forma
     assert older.exit_code == 0, older.output
     before = tree_snapshot(root)
 
-    ran = run_install(root, "--areas", API_AND_WEB_AREAS)
+    ran = install_formatter_release(root)
 
     stamp = json.loads((root / ".beads" / "workflow-project-setup.json").read_text())
     assert Upgraded(
@@ -427,7 +439,7 @@ def test_a_missing_uv_on_the_beads_path_is_refused_after_the_plans_and_before_an
     env = {**fake_bd_env(tmp_path, shared_home(tmp_path)), **NO_GLOBAL_GIT_CONFIG}
     before = tree_snapshot(root)
 
-    ran = run_install(root, "--areas", API_AND_WEB_AREAS, "--prefix", "sh", env=env)
+    ran = install_formatter_release(root, "--prefix", "sh", env=env)
 
     calls = bd_calls_path(tmp_path)
     assert NoUvOnTheBeadsPath(

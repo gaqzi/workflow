@@ -14,6 +14,14 @@ def release_dir():
     return SKILL_DIR / "releases" / current
 
 
+# the newest release that ships script/fmt and script/fmt.d/markdown
+FORMATTER_RELEASE = "c54af8c0de422842484779dfa376b2c0067399e05570e0ea29eb327491049666"
+
+
+def formatter_release_dir():
+    return SKILL_DIR / "releases" / FORMATTER_RELEASE
+
+
 def script_path(name):
     return release_dir() / "files" / "script" / name
 

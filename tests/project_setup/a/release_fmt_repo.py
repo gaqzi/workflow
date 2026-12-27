@@ -1,4 +1,4 @@
-"""A git repo holding the current release's script/fmt and script/fmt.d/markdown, as an install leaves them.
+"""A git repo holding the formatter release's script/fmt and script/fmt.d/markdown, as an install leaves them.
 
 Files are copied from the release's files/ directory when they exist, so a
 release that lacks them shows up as missing behaviour, not as a harness
@@ -11,7 +11,7 @@ import os
 import stat
 import subprocess
 
-from project_setup.scripts import release_dir
+from project_setup.scripts import formatter_release_dir
 
 UVX_CALLS = "uvx-calls"
 PINNED = (
@@ -35,7 +35,7 @@ class ReleaseFmtRepoBuilder:
         return self
 
     def build(self):
-        files = release_dir() / "files" / "script"
+        files = formatter_release_dir() / "files" / "script"
         for source, target in (
             (files / "fmt", "script/fmt"),
             (files / "fmt.d" / "markdown", "script/fmt.d/markdown"),
