@@ -1,11 +1,12 @@
 """A repo as script/test and script/fmt see it: the real scripts and pyproject.toml plus the files under test.
 
-The only stub is a `uv` first on PATH, the third-party boundary: `uv run
+The stub is a `uv` first on PATH, the third-party boundary: `uv run
 --frozen ruff ...` execs the session's real ruff, and `uv run --frozen
-pytest ...` records the content of tests/project_setup/test_example.py as the
-suite would find it, then succeeds. `with_recorded_pytest` swaps in a pytest
-arm that records its args and exits 1 or 0 on the slow run instead, and
-answers `pytest --markers` with the markers it is given.
+pytest ...` succeeds. `with_recorded_pytest` swaps in a pytest arm that
+records its args and exits 1 or 0 on the slow run instead, and answers
+`pytest --markers` with the markers it is given. `with_stand_in_fmt` replaces
+script/fmt and script/fmt.d/ by a script/fmt that only records its call and CI
+in the same log, and exits as told.
 """
 
 import os
@@ -19,7 +20,6 @@ from project_setup.scripts import REPO_ROOT
 EXAMPLE = "tests/project_setup/test_example.py"
 DECISIONS = "script/decisions"
 CONTEXT = "script/context"
-SUITE_SAW = ".suite-saw"
 
 # the files ruff must leave alone, each one unformatted and lint-dirty
 IGNORED = {
@@ -42,22 +42,22 @@ RUFF = Path(sys.executable).parent / "ruff"
 MDFORMAT = Path(sys.executable).parent / "mdformat"
 # every fake formatter appends `<name> <args>` here, next to the repo, not in it
 FMT_CALLS = "fmt-calls"
-SUITE_PYTEST = f"pytest) cat {EXAMPLE} > {SUITE_SAW}; exit 0 ;;"
-# Records every pytest invocation's args, one line each; exits `slow_exit` on
+# What script/test ran, one line each, in order: the stand-in script/fmt and
+# every pytest invocation's args. The recording pytest exits `slow_exit` on
 # the slow run; prints one `@pytest.mark.<name>:` line per marker for --markers.
-PYTEST_CALLS = ".pytest-calls"
+SCRIPT_TEST_RUNS = ".script-test-runs"
 
 
 def recording_pytest(slow_exit, markers):
     listing = "".join(f"@pytest.mark.{name}: registered\\n" for name in markers)
     return (
-        f'pytest) echo "$*" >> {PYTEST_CALLS}; '
+        f'pytest) echo "$*" >> {SCRIPT_TEST_RUNS}; '
         f'case " $* " in *" --markers "*) printf "{listing}"; exit 0 ;; esac; '
         f'case " $* " in *" -m slow "*) exit {slow_exit} ;; esac; exit 0 ;;'
     )
 
 
-def fake_uv(pytest_arm=SUITE_PYTEST):
+def fake_uv(pytest_arm="pytest) exit 0 ;;"):
     return f"""#!/bin/sh
 [ "$1" = run ] && shift
 [ "$1" = --frozen ] && shift
@@ -88,6 +88,17 @@ exit {exit_code}
 """
 
 
+def stand_in_fmt(exit_code):
+    """Records `script/fmt CI=<value>`, with `<unset>` when CI is not set.
+
+    Any arguments are recorded before `CI=`, as `script/fmt --all CI=<value>`.
+    """
+    return f"""#!/bin/sh
+echo "script/fmt${{*:+ $*}} CI=${{CI-<unset>}}" >> {SCRIPT_TEST_RUNS}
+exit {exit_code}
+"""
+
+
 class FmtRepoBuilder:
     def __init__(self):
         self._files = dict(CLEAN)
@@ -97,6 +108,7 @@ class FmtRepoBuilder:
         self._real_formatters = True
         self._fakes = {}
         self._links = {}
+        self._stand_in_fmt_exit = None
 
     def bare(self):
         """Drops the default python files, so only the files a test names exist."""
@@ -152,6 +164,10 @@ class FmtRepoBuilder:
         self._fake_uv = fake_uv(recording_pytest(1 if slow_fails else 0, markers))
         return self
 
+    def with_stand_in_fmt(self, *, exits=0):
+        self._stand_in_fmt_exit = exits
+        return self
+
     def with_ignored_files(self):
         for path, text in IGNORED.items():
             self.with_file(path, text)
@@ -160,14 +176,17 @@ class FmtRepoBuilder:
     def build(self, root):
         """Writes the repo and the fake uv; returns the PATH directory that holds the fake."""
         (root / "script").mkdir(parents=True)
-        for name in SCRIPTS:
+        stand_in = self._stand_in_fmt_exit is not None
+        for name in ("test",) if stand_in else SCRIPTS:
             source = REPO_ROOT / "script" / name
             if source.exists():
                 (root / "script" / name).write_bytes(source.read_bytes())
+        if stand_in:
+            (root / "script" / "fmt").write_text(stand_in_fmt(self._stand_in_fmt_exit))
         (root / "pyproject.toml").write_bytes(
             (REPO_ROOT / "pyproject.toml").read_bytes()
         )
-        if self._real_formatters and (REPO_ROOT / FMT_D).is_dir():
+        if not stand_in and self._real_formatters and (REPO_ROOT / FMT_D).is_dir():
             (root / FMT_D).mkdir(parents=True)
             for source in sorted((REPO_ROOT / FMT_D).iterdir()):
                 (root / FMT_D / source.name).write_bytes(source.read_bytes())

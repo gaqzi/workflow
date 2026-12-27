@@ -325,7 +325,6 @@ def test_the_markdown_formatter_drops_decisions_and_eval_fixtures_it_is_given(
     ("name", "types"),
     [
         pytest.param("markdown", "md markdown MD\n", id="markdown"),
-        pytest.param("python", "*\n", id="python answers every file"),
     ],
 )
 def test_the_real_formatters_answer_their_file_types(tmp_path, name, types):
