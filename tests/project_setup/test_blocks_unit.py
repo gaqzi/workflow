@@ -135,8 +135,8 @@ def prime_section(text, heading):
         ),
         pytest.param(
             "## Where things go",
-            "a bead labelled `triage`",
-            id="routing labels an unsettled idea triage",
+            "An idea the human wants kept, with no settled acceptance: a bead labelled `triage`.",
+            id="routing labels only an idea the human wants kept triage",
         ),
         pytest.param(
             "## Where things go",
@@ -192,6 +192,11 @@ def prime_section(text, heading):
             "## Beads",
             "show the human a proposed entry (key, loads, rules, dirs). After a yes, add it to the file, then file the bead; on a no, ask which existing area fits.",
             id="beads proposes an unknown area and files the bead after the answer",
+        ),
+        pytest.param(
+            "## Beads",
+            '--append-notes "what we learned"',
+            id="beads appends to notes, since bd refuses to overwrite them",
         ),
         pytest.param(
             "## Memories",

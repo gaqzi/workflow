@@ -307,10 +307,14 @@ Non-goals:
   `from __future__ import annotations` would otherwise reach the hook
   and defer the hook's annotations, so an annotation naming an undefined
   name would stop raising NameError.
-- The PRIME block's Where things go section says a bead filed as an idea
-  to explore later, with no settled acceptance, gets the label `triage`.
-  Evidence: wf-7ad; a feedback bead was filed with no acceptance and a
-  session spawned workers on such beads.
+- The PRIME block's Where things go section says a bead filed for an
+  idea the human wants kept, with no settled acceptance, gets the label
+  `triage`. An idea nobody asked to keep and that has cost nothing is
+  not filed (wf-f8qc). Evidence: wf-7ad; a feedback bead was filed with
+  no acceptance and a session spawned workers on such beads.
+- The PRIME block's Beads section shows `--append-notes`, not `--notes`.
+  Evidence: wf-qd4r; bd refuses `--notes` on a bead that already has
+  notes, and docket sessions that used it were refused.
 - The same section says landed work that no run showed working, so only
   the human's use can confirm it, stays open with the label
   `awaiting-use` and a `To try:` note line, until the human says it

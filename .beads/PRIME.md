@@ -13,7 +13,7 @@ If `script/context` finds an unlisted `area:`, tell the human first; don't relab
 - Unfinished work of your bead, or a cost that will come back (a flaky test, a
   rule that misled you): a bead.
 - A one-off: fix it now if quick and in scope, else name it in the handoff.
-- An idea to explore later, with no settled acceptance: a bead labelled `triage`.
+- An idea the human wants kept, with no settled acceptance: a bead labelled `triage`.
 - A bead to postpone: set what brings it back in bd, never only in a note. A date:
   `bd defer <id> --until=<date>`. "Not now": `bd defer <id> --reason "…"`. Another
   bead here, or one you file for another repo, a release or the human's second look
@@ -35,7 +35,7 @@ If `script/context` finds an unlisted `area:`, tell the human first; don't relab
 ```bash
 bd create --title "…" --description "what and why" --type task|feature|bug|chore \
   --parent <epic> --labels area:<area> --acceptance "…"
-bd update <id> --design "how" | --notes "what we learned"
+bd update <id> --design "how" | --append-notes "what we learned"
 bd comments add <id> "what happened, as it happens"
 ```
 An area label names what the work changes or builds on, not every file it reads.
