@@ -366,41 +366,26 @@ Non-goals:
   another repo's bead id (bd 1.4.0 stores it with a warning and counts
   it as resolved, so the bead is ready at once), and a label for the
   human's second look (`bd ready` still lists the bead).
-- Flake guard (wf-u70i, wf-uy43). The shipped `script/context` and
-  `script/decisions`, and the `script/fmt` and `script/fmt.d/markdown`
-  of the releases that ship them, each carry their own copy of a guard,
-  so a script run outside the project's nix dev shell does not run with
-  the wrong tools. The root is found from the script's own path, never
-  the cwd. In order: no `flake.nix` at the root, run as before; no
-  single marker, refuse with exit 1; `FLAKE_DEV_SHELL` equal to the
-  marker, run; no `nix` on PATH, refuse with exit 1; `FLAKE_GUARD_RERUN`
-  already set, refuse with exit 1, saying `nix develop` entered a shell
-  whose `FLAKE_DEV_SHELL` is not the marker's value; else set
-  `FLAKE_GUARD_RERUN=1` and `exec nix develop` of the same script with
-  its arguments, replacing the process. Why the sentinel: a marker line
-  can pass the parse without being set by the default dev shell (another
-  dev shell, a block comment, a `''` string), and then the re-run shell
-  lacks the value and re-runs again forever, silently, evaluating the
-  flake each pass. One re-run is allowed, and a second entry is refused.
-  The marker is a line, after optional spaces or tabs,
-  `FLAKE_DEV_SHELL = "<name>";` with a non-empty name and trailing text
-  allowed; the same value on two lines is one marker, only differing
-  values are refused, and none is no single marker. `script/install`'s
-  flake check (wf-uy43.2, below) reads markers the same way. Evidence:
-  the owner ruled "agree, record" on the question of whether equal lines
-  count as one marker. The shell scripts use only builtins, since no
-  tool is on hand before the shell; the Python ones use the standard
-  library, and `flake_guard_decision` is a pure function so unit tests
-  can follow it.
-- Install refuses a flake without the marker (wf-uy43.2).
-  `script/install` reads `flake.nix` at the repo root with the same
-  marker definition and, when it sets no single `FLAKE_DEV_SHELL`, exits
-  1 with nothing written, naming the line to add. It runs on a fresh and
-  on a stamped run, after the other refusals and just before the uv
-  check, so the flake refusal is the one shown when both apply; a repo
-  already at the release ends earlier and is not checked. Why: the
-  shipped scripts refuse at run time without the marker, so the
-  maintainer is told before they land.
+- Nix only (wf-5gcl). The shipped `script/context` and
+  `script/decisions` start with
+  `#!/usr/bin/env -S nix develop --no-warn-dirty -c python3`, so they
+  run with the project's flake from a shell that has no `python3`. nix
+  finds the flake from the working directory, so they are started from
+  inside the repo. Evidence: agents do not always start in the flake's
+  shell, and a guard written in Python cannot run where `python3` is
+  missing; the owner, "I don't care about people not using nix that want
+  to use these scripts". Rejected: a second `#!` form for projects
+  without nix, and a guard in the scripts beside the `#!` line. The
+  formatter scripts of older releases keep their own guard, which reads
+  `FLAKE_DEV_SHELL` from `flake.nix`.
+- Install refuses a repo with no flake (wf-5gcl). When the first line of
+  the release's `script/context` holds `nix develop` and the repo root
+  has no `flake.nix`, `script/install` exits 1 with nothing written. It
+  runs on a fresh and on a stamped run, after the other refusals and
+  just before the uv check; a repo already at the release ends earlier
+  and is not checked. Why: the shipped scripts cannot start without a
+  flake, so the maintainer is told before they land. It does not check
+  that the dev shell has `python3`.
 - The PRIME block stays under 80 lines
   (`tests/project_setup/test_blocks_unit.py`). It does not repeat what
   an agent already gets: what `script/context` prints, or what the

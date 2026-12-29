@@ -24,7 +24,13 @@ def fake_bin(tmp_path_factory):
     with open(fake_bd.__file__) as source:
         bd.write_text(f"#!{sys.executable}\n" + source.read())
     bd.chmod(0o755)
-    # pins the copied script's `#!/usr/bin/env python3` to the session's interpreter
+    # the copied script's #! line starts it as `nix develop --no-warn-dirty -c python3 <script>`:
+    # this nix runs what follows -c, and python3 is the session's interpreter
+    nix = bin_dir / "nix"
+    nix.write_text(
+        '#!/bin/sh\nwhile [ "$1" != -c ]; do shift; done\nshift\nexec "$@"\n'
+    )
+    nix.chmod(0o755)
     (bin_dir / "python3").symlink_to(sys.executable)
     return bin_dir
 

@@ -32,6 +32,7 @@ MANAGED_FILES = (
 LONG_AGO = 1_000_000_000
 INSTALLED_AREAS = areas_file("api", "web")
 TOOL_VERSIONS = "uv 0.11.20\n"
+FLAKE = "{ outputs = _: { }; }\n"
 OWN_NOTES = "# Our own notes\n"
 FOREIGN_CONTEXT = "#!/bin/sh\n# script/context of a release no chain knows\n"
 
@@ -93,6 +94,7 @@ class RepoBuilder:
         self._root_mode = None
         self._beads_dir = True
         self._tool_versions = TOOL_VERSIONS
+        self._flake = FLAKE
 
     def with_tool_versions(self, text):
         """.tool-versions holds exactly this text; the default names uv, which the formatter script needs."""
@@ -101,6 +103,11 @@ class RepoBuilder:
 
     def without_tool_versions(self):
         self._tool_versions = None
+        return self
+
+    def without_flake(self):
+        """The root has no flake.nix; the default has one, which the shipped scripts need."""
+        self._flake = None
         return self
 
     def without_beads_dir(self):
@@ -448,6 +455,8 @@ class RepoBuilder:
         self._write(root / ".claude" / "settings.json", *self._settings)
         if self._tool_versions is not None:
             (root / ".tool-versions").write_text(self._tool_versions)
+        if self._flake is not None:
+            (root / "flake.nix").write_text(self._flake)
         for step in self._steps:
             step(root)
         os.chmod(root, self._root_mode or 0o755)

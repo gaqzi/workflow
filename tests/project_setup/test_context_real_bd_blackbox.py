@@ -10,6 +10,7 @@ pinned in test_context_main_inprocess.py, which is why this file is small.
 import json
 import shutil
 import subprocess
+import sys
 
 from project_setup import a
 from project_setup.contract.real_bd import bd
@@ -38,7 +39,7 @@ def test_a_claim_naming_a_prefix_of_a_real_bead_id_is_refused_and_the_bead_stays
     )
 
     done = subprocess.run(
-        ["script/context", prefix, "--claim"],
+        [sys.executable, "script/context", prefix, "--claim"],
         cwd=real_bd_dir,
         env=real_bd_env(real_bd_dir),
         capture_output=True,

@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
 """Render docs/decisions.md from the decision beads.
+
+Runs in the dev shell of the flake of the directory it is started in, so start
+it from inside the repo.
 
 A repo may add script/local/decisions.py. It may set DECISIONS_OUT, the path
 to write the index to instead of docs/decisions.md (a string or a path; an
@@ -8,99 +11,6 @@ and define
 decisions_after(path), called last with that path once the index is written.
 Its return value is the exit code; None exits 0.
 """
-
-# Flake guard: when flake.nix sets one dev shell with a line
-# FLAKE_DEV_SHELL = "<name>";, run only inside that shell and otherwise
-# re-run through nix develop, once: the re-run sets FLAKE_GUARD_RERUN, and
-# a shell that still lacks the marker is refused. No flake.nix: run as
-# before.
-
-
-def flake_marker(flake_text):
-    """Return the one FLAKE_DEV_SHELL name flake_text sets, else None.
-
-    Two marker lines with one value are one marker; none, or two values,
-    is None.
-    """
-    names = set()
-    for line in flake_text.splitlines():
-        opening = 'FLAKE_DEV_SHELL = "'
-        line = line.lstrip(" \t")
-        if not line.startswith(opening):
-            continue
-        name, quote, after = line.removeprefix(opening).partition('"')
-        if quote and name and after.startswith(";"):
-            names.add(name)
-    return names.pop() if len(names) == 1 else None
-
-
-def flake_guard_decision(flake_text, shell, has_nix, rerun):
-    """Say what the script does first: "run", "marker", "nix", "loop" or "rerun".
-
-    flake_text is the text of flake.nix, None when there is none; shell is
-    the FLAKE_DEV_SHELL of the environment, None when unset; rerun says the
-    re-run sentinel is already set.
-    """
-    if flake_text is None:
-        return "run"
-    marker = flake_marker(flake_text)
-    if marker is None:
-        return "marker"
-    if shell == marker:
-        return "run"
-    if not has_nix:
-        return "nix"
-    return "loop" if rerun else "rerun"
-
-
-def run_flake_guard():
-    import os
-    import shutil
-    import sys
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parent.parent
-    flake = root / "flake.nix"
-    flake_text = flake.read_text(encoding="utf-8") if flake.is_file() else None
-    decision = flake_guard_decision(
-        flake_text,
-        os.environ.get("FLAKE_DEV_SHELL"),
-        shutil.which("nix") is not None,
-        bool(os.environ.get("FLAKE_GUARD_RERUN")),
-    )
-    if decision == "marker":
-        sys.exit(
-            "script/decisions: flake.nix sets no single FLAKE_DEV_SHELL; add a line"
-            ' FLAKE_DEV_SHELL = "<name>"; to its dev shell'
-        )
-    if decision == "nix":
-        sys.exit(
-            "script/decisions: nix not found; install it from"
-            " https://nixos.org/download and enable flakes"
-        )
-    if decision == "loop":
-        marker = flake_marker(flake_text)
-        sys.exit(
-            "script/decisions: nix develop entered a shell whose FLAKE_DEV_SHELL"
-            f' is not "{marker}"; add the line FLAKE_DEV_SHELL = "{marker}";'
-            " to the flake's default dev shell"
-        )
-    if decision == "rerun":
-        os.environ["FLAKE_GUARD_RERUN"] = "1"
-        os.execvp(
-            "nix",
-            [
-                "nix",
-                "develop",
-                str(root),
-                "-c",
-                f"{root}/script/decisions",
-                *sys.argv[1:],
-            ],
-        )
-
-
-run_flake_guard()
 
 import json
 import os

@@ -1,13 +1,11 @@
-"""The flake guard of the shipped project-setup scripts, black-box.
+"""The flake guard of the formatter scripts of older releases, black-box.
 
-The guard is a few lines of glue at the top of script/context,
-script/decisions, script/fmt and script/fmt.d/markdown that re-runs the
-script through nix develop unless FLAKE_DEV_SHELL equals the value the
-project's flake.nix sets. It is tested here as the shell sees it: the
-current release's script/context and script/decisions and the formatter
-release's script/fmt and script/fmt.d/markdown, copied into a temporary
-project, run as a process with a fake nix as the only tool on PATH (as
-tests/test_flake_guard_blackbox.py does for this repo's own scripts). The
+The guard is a few lines of glue at the top of the newest formatter release's
+script/fmt and script/fmt.d/markdown that re-runs the script through nix
+develop unless FLAKE_DEV_SHELL equals the value the project's flake.nix sets.
+It is tested here as the shell sees it: the two scripts, copied into a
+temporary project, run as a process with a fake nix as the only tool on PATH
+(as tests/test_flake_guard_blackbox.py does for this repo's own scripts). The
 fake logs its working directory and arguments, one line per call, and
 exits 0; one test swaps in a fake that enters a shell without
 FLAKE_DEV_SHELL, as a flake whose marker is off the default dev shell does.
@@ -18,18 +16,14 @@ table of its own because it is a rule, not a scenario.
 import os
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass, replace
 
 import pytest
 
-from project_setup.scripts import formatter_release_dir, release_dir
+from project_setup.scripts import formatter_release_dir
 
-CONTEXT = "script/context"
-DECISIONS = "script/decisions"
 FMT = "script/fmt"
 MARKDOWN = "script/fmt.d/markdown"
-SHELL_SCRIPTS = (FMT, MARKDOWN)
 MARKER = 'FLAKE_DEV_SHELL = "demo";\n'
 FLAKE = f"{{ devShells.default = mkShell {{ shellHook = ''\n  {MARKER}''; }}; }}\n"
 FILE_TYPES = "md markdown MD\n"
@@ -81,10 +75,9 @@ def launch(
 ):
     """Run a release's copy of `script` in a temp project; PATH holds only the fake nix and dirname."""
     root = (tmp_path / "repo").resolve()
-    for name in (CONTEXT, DECISIONS, FMT, MARKDOWN):
+    for name in (FMT, MARKDOWN):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        release = formatter_release_dir() if name in SHELL_SCRIPTS else release_dir()
-        shutil.copy2(release / "files" / name, root / name)
+        shutil.copy2(formatter_release_dir() / "files" / name, root / name)
     (root / "docs").mkdir(exist_ok=True)
     if flake is not None:
         (root / "flake.nix").write_text(flake)
@@ -116,9 +109,8 @@ def launch(
     env = {"PATH": str(bin_dir)}
     if shell is not None:
         env["FLAKE_DEV_SHELL"] = shell
-    command = ["/bin/sh"] if script in SHELL_SCRIPTS else [sys.executable]
     done = subprocess.run(
-        [*command, str(root / script), *args],
+        ["/bin/sh", str(root / script), *args],
         cwd=root / cwd,
         env=env,
         capture_output=True,
@@ -137,22 +129,6 @@ def launch(
 @pytest.mark.parametrize(
     ("script", "shell", "cwd", "args", "want"),
     [
-        pytest.param(
-            CONTEXT,
-            None,
-            "docs",
-            ["wf-1", "--claim"],
-            "<root>/docs develop <root> -c <root>/script/context wf-1 --claim",
-            id="context with the shell unset keeps the working directory",
-        ),
-        pytest.param(
-            DECISIONS,
-            "other",
-            "",
-            [],
-            "<root> develop <root> -c <root>/script/decisions",
-            id="decisions from another project's shell",
-        ),
         pytest.param(
             FMT,
             None,
@@ -182,7 +158,6 @@ def test_outside_the_shell_a_script_reruns_through_nix_develop(
 @pytest.mark.parametrize(
     ("script", "args", "want"),
     [
-        pytest.param(CONTEXT, ["--bogus"], run(code=2), id="context"),
         pytest.param(FMT, ["--bogus"], run(code=2), id="fmt"),
         pytest.param(MARKDOWN, ["file-types"], run(stdout=FILE_TYPES), id="markdown"),
     ],
@@ -204,9 +179,9 @@ def test_a_project_with_no_flake_nix_runs_the_script_as_before(tmp_path):
 @pytest.mark.parametrize(
     ("script", "flake"),
     [
-        pytest.param(CONTEXT, "{ }\n", id="no line naming FLAKE_DEV_SHELL"),
+        pytest.param(MARKDOWN, "{ }\n", id="no line naming FLAKE_DEV_SHELL"),
         pytest.param(
-            DECISIONS,
+            FMT,
             'FLAKE_DEV_SHELL = "demo";\nFLAKE_DEV_SHELL = "x";\n',
             id="two lines with different values",
         ),
@@ -221,7 +196,7 @@ def test_a_flake_nix_with_no_single_marker_is_refused_before_anything_runs(
     assert got == run(code=1, stderr=no_marker(script))
 
 
-@pytest.mark.parametrize("script", [CONTEXT, MARKDOWN])
+@pytest.mark.parametrize("script", [FMT, MARKDOWN])
 def test_outside_the_shell_without_nix_a_script_refuses_before_anything_runs(
     tmp_path, script
 ):
@@ -269,18 +244,6 @@ def test_the_marker_line_is_read_as_defined(tmp_path, flake, want):
 @pytest.mark.parametrize(
     ("script", "args", "want_call"),
     [
-        pytest.param(
-            CONTEXT,
-            ["--bogus"],
-            "<root> develop <root> -c <root>/script/context --bogus",
-            id="context",
-        ),
-        pytest.param(
-            DECISIONS,
-            [],
-            "<root> develop <root> -c <root>/script/decisions",
-            id="decisions",
-        ),
         pytest.param(
             FMT, ["--bogus"], "<root> develop -c script/fmt --bogus", id="fmt"
         ),
