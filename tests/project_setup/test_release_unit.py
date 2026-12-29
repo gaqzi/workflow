@@ -36,8 +36,8 @@ HANDOVER_NOTE = (
     " they are. bjornstack's shared script/fmt can replace them."
 )
 FLAKE_RELEASE = "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
-PREVIOUS_RELEASE = "c54af8c0de422842484779dfa376b2c0067399e05570e0ea29eb327491049666"
 HANDOVER_RELEASE = "f7f790f8334dab8506c471969632b4339f379008ec17e3e030188658543dd98b"
+PREVIOUS_RELEASE = HANDOVER_RELEASE
 KEYS = [
     "script/context",
     "script/decisions",

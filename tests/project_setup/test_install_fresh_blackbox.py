@@ -103,9 +103,10 @@ def installed(**overrides):
             prime_block_sha256=MANIFEST[".beads/PRIME.md#block"],
             prime_block_headings=(
                 "## Starting work",
-                "## Recording work",
-                "## Decisions",
+                "## Where things go",
+                "## Beads",
                 "## Memories",
+                "## Landing and pushing",
                 "## Ending a session",
             ),
             prime_block_names_context_id=True,

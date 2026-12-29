@@ -102,9 +102,10 @@ def test_the_prime_block_has_its_sections_size_and_read_only_area_line():
     assert got == PrimeBlock(
         headings=[
             "## Starting work",
-            "## Recording work",
-            "## Decisions",
+            "## Where things go",
+            "## Beads",
             "## Memories",
+            "## Landing and pushing",
             "## Ending a session",
         ],
         fewer_than_80_lines=True,
@@ -123,122 +124,104 @@ def prime_section(text, heading):
     "heading, needle",
     [
         pytest.param(
-            "## Recording work",
+            "## Where things go",
+            "Unfinished work of your bead, or a cost that will come back (a flaky test, a rule that misled you): a bead.",
+            id="routing files the bead's unfinished work and a cost that will come back",
+        ),
+        pytest.param(
+            "## Where things go",
+            "A one-off: fix it now if quick and in scope, else name it in the handoff.",
+            id="routing fixes or hands off a one-off",
+        ),
+        pytest.param(
+            "## Where things go",
+            "a bead labelled `triage`",
+            id="routing labels an unsettled idea triage",
+        ),
+        pytest.param(
+            "## Where things go",
+            "Landed work that only the human's use can confirm: leave its bead open, with the label `awaiting-use` and a note line `To try: <what to do and see>`. When the human says it works, take the label off and close it.",
+            id="routing keeps work only the human can confirm open as awaiting-use",
+        ),
+        pytest.param(
+            "## Where things go",
+            "a decision bead, or a rule in CLAUDE.md or `.claude/rules/` when every session needs it",
+            id="routing sends a chosen rule every session needs to the rules",
+        ),
+        pytest.param(
+            "## Where things go",
+            "Only the human makes these: propose one, never record it unasked.",
+            id="routing has a decision and a rule proposed, never recorded unasked",
+        ),
+        pytest.param(
+            "## Where things go",
+            "A correction of how you worked is not one.",
+            id="routing rules a correction out as a memory",
+        ),
+        pytest.param(
+            "## Beads",
             ".beads/workflow-project-areas.json",
-            id="recording work names the areas file",
+            id="beads names the areas file",
         ),
         pytest.param(
-            "## Recording work", "story or not", id="recording work covers every bead"
+            "## Beads",
+            "Before creating any bead, check each `area:` label",
+            id="beads checks the area of every bead",
         ),
         pytest.param(
-            "## Recording work",
-            "no file, no check",
-            id="recording work says no file, no check",
+            "## Beads",
+            "with no file, no check",
+            id="beads says no file, no check",
         ),
         pytest.param(
-            "## Recording work",
-            "key, loads, rules, dirs",
-            id="recording work lists the area entry fields",
-        ),
-        pytest.param(
-            "## Recording work",
-            "add it to the file yourself",
-            id="recording work adds an unknown area to the file",
-        ),
-        pytest.param(
-            "## Recording work",
-            "file the bead only then",
-            id="recording work files the bead after the area exists",
-        ),
-        pytest.param(
-            "## Recording work",
-            "ask which existing area fits and file under that",
-            id="recording work files a refused area's bead under an existing area",
-        ),
-        pytest.param(
-            "## Recording work",
-            "show the maintainer a proposed entry",
-            id="recording work shows the maintainer a proposed entry",
-        ),
-        pytest.param(
-            "## Recording work",
-            "after a yes",
-            id="recording work adds the entry after a yes",
-        ),
-        pytest.param(
-            "## Recording work",
-            "gets the label `triage`",
-            id="recording work labels an unsettled idea triage",
-        ),
-        pytest.param(
-            "## Recording work",
-            "bd list --label triage",
-            id="recording work names the triage listing",
-        ),
-        pytest.param(
-            "## Recording work",
-            "Landed work that no run showed working, so only the human's use can confirm it, gets the label `awaiting-use` and a note line `To try: <what to do and see>`.",
-            id="recording work labels landed work only the human can confirm awaiting-use",
-        ),
-        pytest.param(
-            "## Recording work",
-            "Do not close it. When the human says it works, take the label off and close it.",
-            id="recording work closes awaiting-use work once the human says it works",
-        ),
-        pytest.param(
-            "## Recording work",
-            "`bd list --label awaiting-use` lists what waits.",
-            id="recording work names the awaiting-use listing",
-        ),
-        pytest.param(
-            "## Ending a session",
-            "Land a branch on the project's main branch, commit on it, push, and run `bd dolt push` only when the human asks",
-            id="ending a session asks for landing on the main branch, commits on it, push and bd dolt push",
-        ),
-        pytest.param(
-            "## Ending a session",
-            "A commit on a branch made for the work needs no ask",
-            id="ending a session lets a work branch commit without asking",
-        ),
-        pytest.param(
-            "## Ending a session",
-            "(its CLAUDE.md files and the user's own words)",
-            id="ending a session defers to the project's instructions",
-        ),
-        pytest.param(
-            "## Ending a session",
-            "File beads for what the bead you worked on left unfinished and for a cost that will come back (a flaky test, a rule that misled you); fix a quick in-scope one-off now or name it in the handoff.",
-            id="ending a session files the bead's unfinished work and a cost that will come back, fixes or hands off a one-off",
+            "## Beads",
+            "show the human a proposed entry (key, loads, rules, dirs). After a yes, add it to the file, then file the bead; on a no, ask which existing area fits.",
+            id="beads proposes an unknown area and files the bead after the answer",
         ),
         pytest.param(
             "## Memories",
-            "What someone chose is never a memory. Neither is a correction of how you worked or a one-off.",
-            id="memories rules out what someone chose, a correction and a one-off",
-        ),
-        pytest.param(
-            "## Memories",
-            "ending with `Delete when: <condition>` when it has one",
+            "End one that will stop being true with `Delete when: <condition>`.",
             id="memories asks for the condition that ends one",
         ),
         pytest.param(
             "## Memories",
-            "Use `bd remember`, never the harness's auto-memory.",
-            id="memories sends a memory to bd remember, not the auto-memory",
+            "Never use the harness's auto-memory.",
+            id="memories rules out the auto-memory",
         ),
         pytest.param(
-            "## Decisions",
-            "a decision bead, or a rule > in CLAUDE.md or `.claude/rules/` when every session needs it",
-            id="decisions sends a chosen rule every session needs to the rules",
+            "## Landing and pushing",
+            "The project's instructions, its CLAUDE.md files and the user's own words this session, decide both.",
+            id="landing and pushing defers to the project's instructions",
         ),
         pytest.param(
-            "## Decisions",
-            "Only the human makes decisions and rules. Propose one; never record it unasked, as a bead or in CLAUDE.md or `.claude/rules/`.",
-            id="decisions has a decision and a rule proposed, never recorded unasked",
+            "## Landing and pushing",
+            "is the go-ahead each time it applies: do not confirm it again",
+            id="landing and pushing takes a standing instruction as the go-ahead",
         ),
         pytest.param(
-            "## Decisions",
-            "include `docs/decisions.md` in that change",
-            id="decisions includes the decisions file in the change",
+            "## Landing and pushing",
+            "Commit on a branch made for the work without asking, unless they say otherwise.",
+            id="landing and pushing lets a work branch commit without asking",
+        ),
+        pytest.param(
+            "## Landing and pushing",
+            "Land on the main branch, or commit on it, only on a go-ahead.",
+            id="landing and pushing lands when the human asks",
+        ),
+        pytest.param(
+            "## Landing and pushing",
+            "Push only on a go-ahead. Never ask to push or propose it, even where a push needs approval, unless they say to ask.",
+            id="landing and pushing neither pushes nor asks to by default",
+        ),
+        pytest.param(
+            "## Landing and pushing",
+            "A go-ahead to push covers `git push` and, once it succeeds, `bd dolt push`",
+            id="landing and pushing pushes beads with git",
+        ),
+        pytest.param(
+            "## Ending a session",
+            "what is not landed or pushed",
+            id="ending a session names what is not landed or pushed",
         ),
     ],
 )

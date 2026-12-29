@@ -202,7 +202,7 @@ Non-goals:
   for confirmation asks the maintainer to approve nothing.
 - Install on a stamped repo points to update. Evidence: a stamped repo
   is brought current by update, and install would only refuse.
-- Decision, rule or memory (wf-q1v9). The PRIME block's decision test
+- Decision, rule or memory (wf-q1v9). The PRIME block's routing list
   splits by origin, then by reach: what someone chose is a decision
   bead, or a rule in CLAUDE.md or `.claude/rules/` when every session
   needs it, either one proposed to the human first, and never a memory;
@@ -300,33 +300,46 @@ Non-goals:
   under that. With no areas file there is no check. Evidence: a bead
   filed under an area the file never defined gets no decisions or rules
   from `script/context`, and nothing says so until someone starts the
-  bead. The rule sits in the PRIME block's Recording work section, where
-  `--labels area:<area>` is; the CLAUDE.md block is unchanged.
+  bead. The rule sits in the PRIME block's Beads section, where
+  `--labels area:<area>` is; the CLAUDE.md block does not repeat it.
 - `script/context` compiles the local hook (`script/local/context.py`)
   with `dont_inherit=True`. Evidence: its own
   `from __future__ import annotations` would otherwise reach the hook
   and defer the hook's annotations, so an annotation naming an undefined
   name would stop raising NameError.
-- The PRIME block's Recording work section says a bead filed as an idea
-  to explore later, with no settled acceptance, gets the label `triage`,
-  and that `bd list --label triage` lists them. Evidence: wf-7ad; a
-  feedback bead was filed with no acceptance and a session spawned
-  workers on such beads.
+- The PRIME block's Where things go section says a bead filed as an idea
+  to explore later, with no settled acceptance, gets the label `triage`.
+  Evidence: wf-7ad; a feedback bead was filed with no acceptance and a
+  session spawned workers on such beads.
 - The same section says landed work that no run showed working, so only
   the human's use can confirm it, stays open with the label
   `awaiting-use` and a `To try:` note line, until the human says it
   works. Evidence: wf-3uqd; the user wants "a list of those" beads "so I
   can make sure to verify those beads and send back that it's tested".
-- The PRIME block's Ending a session section says landing a branch on
-  the project's main branch, committing on it, pushing and
-  `bd dolt push` happen only when the human asks in the session, and
-  that a commit on a branch made for the work needs no ask unless the
-  project's instructions (its CLAUDE.md files and the user's own words)
-  say otherwise. Evidence: wf-z6wn.1; the user: "it's allowed to commit
-  to branches it create without question" and "the question for
-  comitting only applies to the main branch". A blanket "never commit"
-  contradicted majordomo and the repo's CLAUDE.md.
-- The PRIME block's Ending a session section files beads for what the
+- The PRIME block's Landing and pushing section makes the project's
+  instructions (its CLAUDE.md files and the user's own words) decide
+  both, and a standing instruction there the go-ahead each time it
+  applies. Without one: commit on a work branch without asking, do not
+  land, and neither push nor ask to. Never asking to push holds even
+  where the project says a push needs approval, since "not pushed until
+  the human approves" otherwise reads as a reason to ask; a project that
+  wants the question says so. The user's words count for this session,
+  so a one-off yes quoted in a handoff is not a go-ahead. A go-ahead to
+  push covers `git push` and then `bd dolt push`. Evidence: wf-dk12, the
+  user, asked about the beads push at each landing: "I want it to be
+  easily overidden by CLAUDE.md or a session, so it doesn't decide that
+  it needs to keep asking me to do it"; and wf-z6wn.1, "it's allowed to
+  commit to branches it create without question". "Only when the human
+  asks in this session" beat a standing rule in CLAUDE.md, and "propose
+  the commands that need an ask" made agents ask. Rejected: a pre-push
+  hook running `bd dolt push`; it runs before git's push has succeeded
+  and on every branch, and a beads failure would block the push.
+- The PRIME block routes in one list, Where things go: bead, `triage`,
+  `awaiting-use`, decision or rule, memory, design field, handoff. The
+  Beads and Memories sections hold only commands and form. Evidence:
+  wf-dk12; the routing was spread over four sections and partly said
+  twice, which left no room under the line cap for a new rule.
+- The PRIME block's Where things go section files beads for what the
   bead worked on left unfinished and for a cost that will come back (a
   flaky test, a rule that misled the agent), and fixes a quick in-scope
   one-off now or names it in the handoff. The release of wf-z6wn.1

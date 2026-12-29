@@ -222,7 +222,7 @@ count as open.
 
 Start a bead with `script/context <id> --claim`; read an area's decisions before a bead exists with `script/context --area <area>`.
 Areas and their directories are in `.beads/workflow-project-areas.json`; every bead and decision carries at least one `area:<area>` label.
-After changing a decision, run `script/decisions` and include `docs/decisions.md` in that change.
+After creating or changing a decision, run `script/decisions` and include `docs/decisions.md` in that change.
 <!-- /workflow:project-setup -->
 
 ## BEADS AS FILED
