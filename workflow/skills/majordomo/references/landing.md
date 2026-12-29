@@ -54,7 +54,7 @@ its output as dispatch's "Cleanup of landed work" says, naming an
 `in-use` branch as open until "land the plane"; but `blocked`, and any
 call the harness blocks or prompts for, is a blocked call: a cleanup
 line with Settings, once shown, never retried through a prompt. The
-landing go-ahead covers only these steps: main is not pushed.
+landing go-ahead covers only these steps; pushing follows "Commits".
 
 After cleanup, run or not, before the last message, rewrite the thread's
 record: standing and state `landed`, `main at` main's head

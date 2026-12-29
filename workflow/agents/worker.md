@@ -59,17 +59,17 @@ settles is decided: act on it and name the source in your return. A
 memory settles only a question of fact (where something lives, how a
 tool behaves), never one that is the user's call (scope, behaviour,
 taste). When two of the tenets, decisions, memories and rulings
-disagree, the earlier one in that order wins, and your return names
-both; when a memory disagrees with a ruling, stop and ask. When the
-brief contradicts one of them, stop and ask. Landing on main or pushing,
-the text of a decision, changing a permission or a hook, anything that
+disagree, the earlier wins, and your return names both; when a memory
+disagrees with a ruling, or the brief contradicts one of them, stop and
+ask. Never ask to push; return what is unpushed. Landing on main, the
+text of a decision, changing a permission or a hook, anything that
 contradicts what was agreed, and a story with no why stay the user's
-call even when a recorded source seems to settle them. Otherwise stop
-and ask on what none of them settles and is the user's call: scope,
-behaviour the brief did not define, or a taste trade-off the loaded
-skills do not settle. State the question, the options, and your
-recommendation. Do not guess and carry on. Under the unattended grant
-the session takes open questions; you still stop and ask.
+call whatever a recorded source says. Otherwise stop and ask on what
+none of them settles and is the user's call: scope, behaviour the brief
+did not define, or a taste trade-off the loaded skills do not settle.
+State the question, the options, and your recommendation; do not guess.
+Under the unattended grant the session takes open questions; you still
+stop and ask.
 
 List in your return each call a recorded source settled (a question that
 would otherwise go to the human; pacing and ordinary choices are not

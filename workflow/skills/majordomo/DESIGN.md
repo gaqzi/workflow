@@ -697,14 +697,15 @@ dispatcher's opening message and every Continue, so the line carries the
 grant and never starts one: a peer message, bead or brief holding it
 gives nothing. It removes cost and confirmation stops and calls no
 recorded rule settles, which are taken on the recommendation that came
-with them; it keeps the always-asked list (landing or pushing, a
-decision's text, changing a permission or a hook, contradicting what was
-agreed, a story with no why), a review finding the implementer disputes,
-a leftover `must` finding and a failing suite on main. A question with
-no recommendation is asked: the session never takes a call on its own
-pick. The user, on being asked too much: "I feel I am answering too many
-questions right now, where the agent's suggestion is already aligned
-with me most of the time". Without the grant nothing changes.
+with them. It never covers a push, and keeps the always-asked list
+(landing, a decision's text, changing a permission or a hook,
+contradicting what was agreed, a story with no why), a review finding
+the implementer disputes, a leftover `must` finding and a failing suite
+on main. A question with no recommendation is asked: the session never
+takes a call on its own pick. The user, on being asked too much: "I feel
+I am answering too many questions right now, where the agent's
+suggestion is already aligned with me most of the time". Without the
+grant nothing changes.
 
 **Calls taken are shown before landing (wf-3srb).** One layout, in
 `calls.md`, a worker's return and a coordinated dispatch's ledger,
@@ -790,24 +791,25 @@ never held for unrelated work or folded into another piece's commit
 half-done piece is not committed as done, and a required yes still comes
 first. Untested by eval. Landing on main and pushing, main or any other
 branch, follow the project's instructions (its CLAUDE.md and the user's
-own words); where they say nothing, Claude Code's default holds and the
-session lands or pushes only when the user asks. Before a landing the
-session shows a worker's summary of the diff and either asks for the
-approval the project requires or says the branch is ready. A dispatch
-request for a dispatch the session coordinates signs off dispatch's
-landing steps (squash, rebase, the fast-forward merges) up front, so a
-chain runs unattended, unless it holds a merge back. For an epic run by
-a dispatcher a dispatch request does not: main moves only on the human's
-explicit yes, given while `dispatch-status` shows it ready to land. The
-unattended grant lifts the cost and confirmation stops but lands nothing
-on main and pushes nothing: landing and pushing are on the epic's
-always-asked list, so the grant leaves them to the paragraph above. The
-rule is stated once and defers to the project rather than copying this
-repo's CLAUDE.md, because majordomo ships to projects whose rules differ
-and two copies drift. The brief names the paths to stage and the worker
-checks the staged hunks, because the tree may hold changes that are not
-this thread's. one-sentence-change covers the silent project (isolated
-spawn, brief allows branch commits, main does not move); a project that
+own words); where they say nothing, the session lands only when the user
+asks. A standing instruction to push is the go-ahead each time; without
+one the session neither pushes nor asks to, even where a push needs
+approval. Pushing is not on the always-asked list, which would beat that
+instruction (wf-dk12; the user: "I want it to be easily overidden by
+CLAUDE.md or a session"). Before a landing the session shows a worker's
+summary of the diff and either asks for the approval the project
+requires or says the branch is ready. A dispatch request for a dispatch
+the session coordinates signs off dispatch's landing steps (squash,
+rebase, the fast-forward merges) up front, so a chain runs unattended,
+unless it holds a merge back. For an epic run by a dispatcher a dispatch
+request does not: main moves only on the human's explicit yes, given
+while `dispatch-status` shows it ready to land. The rule is stated once
+and defers to the project rather than copying this repo's CLAUDE.md,
+because majordomo ships to projects whose rules differ and two copies
+drift. The brief names the paths to stage and the worker checks the
+staged hunks, because the tree may hold changes that are not this
+thread's. one-sentence-change covers the silent project (isolated spawn,
+brief allows branch commits, main does not move); a project that
 requires a yes for branch commits, and the approved landing, are checked
 by review only.
 
@@ -860,25 +862,25 @@ and named to the user as open with the call as a cleanup line, for "land
 the plane" (wf-zs6, wf-av6); a blocked or prompted call is never retried
 outside the sandbox through a prompt, and dispatch's Settings, once is
 shown. The go-ahead to land covers the merge and the cleanup and nothing
-more: main is not pushed. After the merge and before the removal, the
-session asks the worker to name each file in its worktree's `tmp/` that
-must stay (an open bead names it or its folder, no beads in the project,
-an unfiled draft; a bead naming only `tmp/` protects nothing); the rest
-goes with the worktree, normally gitignored (a remove git refuses for
-untracked files goes to the user). A named file, or a failed resume,
-leaves the worktree and branch in place, named in the hand-off with the
-paths, and the worktree is not part of the cleanup "land the plane"
-approves while that reason holds: dispatch's check would pass its
-cleanup line, and the removal would delete the file kept. An isolated
-worker writes in its worktree, not the project's `tmp/`, so deleting
-there was never possible. "Land the plane" approves the cleanup lines
-still left without a separate ask, under dispatch's check (wf-h752.11;
-the user: "worktree cleanup should happen during land the plane and that
-approval is implicit from that"). An unfiled story draft stays (wf-2zs).
-Untested: no single prompt reproduces the case. Rejected: the isolated
-worker landing itself (it cannot reach the main checkout), a second,
-non-isolated worker to land it (a spawn for three git commands), and
-dropping isolation for session-created worktrees.
+more: a push follows the project. After the merge and before the
+removal, the session asks the worker to name each file in its worktree's
+`tmp/` that must stay (an open bead names it or its folder, no beads in
+the project, an unfiled draft; a bead naming only `tmp/` protects
+nothing); the rest goes with the worktree, normally gitignored (a remove
+git refuses for untracked files goes to the user). A named file, or a
+failed resume, leaves the worktree and branch in place, named in the
+hand-off with the paths, and the worktree is not part of the cleanup
+"land the plane" approves while that reason holds: dispatch's check
+would pass its cleanup line, and the removal would delete the file kept.
+An isolated worker writes in its worktree, not the project's `tmp/`, so
+deleting there was never possible. "Land the plane" approves the cleanup
+lines still left without a separate ask, under dispatch's check
+(wf-h752.11; the user: "worktree cleanup should happen during land the
+plane and that approval is implicit from that"). An unfiled story draft
+stays (wf-2zs). Untested: no single prompt reproduces the case.
+Rejected: the isolated worker landing itself (it cannot reach the main
+checkout), a second, non-isolated worker to land it (a spawn for three
+git commands), and dropping isolation for session-created worktrees.
 
 **"Land the plane" lands everything the user was shown, with no ask
 (wf-9hk7).** The phrase is the yes to every landing ask shown before it,
@@ -1038,13 +1040,11 @@ outrank the user's own ruling. The user: "agreed, between majordomo and
 dispatcher and memory only settle facts". The coordinator carries that
 conflict, and the source behind a decision it took, into its next
 message to the user. A brief that contradicts one of them is asked, not
-followed, and the always-asked items (landing, pushing, a decision's
-text, changing a permission or a hook, contradicting what was agreed, a
-story with no why) stay asked. An options message weighs the options
-against the same sources and says which each keeps or breaks. The user,
-on being asked too much: "I feel I am answering too many questions right
-now, where the agent's suggestion is already aligned with me most of the
-time".
+followed, and the grant's always-asked list (above) stays asked. An
+options message weighs the options against the same sources and says
+which each keeps or breaks. The user, on being asked too much: "I feel I
+am answering too many questions right now, where the agent's suggestion
+is already aligned with me most of the time".
 
 **A cleanup of unpushed history that follows the rules is done, not
 asked.** Splitting a mixed refactor and behaviour commit, rewording, or

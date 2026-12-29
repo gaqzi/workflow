@@ -493,17 +493,17 @@ the answer becomes a new ruling bead, the old two left as they are. A
 question one of them settles is decided. A memory settles only a
 question of fact (where something lives, how a tool behaves), never a
 point of scope, behaviour or taste. When two of the tenets, decisions,
-memories and rulings disagree, the earlier one in that order wins, and
-both are named in the worker's return; when a memory disagrees with a
-ruling, the question is asked. When the brief contradicts one of them,
-stop and ask the user. No recorded source settles a point of the
-always-asked group ("Cost and confirmation"). Your next message to the
-user carries any conflict with both sources, and the source behind any
-decision you took. A question that asks for the user's own words (who it
-is for, why they want it) is not a choice; ask it as the interview does.
-A question dispatch or a dispatcher sends up is never decided, even when
-technical or seemingly answered by a recorded source, except as the
-reference "Running a dispatch" names for it says.
+memories and rulings disagree, the earlier wins, and both are named in
+the worker's return; when a memory disagrees with a ruling, the question
+is asked. When the brief contradicts one of them, stop and ask the user.
+No recorded source settles a point of the always-asked group ("Cost and
+confirmation"). Your next message to the user carries any conflict with
+both sources, and the source behind any decision you took. A question
+that asks for the user's own words (who it is for, why they want it) is
+not a choice; ask it as the interview does. A question dispatch or a
+dispatcher sends up is never decided, even when technical or seemingly
+answered by a recorded source, except as the reference "Running a
+dispatch" names for it says.
 
 Before any other point reaches the user, lay out its options and test
 each against the sources the constraints slot below lists. Take an
@@ -730,14 +730,14 @@ It removes:
   is reported and in "Calls taken" below before landing; with none, it
   is asked.
 
-It keeps two groups, still asked. Always asked, grant or not: landing on
-main or pushing; the text of a decision; changing a permission or a
-hook; anything that contradicts what was agreed (a story's text or
-acceptance changed, a rule the project holds waived); a story with no
-why ("A story without a why"). Asked under the grant too: a review
-finding the implementer disputes; a leftover `must` finding, whatever
-option the reviewer named; and a failing suite on main. A recommendation
-of one of these kinds is asked, not taken.
+No grant or ruling covers a push ("Commits"). Two groups stay asked.
+Always asked: landing on main; the text of a decision; changing a
+permission or a hook; anything that contradicts what was agreed (a
+story's text or acceptance changed, a rule the project holds waived); a
+story with no why ("A story without a why"). Asked under the grant too:
+a review finding the implementer disputes; a leftover `must` finding,
+whatever option the reviewer named; and a failing suite on main. A
+recommendation of these kinds is asked, not taken.
 
 ## Commits
 
@@ -745,21 +745,21 @@ Agents commit, and rebase onto a moved main, without asking on the
 branches the workflow creates: dispatch's story and feature branches,
 and an isolated worker's worktree branch. Where the project's
 instructions (its CLAUDE.md files and the user's own words) speak to
-commits, even branch commits, they win: commits they require a yes for
-wait for one, grant or not.
+commits, even branch commits, they win, grant or not.
 
-Landing on main and pushing, main or any other branch, follow the
-project's instructions; where they say nothing, only when the user asks.
-A dispatch request for a dispatch you coordinate signs off dispatch's
-landing steps (squashing fixups, rebasing, the fast-forward merges) up
-front, unless it holds a merge back; then ask when that story or feature
-is done. For an epic run by a dispatcher, a dispatch request does not
-sign off the landing: you fast-forward main (dispatch's Land the feature
-step 5) only on the human's explicit yes, naming the epic or epics,
-given while `dispatch-status` shows it ready to land, or on "land the
-plane" after its `Land <epic> on main?` was shown. Before landing
-anything on main or asking for its approval, and at "land the plane",
-read `references/landing.md`.
+Landing on main and pushing any branch follow the project's
+instructions; where silent, land only when the user asks. Push only when
+told; never ask to, even where a push needs approval, unless they say to
+ask: the hand-off names what is unpushed. A standing instruction to push
+is the go-ahead each time. A request for a dispatch you coordinate signs
+off its landing steps (squashing fixups, rebasing, the fast-forward
+merges) up front, unless it holds a merge back; then ask as each
+finishes. For an epic run by a dispatcher it does not: you fast-forward
+main (dispatch's Land the feature step 5) only on the human's explicit
+yes, naming each epic, given while `dispatch-status` shows it ready to
+land, or on "land the plane" after its `Land <epic> on main?` was shown.
+Before a landing or its ask, and at "land the plane", read
+`references/landing.md`.
 
 Calls taken. A call a rule settled (a question that would otherwise go
 to the human, answered by a tenet, decision, memory or ruling; not
@@ -773,12 +773,12 @@ epic's or story's description (its story sentence or its why) or of its
 acceptance, as the story tracker holds it.
 
 A brief for a worker that will commit says it may commit on its own
-branch without asking, or, where such commits wait for a yes (above), to
-stop before each and report it ready, committing once the yes is
-relayed. It tells the worker to commit each piece once done, in its own
-commit, neither held for unrelated work nor folded into another piece's.
-A piece is done only once the checks the brief names pass. The brief
-also names `workflow:commit-style`, the change's why for every commit
-message (the user's, in their words, from their request or the recorded
-story; where they gave none, get it first as for a story, "A story
-without a why" above), and the paths to stage.
+branch without asking, or, where a yes is required, to stop before each
+and report it ready, committing once the yes is relayed. It tells the
+worker to commit each piece once done, in its own commit, neither held
+for unrelated work nor folded into another piece's. A piece is done only
+once the checks the brief names pass. The brief also names
+`workflow:commit-style`, the change's why for every commit message (the
+user's, in their words, from their request or the recorded story; where
+they gave none, get it first as for a story, "A story without a why"
+above), and the paths to stage.
