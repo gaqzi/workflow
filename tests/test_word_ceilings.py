@@ -25,7 +25,7 @@ CEILINGS = {
     "workflow/agents/scout.md": 238,
     "workflow/agents/worker.md": 1116,
     "workflow/skills/beads-workflow/SKILL.md": 2374,
-    "workflow/skills/commit-style/SKILL.md": 1460,
+    "workflow/skills/commit-style/SKILL.md": 986,
     "workflow/skills/feedback/SKILL.md": 5409,
     "workflow/skills/feedback/references/below-bar.md": 362,
     "workflow/skills/feedback/references/covered.md": 369,
