@@ -1,6 +1,6 @@
 ---
 name: beads-workflow
-description: Checklists for bead operations — creating, claiming, postponing, updating, closing — with relationship types, field selection, and reasoning capture. Trigger on any `bd` command, when a bead ID appears, or when implementation findings should be logged as bead comments.
+description: 'How to file, link, postpone, update and close beads: relationship types, field selection, reasoning capture. Load before creating, linking, postponing, replacing or closing a bead or changing its fields, before recommending a new bead in a report or an ask, or when implementation findings should be logged as bead comments. Not for reading, searching or claiming.'
 ---
 
 # Beads Workflow
@@ -12,17 +12,18 @@ alternatives.
 
 ## Before Every Bead Operation
 
-Run through these checks based on what you're about to do:
+Run the checks for what you're about to do:
 
 ### Creating a bead (`bd create`)
 
-Before filing a bead for something you hit during the work (a planned
-story, epic or decision is not this), ask: will this come back after
-this session?
+Before filing a bead, or recommending one in a report or an ask, for
+something you hit during the work (a planned story, epic or decision is
+not this), drop an idea with no observed cost: neither file nor
+recommend it. For the rest, ask: will this come back after this session?
 
-- No: fix it now when the fix is quick and inside the work's scope,
-  otherwise name it in one line in the handoff or your return. File
-  nothing. A one-off you did not fix is a No: name it in the handoff.
+- No, as for any one-off: fix it now when the fix is quick and inside
+  the work's scope, otherwise name it in one line in the handoff or your
+  return. File nothing.
 - Yes, unfinished work of the bead you worked on, which a later session
   must do: file an ordinary bead.
 - Yes, a cost: file a feedback item (labels `feedback` and `triage`,
@@ -30,87 +31,33 @@ this session?
   text caused it and will cause it again, a test or tool failed with no
   change that explains it (even if a rerun passed), or the human
   corrected something a rule should settle.
-- An idea with no observed cost is not filed.
 
 Then run the checks below.
 
-1. **Relationship check**: Why does this bead exist?
+1. **Link**: tie it to why it exists and to what it waits on, one link
+   for each, with types from the
+   [relationship table](#relationship-type-reference). When one bead is
+   both, use `blocked-by` alone: bd refuses two types between the same
+   beads. A standalone thought stays unlinked.
 
-   - Created as part of an epic → `--parent <epic-id>`
-   - Exists because of work on another bead → `--deps caused-by:<id>`
-   - Discovered while working on something else →
-     `--deps discovered-from:<id>`
-   - Can't start until another bead finishes →
-     `--deps blocked-by:<blocker-id>`. Not `blocks:<id>`: that reverses
-     the edge, so the new bead blocks `<id>`
-   - Standalone thought with no obvious connection → leave unlinked
-   - If ambiguous, ask the user — show `<bead-id>: <title>` options
+2. **Fields**: put each piece in its field
+   ([Which field](#which-field)).
 
-2. **Field check**: Is the information going to the right place?
-
-   - `--description`: **What** we're trying to do and **why** (the
-     problem, the goal). For implementation stories, the
-     story-definition skill puts the story's notes (reminders and
-     pointers for the implementer) at the end of this field.
-
-   - `--design`: **How** we're building it (approach, architecture,
-     trade-offs). For implementation stories, this holds the story's
-     constraints from the story-definition skill: requirements neither a
-     test nor a thing to observe proves, so a reviewer checks them.
-
-   - `--acceptance`: **How we'll know it worked** (success criteria,
-     experiment design, evaluation protocol). For implementation
-     stories, the story-definition skill owns the format: scenarios or a
-     checklist, written so an agent needs no questions. Scenarios go
-     inside one fenced ```` ```gherkin ```` block (Background,
-     scenarios, Examples tables); checklist items and the black-box line
-     stay outside it. `bd show` renders the field as markdown and drops
-     the indentation of plain lines; the fence keeps it. A field holding
-     backticks is passed through a quoted heredoc, with the terminator
-     on its own line:
-
-     ```
-     bd create "<title>" --acceptance "$(cat <<'EOF'
-     <the acceptance>
-     EOF
-     )"
-     ```
-
-   - `--notes`: **What we learned** doing it (post-hoc insights,
-     implementation decisions)
-
-3. **Pattern check**: Is this a design conversation happening in chat?
-
-   - If the user is iterating on boundaries, trade-offs, or approach →
-     that needs a design bead, not just conversation (see
-     [Design Bead Pattern](#the-design-bead-pattern) below)
+3. **Pattern**: a user iterating on boundaries, trade-offs or approach
+   in chat needs a design bead, not just conversation
+   ([Design Bead Pattern](#the-design-bead-pattern)).
 
 ### Claiming a bead
 
-Claiming signals "I'm working on this now." It atomically sets you as
-assignee and moves the status to in-progress:
-
-```bash
-bd update <id> --claim
-```
-
-Other update flags combine with it (`--claim --design "..."`).
-
-After claiming, suggest renaming the session so it's easy to find later
-in the session picker:
-
-```
-/rename <bead-id>-<slugified-title>
-```
-
-For example: `/rename in-042-auth-middleware-rewrite`. Truncate the slug
-to 3-5 words if the title is long. If the user has already named the
-session, don't push it.
+`bd update <id> --claim`, or the project's own claim command when its
+CLAUDE.md or your brief names one, since that may also print what the
+work rests on. Other update flags combine with `bd update --claim`
+(`--claim --design "..."`).
 
 ### While working on a bead
 
-Don't wait until close to record what happened — capture it as it
-happens using `bd comments add <id> "..."`.
+Record what happens as it happens, not at close, using
+`bd comments add <id> "..."`.
 
 **Record when:**
 
@@ -161,53 +108,56 @@ A bead you block never returns while it is claimed or deferred without a
 date: run `bd update <id> --status open --assignee ""` or
 `bd undefer <id>`.
 
-### Updating a bead (`bd update`, `bd note`, `bd comments add`)
+### Which field
 
-**Pick the right field.** Ask: what kind of information is this?
+| Field       | Holds                                                                                                                                                                           | Command                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| description | What we're trying to do and why. A story's notes for its implementer go at the end.                                                                                             | `--description "..."`        |
+| design      | How we're building it: approach, architecture, trade-offs. A story's constraints go here: requirements neither a test nor a thing to observe proves, so a reviewer checks them. | `--design "..."`             |
+| acceptance  | How we'll judge the result: success criteria, or an experiment's protocol even when it reads like a plan.                                                                       | `--acceptance "..."`         |
+| notes       | What we learned, looking back: implementation decisions, the conclusion from several experiments.                                                                               | `bd note <id> "..."`         |
+| comment     | What just happened, such as one experiment: what was tried and why. Append-only.                                                                                                | `bd comments add <id> "..."` |
 
-| Question                                      | Field       | Command                                                                                                                   |
-| --------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| What are we trying to do?                     | description | `bd update <id> --description "..."`                                                                                      |
-| How are we building it?                       | design      | `bd update <id> --design "..."`                                                                                           |
-| How will we know it worked?                   | acceptance  | `bd update <id> --acceptance "..."` (a field holding backticks goes through the heredoc shown under the create checklist) |
-| What did we learn? (retrospective)            | notes       | `bd note <id> "..."` or `--append-notes`                                                                                  |
-| Something happened right now worth recording? | comment     | `bd comments add <id> "..."`                                                                                              |
+The first three are flags of `bd create` and `bd update <id>`. For
+implementation stories the story-definition skill owns what goes in
+them; acceptance is scenarios or a checklist, written so an agent needs
+no questions. Scenarios go inside one fenced ```` ```gherkin ```` block
+(Background, scenarios, Examples tables), because `bd show` drops the
+indentation of plain lines; checklist items and the black-box line stay
+outside it. Pass a field holding backticks through a quoted heredoc,
+with the terminator on its own line:
 
-**Key distinctions that are easy to confuse:**
-
-- **Design vs acceptance**: Design is the approach (what we're building
-  and how). Acceptance is the evaluation (how we'll judge the result).
-  An experiment protocol that tests whether a design works is
-  acceptance, even if it reads like a detailed plan.
-- **Notes vs comments**: Notes are retrospective learnings and final
-  takes — they get refined over time. Comments are chronological entries
-  — timestamped, append-only. An experiment that didn't pan out goes in
-  a comment (what was tried, why, what we learned). The conclusion drawn
-  from multiple experiments goes in notes.
+```
+bd create "<title>" --acceptance "$(cat <<'EOF'
+<the acceptance>
+EOF
+)"
+```
 
 ### Closing a bead (`bd close`)
 
-1. **Retrospective check**: This is the last chance to record what only
-   lives in conversation. Move it to its field:
+Closed reads as done, so any change for it must at least be committed. A
+bead your brief or the project keeps open until landed or tried stays
+open.
 
-   - How the work actually went (what was tried, what surprised us, why
-     we ended up here) and what we learned → distill into
-     `--append-notes`
-   - The approach evolved → update `--design` with what was actually
-     built, not just what was planned
+1. **Retrospective check**: Last chance to record what only lives in
+   conversation. Move it to its field:
+
+   - How the work went (what was tried, what surprised us, why we ended
+     up here) and what we learned → distill into `bd note <id> "..."`
+   - The approach evolved → update `--design` with what was built, not
+     just planned
    - Success criteria were discussed or refined → `--acceptance`
 
 2. **Ripple check**: Did this work affect other beads?
 
-   - Did this work spawn follow-up tasks that will outlive the session?
-     → Create them with `--deps caused-by:<closing-bead-id>`
-   - Did you discover unrelated issues that pass the check at the top of
-     Creating a bead? → Create them with
-     `--deps discovered-from:<closing-bead-id>`
+   - Did this work spawn follow-up tasks that will outlive the session,
+     or reveal other problems that pass the check at the top of Creating
+     a bead? → Create them with `--deps caused-by:<closing-bead-id>` or
+     `--deps discovered-from:<closing-bead-id>`, respectively
    - Did this change assumptions or scope on existing beads? → Update
-     their description, design, or acceptance to reflect what you
-     learned
-   - Is this bead being replaced by a different approach? →
+     their description, design, or acceptance to match
+   - Is a different approach replacing this bead? →
      `bd supersede <id> --with <new-id>`
    - Is it a duplicate? → `bd duplicate <id> --of <original-id>`
 
@@ -218,44 +168,42 @@ ______________________________________________________________________
 
 ## Relationship Type Reference
 
-Pick the most specific type that fits. "related" is the catch-all — use
-it only when nothing else applies.
+Pick the most specific type that fits, "related" only when nothing else
+applies.
 
 | Situation                                                    | Type            | How                                                                     |
 | ------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------- |
 | B can't start until A is done                                | blocks          | `bd dep add B --blocked-by A`, or `--deps blocked-by:A` when creating B |
 | Filing a task under an epic                                  | parent-child    | `bd create --parent <epic>`                                             |
 | A was created because of B                                   | caused-by       | `--deps caused-by:<id>`                                                 |
-| Found A while working on B                                   | discovered-from | `--deps discovered-from:<id>`                                           |
+| Working on B revealed A, not merely the same session         | discovered-from | `--deps discovered-from:<id>`                                           |
 | A replaces B                                                 | supersedes      | `bd supersede B --with A`                                               |
 | A is a duplicate of B                                        | duplicates      | `bd duplicate A --of B`                                                 |
 | A tests/validates B                                          | validates       | `bd dep add A B --type validates`                                       |
-| A is a workaround until B lands                              | until           | `bd dep add A B --type until`                                           |
-| A monitors B (cross-project)                                 | tracks          | `bd dep add A B --type tracks`                                          |
 | A and B are loosely connected (one-directional)              | related         | `bd dep add A B --type related`                                         |
 | A and B should link to each other (bidirectional "see also") | relates-to      | `bd dep relate A B`                                                     |
 
-### Finding the right parent
+Not `--deps blocks:<id>`: that reverses the edge, so the new bead blocks
+`<id>`.
 
-When the user says "create a task under the epic for X", look it up
-rather than guessing:
+### Finding a bead you must search for
+
+When the user or your brief names a bead you must search for ("the epic
+for X"), show each match's ID, title and a one-line summary and ask
+whether it is the one, even when only one matches. For epics:
 
 ```bash
-bd list --type=epic --status=open
+bd list --type=epic
 ```
-
-If multiple epics could match, present the options (ID + title) and let
-the user pick.
 
 ______________________________________________________________________
 
 ## The Design Bead Pattern
 
-Not every bead needs this — this applies when the user is collaborating
-on non-trivial design before implementation: iterating on domain
-boundaries, debating trade-offs, choosing an approach. The signal is
-that decisions are being made that future implementers will need to
-understand, and the reasoning matters as much as the outcome.
+Use this for non-trivial design with the user before implementation:
+iterating on domain boundaries, debating trade-offs, choosing an
+approach. The signal: future implementers will need to understand the
+decisions, and the reasoning matters as much as the outcome.
 
 ### The lifecycle
 
@@ -282,8 +230,8 @@ understand, and the reasoning matters as much as the outcome.
 
 ### In practice
 
-- When design rationale comes up in conversation, capture it on the
-  design bead — don't let it live only in chat
+- Capture design rationale from the conversation on the design bead —
+  don't let it live only in chat
 - When an implementing agent hits an edge case its bead doesn't cover,
   read the epic's `design` field, then the design bead for the rationale
   and alternatives — and reason from those tenets, not convention.
@@ -293,12 +241,12 @@ ______________________________________________________________________
 
 ## Autonomy Rules
 
-For every link and every field:
-
-- **Obvious from context** (the user states it, or the conversation
-  makes it unambiguous): add it without asking.
-- **Ambiguous** (several types, beads or fields could fit): ask the
-  user, as in the relationship check.
+Add a link or fill a field without asking when the conversation or your
+brief settles it, and pick the type yourself. Ask only when the target
+bead is uncertain: several could fit, with `<bead-id>: <title>` options,
+or you had to search for it. If you cannot ask, stop before creating,
+linking or changing any bead that depends on the answer, and name the
+candidates and what you held back in your return.
 
 ______________________________________________________________________
 
