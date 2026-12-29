@@ -4,15 +4,15 @@ Personal Claude Code skills marketplace.
 
 ## Skills
 
-| Skill            | Description                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `majordomo`      | A coordinator session that turns ideas into stories and delegates the work                       |
-| `feedback`       | Records pushbacks against the skill they concern, so a correction outlives the session           |
-| `hear-me-out`    | Disagreement resolution when the agent and the human hold different theories                     |
-| `project-setup`  | Sets a project up to work with the workflow                                                      |
-| `commit-style`   | Tim Pope-style git commit messages                                                               |
-| `rex-review`     | Shows a long text in a Rex tab for review                                                        |
-| `beads-workflow` | The beads workflow — creating, claiming, updating, and closing beads with provenance as the goal |
+| Skill            | Description                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| `majordomo`      | A coordinator session that turns ideas into stories and delegates the work                                   |
+| `feedback`       | Records pushbacks against the skill they concern, so a correction outlives the session                       |
+| `hear-me-out`    | Disagreement resolution when the agent and the human hold different theories                                 |
+| `project-setup`  | Sets a project up to work with the workflow                                                                  |
+| `commit-style`   | Tim Pope-style git commit messages                                                                           |
+| `rex-review`     | Shows a long text in a Rex tab for review                                                                    |
+| `beads-workflow` | The beads workflow — creating, claiming, postponing, updating, and closing beads with provenance as the goal |
 
 `story-definition` and `dispatch` moved to the bjornstack plugin
 (`bjornstack:story-definition`, `bjornstack:dispatch`, with the

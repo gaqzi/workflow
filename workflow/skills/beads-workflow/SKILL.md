@@ -1,16 +1,14 @@
 ---
 name: beads-workflow
-description: Checklists for bead operations — creating, claiming, updating, closing — with relationship types, field selection, and reasoning capture. Trigger on any `bd` command, when a bead ID appears, or when implementation findings should be logged as bead comments.
+description: Checklists for bead operations — creating, claiming, postponing, updating, closing — with relationship types, field selection, and reasoning capture. Trigger on any `bd` command, when a bead ID appears, or when implementation findings should be logged as bead comments.
 ---
 
 # Beads Workflow
 
 Beads are the memory layer behind the code. When someone later asks "why
-is this code like this?", the answer should be traceable through the
-bead graph — what was tried, what failed, why this approach won, what
-alternatives were considered and abandoned. This skill ensures every
-bead operation establishes provenance: where things came from, why
-decisions were made, and what reasoning led here.
+is this code like this?", the bead graph should answer: where it came
+from, what was tried, what failed, and why this approach won over the
+alternatives.
 
 ## Before Every Bead Operation
 
@@ -45,8 +43,7 @@ Then run the checks below.
    - Can't start until another bead finishes →
      `--deps blocked-by:<blocker-id>`. Not `blocks:<id>`: that reverses
      the edge, so the new bead blocks `<id>`
-   - Standalone thought with no obvious connection → leave unlinked,
-     that's fine
+   - Standalone thought with no obvious connection → leave unlinked
    - If ambiguous, ask the user — show `<bead-id>: <title>` options
 
 2. **Field check**: Is the information going to the right place?
@@ -97,8 +94,7 @@ assignee and moves the status to in-progress:
 bd update <id> --claim
 ```
 
-This can be combined with other update flags in the same command (e.g.,
-`bd update <id> --claim --design "..."`).
+Other update flags combine with it (`--claim --design "..."`).
 
 After claiming, suggest renaming the session so it's easy to find later
 in the session picker:
@@ -113,9 +109,8 @@ session, don't push it.
 
 ### While working on a bead
 
-This is where the most valuable breadcrumbs happen. Don't wait until
-close to record what happened — capture it as it happens using
-`bd comments add <id> "..."`.
+Don't wait until close to record what happened — capture it as it
+happens using `bd comments add <id> "..."`.
 
 **Record when:**
 
@@ -141,14 +136,30 @@ the broader hypothesis; W would still test it"
 
 Reasoning earns its place when it *is* the new information: a theory
 tested against something outside the session, a branch eliminated, a
-constraint discovered. Not when it's the path you took to reach
-something the bead could already have told you — that path is noise to
-everyone but you, and you are not the reader.
+constraint discovered. Cut it when it is only the path you took to
+something the bead could already have told you: theories dropped
+in-session with nothing tested, recap of earlier comments, why a
+now-refuted idea once looked reasonable. A refutation is one line — what
+is false, and what killed it.
 
-Cut: theories raised and dropped in-session with nothing tested; recap
-of earlier comments to set up a point; why a now-refuted idea once
-looked reasonable. A refutation is one line — what is false, and what
-killed it.
+### Postponing a bead
+
+Set what brings it back in bd, never only in a note: bd does not act on
+text.
+
+- **Another bead in this repo** →
+  `bd dep add <id> --blocked-by <blocker>`
+- **A date** → `bd defer <id> --until=<date>`
+- **Something bd cannot see** (another repo, a release, an install, the
+  user's second look) → create a bead for that step and block `<id>` on
+  it. If the step must wait too, postpone it the same way. Never block
+  on another repo's bead ID: bd counts it as resolved.
+- **Nothing, just "not now"** → `bd defer <id> --reason "<why>"`, the
+  only defer without a date
+
+A bead you block never returns while it is claimed or deferred without a
+date: run `bd update <id> --status open --assignee ""` or
+`bd undefer <id>`.
 
 ### Updating a bead (`bd update`, `bd note`, `bd comments add`)
 
@@ -176,30 +187,22 @@ killed it.
 
 ### Closing a bead (`bd close`)
 
-1. **Retrospective check**: Are there decisions or learnings from this
-   work that only live in conversation? If the bead's notes and comments
-   don't tell the story of how the work actually went — what was tried,
-   what surprised us, why we ended up here — capture that in notes
-   before closing. This is the last chance to record context that would
-   otherwise be lost.
+1. **Retrospective check**: This is the last chance to record what only
+   lives in conversation. Move it to its field:
 
-2. **Field promotion check**: Review the conversation for content that
-   belongs in structured fields but never made it there:
+   - How the work actually went (what was tried, what surprised us, why
+     we ended up here) and what we learned → distill into
+     `--append-notes`
+   - The approach evolved → update `--design` with what was actually
+     built, not just what was planned
+   - Success criteria were discussed or refined → `--acceptance`
 
-   - Did the approach evolve during implementation? → Update `--design`
-     with what was actually built, not just what was planned
-   - Were success criteria discussed or refined? → Capture in
-     `--acceptance`
-   - Did key learnings emerge that go beyond chronological comments? →
-     Distill into `--append-notes`
-
-3. **Ripple check**: Did this work affect other beads?
+2. **Ripple check**: Did this work affect other beads?
 
    - Did this work spawn follow-up tasks that will outlive the session?
      → Create them with `--deps caused-by:<closing-bead-id>`
-   - Did you discover unrelated issues that will come back after the
-     session (the check at the top of Creating a bead; otherwise fix now
-     or name in the handoff)? → Create them with
+   - Did you discover unrelated issues that pass the check at the top of
+     Creating a bead? → Create them with
      `--deps discovered-from:<closing-bead-id>`
    - Did this change assumptions or scope on existing beads? → Update
      their description, design, or acceptance to reflect what you
@@ -208,9 +211,8 @@ killed it.
      `bd supersede <id> --with <new-id>`
    - Is it a duplicate? → `bd duplicate <id> --of <original-id>`
 
-4. **If this is a design bead closing**: Ship the agreed design to the
-   parent epic's `--design` field. The design bead preserves the
-   process; the epic holds the result.
+3. **If this is a design bead closing**: Ship the agreed design to the
+   parent epic's `--design` field.
 
 ______________________________________________________________________
 
@@ -282,10 +284,6 @@ understand, and the reasoning matters as much as the outcome.
 
 - When design rationale comes up in conversation, capture it on the
   design bead — don't let it live only in chat
-- When the design is agreed, close the design bead and update the epic's
-  `--design` field with the outcome
-- The design bead is for archaeology — understanding how and why we got
-  here. The epic is the living reference.
 - When an implementing agent hits an edge case its bead doesn't cover,
   read the epic's `design` field, then the design bead for the rationale
   and alternatives — and reason from those tenets, not convention.
@@ -295,16 +293,12 @@ ______________________________________________________________________
 
 ## Autonomy Rules
 
-- **Obvious relationship from context** (user explicitly states it, or
-  the conversation makes it unambiguous): add it automatically.
-- **Ambiguous** (multiple types could fit, or you're not sure which bead
-  to link to): ask the user. Present options as `<bead-id>: <title>` so
-  they can decide fast.
-- **No apparent relationship** (standalone thought, quick capture):
-  leave it unlinked. Don't force connections.
+For every link and every field:
 
-Same logic for fields — if you know which field fits, use it. If it
-could go in design or notes, ask.
+- **Obvious from context** (the user states it, or the conversation
+  makes it unambiguous): add it without asking.
+- **Ambiguous** (several types, beads or fields could fit): ask the
+  user, as in the relationship check.
 
 ______________________________________________________________________
 
@@ -331,5 +325,5 @@ project:
 ```markdown
 ## BEADS WORKFLOW
 
-Load the /beads-workflow skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, updating, and closing beads — follow them. Every entry must change what the bead already tells a reader: what was tried, what failed, what is now known false. Reasoning that never left the session is noise.
+Load the /beads-workflow skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, postponing, updating, and closing beads — follow them. Every entry must change what the bead already tells a reader: what was tried, what failed, what is now known false. Reasoning that never left the session is noise.
 ```

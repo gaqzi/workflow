@@ -145,6 +145,21 @@ def prime_section(text, heading):
         ),
         pytest.param(
             "## Where things go",
+            "A bead to postpone: set what brings it back in bd, never only in a note.",
+            id="routing has bd, not a note, bring a postponed bead back",
+        ),
+        pytest.param(
+            "## Where things go",
+            "`bd dep add <id> --blocked-by <blocker>`, `<id>` open and unassigned (`bd undefer` if deferred undated).",
+            id="routing opens a bead it blocks, or it never returns",
+        ),
+        pytest.param(
+            "## Where things go",
+            "Another bead here, or one you file for another repo, a release or the human's second look (postponed too if it must wait):",
+            id="routing gives a step bd cannot see a local bead",
+        ),
+        pytest.param(
+            "## Where things go",
             "a decision bead, or a rule in CLAUDE.md or `.claude/rules/` when every session needs it",
             id="routing sends a chosen rule every session needs to the rules",
         ),

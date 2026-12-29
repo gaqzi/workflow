@@ -336,7 +336,8 @@ Non-goals:
   and on every branch, and a beads failure would block the push.
 - The PRIME block routes in one list, Where things go: bead, `triage`,
   `awaiting-use`, decision or rule, memory, design field, handoff. The
-  Beads and Memories sections hold only commands and form. Evidence:
+  Beads and Memories sections hold only commands and form, and
+  `bd dep add` is in the list with the case it is for. Evidence:
   wf-dk12; the routing was spread over four sections and partly said
   twice, which left no room under the line cap for a new rule.
 - The PRIME block's Where things go section files beads for what the
@@ -348,6 +349,19 @@ Non-goals:
   the user said "no need to file" and "why do we need a bead to record
   this change" 19 times in a month. "File beads for anything left" made
   agents file one-offs.
+- The same list says how to postpone a bead, so that bd brings it back
+  and not a note: blocked by the bead it waits for, deferred to a date,
+  blocked by a local bead for a step bd cannot see, or deferred with a
+  reason when it waits for nothing. A blocked bead must also be open and
+  unassigned: one left claimed or deferred stays out of `bd ready` after
+  its blocker closes. It repeats beads-workflow's Postponing a bead in
+  short, since the block is read at session start when that skill is not
+  loaded. Evidence: wf-beuk; in docket a bead noted "returns to the
+  owner when dk-mt6 lands" was still deferred after dk-mt6 closed, in a
+  session that ran bd without the skill. Rejected: a dependency on
+  another repo's bead id (bd 1.4.0 stores it with a warning and counts
+  it as resolved, so the bead is ready at once), and a label for the
+  human's second look (`bd ready` still lists the bead).
 - Flake guard (wf-u70i, wf-uy43). The shipped `script/context` and
   `script/decisions`, and the `script/fmt` and `script/fmt.d/markdown`
   of the releases that ship them, each carry their own copy of a guard,

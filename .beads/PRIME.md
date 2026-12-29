@@ -6,8 +6,7 @@ bd ready                         # open, unblocked work
 script/context <id> --claim      # claim it, and print what you need to start
 script/context --area <area>     # read-only; no bead yet: decisions, rules
 ```
-When `script/context` says an `area:` label is not listed, tell the human
-before you start; do not relabel the bead.
+If `script/context` finds an unlisted `area:`, tell the human first; don't relabel.
 
 ## Where things go
 
@@ -15,18 +14,21 @@ before you start; do not relabel the bead.
   rule that misled you): a bead.
 - A one-off: fix it now if quick and in scope, else name it in the handoff.
 - An idea to explore later, with no settled acceptance: a bead labelled `triage`.
+- A bead to postpone: set what brings it back in bd, never only in a note. A date:
+  `bd defer <id> --until=<date>`. "Not now": `bd defer <id> --reason "…"`. Another
+  bead here, or one you file for another repo, a release or the human's second look
+  (postponed too if it must wait): `bd dep add <id> --blocked-by <blocker>`, `<id>`
+  open and unassigned (`bd undefer` if deferred undated).
 - Landed work that only the human's use can confirm: leave its bead open, with
   the label `awaiting-use` and a note line `To try: <what to do and see>`. When
   the human says it works, take the label off and close it.
-- Something someone chose, without which an agent on another bead would go wrong
-  months from now: a decision bead, or a rule in CLAUDE.md or `.claude/rules/`
-  when every session needs it. Only the human makes these: propose one, never
-  record it unasked.
+- A choice without which an agent on another bead would go wrong months from now:
+  a decision bead, or a rule in CLAUDE.md or `.claude/rules/` when every session
+  needs it. Only the human makes these: propose one, never record it unasked.
 - A fact nobody chose that would trip an agent in any area (a gotcha, a
   workaround, where something lives): a memory, which you file yourself when you
   hit it. A correction of how you worked is not one.
-- What matters only to this bead: its design field. Only to this session: the
-  handoff.
+- What only this bead needs: its design field. Only this session: the handoff.
 
 ## Beads
 
@@ -35,7 +37,6 @@ bd create --title "…" --description "what and why" --type task|feature|bug|cho
   --parent <epic> --labels area:<area> --acceptance "…"
 bd update <id> --design "how" | --notes "what we learned"
 bd comments add <id> "what happened, as it happens"
-bd dep add <issue> <depends-on>
 ```
 An area label names what the work changes or builds on, not every file it reads.
 Before creating any bead, check each `area:` label against
@@ -70,9 +71,8 @@ landing") is the go-ahead each time it applies: do not confirm it again.
 - Land on the main branch, or commit on it, only on a go-ahead.
 - Push only on a go-ahead. Never ask to push or propose it, even where a push
   needs approval, unless they say to ask.
-
-A go-ahead to push covers `git push` and, once it succeeds, `bd dolt push`; skip
-the second when `bd dolt remote list` shows no remote.
+- A go-ahead to push covers `git push` and, once it succeeds, `bd dolt push`; skip
+  the second when `bd dolt remote list` shows no remote.
 
 ## Ending a session
 
