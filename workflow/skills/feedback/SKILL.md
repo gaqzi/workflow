@@ -22,8 +22,8 @@ before the closing message, so the counts line goes in that message, the
 session's last. It runs whichever skills were loaded, a dispatch
 included. If a dispatch chain is still running, file the pushbacks made
 so far. A later run covers only the pushbacks made after the previous
-run in the session. A skill may also load feedback at its own handoff,
-as story-definition does; that run counts as a run for this rule.
+run in the session. A skill may also load feedback at its own handoff;
+that run counts as a run for this rule.
 
 The review runs only when the user asks for it (see "Reviewing
 feedback"). It is not a capture run and prints no counts line.
@@ -99,7 +99,7 @@ directory, else installed plugin) and agent's file (its plugin's
 
 Keep the answer as the item's `Covers:` value: the text that covers the
 point, named as a tenet (`tenet 5`), a decision by its id (`wf-gck`), a
-skill section (`story-definition: Skeleton phase`) or a section of the
+skill section (`story-definition: A good story`) or a section of the
 project's instructions (`CLAUDE.md: BRANCHES`); `partly <that text>`
 when it covers the point only partly; `none` when no text covers it.
 

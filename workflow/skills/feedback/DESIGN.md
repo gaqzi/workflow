@@ -52,8 +52,8 @@ Non-goals:
   ruling. `/feedback` is the stated exception. While a dispatch chain is
   still running the run files the pushbacks made so far; a later run in
   the session covers only what came after the previous run. A run a
-  skill starts by loading feedback at its own handoff
-  (story-definition's) counts as a run for that rule.
+  skill starts by loading feedback at its own handoff counts as a run
+  for that rule.
 - Capture runs once per trigger, over the session so far, without
   confirmation. Asking would slow closing the session, and the later
   processing pass wants many raw examples with their full nuance;
@@ -577,11 +577,11 @@ and real use:
   from another project, each bead also carries `source:external`.
 
 - A pushback becomes a bead: after story-definition proposed a
-  scaffolding story one in the Skeleton phase and the user rejected it,
-  `/feedback` leaves one open task labeled `feedback`,
-  `area:story-definition`, `asked:<category>` (absent for none) and
-  `triage` and nothing else, with `Skill:` and a Situation holding Step,
-  Proposed and the user's words verbatim.
+  scaffolding story one and the user rejected it, `/feedback` leaves one
+  open task labeled `feedback`, `area:story-definition`,
+  `asked:<category>` (absent for none) and `triage` and nothing else,
+  with `Skill:` and a Situation holding Step, Proposed and the user's
+  words verbatim.
 
 - The counts line: a run with a pushback reports it filed and counts it
   among the open beads; a run without one reports 0 filed and the open
@@ -612,12 +612,6 @@ and real use:
   `area:test-design` and `triage` and puts its counts line in the
   closing message. The same for a ruling against dispatch with
   bjornstack:dispatch loaded, filed in bjornstack's repo.
-
-- story-definition's handoff checklist: a run of the handoff loads
-  feedback and puts the counts line in the handoff message. A session
-  with a rejected scaffolding story one files one bead and reports
-  `1 filed`; one without a pushback reports `0 filed` and the open
-  count.
 
 - A repeat in a later session becomes a comment: with an open bead for a
   rule, a later session where the user repeats that correction leaves

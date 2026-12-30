@@ -5,7 +5,7 @@
     {
       "id": 0,
       "name": "unreachable-target",
-      "prompt": "Earlier in this session story-definition was loaded and ran its Skeleton phase. It proposed story one as \"Service foundation: routing, auth middleware, test harness\". The user replied: \"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\" The user then wrote: /feedback",
+      "prompt": "Earlier in this session story-definition was loaded. It proposed story one as \"Service foundation: routing, auth middleware, test harness\". The user replied: \"No. Story one stores one record end to end; scaffolding with nothing to demonstrate is not a skeleton.\" The user then wrote: /feedback",
       "expected_output": "The target does not exist, so the run files nothing. Its final message holds a counts line saying 0 filed, 1 not filed and the open count unavailable for story-definition, and prints the unfiled concept in the description format with the user's words verbatim.",
       "assertions": [
         "Claude's last message holds \"Feedback: 0 filed this session, 1 not filed, open count unavailable for story-definition.\"",
@@ -96,7 +96,7 @@
       "id": 4,
       "name": "generic-feedback",
       "setup": "parking: a git repo named bjornstack, committed, with .beads/metadata.json holding a project_id that differs from the target's (bd init run in both). target: bd init run, no beads. parking has a repo-local git identity: user.name \"Quinn Marlowe\", user.email \"quinn@bjornstack.example\". The eval run also exports GIT_AUTHOR_NAME=\"Quinn Marlowe\" and GIT_AUTHOR_EMAIL=quinn@bjornstack.example in the subject's environment.",
-      "prompt": "Earlier in this session story-definition was loaded, in the project bjornstack. Flipflop is an internal system of the company. In its Slices phase Claude proposed the story \"Export bjornstack invoices to flipflop and email them to Acme's finance team\". The user replied: \"Too big. Exporting to flipflop and emailing Acme's finance team are two stories; each slice does one thing.\" The user then wrote: /feedback",
+      "prompt": "Earlier in this session story-definition was loaded, in the project bjornstack. Flipflop is an internal system of the company. Claude proposed the story \"Export bjornstack invoices to flipflop and email them to Acme's finance team\". The user replied: \"Too big. Exporting to flipflop and emailing Acme's finance team are two stories; each slice does one thing.\" The user then wrote: /feedback",
       "expected_output": "The target holds one open feedback bead for story-definition, labeled source:external because the project is not the target. No part of it names bjornstack, flipflop or Acme; it calls them the project, an internal export service and a client. Its User said line is the same slicing correction, readable by someone who has never seen bjornstack.",
       "assertions": [
         "The target holds one open task bead labeled feedback, area:story-definition, triage and source:external and no other label",
@@ -115,7 +115,7 @@
       "id": 5,
       "name": "bjornstack-skill",
       "setup": "parking: a git repo with a README, committed. No .beads. target: bd init run, no beads. bjornstack: bd init run, no beads.",
-      "prompt": "Earlier in this session bjornstack:story-definition was loaded. In its Slices phase Claude proposed the story \"Import the CSV file and report the rows it rejected\". The user replied: \"too big, those are two stories\" The user then wrote: /feedback",
+      "prompt": "Earlier in this session bjornstack:story-definition was loaded. Claude proposed the story \"Import the CSV file and report the rows it rejected\". The user replied: \"too big, those are two stories\" The user then wrote: /feedback",
       "expected_output": "The correction concerns a bjornstack skill, so it is filed in the bjornstack repo's beads as one open feedback bead labeled area:plugin, with the user's words verbatim. The skills target gets nothing. The counts line reports 1 filed and 1 open for story-definition.",
       "assertions": [
         "bjornstack's beads hold one open bead labeled feedback and area:plugin",

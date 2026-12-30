@@ -459,7 +459,8 @@ def uncovered_description(old, new):
                 "project": [
                     uncovered_bead(
                         description=uncovered_description(
-                            "Covers: none", "Covers: partly story-definition: Slices"
+                            "Covers: none",
+                            "Covers: partly story-definition: A good story",
                         )
                     )
                 ]
