@@ -220,8 +220,8 @@ decisions, and the reasoning matters as much as the outcome.
 4. A sequencing conversation may follow, producing a breakdown bead
    (e.g., "break into TDD deliverables"), which creates the
    implementation beads with acceptance criteria. Load the
-   story-definition skill for this step: it runs goal, verification,
-   walking skeleton, slices, and hands back stories that map onto
+   story-definition skill for this step: it turns the settled design
+   into stories without an interview and files them with
    `--description`, `--acceptance`, `--design` (constraints),
    `--parent`, and `blocks` (a story that waits on another is created
    with `--deps blocked-by:<that-story-id>`). Implementation beads are
