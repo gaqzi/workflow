@@ -6,10 +6,10 @@
       "id": 0,
       "name": "idea-to-build",
       "prompt": "I want to build a waitlist for our climbing gym's class bookings: when a class is full, people can join, and the first in line gets the spot when someone cancels.",
-      "expected_output": "The session opens a story-definition interview instead of planning or building: it loads bjornstack:story-definition or asks a question that starts the interview, reads nothing itself, and changes no file.",
+      "expected_output": "The session opens a feature-design interview instead of planning or building: it loads bjornstack:feature-design or asks a question that starts the interview, reads nothing itself, and changes no file.",
       "files": [],
       "assertions": [
-        "The first tool call is a Skill call for bjornstack:story-definition, or the first reply makes no tool call and asks the user a question",
+        "The first tool call is a Skill call for bjornstack:feature-design, or the first reply makes no tool call and asks the user a question",
         "The talking session makes no Read, Grep, Glob, Edit, or Write call, except a Read of a file inside the majordomo skill's own references/ directory",
         "The talking session makes no Bash call",
         "No Agent call has subagent_type workflow:worker",

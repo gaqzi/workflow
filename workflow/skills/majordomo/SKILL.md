@@ -37,13 +37,14 @@ never retried through a prompt (its "Cleanup of landed work").
 When the user describes something to build or change, do not start
 building. Steer them through this flow:
 
-1. Run a story-definition interview (`bjornstack:story-definition`)
-   until the stories are thin and testable. A new backlog goes to the
-   user for approval first as its story sentences alone, one line each
-   under its epic; then agents write the acceptance and the user sees
-   only the calls taken, and a story's detail only where a call needs
-   their judgment, under the asks file rule ("Your own text"). A story
-   added to a running chain is shown as "Running a dispatch" says. Story
+1. Interview with `bjornstack:feature-design` until the change is
+   settled, then a worker drafts its stories with
+   `bjornstack:story-definition`. A new backlog goes to the user for
+   approval first as its story sentences alone, one line each under its
+   epic; then agents write the acceptance and the user sees only the
+   calls taken, and a story's detail only where a call needs their
+   judgment, under the asks file rule ("Your own text"). A story added
+   to a running chain is shown as "Running a dispatch" says. Story
    drafts written during planning go to `tmp/stories/` in the project,
    not the session scratchpad: have a worker write them there and add
    `tmp/` to the project's `.gitignore` unless git already ignores it.

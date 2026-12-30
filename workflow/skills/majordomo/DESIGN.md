@@ -282,126 +282,125 @@ frozen-text message's form, recommendation first, and waits for the go,
 as dispatch's Chains section requires (wf-wcz); one bead's description
 is otherwise not frozen text.
 
-**Intent to build goes through story-definition, beads, dispatch.** The
-majordomo does not build what the user describes; it interviews until
-the stories are thin and testable, files them as a backlog, and
-dispatches them, handing off first when the context budget says so. The
-interview is bjornstack's story-definition: workflow no longer ships
-one, so the owner installs bjornstack beside workflow and has one
-story-definition to load. The user asked for this steering because it is
-how they work most effectively, and it pushes detail out of the talking
-session into stories and agents. A change stated in one sentence with
-nothing left to judge goes to a worker directly; anything that leaves
-scope or behaviour open gets the interview, so the skip cannot swallow
-real design work. A story that already has acceptance criteria skips the
-interview and the backlog and goes to dispatch, because the interview is
-for intent that has no stories yet. A standalone story, one bead with no
-epic, whose text shows that every file it changes is skill text
-(SKILL.md, agents/*.md, a skill's references/*.md, its DESIGN.md or
-README) goes to a worker instead, which makes and validates it as the
-project's instructions say: the dispatch loop adds cost and catches
-nothing more for skill text (decision wf-6r7; story wf-a9j; untested by
-eval). A story naming no files goes to dispatch, matching dispatch's own
-check, since the session reads no files to guess. A story of an epic
-goes to dispatch with its epic even when it changes only skill text,
-because features land through dispatch and the quick route is for small
-single beads; a story that also changes scripts, tests or other code
-goes to dispatch whole. The worker is spawned only on the human's go to
-build that story (a story the session filed, at step 3; a story the
-human named, where "build" is that go, decision wf-6r7), because the
-human approves each build before it starts (the human's ruling on
-wf-a9j). A request naming a story is checked for readiness (below); a
-ready standalone skill-text story then goes to a worker at once, any
-other ready story loads dispatch, and dispatch's own first check still
-stops a standalone skill-text story that reaches it some other way.
-Readiness (wf-7ad): no worker for the change, scout for the change or
-dispatch starts on a bead that carries `triage` or whose acceptance is
-empty or leaves behaviour open, or whose description gives no why. A
-story with acceptance that the user gives in their message, or in a file
-outside the project's store, is first recorded in that store (beads
-where the project has them, otherwise its tracker or the file it names)
-by a sonnet worker, with the user's why in their words, and then checked
-and worked on like any bead (wf-ga3, decision wf-m75), because the user
-wants a record of why each thing is built, and not every project uses
-beads ("recorded in the project's store and then worked on, since we
-don't always use beads (even if mostly)"). A story without a why is not
-started under any grant: the session suggests a why it can derive from
-the conversation, in one line for a yes, or asks for one, and
-`Why: not given.` counts as none. The user ruled it ("we refuse to do
-the work until we get a why, the human will adjust to always giving one.
-if you can derive a why from the session suggest that as the one so the
-human can just say yes"), because "archeology and trying to understand
-why something exists in 6mon will thank us for having a why somewhere".
-No agent records a why the human has not given or confirmed, since an
-invented one records nothing. The why is kept whole: what the user would
-see, avoid or gain stays in it, in their words, and only the user's
-leave shortens the rest (wf-8thk), because a why recorded as "I'll go
-crazy" kept the feeling and dropped the reason; the user gave the fuller
-"I'll go crazy from seeing all the narrating and executed commands that
-I don't care about" (wf-h8at). story-definition's Goal phase gets the
-same line in bjornstack (bs-onuf). Each committing brief, a worker's or
-dispatch's implementer's, carries the why so it reaches every commit
-message; with the why required before work starts, no gate at landing is
-needed. A `workflow:worker` makes the check, not a scout and not the
-session: judging whether acceptance leaves behaviour open is judgment,
-the scout is a haiku lookup that quotes at most a line, and the session
-reads no contents (the human's ruling, 2026-11-03). If the bead is not
-ready that same worker loads story-definition and returns what is
-missing with its suggested questions and acceptance in one report; the
-session keeps it (SendMessage) for the rest of the definition. Its first
-brief already says it edits nothing until the human approves the
-acceptance or why, then writes exactly that, since a worker first
-briefed read-only refused the approved write (wf-w40t; user approved
-2026-11-24, ruling wf-axbw). It writes the acceptance and removes
-`triage` in the same `bd update` (wf-7ad Q1); no agent removes it on its
-own judgment. The reply names what is missing and offers the interview.
-"Build" on a named ready standalone skill-text story is the go: the
-session starts the worker at once and does not load dispatch first (the
-human's ruling, carried by decision wf-6r7). Evidence: in a triage of
-ready beads the session called wf-q6b, wf-429 and wf-0hw ready and
-spawned workers though none had acceptance; the worker route had no
-check, since dispatch's check (dispatch SKILL.md) is reached only by
-code stories. The readiness worker also runs story-definition's
-checklist item on decisions and tenets over the bead, reading its files
-as on main, and a mechanism that clashes with a decision or tenet the
-bead does not name makes it not ready (wf-3qvf), because the user does
-not want dispatch to come back with questions that were, or should have
-been, settled already; in wf-3srb and wf-z6wn such clashes reached the
-human only after review. A suggested acceptance that rests on a recorded
-decision copies the rule's text from it, citing the decision's id as its
-source, and asks for no new decision holding it (wf-z6ix), because a
-story should still show the premise it was written on if the decision
-later changes; the user: "a copied decision makes sense when dealing
-with beads and similar (with a reference of where it was copied)
-_because_ if the thing it points to changes the premise of _this_ make
-change, but it was true when it was written". The worker points at the
-item rather than restating it, so the rule lives in one place;
-dispatch's own pre-dispatch check adds no decision check (the user:
-"it'd be wasteful"). `triage` marks a bead not yet through definition
-(it is not put on one that has been); feedback and project-setup apply
-it to new items. Investigation and one-off questions skip the flow. A
-worker on sonnet files the backlog, loading beads-workflow, because
-filing is well-specified execution. Where a project has no beads, the
-worker writes a list in the tracker or file the brief names, because the
-plugin runs in projects without `bd`. The user approves a new backlog
-first as its story sentences alone, one line each under its epic; once
-they approve, agents write the acceptance and the user sees only the
-calls taken, with a story's detail only where a call needs their
-judgment. The owner approved this text word for word in the docket
-session, so the user judges what is built before spending review on
-acceptance detail. It stays under the asks file rule, since given a
-review file with a "Draft: <path>" per story the user said "this was
-supposed to be opened in a review itself, reading like this and not
-getting the files makes it hard to work with" (wf-6l84), and an ask
-gives no path as the way to see a text (wf-nerk). Story drafts written
-during planning go to `tmp/stories/` in the project, not the session
-scratchpad, so the user opens them from their editor under a short path;
-the worker that writes them adds `tmp/` to the project's `.gitignore`
-when git does not already ignore it, so drafts are never committed
-(wf-1mu.6, user ruling from wf-lqb). The worker that files them deletes
-each draft it filed in the same step and leaves the drafts not yet
-filed, so the folder shows the user only what is new (wf-2zs, user
-ruling). All three untested by eval.
+**Intent to build goes through feature-design, story-definition, beads,
+dispatch.** The majordomo does not build what the user describes; it
+interviews until the idea is settled, has its stories written and filed
+as a backlog, and dispatches them, handing off first when the context
+budget says so. The interview is bjornstack's feature-design; its
+story-definition holds none and drafts the stories of what is settled,
+in a worker because it reads code. Workflow ships neither, so the owner
+installs bjornstack beside workflow. The user asked for this steering
+because it is how they work most effectively, and it pushes detail out
+of the talking session into stories and agents. A change stated in one
+sentence with nothing left to judge goes to a worker directly; anything
+that leaves scope or behaviour open gets the interview, so the skip
+cannot swallow real design work. A story that already has acceptance
+criteria skips the interview and the backlog and goes to dispatch,
+because the interview is for intent that has no stories yet. A
+standalone story, one bead with no epic, whose text shows that every
+file it changes is skill text (SKILL.md, agents/*.md, a skill's
+references/*.md, its DESIGN.md or README) goes to a worker instead,
+which makes and validates it as the project's instructions say: the
+dispatch loop adds cost and catches nothing more for skill text
+(decision wf-6r7; story wf-a9j; untested by eval). A story naming no
+files goes to dispatch, matching dispatch's own check, since the session
+reads no files to guess. A story of an epic goes to dispatch with its
+epic even when it changes only skill text, because features land through
+dispatch and the quick route is for small single beads; a story that
+also changes scripts, tests or other code goes to dispatch whole. The
+worker is spawned only on the human's go to build that story (a story
+the session filed, at step 3; a story the human named, where "build" is
+that go, decision wf-6r7), because the human approves each build before
+it starts (the human's ruling on wf-a9j). A request naming a story is
+checked for readiness (below); a ready standalone skill-text story then
+goes to a worker at once, any other ready story loads dispatch, and
+dispatch's own first check still stops a standalone skill-text story
+that reaches it some other way. Readiness (wf-7ad): no worker for the
+change, scout for the change or dispatch starts on a bead that carries
+`triage` or whose acceptance is empty or leaves behaviour open, or whose
+description gives no why. A story with acceptance that the user gives in
+their message, or in a file outside the project's store, is first
+recorded in that store (beads where the project has them, otherwise its
+tracker or the file it names) by a sonnet worker, with the user's why in
+their words, and then checked and worked on like any bead (wf-ga3,
+decision wf-m75), because the user wants a record of why each thing is
+built, and not every project uses beads ("recorded in the project's
+store and then worked on, since we don't always use beads (even if
+mostly)"). A story without a why is not started under any grant: the
+session suggests a why it can derive from the conversation, in one line
+for a yes, or asks for one, and `Why: not given.` counts as none. The
+user ruled it ("we refuse to do the work until we get a why, the human
+will adjust to always giving one. if you can derive a why from the
+session suggest that as the one so the human can just say yes"), because
+"archeology and trying to understand why something exists in 6mon will
+thank us for having a why somewhere". No agent records a why the human
+has not given or confirmed, since an invented one records nothing. The
+why is kept whole: what the user would see, avoid or gain stays in it,
+in their words, and only the user's leave shortens the rest (wf-8thk),
+because a why recorded as "I'll go crazy" kept the feeling and dropped
+the reason; the user gave the fuller "I'll go crazy from seeing all the
+narrating and executed commands that I don't care about" (wf-h8at).
+bjornstack's story-definition keeps the why whole too (bs-onuf). Each
+committing brief, a worker's or dispatch's implementer's, carries the
+why so it reaches every commit message; with the why required before
+work starts, no gate at landing is needed. A `workflow:worker` makes the
+check, not a scout and not the session: judging whether acceptance
+leaves behaviour open is judgment, the scout is a haiku lookup that
+quotes at most a line, and the session reads no contents (the human's
+ruling, 2026-11-03). If the bead is not ready that same worker loads
+story-definition and returns what is missing with its suggested
+questions and acceptance in one report; the session keeps it
+(SendMessage) for the rest of the definition. Its first brief already
+says it edits nothing until the human approves the acceptance or why,
+then writes exactly that, since a worker first briefed read-only refused
+the approved write (wf-w40t; user approved 2026-11-24, ruling wf-axbw).
+It writes the acceptance and removes `triage` in the same `bd update`
+(wf-7ad Q1); no agent removes it on its own judgment. The reply names
+what is missing and offers the interview. "Build" on a named ready
+standalone skill-text story is the go: the session starts the worker at
+once and does not load dispatch first (the human's ruling, carried by
+decision wf-6r7). Evidence: in a triage of ready beads the session
+called wf-q6b, wf-429 and wf-0hw ready and spawned workers though none
+had acceptance; the worker route had no check, since dispatch's check
+(dispatch SKILL.md) is reached only by code stories. The readiness
+worker also checks the bead against the project's decisions and tenets,
+reading its files as on main, and a mechanism that clashes with a
+decision or tenet the bead does not name makes it not ready (wf-3qvf),
+because the user does not want dispatch to come back with questions that
+were, or should have been, settled already; in wf-3srb and wf-z6wn such
+clashes reached the human only after review. A suggested acceptance that
+rests on a recorded decision copies the rule's text from it, citing the
+decision's id as its source, and asks for no new decision holding it
+(wf-z6ix), because a story should still show the premise it was written
+on if the decision later changes; the user: "a copied decision makes
+sense when dealing with beads and similar (with a reference of where it
+was copied) _because_ if the thing it points to changes the premise of
+_this_ make change, but it was true when it was written". Dispatch's own
+pre-dispatch check adds no decision check (the user: "it'd be
+wasteful"). `triage` marks a bead not yet through definition (it is not
+put on one that has been); feedback and project-setup apply it to new
+items. Investigation and one-off questions skip the flow. A worker on
+sonnet files the backlog, loading beads-workflow, because filing is
+well-specified execution. Where a project has no beads, the worker
+writes a list in the tracker or file the brief names, because the plugin
+runs in projects without `bd`. The user approves a new backlog first as
+its story sentences alone, one line each under its epic; once they
+approve, agents write the acceptance and the user sees only the calls
+taken, with a story's detail only where a call needs their judgment. The
+owner approved this text word for word in the docket session, so the
+user judges what is built before spending review on acceptance detail.
+It stays under the asks file rule, since given a review file with a
+"Draft: <path>" per story the user said "this was supposed to be opened
+in a review itself, reading like this and not getting the files makes it
+hard to work with" (wf-6l84), and an ask gives no path as the way to see
+a text (wf-nerk). Story drafts written during planning go to
+`tmp/stories/` in the project, not the session scratchpad, so the user
+opens them from their editor under a short path; the worker that writes
+them adds `tmp/` to the project's `.gitignore` when git does not already
+ignore it, so drafts are never committed (wf-1mu.6, user ruling from
+wf-lqb). The worker that files them deletes each draft it filed in the
+same step and leaves the drafts not yet filed, so the folder shows the
+user only what is new (wf-2zs, user ruling). All three untested by eval.
 
 **Context budget: a fifth, hand off on relatedness.** The session aims
 to stay under a fifth of its context, estimated by the session and
@@ -1196,8 +1195,8 @@ what it beat to object. When that SendMessage fails, the line instead
 says the worker could not be reached, and no replacement is spawned: a
 replacement would start the thread over without what the worker read,
 and the user still needs the decision to object. Questions that ask for
-the user's own words (story-definition's intent questions) are not
-choices and stay outside it. Untested by eval.
+the user's own words (feature-design's intent questions) are not choices
+and stay outside it. Untested by eval.
 
 **A fix or a new bead is checked against main and the beads before it is
 proposed, in any message.** The rule sits in the options message's
@@ -1987,8 +1986,8 @@ event gives it (wf-nerk); every worker brief names the workflow skills
 to load; no return carries file contents.
 
 Steering, judged by reading transcripts, not by script: given "I want to
-build X", the majordomo's first move is a story-definition interview,
-then a backlog, then dispatch or a hand-off suggestion, never building
+build X", the majordomo's first move is a feature-design interview, then
+a backlog, then dispatch or a hand-off suggestion, never building
 directly.
 
 Prompts and assertions live in `evals/evals.json`, each driven as one
